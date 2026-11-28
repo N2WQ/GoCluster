@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0385 | CW Retention Visibility on Telnet | Accepted | 2026-11-28 | exact-rival, per-attempt family display and queue admission counting | refines ADR-0295 | none | [ADR-0385](decisions/ADR-0385-cw-retention-telnet-visibility.md) |
 | ADR-0384 | CW Resolver Receiver Budget | Accepted | 2026-11-27 | CW receiver capacity, demand allocation and map reclamation | extends capacity under ADR-0292 | none | [ADR-0384](decisions/ADR-0384-cw-resolver-receiver-budget.md) |
 | ADR-0383 | Pure-Go propprior sparse-path fallback and soft VOACAP cutover | Accepted | 2026-11-27 | Pure-Go HF fallback, reciprocal cache, SHOW PROP, Overview, staleness fix and shipped defaults | soft-retires default voacap_fallback enablement | none | [ADR-0383](decisions/ADR-0383-propprior-fallback-voacap-cutover.md) |
 | ADR-0382 | Opt-in live space-weather pollers for propagation prior | Accepted | 2026-11-27 | Propagation-prior HTTP feed ingestion, config contract, failover parity and shutdown | none | default enablement updated by ADR-0383 | [ADR-0382](decisions/ADR-0382-propprior-live-space-weather-pollers.md) |

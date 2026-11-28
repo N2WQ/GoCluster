@@ -72,6 +72,7 @@ func (p *outputPipeline) handleStabilizerRelease(envelope *telnetStabilizerEnvel
 	if outcome.suppress {
 		return
 	}
+	releaseCtx.vetoedCWCall = outcome.vetoedCWCall
 	applySupportFloor(delayed, p.recentBandStore, p.customSCPStore, nil, p.correctionCfg)
 	delayed.RefreshBeaconFlag()
 	delayed.EnsureNormalized()
@@ -398,10 +399,14 @@ func (p *outputPipeline) emitSpot(ctx *outputSpotContext, plan outputDeliveryPla
 			return p.telnet.TryBroadcastSpotOwned(shared, offered.fast, offered.med, offered.slow)
 		}
 		if p.familySuppressor != nil {
-			lanes = p.familySuppressor.handoff(shared, p.correctionCfg, time.Time{}, lanes,
+			var recovered bool
+			lanes, recovered = p.familySuppressor.handoff(shared, p.correctionCfg, time.Time{}, lanes, ctx.vetoedCWCall,
 				func(now time.Time) correctionflow.ResolverPrimarySelection {
 					return p.selectFamilyEvidenceAt(ctx, shared, now)
 				}, publish)
+			if recovered {
+				p.tracker.IncrementCWRetentionRecoveredOffer()
+			}
 		} else {
 			publish(lanes)
 		}

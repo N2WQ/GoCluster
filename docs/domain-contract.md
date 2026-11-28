@@ -595,6 +595,16 @@ These rules must be explicit, deterministic, and testable.
   FAST/MED/SLOW literal/time/frequency witnesses; failed attempts never refresh
   or delete rivals. Queue admission is an offer, not client receipt. See
   [ADR-0295](decisions/ADR-0295-fresh-admitted-family-display.md).
+  When a CW safeguard vetoes a rename, a witness of the exact rejected
+  normalized callsign loses hiding authority for that output attempt only.
+  Each lane still evaluates its own stored literal and every other qualifying
+  rival. A hold or re-hold requires a fresh veto at release. Frequency
+  separation can qualify on temporal or stabilizer release, while burst/WPM
+  qualifies only on immediate evaluation. The cumulative `Telnet CW retention
+  recovered offers` system-log count increments once per accepted broadcast
+  offer that gained at least one ordinary lane after secondary dedupe. It is
+  reported on the stats cadence with or without the console UI and starts over
+  at process restart. See [ADR-0385](decisions/ADR-0385-cw-retention-telnet-visibility.md).
   Weighted percentages retain their basis: known or rounded zero is available
   as 0%, all-zero weighted totals are unavailable, and raw coverage requires an
   explicitly unweighted population. Zero display alone does not authorize

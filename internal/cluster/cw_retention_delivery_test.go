@@ -11,6 +11,8 @@ import (
 	"dxcluster/spot"
 )
 
+const cwRetentionTCPBarrier = "K1BAR"
+
 // Exercise a genuine eligible ordinary rename through the real TCP output.
 // The same two nonfocal receivers hear the original and winner 300 Hz apart.
 func TestCWFrequencyRetentionDelivery(t *testing.T) {
@@ -19,20 +21,32 @@ func TestCWFrequencyRetentionDelivery(t *testing.T) {
 		name    string
 		enabled bool
 		burst   bool
-		held    bool
+		release string
+		family  bool
 		want    string
 	}{
-		{"ordinary", false, false, false, "K1ABD"},
-		{"immediate", true, false, false, "K1ABC"},
-		{"stabilizer", true, false, true, "K1ABC"},
-		{"both_enabled", true, true, false, "K1ABC"},
+		{"ordinary", false, false, "", false, "K1ABD"},
+		{"immediate", true, false, "", true, "K1ABC"},
+		{"temporal", true, false, "temporal", true, "K1ABC"},
+		{"stabilizer", true, false, "stabilizer", true, "K1ABC"},
+		{"stabilizer_rehold", true, false, "rehold", true, "K1ABC"},
+		{"both_enabled", true, true, "", false, "K1ABC"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := selectiveLiveConfig()
 			cfg.CWFrequencySeparationEnabled = tc.enabled
 			cfg.CWBurstWPMEnabled = tc.burst
 			cfg.SelectiveRescueEnabled = false
-			at := time.Now().UTC().Add(-time.Second)
+			if tc.release == "temporal" {
+				cfg.TemporalDecoder = temporalDeliveryConfig().TemporalDecoder
+			}
+			if tc.release == "rehold" {
+				cfg.MinAdvantage = 3
+				cfg.StabilizerEnabled = true
+				cfg.StabilizerPDelayConfidencePercent, cfg.StabilizerPDelayMaxChecks = 99, 2
+				cfg.StabilizerTimeoutAction = stabilizerTimeoutRelease
+			}
+			at := time.Now().UTC().Add(-3 * time.Second)
 			r, driver, key := selectiveLiveResolver(t, cfg)
 			for _, receiver := range []string{"N0BBB", "N0CCC"} {
 				ambiguityDeliveryAdd(t, r, key, "K1ABC", receiver, 14020, at)
@@ -43,25 +57,32 @@ func TestCWFrequencyRetentionDelivery(t *testing.T) {
 			driver.Drain()
 			driver.Sweep(at.Add(time.Millisecond))
 			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			if tc.family {
+				seedCWRetentionFamilyOffer(t, f, key, 14020.3)
+			}
 			s := newDeliveryTestSpot("K1ABC", "N0AAA", at)
 			s.SourceType = spot.SourceRBN
 			s.IsHuman = false
 			s.RBNCQReceivedAt = at
-			if tc.held {
-				f.pipeline.handleStabilizerRelease(&telnetStabilizerEnvelope{
-					spot: s, peerOriginal: captureOriginalPeerPublication(s),
-					resolverKey: key, hasResolverKey: true, evidenceEnqueued: true,
-				})
-			} else {
+			switch tc.release {
+			case "stabilizer", "rehold":
+				f.pipeline.handleStabilizerRelease(holdCWRetentionForStabilizer(t, f.pipeline, s, key))
+				if tc.release == "rehold" {
+					s = finishCWRetentionRehold(t, f, driver, key, at)
+				}
+			case "temporal":
+				controller := newRuntimeTemporalController(cfg)
+				f.pipeline.temporal = controller
+				selection := f.pipeline.selectFamilyEvidenceAt(&outputSpotContext{stabilizerResolverKey: key, hasStabilizerResolverKey: true}, s, time.Now().UTC())
+				temporalDeliveryObserve(t, controller, at, key, s, selection)
+				release := temporalDeliveryDrainApply(t, controller, time.Now().UTC(), "K1ABD")
+				f.pipeline.processSpot(s, &release)
+			default:
 				f.pipeline.processSpotBody(s, nil)
 			}
 			rows := f.ring.GetRecent(2)
 			if len(rows) != 1 || rows[0].DXCallNorm != tc.want || s.DXCallNorm != tc.want {
 				t.Fatalf("delivered %d rows, spot=%s, want %s", len(rows), s.DXCallNorm, tc.want)
-			}
-			line := correctionEvidenceReadDX(t, f.normalConn, f.normalReader)
-			if len(line) < 39 || strings.TrimSpace(line[27:39]) != tc.want {
-				t.Fatalf("unexpected telnet spot %q", line)
 			}
 			if tc.enabled != (f.pipeline.tracker.CallCorrections() == 0) {
 				t.Fatalf("correction count=%d", f.pipeline.tracker.CallCorrections())
@@ -71,6 +92,11 @@ func TestCWFrequencyRetentionDelivery(t *testing.T) {
 				!tc.enabled && reasons[cwFrequencyRetained] != 0 || reasons[cwBurstRetained] != 0 {
 				t.Fatalf("unexpected retention reasons: %v", reasons)
 			}
+			wireCall := tc.want
+			if tc.release == "rehold" {
+				wireCall = cwRetentionTCPBarrier
+			}
+			assertCWRetentionTCP(t, f, wireCall, tc.family)
 		})
 	}
 }
@@ -168,6 +194,10 @@ func TestCWBurstWPMRetentionDelivery(t *testing.T) {
 			}
 			f := newAmbiguityDeliveryFixture(t, r, cfg)
 			f.pipeline.cwBursts = history
+			withRival := tc.name == "burst_only"
+			if withRival {
+				seedCWRetentionFamilyOffer(t, f, key, 14020)
+			}
 			s := report("K1ABC", "N0TTT", tc.incoming, 0)
 			if tc.freshWinner && !history.Retain(s.CWBurstFocal, "K1ABD") {
 				t.Fatal("expected burst and WPM to agree even with fresh decayed winner evidence")
@@ -177,14 +207,107 @@ func TestCWBurstWPMRetentionDelivery(t *testing.T) {
 			if len(rows) != 1 || rows[0].DXCallNorm != tc.want {
 				t.Fatalf("delivered %d rows, spot=%s, want %s", len(rows), s.DXCallNorm, tc.want)
 			}
-			line := correctionEvidenceReadDX(t, f.normalConn, f.normalReader)
-			if len(line) < 39 || strings.TrimSpace(line[27:39]) != tc.want {
-				t.Fatalf("unexpected telnet spot %q", line)
-			}
 			reasons := f.pipeline.tracker.CorrectionDecisionReasons()
 			if reasons[cwBurstRetained] != tc.retained || reasons[cwFrequencyRetained] != 0 {
 				t.Fatalf("unexpected retention reasons: %v", reasons)
 			}
+			assertCWRetentionTCP(t, f, tc.want, withRival)
 		})
+	}
+}
+
+func holdCWRetentionForStabilizer(t *testing.T, p *outputPipeline, s *spot.Spot, key spot.ResolverSignalKey) *telnetStabilizerEnvelope {
+	t.Helper()
+	p.telnetStabilizer = newTelnetSpotStabilizer(time.Nanosecond, 4)
+	t.Cleanup(p.telnetStabilizer.Stop)
+	if !p.telnetStabilizer.enqueueWithTemporalResult(s, 0, "", key, true, true, nil, captureOriginalPeerPublication(s), s.Confidence, stabilizerConfidenceUnknown) {
+		t.Fatal("fixture failed to admit stabilizer spot")
+	}
+	p.telnetStabilizer.Start()
+	return receiveStabilizerMatrixEnvelope(t, p.telnetStabilizer)
+}
+
+func finishCWRetentionRehold(t *testing.T, f ambiguityDeliveryFixture, driver *spot.SignalResolverDriver, key spot.ResolverSignalKey, at time.Time) *spot.Spot {
+	t.Helper()
+	p := f.pipeline
+	if p.tracker.StabilizerHeld() != 1 || p.tracker.CorrectionDecisionReasons()[cwFrequencyRetained] != 1 || f.ring.GetCount() != 0 {
+		t.Fatalf("first veto did not actually re-hold: held=%d ring=%d reasons=%v",
+			p.tracker.StabilizerHeld(), f.ring.GetCount(), p.tracker.CorrectionDecisionReasons())
+	}
+	retry := receiveStabilizerMatrixEnvelope(t, p.telnetStabilizer)
+	if retry.checksCompleted != 1 || retry.spot.DXCallNorm != "K1ABC" {
+		t.Fatalf("unexpected stabilizer retry: %+v", retry)
+	}
+	// The third original report takes the winner below the rename advantage
+	// threshold. The exact unchanged rival still leads in display percentage.
+	ambiguityDeliveryAdd(t, p.signalResolver, key, "K1ABC", "N0DDD", 14020, at.Add(time.Second))
+	driver.Drain()
+	driver.Sweep(time.Now().UTC())
+	ctx := outputSpotContext{stabilizerResolverKey: key, hasStabilizerResolverKey: true}
+	if mask, recovered := p.familySuppressor.handoff(retry.spot, p.correctionCfg, time.Time{}, familyLanes{true, true, true}, "",
+		func(now time.Time) correctionflow.ResolverPrimarySelection {
+			return p.selectFamilyEvidenceAt(&ctx, retry.spot, now)
+		}, func(familyLanes) bool { t.Error("old rival no longer blocks the retry"); return false }); mask.any() || recovered {
+		t.Fatalf("retry precondition lacks the original blocker: %+v", mask)
+	}
+	p.handleStabilizerRelease(retry)
+	if p.tracker.CorrectionDecisionReasons()[resolverGateDecisionReason("advantage")] != 1 {
+		t.Fatalf("retry did not reject the rename at the advantage gate: %v", p.tracker.CorrectionDecisionReasons())
+	}
+	return retry.spot
+}
+
+func seedCWRetentionFamilyOffer(t *testing.T, f ambiguityDeliveryFixture, key spot.ResolverSignalKey, frequency float64) {
+	t.Helper()
+	p := f.pipeline
+	p.correctionCfg.FamilyPolicy.TelnetSuppression.EditNeighborEnabled = true
+	p.familySuppressor = newTelnetFamilySuppressor(time.Minute, 8, spot.CorrectionFamilyPolicy{}, p.correctionCfg.FrequencyToleranceHz)
+	rival := spot.NewSpot("K1ABD", "N0BBB", frequency, "CW").SealForAsync()
+	all := familyLanes{true, true, true}
+	if got, recovered := p.familySuppressor.handoff(rival, p.correctionCfg, time.Time{}, all, "", nil, func(lanes familyLanes) bool {
+		return p.telnet.TryBroadcastSpotOwned(rival, lanes.fast, lanes.med, lanes.slow)
+	}); got != all || recovered || p.familySuppressor.totalEntries != 1 {
+		t.Fatal("fixture did not record an admitted earlier rival on all lanes")
+	}
+	if line := correctionEvidenceReadDX(t, f.normalConn, f.normalReader); len(line) < 39 || strings.TrimSpace(line[27:39]) != "K1ABD" {
+		t.Fatalf("ordinary TCP did not receive seed rival: %q", line)
+	}
+	selection := correctionflow.SelectResolverPrimarySnapshotForCallAt(p.signalResolver, key, p.correctionCfg, "K1ABC", time.Now().UTC())
+	base, baseOK := familyPercent(selection.Snapshot, "K1ABC")
+	strong, strongOK := familyPercent(selection.Snapshot, "K1ABD")
+	if !selection.SnapshotOK || selection.NeighborhoodSplit || selection.Snapshot.EvidenceLoss || !baseOK || !strongOK || strong <= base ||
+		(selection.Snapshot.State != spot.ResolverStateConfident && selection.Snapshot.State != spot.ResolverStateProbable) {
+		t.Fatalf("fixture does not establish stronger fresh family evidence: %d/%d (%+v)", base, strong, selection)
+	}
+}
+
+func assertCWRetentionTCP(t *testing.T, f ambiguityDeliveryFixture, want string, withRival bool) {
+	t.Helper()
+	if withRival {
+		tail := spot.NewSpot(cwRetentionTCPBarrier, "N0BBB", 14080, "CW").SealForAsync()
+		if !f.pipeline.telnet.TryBroadcastSpotOwned(tail, true, true, true) {
+			t.Fatal("broadcast queue refused the TCP barrier")
+		}
+		if q, c, w := f.pipeline.telnet.BroadcastMetricSnapshot(); q != 0 || c != 0 || w != 0 {
+			t.Fatalf("unexpected drop before TCP barrier: %d/%d/%d", q, c, w)
+		}
+	}
+	if line := correctionEvidenceReadDX(t, f.normalConn, f.normalReader); len(line) < 39 || strings.TrimSpace(line[27:39]) != want {
+		t.Fatalf("ordinary TCP got %q, want %s", line, want)
+	}
+	var recovered uint64
+	if withRival && want != cwRetentionTCPBarrier {
+		recovered = 1
+		if line := correctionEvidenceReadDX(t, f.normalConn, f.normalReader); len(line) < 39 || strings.TrimSpace(line[27:39]) != cwRetentionTCPBarrier {
+			t.Fatalf("ordinary TCP did not receive the trailing barrier: %q", line)
+		}
+	}
+	if withRival {
+		if q, c, w := f.pipeline.telnet.BroadcastMetricSnapshot(); q != 0 || c != 0 || w != 0 {
+			t.Fatalf("unexpected drop through TCP barrier: %d/%d/%d", q, c, w)
+		}
+	}
+	if got := f.pipeline.tracker.CWRetentionRecoveredOffers(); got != recovered {
+		t.Fatalf("recovered offers = %d, want %d", got, recovered)
 	}
 }

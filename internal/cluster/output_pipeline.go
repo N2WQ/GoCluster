@@ -119,8 +119,9 @@ type outputSpotContext struct {
 	resolverSelectionOverride  *correctionflow.ResolverPrimarySelection
 	resolverReleaseAt          time.Time
 	cwDecayPrior               spot.CWDecayPrior // Pre-focal exact-key publication, immediate evaluation only.
-	dxIdentityChanged          bool // Accepted literal replacement; inherited grid is not new cache evidence.
-	stabilizerHeld             bool // True only after actual stabilizer admission, not initial overflow.
+	vetoedCWCall               string            // Attempt-local. Neither hold owner carries it across release.
+	dxIdentityChanged          bool              // Accepted literal replacement; inherited grid is not new cache evidence.
+	stabilizerHeld             bool              // True only after actual stabilizer admission, not initial overflow.
 }
 
 // newOutputPipeline wires optional runtime stages from config. Disabled stages

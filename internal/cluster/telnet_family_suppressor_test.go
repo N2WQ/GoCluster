@@ -50,7 +50,7 @@ func telnetFamilyRawSelection(left string, leftSupport int, right string, rightS
 func telnetFamilyTestHandoff(tb testing.TB, s *telnetFamilySuppressor, sp *spot.Spot, cfg config.CallCorrectionConfig, now time.Time, allowed familyLanes, selection correctionflow.ResolverPrimarySelection, admitted bool, want familyLanes) {
 	tb.Helper()
 	published := 0
-	got := s.handoff(sp, cfg, now, allowed,
+	got, recovered := s.handoff(sp, cfg, now, allowed, "",
 		func(time.Time) correctionflow.ResolverPrimarySelection { return selection },
 		func(lanes familyLanes) bool {
 			published++
@@ -63,8 +63,8 @@ func telnetFamilyTestHandoff(tb testing.TB, s *telnetFamilySuppressor, sp *spot.
 	if want != (familyLanes{}) {
 		wantPublished = 1
 	}
-	if got != want || published != wantPublished {
-		tb.Fatalf("attempt=%+v publisher calls=%d, want %+v/%d", got, published, want, wantPublished)
+	if got != want || published != wantPublished || recovered {
+		tb.Fatalf("attempt=%+v publisher calls=%d recovered=%t, want %+v/%d/false", got, published, recovered, want, wantPublished)
 	}
 }
 
@@ -377,6 +377,67 @@ func TestTelnetFamilySuppressorLiteralWitnessPerLane(t *testing.T) {
 	telnetFamilyTestHandoff(t, unadmitted, spot.NewSpot("N2WQ", "W0TEST", 7010, "CW"), cfg, now.Add(2*time.Second), familyLanes{true, true, true}, selection, false, familyLanes{med: true, slow: true})
 }
 
+func TestTelnetFamilySuppressorExactCWVeto(t *testing.T) {
+	const veto, alias, other = "KP4/N2WQ", "N2WQ/KP4", "N2WQ/VE3"
+	for _, tc := range []struct {
+		name        string
+		otherOnFast bool
+		vetoCall    string
+		want        familyLanes
+		recovered   bool
+	}{
+		{"ordinary", false, "", familyLanes{slow: true}, false},
+		{"exact_literal", false, veto, familyLanes{fast: true, slow: true}, true},
+		{"second_rival_on_same_lane", true, veto, familyLanes{slow: true}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, cfg, now := newTestTelnetFamilySuppressor(), telnetFamilyTestConfig(), time.Now().UTC()
+			telnetFamilyAdmit(t, s, veto, 7010, "CW", cfg, now, familyLanes{fast: true})
+			telnetFamilyAdmit(t, s, alias, 7010, "CW", cfg, now, familyLanes{med: true})
+			entries := 1
+			if tc.otherOnFast {
+				telnetFamilyAdmit(t, s, other, 7010, "CW", cfg, now, familyLanes{fast: true})
+				entries++
+			}
+			before := telnetFamilyState(t, s, entries)
+			key := spot.CorrectionVoteKey(veto)
+			if witnesses := s.head.lanes; s.head.key != key || witnesses[0].call != veto || witnesses[1].call != alias {
+				t.Fatalf("incorrect literal witnesses: %+v", witnesses)
+			}
+			selection := telnetFamilyTestSelection(10,
+				spot.ResolverCandidateSupport{Call: veto, VoteKey: key, ObservedCalls: []string{veto, alias}, Support: 5, WeightedSupportMilli: 500},
+				spot.ResolverCandidateSupport{Call: other, Support: 4, WeightedSupportMilli: 400},
+				spot.ResolverCandidateSupport{Call: "N2WQ", Support: 1, WeightedSupportMilli: 100})
+			selection.Snapshot.TotalWeightedSupportMilli = 1000
+			var selections, offers int
+			got, recovered := s.handoff(spot.NewSpot("N2WQ", "W0TEST", 7010, "CW"), cfg, now.Add(time.Second), familyLanes{true, true, true}, tc.vetoCall,
+				func(time.Time) correctionflow.ResolverPrimarySelection { selections++; return selection },
+				func(lanes familyLanes) bool {
+					offers++
+					if lanes != tc.want {
+						t.Errorf("queue mask = %+v, want %+v", lanes, tc.want)
+					}
+					return true
+				})
+			if got != tc.want || recovered != tc.recovered || selections != 1 || offers != 1 {
+				t.Fatalf("mask=%+v recovered=%t selections=%d offers=%d, want %+v/%t/1/1", got, recovered, selections, offers, tc.want, tc.recovered)
+			}
+			after := telnetFamilyState(t, s, entries+1)
+			for key, witness := range before.entries {
+				if after.entries[key] != witness {
+					t.Fatalf("exception modified prior witness %s", key)
+				}
+			}
+			if tc.recovered {
+				// The same suppressor and prior witnesses must hide FAST/MED
+				// again when a later spot has no fresh veto.
+				telnetFamilyTestHandoff(t, s, spot.NewSpot("N2WQ", "W0TEST", 7010, "CW"), cfg, now.Add(2*time.Second),
+					familyLanes{true, true, true}, selection, true, familyLanes{slow: true})
+			}
+		})
+	}
+}
+
 func TestTelnetFamilySuppressorWinnerRunnerFallback(t *testing.T) {
 	all := familyLanes{true, true, true}
 	for _, weighted := range []bool{false, true} {
@@ -574,7 +635,7 @@ func TestTelnetFamilySuppressorPartialMaskAndNoOrdinaryLane(t *testing.T) {
 	}
 	before := telnetFamilyState(t, s, 2)
 	selected := 0
-	got := s.handoff(spot.NewSpot("WA1ABC", "W0TEST", 7010, "CW"), cfg, now.Add(2*time.Second), familyLanes{},
+	got, _ := s.handoff(spot.NewSpot("WA1ABC", "W0TEST", 7010, "CW"), cfg, now.Add(2*time.Second), familyLanes{}, "",
 		func(time.Time) correctionflow.ResolverPrimarySelection { selected++; return selection },
 		func(familyLanes) bool { t.Error("no-ordinary-lane handoff published"); return true })
 	if got != (familyLanes{}) || selected != 0 || !reflect.DeepEqual(before, telnetFamilyState(t, s, 2)) {
@@ -685,15 +746,16 @@ func TestTelnetFamilySuppressorSelectionAdmissionSerialization(t *testing.T) {
 	publishing, release := make(chan struct{}), make(chan struct{})
 	firstDone, secondDone := make(chan familyLanes, 1), make(chan familyLanes, 1)
 	go func() {
-		firstDone <- s.handoff(spot.NewSpot("W1ABC", "W0TEST", 7010, "CW"), cfg, now, all,
+		mask, _ := s.handoff(spot.NewSpot("W1ABC", "W0TEST", 7010, "CW"), cfg, now, all, "",
 			func(time.Time) correctionflow.ResolverPrimarySelection {
 				return correctionflow.ResolverPrimarySelection{}
 			},
 			func(familyLanes) bool { close(publishing); <-release; return true })
+		firstDone <- mask
 	}()
 	<-publishing
 	go func() {
-		secondDone <- s.handoff(spot.NewSpot("W1AB", "W0TEST", 7010, "CW"), cfg, now.Add(time.Second), all,
+		mask, _ := s.handoff(spot.NewSpot("W1AB", "W0TEST", 7010, "CW"), cfg, now.Add(time.Second), all, "",
 			func(time.Time) correctionflow.ResolverPrimarySelection {
 				return telnetFamilyRawSelection("W1ABC", 3, "W1AB", 1)
 			},
@@ -701,6 +763,7 @@ func TestTelnetFamilySuppressorSelectionAdmissionSerialization(t *testing.T) {
 				t.Error("competing handoff published despite admitted protection")
 				return true
 			})
+		secondDone <- mask
 	}()
 	close(release)
 	if got := <-firstDone; got != all {
@@ -724,7 +787,7 @@ func TestTelnetFamilySuppressorConcurrentAdmissionAndCap(t *testing.T) {
 			for i := 0; i < 40; i++ {
 				lanes := familyLanes{fast: worker%3 == 0, med: worker%3 == 1, slow: worker%3 == 2}
 				sp := spot.NewSpot(fmt.Sprintf("K%dX%03d", worker, i), "W0TEST", 7010, "CW")
-				got := s.handoff(sp, cfg, now, lanes,
+				got, _ := s.handoff(sp, cfg, now, lanes, "",
 					func(time.Time) correctionflow.ResolverPrimarySelection {
 						return correctionflow.ResolverPrimarySelection{}
 					},
@@ -759,7 +822,7 @@ func TestTelnetFamilySuppressorOneSelectionPerArbitration(t *testing.T) {
 	all := familyLanes{true, true, true}
 	telnetFamilyAdmit(t, s, "W1ABC", 7010, "CW", cfg, now, familyLanes{fast: true, med: true})
 	selected, published := 0, 0
-	got := s.handoff(spot.NewSpot("W1AB", "W0TEST", 7010, "CW"), cfg, now.Add(time.Second), all,
+	got, _ := s.handoff(spot.NewSpot("W1AB", "W0TEST", 7010, "CW"), cfg, now.Add(time.Second), all, "",
 		func(at time.Time) correctionflow.ResolverPrimarySelection {
 			selected++
 			if !at.Equal(now.Add(time.Second)) {

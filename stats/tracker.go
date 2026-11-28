@@ -26,6 +26,7 @@ type Tracker struct {
 	sourceModeCounts     sync.Map // "source|mode" -> *atomic.Uint64
 	start                atomic.Int64
 	callCorrections      atomic.Uint64
+	cwRetentionRecovered atomic.Uint64
 	frequencyCorrections atomic.Uint64
 	harmonicSuppressions atomic.Uint64
 	unlicensedDrops      atomic.Uint64
@@ -277,6 +278,14 @@ func (t *Tracker) SnapshotLines() []string {
 // Downstream: atomic counter.
 func (t *Tracker) IncrementCallCorrections() {
 	t.callCorrections.Add(1)
+}
+
+// IncrementCWRetentionRecoveredOffer records one queue admission that gained
+// one or more ordinary Telnet lanes from the CW retention exception.
+func (t *Tracker) IncrementCWRetentionRecoveredOffer() {
+	if t != nil {
+		t.cwRetentionRecovered.Add(1)
+	}
 }
 
 // IncrementStabilizerHeld records that a telnet spot was delayed by the
@@ -541,6 +550,11 @@ func (t *Tracker) ObserveFloodOverflow(reason string) {
 // Downstream: atomic counter.
 func (t *Tracker) CallCorrections() uint64 {
 	return t.callCorrections.Load()
+}
+
+// CWRetentionRecoveredOffers returns the cumulative total for this process.
+func (t *Tracker) CWRetentionRecoveredOffers() uint64 {
+	return t.cwRetentionRecovered.Load()
 }
 
 // FrequencyCorrections returns total frequency correction count.

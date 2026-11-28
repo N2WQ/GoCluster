@@ -96,6 +96,16 @@ not infer meanings from other cluster software.
   Peer spots retain original fields; archived identity/glyph do not gain a
   support percentage or new provenance. See
   [diagnostic units](../../docs/decisions/ADR-0293-correction-decision-diagnostics.md).
+- A CW safeguard can keep the original callsign when it vetoes a rename.
+  Only the exact rejected spelling loses its ability to hide that original,
+  for the current Telnet offer. Each policy lane uses its own stored spelling,
+  so another alias or rival can still hide it. A hold or retry needs a fresh
+  frequency-separation veto. Burst/WPM applies on immediate evaluation only.
+  `Telnet CW retention recovered offers` in the system log counts one accepted
+  broadcast-queue offer per spot that gained at least one FAST, MED, or SLOW
+  lane. It is cumulative for the process and logged at the stats cadence in
+  both console modes. Subscriber receipt is downstream of that queue.
+  See [ADR-0385](../../docs/decisions/ADR-0385-cw-retention-telnet-visibility.md).
 - FT2/FT4/FT8 bursts end at the earlier quiet-gap/hard deadline. Equality and
   later arrivals start a new burst and cannot raise an expired burst's glyph.
   Existing recent-band/static S floors remain; FT glyphs have no resolver percentage.
