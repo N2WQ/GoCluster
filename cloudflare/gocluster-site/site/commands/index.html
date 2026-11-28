@@ -1,0 +1,1903 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add('js')</script>
+<title>DX Cluster Commands Reference: Every GoCluster Command</title>
+<meta name="description" content="DX cluster commands reference: every GoCluster command grouped by what it changes and marked GO, CC or both, with filter rules, presets and full HELP text.">
+<link rel="canonical" href="https://www.n2wq.com/commands/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="author" content="N2WQ">
+<meta name="theme-color" content="#070d1a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="GoCluster">
+<meta property="og:title" content="DX Cluster Commands Reference: Every GoCluster Command">
+<meta property="og:description" content="DX cluster commands reference: every GoCluster command grouped by what it changes and marked GO, CC or both, with filter rules, presets and full HELP text.">
+<meta property="og:url" content="https://www.n2wq.com/commands/">
+<meta property="og:image" content="https://www.n2wq.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GoCluster: a cleaner, smarter DX cluster">
+<meta property="og:locale" content="en_US">
+<meta property="article:modified_time" content="2026-11-25">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DX Cluster Commands Reference: Every GoCluster Command">
+<meta name="twitter:description" content="DX cluster commands reference: every GoCluster command grouped by what it changes and marked GO, CC or both, with filter rules, presets and full HELP text.">
+<meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"DX Cluster Commands Reference (GoCluster)","description":"Every GoCluster DX cluster command, grouped by scope and dialect.","url":"https://www.n2wq.com/commands/","datePublished":"2026-11-20","dateModified":"2026-11-28","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/commands/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Commands","item":"https://www.n2wq.com/commands/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="wrap nav">
+  <a class="brand" href="../" aria-label="GoCluster home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+  <ul class="nav-links"><li><a href="../features/">Features</a></li><li><a href="../connect/">Connect</a></li><li><a href="../commands/" aria-current=page>Commands</a></li><li><a href="../filter-lab/">Filter Lab</a></li><li><a href="../compare/">Why GoCluster</a></li><li><a href="../faq/">FAQ</a></li><li><a href="../node-operators/">Run a Node</a></li><li><a href="../developers/">Developers</a></li></ul>
+  <div class="nav-cta">
+   <a class="btn btn-ghost btn-sm" href="../start/">Get started</a>
+   <a class="btn btn-primary btn-sm" href="https://ui.n2wq.com/" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Open web console</a>
+  </div>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </div>
+</header>
+<main id="main">
+<section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">Commands</li></ol></nav>
+<span class="eyebrow">Reference</span><h1>DX cluster commands for GoCluster</h1><p class="lede">Every command, grouped by what it changes: lookups, this connection, your login, all your SSIDs, and everyone. Each is marked GO, CC or both, with the cluster’s complete HELP text at the end.</p><p class="updated">Last updated <time datetime="2026-11-28">28 November 2026</time> · by <a href="../about/" style="color:#c9d3e6">N2WQ</a></p></div></section><section><div class="wrap layout-side"><article class="prose"><p><strong>Every GoCluster command, grouped by what it changes and marked with the dialect it works in.</strong> Each one was run on a GoCluster server built from the current code. Try filter rules on sample spots in the <a href="../filter-lab/">Filter Lab</a>, or build them by clicking in the <a href="https://ui.n2wq.com/" rel="noopener">web console</a>.</p><h2 id="conventions">How to read this page</h2>
+<p>Commands are grouped by <strong>what they change</strong>, and each one is marked with the <strong>dialect</strong> it works in. Type one command per line in telnet, in your logger’s cluster window, or in the command line at the bottom of the <a href="https://ui.n2wq.com/" rel="noopener">web console</a>. Capitals don’t matter.</p>
+<p>In a usage line, replace a word in angle brackets with your own value and leave out the brackets, so <code>SET GRID &lt;locator&gt;</code> becomes <code>SET GRID FN31PR</code>. Square brackets mark an optional part, and a bar separates choices.</p>
+<div class="table-wrap"><table><thead><tr><th>What it changes</th><th>Meaning</th></tr></thead><tbody><tr><td><a href="#lookup"><b>Look things up</b></a></td><td>Shows information. Changes nothing.</td></tr><tr><td><a href="#session"><b>This connection only</b></a></td><td>Lasts until you disconnect. Every new login starts fresh.</td></tr><tr><td><a href="#login"><b>Saved for this login</b></a></td><td>Saved for your callsign <em>and</em> SSID: <code>K1ABC</code> and <code>K1ABC-2</code> are separate. A browser and a logger using the same login share these.</td></tr><tr><td><a href="#call"><b>Saved for all your SSIDs</b></a></td><td>Shared by <code>K1ABC</code>, <code>K1ABC-1</code>, <code>K1ABC-2</code> and so on.</td></tr><tr><td><a href="#everyone"><b>Sent to everyone</b></a></td><td>Other users of the cluster, and linked clusters, receive it.</td></tr><tr><td><a href="#clients"><b>For client programs</b></a></td><td>Machine-readable commands for logging and console software.</td></tr></tbody></table></div>
+<p><span class="dl both">GO + CC</span> works in both dialects, <span class="dl go">GO</span> only in GO, and <span class="dl cc">CC</span> only in CC. The cluster’s own help is always there too: <code>HELP</code>, <code>HELP COMMANDS</code> for the full index, and <code>HELP</code> followed by any command.</p>
+<h2 id="start">New here? Start with these ten</h2><div class="table-wrap"><table><thead><tr><th>Type this</th><th>To do this</th></tr></thead><tbody><tr><td><code>SET GRID FN31PR</code></td><td>Tell the cluster your grid, for path hints and NEARBY.</td></tr><tr><td><code>SET NOISE SUBURBAN</code></td><td>Your local noise: QUIET, RURAL, SUBURBAN, URBAN or INDUSTRIAL.</td></tr><tr><td><code>SHOW DX 10</code></td><td>The last 10 spots that pass your filters.</td></tr><tr><td><code>SHOW FILTER</code></td><td>Your filters. Type RESUME afterwards.</td></tr><tr><td><code>PASS RULE 1 MODE=FT8,FT4</code></td><td>Add FT8 and FT4, which new logins leave out.</td></tr><tr><td><code>REJECT RULE 9 MODE=FT8</code></td><td>Hide a mode everywhere.</td></tr><tr><td><code>SAVE PRESET EVERYDAY</code></td><td>Save your setup under a name; LOAD PRESET EVERYDAY brings it back.</td></tr><tr><td><code>RESUME</code></td><td>Restart live spots after a reply paused them.</td></tr><tr><td><code>HELP</code></td><td>The help menu. HELP followed by a command explains it.</td></tr><tr><td><code>BYE</code></td><td>Disconnect.</td></tr></tbody></table></div><p>For a walk-through with the cluster’s replies, see the <a href="../start/telnet/">telnet guide</a>; to do the same by clicking, see the <a href="../start/web-console/">web console guide</a>.</p><h2 id="dialects">GO and CC: which dialect am I using?</h2>
+<p>GoCluster understands two sets of filter commands, called dialects. <strong>GO</strong> is the default and uses numbered PASS and REJECT rules. <strong>CC</strong> uses CC Cluster-style <code>SET/FILTER</code> commands, for CC User and operators used to CC Cluster. Type <code>DIALECT</code> to see which one you are using.</p>
+<ul>
+ <li><strong>Most commands are the same in both.</strong> Help, history, settings, presets, pausing, posting spots and the client commands all work in either dialect.</li>
+ <li><strong>Filters differ.</strong> GO has numbered rules; CC has categories such as DXBM and DOC. Each dialect keeps its own saved filters, and switching never erases the other set.</li>
+ <li><strong>Some spellings differ.</strong> Both accept <code>PASS BEACON</code> and <code>REJECT BEACON</code>; CC also accepts <code>SET/BEACON</code> and <code>SET/NOBEACON</code>. History is <code>SHOW DX</code> or <code>SHOW/DX</code> in either dialect.</li>
+ <li><strong>The web console uses GO.</strong> While a browser is connected, the login uses GO rules. CC filters are kept, and <code>DIALECT CC</code> brings them back.</li>
+</ul>
+<p>Typing a command from the other dialect is refused with a hint, and nothing changes. For example, <code>SET/BEACON</code> in GO replies <i>Command matches the cc dialect. Switch with DIALECT CC or use the GO syntax.</i></p>
+<h2 id="overview">All commands at a glance</h2><p>Select a command for details. Retired commands are listed <a href="#retired">at the end</a>.</p><div class="table-wrap"><table class="cmds overview"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr class="grp"><th colspan="3"><a href="#lookup">Look things up</a></th></tr><tr><td><a href="#help"><code>HELP [topic]</code></a></td><td>Help menu, or help on one command or topic</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#history"><code>SHOW DX [call] [count]</code></a></td><td>Recent spots that pass your filters</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#history"><code>SHOW DX NEXT</code></a></td><td>Older spots from your last search</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#history"><code>SHOW DXCC &lt;prefix|call&gt;</code></a></td><td>Country, ADIF number and zones</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#history"><code>SHOW WWV / SHOW WCY</code></a></td><td>Recent solar and geomagnetic bulletins</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#history"><code>WHOSPOTSME [band]</code></a></td><td>Which countries are hearing you</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#history"><code>SHOW PROP &lt;target&gt; [band] [mode]</code></a></td><td>Propagation outlook from your grid</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#status"><code>SHOW SETTINGS</code></a></td><td>Your settings and session state</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#status"><code>SHOW FILTER</code></a></td><td>Your filters and switches</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#status"><code>SHOW/FILTER &lt;category&gt;</code></a></td><td>One CC filter category</td><td><span class="dl cc">CC</span></td></tr><tr><td><a href="#status"><code>SHOW DEDUPE</code></a></td><td>Your repeat-suppression policy</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#status"><code>SHOW HOLD</code></a></td><td>Whether live spots are paused</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#status"><code>SHOW OWN</code></a></td><td>Your login and base callsign</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#status"><code>SHOW BUILD</code></a></td><td>The node’s software version</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#status"><code>DIALECT [LIST]</code></a></td><td>Your dialect, or the list of dialects</td><td><span class="dl both">GO + CC</span></td></tr><tr class="grp"><th colspan="3"><a href="#session">This connection only</a></th></tr><tr><td><a href="#session"><code>PAUSE [seconds] / RESUME</code></a></td><td>Pause or restart live spots</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#session"><code>SET DIAG &lt;mode&gt;</code></a></td><td>Diagnostics in place of spot comments</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#session"><code>SET/VE7CC / UNSET/VE7CC</code></a></td><td>CC11 spot lines for CC User</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#clients"><code>SET JSON ON / OFF</code></a></td><td>JSON output for client software</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#session"><code>BYE</code></a></td><td>Disconnect</td><td><span class="dl both">GO + CC</span></td></tr><tr class="grp"><th colspan="3"><a href="#login">Saved for this login</a></th></tr><tr><td><a href="#station"><code>SET GRID / SET NOISE</code></a></td><td>Your location and local noise</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#station"><code>SET PATHSAMPLES</code></a></td><td>Evidence needed for a path symbol</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#feed"><code>SET DEDUPE / SET CWSPEED / SET SOLAR</code></a></td><td>How your spot feed looks</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#dialect"><code>DIALECT GO / DIALECT CC</code></a></td><td>Switch dialect</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#switches"><code>PASS / REJECT &lt;switch&gt;</code></a></td><td>Beacons, bulletins, announcements, own call, flagged comments</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#switches"><code>SET/&lt;switch&gt; / SET/NO&lt;switch&gt;</code></a></td><td>The same switches, CC spelling</td><td><span class="dl cc">CC</span></td></tr><tr><td><a href="#rules"><code>PASS RULE / REJECT RULE</code></a></td><td>Numbered filter rules</td><td><span class="dl go">GO</span></td></tr><tr><td><a href="#rules"><code>RESET FILTER [RULE n|ALL]</code></a></td><td>Clear filter rules</td><td><span class="dl go">GO</span></td></tr><tr><td><a href="#cc-filters"><code>SET/FILTER …</code></a></td><td>CC filter categories and DXBM</td><td><span class="dl cc">CC</span></td></tr><tr><td><a href="#cc-filters"><code>SET/&lt;mode&gt; / SET/NO&lt;mode&gt;</code></a></td><td>Turn a mode on or off</td><td><span class="dl cc">CC</span></td></tr><tr><td><a href="#cc-filters"><code>SET/SKIMMER / SET/NOSKIMMER</code></a></td><td>Include or exclude skimmer spots</td><td><span class="dl cc">CC</span></td></tr><tr><td><a href="#cc-filters"><code>SET/NOFILTER</code></a></td><td>Reset CC filters to the defaults</td><td><span class="dl cc">CC</span></td></tr><tr class="grp"><th colspan="3"><a href="#call">Saved for all your SSIDs</a></th></tr><tr><td><a href="#presets"><code>SAVE / LOAD / LIST / DELETE PRESET</code></a></td><td>Named setups</td><td><span class="dl both">GO + CC</span></td></tr><tr class="grp"><th colspan="3"><a href="#everyone">Sent to everyone</a></th></tr><tr><td><a href="#post"><code>DX &lt;freq&gt; &lt;call&gt; [comment]</code></a></td><td>Post a spot</td><td><span class="dl both">GO + CC</span></td></tr><tr class="grp"><th colspan="3"><a href="#clients">For client programs</a></th></tr><tr><td><a href="#clients"><code>GET / PUT / PATCH YAML …</code></a></td><td>Read or write a profile as YAML</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><a href="#clients"><code>VALIDATE YAML CONFIG</code></a></td><td>Check a profile without saving it</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><h2 id="lookup">Look things up</h2><p class="scope">Shows information. Changes nothing. Searches never change your saved filters, and their results still pass through them.</p><h3 id="help">Help</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>HELP</code></td><td>A short menu of the most useful commands. <code>H</code> also works.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP COMMANDS</code></td><td>Every command and help topic in your dialect.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP &lt;command&gt;</code></td><td>Usage and notes for one command, for example <code>HELP SHOW DX</code>.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP SYMBOLS</code></td><td>The confidence letters and path symbols on spot lines.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP FILTERS</code></td><td>How filters work in your dialect. In GO it includes the AR-Cluster quick start.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP FILTER EXAMPLES</code></td><td>Complete filter setups, with a warning before any that replace your rules.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP RULE</code></td><td>The complete GO rule language: operators, fields, values and limits.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP BANDS</code></td><td>Individual bands and the six band groups.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP PRESETS</code></td><td>Saving, loading and switching named setups.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>HELP TROUBLE</code></td><td>What to check when spots stop or a command is refused.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><h3 id="history">Spots, history and propagation</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>SHOW DX 10</code></td><td>Up to 10 recent stored spots that pass your filters. Counts are 1–250; the default is 50. <code>SH DX</code>, <code>SHOW MYDX</code>, <code>SHOW/DX</code> and <code>SH/DX</code> are the same command.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW DX K1ABC 10</code></td><td>Recent spots of one station. A full callsign selects that station; a prefix selects its whole country. The count can go before or after.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW DX 10 BAND 20,40 MODE CW,FT8</code></td><td>Narrow a search. Commas mean “or” inside a list; BAND and MODE together mean “and”. Bands accept <code>20</code> or <code>20m</code> and groups such as <code>WARC</code>.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW DX 10 COMMENT CQ</code></td><td>Spots whose comment contains the text. Put COMMENT last; it takes the rest of the line (1–64 characters, any capitals).</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW DX NEXT</code></td><td>The next, older page of your last search, on the same connection.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW DXCC JA</code></td><td>The country, continent, ADIF number and CQ and ITU zones of a prefix or callsign.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW WWV</code></td><td>The latest five WWV bulletins. Add <code>FULL</code> for all from the last 24 hours. <code>SHOW WCY</code> does the same for WCY.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>WHOSPOTSME 20M</code></td><td>Countries whose spotters reported your callsign in the last 10 minutes, up to five prefixes per continent. Leave out the band for all bands.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW PROP JA 20M FT8</code></td><td>An hourly outlook from your grid to a callsign, prefix or grid, for one band or all bands. The mode defaults to CW, and only hours rated HIGH, MEDIUM or LOW are listed. Set your grid first. The outlook comes from <a href="../features/#sondaml">SondaML</a>. Some nodes still use VOACAP, which is being retired in the coming weeks.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>SHOW DXCC JA</b>
+JA -&gt; ADIF 339 | Japan (AS) | Prefix: JA | CQ 25 | ITU 45</pre><p>Each page lists the newest matches, oldest first. When there are more, the reply ends with <i>Type SHOW DX NEXT to search older spots.</i></p><h3 id="status">Your settings and status</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>SHOW SETTINGS</code></td><td>Your grid, noise, dedupe, path samples, CW speed, solar summaries and dialect, then the settings for this session only. <code>SHOW/SETTINGS</code> also works.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW FILTER</code></td><td>Your active filters and the six switches. In GO, <code>SHOW FILTER FULL</code> adds rule counts; in CC, <code>SHOW FILTER</code> and <code>SHOW/FILTER</code> list every category.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW/FILTER DXBM</code></td><td>One CC category: <code>DOC</code>, <code>DOS</code>, <code>DXCTY</code>, <code>DXSTATE</code>, <code>DXBM</code>, <code>MODE</code>, <code>SOURCE</code>, or a switch such as <code>BEACON</code>.</td><td><span class="dl cc">CC</span></td></tr><tr><td><code>SHOW DEDUPE</code></td><td>Your repeat-suppression policy.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW HOLD</code></td><td>Whether live spots are paused, and how many were held back.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW OWN</code></td><td>Your login and the base callsign used for own-call features. Numeric SSIDs are ignored there.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SHOW BUILD</code></td><td>The node’s software version. Include it when you report a problem.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>DIALECT</code></td><td>Your current dialect. <code>DIALECT LIST</code> lists the dialects.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>SHOW DEDUPE</b>
+Dedupe: SLOW (cqzone) (fast=on med=on slow=on)</pre><p><code>SHOW SETTINGS</code> and <code>SHOW FILTER</code> always pause live spots so you can read them, and so does any other reply of ten lines or more. The pause lasts 30 seconds on N2WQ-2; type <code>RESUME</code> to restart sooner. With JSON on, only <code>PAUSE</code> pauses spots.</p><h2 id="session">This connection only</h2><p class="scope">Lasts until you disconnect. Every new login starts fresh.</p><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>PAUSE 60</code></td><td>Pause live spots for 1–300 seconds, or 30 if you leave out the number. Command replies keep arriving. Spots that arrive meanwhile are not shown later.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>RESUME</code></td><td>End a pause now.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SET DIAG CONF</code></td><td>Replace spot comments with diagnostics: <code>SOURCE</code>, <code>DEDUPE</code>, <code>CONF</code>, <code>PATH</code> or <code>MODE</code>. <code>SET DIAG OFF</code> restores normal comments.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SET/VE7CC</code></td><td>Send native CC11 spot lines, for CC User and other CC11 clients. <code>UNSET/VE7CC</code> returns to ordinary text.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SET JSON ON</code></td><td>JSON output for client software; see <a href="#clients">client programs</a>. <code>SET JSON OFF</code> returns to text.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>BYE</code></td><td>Disconnect. <code>QUIT</code> and <code>EXIT</code> also work.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>PAUSE 60</b>
+Live spots paused for 60 seconds. Missed spots aren&#x27;t replayed.
+Type RESUME to restart now, or SHOW HOLD to check the pause.</pre><p>JSON and VE7CC output can’t be on together; turn one off before turning on the other. Clients that need them send the command again after every login.</p><h2 id="login">Saved for this login</h2><p class="scope">Saved for your callsign <em>and</em> SSID: <code>K1ABC</code> and <code>K1ABC-2</code> are separate. A browser and a logger using the same login share these. Every change replies <i>Saved and active.</i> or confirms the new value. A preset can bundle these settings; see <a href="#call">presets</a>.</p><h3 id="station">Your location and path hints</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>SET GRID FN31PR</code></td><td>Your 4- or 6-character Maidenhead grid, used for path ratings, <code>SHOW PROP</code> and NEARBY. Without it, the cluster works one out from your callsign where it can.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SET NOISE SUBURBAN</code></td><td>Your receive noise: QUIET, RURAL, SUBURBAN, URBAN or INDUSTRIAL. QUIET applies until you set one.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SET PATHSAMPLES 30</code></td><td>Require more recent reports before a path symbol is shown. The number must be higher than the cluster default; <code>DEFAULT</code> clears your choice.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>SET PATHSAMPLES 30</b>
+Path sample minimum set to 30 (cluster default 21)</pre><h3 id="feed">How your spot feed looks</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>SET DEDUPE FAST</code></td><td>How many repeat reports you get: FAST (most), MED, or SLOW (fewest, the default). The windows are 179, 359 and 479 seconds with the shipped settings.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SET CWSPEED ON</code></td><td>Show RBN CW speed in ordinary spots and history; <code>OFF</code> hides it. New logins start ON.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>SET SOLAR 30</code></td><td>Solar summaries every 15, 30 or 60 minutes, sent only when conditions are active and the node enables them. <code>SET SOLAR OFF</code> stops them.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>SET DEDUPE FAST</b>
+Dedupe policy set to FAST</pre><h3 id="dialect">Your dialect</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>DIALECT CC</code></td><td>Switch to CC filters. <code>DIALECT GO</code> switches back. Your choice is saved, and each dialect keeps its own filters.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>DIALECT CC</b>
+Dialect set to CC</pre><h3 id="switches">Delivery switches</h3><p>Six on/off switches work alongside your filters in both dialects. All are on for a new login, and changing one never changes a filter rule.</p><div class="table-wrap"><table><thead><tr><th>Switch</th><th>Both dialects <span class="dl both">GO + CC</span></th><th>Also in CC <span class="dl cc">CC</span></th></tr></thead><tbody><tr><td>Beacon spots</td><td><code>PASS BEACON</code> / <code>REJECT BEACON</code></td><td><code>SET/BEACON</code> / <code>SET/NOBEACON</code></td></tr><tr><td>WWV bulletins</td><td><code>PASS WWV</code> / <code>REJECT WWV</code></td><td><code>SET/WWV</code> / <code>SET/NOWWV</code></td></tr><tr><td>WCY bulletins</td><td><code>PASS WCY</code> / <code>REJECT WCY</code></td><td><code>SET/WCY</code> / <code>SET/NOWCY</code></td></tr><tr><td>Announcements</td><td><code>PASS ANNOUNCE</code> / <code>REJECT ANNOUNCE</code> (PC93 is another name)</td><td><code>SET/ANN</code> / <code>SET/NOANN</code></td></tr><tr><td>Spots of your own call</td><td><code>PASS SELF</code> / <code>REJECT SELF</code></td><td><code>SET/SELF</code> / <code>SET/NOSELF</code></td></tr><tr><td>Flagged comments</td><td><code>PASS TOXIC</code> / <code>REJECT TOXIC</code></td><td>—</td></tr></tbody></table></div>
+<ul>
+ <li>WWV, WCY and announcements are messages, not spots, so filter rules don’t affect them; only these switches do.</li>
+ <li>Beacon spots still go through your filters when BEACON is on.</li>
+ <li>With SELF on, spots of your own callsign can bypass your filters. Flagged comments still apply.</li>
+ <li>Flagged comments (TOXIC) are human spots whose comment the node flagged as abusive. It is on by default; <code>REJECT TOXIC</code> hides them.</li>
+ <li>In CC you can also write <code>SET/FILTER BEACON/OFF</code>, <code>SET/FILTER BEACON/ON</code>, <code>UNSET/FILTER BEACON</code>, <code>UNSET/BEACON</code>, and <code>SET/ANNOUNCE</code> or <code>SET/NOANNOUNCE</code>.</li>
+</ul><pre class="transcript"><b>REJECT TOXIC</b>
+Toxic spots disabled
+Saved and active.</pre><h3 id="rules">GO filter rules</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>PASS RULE 0 BAND=20M,40M</code></td><td>Set rule 0 to a PASS rule. Rules are numbered 0–9; using a number again replaces that rule.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>PASS RULE BAND=20M AND SOURCE=HUMAN</code></td><td>Without a number, PASS RULE sets rule 0. If rule 0 is a REJECT, the cluster asks you to type the 0.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>REJECT RULE 9 MODE=FT8</code></td><td>Set rule 9 to a REJECT rule. REJECT RULE always needs a number.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>RESET FILTER RULE 9</code></td><td>Clear one rule. <code>RESET FILTER RULE ALL</code> clears every rule.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>RESET FILTER</code></td><td>Clear all your rules. It doesn’t bring back the starting rule, and it keeps your switches and settings.</td><td><span class="dl go">GO</span></td></tr></tbody></table></div><pre class="transcript"><b>PASS RULE 1 MODE=FT8,FT4</b>
+Rule 1 set.
+PASS RULE 1 MODE=FT8,FT4
+Saved and active.</pre>
+<h4 id="logic">How do PASS and REJECT rules combine?</h4>
+<p>A matching REJECT rule blocks a spot, even if a PASS rule matches. Otherwise, if you have PASS rules, a spot must match at least one of them. With no PASS rules, only REJECT rules restrict what you see, and no rules at all means no restriction. Rule numbers are labels, not priorities, so adding a second PASS rule <em>widens</em> what you see. To require two conditions, put them in one rule with AND.</p>
+<p>A new login starts with an editable PASS rule 0: <code>MODE=CW,LSB,USB,UNKNOWN,RTTY,MSK144,PSK,SSTV AND SOURCE=HUMAN,SKIMMER</code> with the shipped settings. It leaves FT8, FT4, FT2 and JS8 out until you add them.</p>
+<h4 id="writing">Writing an expression</h4>
+<ul>
+<li>Combine comparisons with <code>NOT</code>, <code>AND</code>, <code>OR</code> and parentheses. NOT binds first, then AND, then OR.</li>
+<li><code>=</code> matches any listed value; <code>&lt;&gt;</code> excludes all listed values. Lists use commas, <code>BAND=20M,40M</code>, or brackets, <code>BAND=[20M,40M]</code>.</li>
+<li><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> take one value and work only with FREQ, SNR, DXZONE and DEZONE. With <code>=</code> or <code>&lt;&gt;</code>, a range such as <code>FREQ=14000-14070</code> includes both ends.</li>
+<li><code>ALL</code> matches every value, including an unknown one: <code>BAND=ALL AND MODE=CW</code> is CW on every band. <code>BAND&lt;&gt;ALL</code> matches nothing. In DXCALL, DECALL and COMMENT, ALL is ordinary text.</li>
+<li>A missing value makes an ordinary comparison false, even with <code>&lt;&gt;</code>; NOT flips that to true. <code>MODE=UNKNOWN</code> selects spots with no mode, and <code>EVENT=NONE</code> spots with no event tag.</li>
+<li>Outside COMMENT, capitals don’t matter. Put text with spaces or punctuation in double quotes, and write <code>&quot;&quot;</code> for a quote mark inside it.</li>
+</ul>
+<h4 id="fields">Fields you can use in a rule</h4>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Values</th></tr></thead><tbody><tr><td><code>BAND</code></td><td>2200m, 630m, 160m, 80m, 60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m, 6m, 4m, 2m, 1.25m, 70cm, 33cm, 23cm, 13cm, or a band group (below).</td></tr><tr><td><code>MODE</code></td><td>CW, FT2, FT4, FT8, JS8, LSB, USB, RTTY, MSK144, PSK, SSTV, UNKNOWN. There is no SSB value; use <code>MODE=LSB,USB</code>.</td></tr><tr><td><code>SOURCE</code></td><td>HUMAN or SKIMMER. A rule without SOURCE matches both.</td></tr><tr><td><code>EVENT</code></td><td>LLOTA, IOTA, POTA, SOTA, WWFF, or NONE for untagged spots.</td></tr><tr><td><code>DXCALL</code>, <code>DECALL</code></td><td>A callsign, or one <code>*</code> at either end: <code>DXCALL=K1*,W1AW</code>. <code>*</code> alone matches any call.</td></tr><tr><td><code>DXCONT</code>, <code>DECONT</code></td><td>AF, AN, AS, EU, NA, OC, SA, or <code>MYCONT</code> for your own continent.</td></tr><tr><td><code>DXDXCC</code>, <code>DEDXCC</code></td><td>ADIF numbers or exact CTY country labels (<code>DXDXCC=K,VE</code> or <code>DXDXCC=291,1</code>), or <code>MYDXCC</code> for your own country. Labels are saved as numbers.</td></tr><tr><td><code>DXZONE</code>, <code>DEZONE</code></td><td>CQ zones 1–40, with = &lt;&gt; &lt; &lt;= &gt; &gt;= and comma lists: <code>DXZONE=14,15,16</code> or <code>DXZONE&gt;=14 AND DXZONE&lt;=16</code>. Low-high ranges work only for FREQ.</td></tr><tr><td><code>DXSTATE</code>, <code>DESTATE</code></td><td>US state and Canadian province codes, such as CA, TX, ON, QC.</td></tr><tr><td><code>DXGRID2</code>, <code>DEGRID2</code></td><td>The two-letter grid field, AA through RR.</td></tr><tr><td><code>FREQ</code></td><td>Frequency in kHz, with comparisons and ranges: <code>FREQ&lt;14070</code>, <code>FREQ=7000-7040</code>.</td></tr><tr><td><code>SNR</code></td><td>Signal report in whole dB, with comparisons: <code>SNR&lt;10</code>. It applies to any spot with a report.</td></tr><tr><td><code>CONF</code></td><td>Callsign confidence: ?, S, C, P, V, B. MSK144 and PSK spots have no CONF value.</td></tr><tr><td><code>PATH</code></td><td>HIGH, MEDIUM, LOW, UNLIKELY, CLOSED, INSUFFICIENT. UNLIKELY does not include CLOSED.</td></tr><tr><td><code>COMMENT</code></td><td>Text anywhere in the comment, any capitals: <code>COMMENT="QRT"</code>. 1–64 printable characters; no wildcards.</td></tr><tr><td><code>NEARBY</code></td><td>On its own, with nothing after it: true when the DX or the spotter is in your local map cell (larger on 160, 80 and 60m). Needs your grid; without it NEARBY is false and NOT NEARBY is true.</td></tr></tbody></table></div>
+<p>DX fields describe the station heard; DE fields describe the spotter. <code>MYCONT</code> and <code>MYDXCC</code> come from your login callsign, so one rule works for any operator; <code>N2WQ/VE3</code> counts as Canada.</p>
+<h4 id="meta-bands">Band groups</h4>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Bands</th></tr></thead><tbody><tr><td><code>WARC</code></td><td>30m, 17m, 12m</td></tr><tr><td><code>HFCONTEST</code></td><td>160m, 80m, 40m, 20m, 15m, 10m</td></tr><tr><td><code>HF</code></td><td>160m, 80m, 60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m</td></tr><tr><td><code>VHF</code></td><td>6m, 4m, 2m, 1.25m</td></tr><tr><td><code>UHF</code></td><td>70cm, 33cm, 23cm, 13cm</td></tr><tr><td><code>VHFUP</code></td><td>6m, 4m, 2m, 1.25m, 70cm, 33cm, 23cm, 13cm</td></tr></tbody></table></div>
+<p>Mix groups and bands, as in <code>BAND=WARC,6m</code>. A saved rule stores the bands, so <code>SHOW FILTER</code> lists them instead of the group name.</p>
+<h4 id="limits">Limits</h4>
+<p>Ten rules; 1,024 bytes per expression; per rule 32 comparisons, 128 nodes and nesting depth 8; 32 values per comparison; 128 comparisons and 512 values across all rules. A typed command must also fit the node’s line limit, 128 bytes with the shipped settings. Longer rules can be written with the <a href="#clients">YAML client commands</a>. More examples: <a href="../filter-recipes/">filter recipes</a>.</p>
+<h3 id="cc-filters">CC filters</h3><p>In CC, a spot must pass every category you have turned on. Each category edit replaces that category’s list and leaves the others alone.</p><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>SET/FILTER DOC/PASS K,VE</code></td><td>Spotter countries (DOC). <code>DOS</code> selects spotter states and provinces; <code>DXCTY</code> and <code>DXSTATE</code> select the DX station’s. Use <code>/REJECT</code> to block instead, and <code>/OFF</code> to turn the category off. Countries are exact CTY labels or ADIF numbers.</td><td><span class="dl cc">CC</span></td></tr><tr><td><code>SET/FILTER DXBM/PASS 20-CW,40</code></td><td>Band and band-slot selection, such as <code>20</code> or <code>20-CW</code>. The first PASS after OFF allows only what you list; the first REJECT blocks only what you list. Later edits add to it.</td><td><span class="dl cc">CC</span></td></tr><tr><td><code>SET/FILTER DXBM/OFF</code></td><td>Turn band selection off, so every band passes again.</td><td><span class="dl cc">CC</span></td></tr><tr><td><code>SET/FT8</code></td><td>Turn a mode on; <code>SET/NOFT8</code> or <code>UNSET/FT8</code> turns it off. With the shipped settings these work for CW, RTTY, FT8, FT4, FT2 and PSK.</td><td><span class="dl cc">CC</span></td></tr><tr><td><code>SET/SKIMMER</code></td><td>Include skimmer spots; <code>SET/NOSKIMMER</code> or <code>UNSET/SKIMMER</code> excludes them. Modes stay as they are.</td><td><span class="dl cc">CC</span></td></tr><tr><td><code>SET/NOFILTER</code></td><td>Back to the default modes and sources, with country, state and band selections cleared. Switches stay as they are.</td><td><span class="dl cc">CC</span></td></tr></tbody></table></div><pre class="transcript"><b>SET/NOFT8</b>
+CC mode FT8 disabled; current source selection is unchanged.
+Use SHOW/FILTER to inspect the complete active CC selection.
+Saved and active.</pre>
+<p>Be careful with DXBM on a new login: it starts OFF, so <code>SET/FILTER DXBM/PASS WARC</code> on its own leaves <em>only</em> the WARC bands. To start a fresh list, send <code>SET/FILTER DXBM/OFF</code> first. <code>HELP SET/FILTER</code> in CC lists every band slot and state code. <a href="../compare/cc-cluster/">More on CC and CC11</a>.</p>
+<h2 id="call">Saved for all your SSIDs</h2><p class="scope">Shared by <code>K1ABC</code>, <code>K1ABC-1</code>, <code>K1ABC-2</code> and so on.</p><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>SAVE PRESET DAY</code></td><td>Save your current setup as DAY. Saving an existing name replaces it.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>LOAD PRESET DAY</code></td><td>Switch to DAY. It also becomes the starting setup for this callsign and SSID.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>LIST PRESET</code></td><td>Your presets, alphabetically, with the count and limit.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>DELETE PRESET DAY</code></td><td>Delete DAY. Your current settings don’t change.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>SAVE PRESET DAY</b>
+Saved preset DAY (GO) for K1ABC-7.</pre>
+<p id="presets">A preset holds the filters of the dialect you are using, the six switches, and your grid, noise, dedupe, path samples, solar and CW speed settings. Loading one switches to its dialect and leaves the other dialect’s filters alone. Names are 1–32 letters, digits or hyphens, starting with a letter or digit, and show in capitals. You can keep up to 20.</p>
+<h2 id="everyone">Sent to everyone</h2><p class="scope">Other users of the cluster, and linked clusters, receive it.</p><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>DX 14025.00 K1ABC UP 2</code></td><td>Post a station you heard: frequency in kHz, callsign, then an optional comment. <code>DX K1ABC 14025.00</code> also works.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div><pre class="transcript"><b>DX 14025.00 K1ABC UP 2</b>
+Spot queued.</pre>
+<p id="post">Only spot stations you actually heard. Use plain decimals in kHz, from 135.7 to 2,450,000. Comments accept letters, digits, spaces and <code>/ # @ - . , * ? _ +</code>; other punctuation is refused, and a stray comma or period at the end of a word is dropped. The whole command must fit the node’s limit, 128 bytes with the shipped settings. <i>Spot queued.</i> means the node accepted it; <i>Spot rejected</i> means it was refused.</p>
+<h2 id="clients">For client programs</h2><p class="scope">Machine-readable commands for logging and console software. These commands never pause live spots.</p><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>SET JSON ON VERSION 1</code></td><td>This connection only: one JSON array per line, with the full spot record. The first arrays give the version, limits and field names. <code>SET JSON OFF</code> returns to text after a <code>json-off</code> notice.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>GET YAML CONFIG SCHEMA 7</code></td><td>Read the complete profile: both filter sets, switches, settings and dialect. This is the full backup.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>GET YAML FILTER SCHEMA 7</code></td><td>Read the active filter set. Also <code>GET YAML SETTINGS</code> and <code>GET YAML CAPABILITIES</code>.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>PATCH YAML SETTINGS</code></td><td>Change part of the saved profile with a framed YAML document. It needs the revision from a GET (<code>if_revision</code>); a stale revision is refused and nothing changes.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>PUT YAML CONFIG SCHEMA 7</code></td><td>Replace the saved profile; <code>PUT YAML FILTER</code> and <code>PUT YAML SETTINGS</code> replace one part.</td><td><span class="dl both">GO + CC</span></td></tr><tr><td><code>VALIDATE YAML CONFIG</code></td><td>Check a complete profile without saving anything.</td><td><span class="dl both">GO + CC</span></td></tr></tbody></table></div>
+<p>Each GET, PUT and PATCH takes <code>SCHEMA 6</code> or <code>SCHEMA 7</code>. Schema 6 is an older view: its FILTER and CONFIG work only while GO is active, and it is not a complete backup. Writes change the same saved profile as the commands above, so they count as <a href="#login">saved for this login</a>. Framing, size limits and examples are on the <a href="../developers/">developer page</a> and in the HELP text below.</p>
+<h2 id="retired">Retired commands</h2><p>These older commands are refused with a pointer to the newer form, and nothing changes.</p><div class="table-wrap"><table><thead><tr><th>Old command</th><th>Use instead (GO)</th></tr></thead><tbody><tr><td><code>PASS COMMENT CQ</code>, <code>REJECT COMMENT QRT</code>, <code>REMOVE PASS COMMENT</code>, <code>REMOVE REJECT COMMENT</code></td><td><code>REJECT RULE 9 COMMENT=&quot;QRT&quot;</code></td></tr><tr><td><code>PASS MINSNR 10</code>, <code>REJECT MINSNR 10</code></td><td><code>REJECT RULE 8 SNR&lt;10</code></td></tr><tr><td><code>RESET FILTER COMMENT</code></td><td><code>RESET FILTER RULE 9</code></td></tr><tr><td><code>SHOW FILTER COMMENT</code></td><td><code>SHOW FILTER</code></td></tr><tr><td><code>PASS NEARBY ON</code>, <code>PASS BAND 20M</code>, <code>REJECT MODE FT8</code></td><td><code>PASS RULE 0 MODE=CW AND NEARBY</code>, <code>PASS RULE 0 BAND=20M</code>, <code>REJECT RULE 9 MODE=FT8</code></td></tr></tbody></table></div><p>AR-Cluster’s <code>SET DX FILTER</code> and a bare <code>RESET RULE</code> are not GoCluster commands. <code>HELP FILTERS</code> shows how to translate an AR-Cluster filter, and there are translation tables for <a href="../learn/ar-cluster-filter-commands/">AR-Cluster</a> and <a href="../learn/dx-spider-filter-commands/">DX Spider</a> filters.</p><h2 id="help-text">Complete HELP text</h2><p>These are the cluster’s own HELP replies, generated from GoCluster’s source code with the shipped settings on 28 November 2026. A node with different settings can show different numbers.</p><details class="helpdump"><summary>GO dialect: every HELP topic</summary><h4>HELP</h4><pre>Getting help
+  HELP COMMANDS    List all commands.
+  HELP &lt;command&gt;   Get help with one command.
+  HELP SYMBOLS     Explain symbols on spot lines.
+  HELP TROUBLE     Get help when something isn&#x27;t working.
+
+Showing archive spots
+  SHOW DX 10       Show up to 10 recent spots that match your filters.
+  HELP SHOW DX     Learn to search by call, band, mode, or comment.
+
+Managing filters
+  SHOW FILTER      See your active filters.
+  HELP FILTERS     Create filters. Includes an AR-Cluster quick start.
+  SHOW SETTINGS    See your settings.
+
+Managing presets
+  LIST PRESET      List your saved presets.
+  SAVE PRESET DAY  Save your current setup as DAY.
+  LOAD PRESET DAY  Switch to your saved DAY setup.
+  HELP PRESETS     Learn how to manage saved setups.</pre><h4>HELP COMMANDS</h4><pre>All commands and help topics
+Type HELP before any name below for details. Example: HELP SHOW SETTINGS.
+Some commands are only available in GO or CC.
+
+  BANDS                  Choose individual bands or fixed groups of bands.
+  BYE                    Disconnect.
+  COMMANDS               List all commands and help topics.
+  DELETE PRESET          Delete a saved preset.
+  DIALECT                Show or switch dialect.
+  DX                     Post a spot (human entry).
+  FILTER EXAMPLES        Try a complete filter setup.
+  FILTERS                Learn how to change which spots you receive.
+  GET YAML CAPABILITIES  Read capabilities for clients.
+  GET YAML CONFIG        Read config for clients.
+  GET YAML FILTER        Read filter for clients.
+  GET YAML SETTINGS      Read settings for clients.
+  HELP                   Show the help menu or one topic.
+  LIST PRESET            List your saved presets.
+  LOAD PRESET            Load a preset and save this SSID&#x27;s defaults.
+  NEARBY                 Boolean proximity predicate.
+  PASS                   Allow matching spots or enable separate controls.
+  PASS COMMENT           Replaced by numbered Boolean rules.
+  PASS MINSNR            Replaced by Boolean SNR expressions.
+  PASS RULE              Replace a numbered personal rule.
+  PATCH YAML CONFIG      Write config for clients.
+  PATCH YAML FILTER      Write filter for clients.
+  PATCH YAML SETTINGS    Write settings for clients.
+  PAUSE                  Pause live spots temporarily.
+  PRESETS                Save or load your settings.
+  PUT YAML CONFIG        Write config for clients.
+  PUT YAML FILTER        Write filter for clients.
+  PUT YAML SETTINGS      Write settings for clients.
+  REJECT                 Veto matching spots or disable separate controls.
+  REJECT COMMENT         Replaced by numbered Boolean rules.
+  REJECT MINSNR          Replaced by Boolean SNR expressions.
+  REJECT RULE            Replace a numbered personal rule.
+  REMOVE PASS COMMENT    Replaced by numbered Boolean rules.
+  REMOVE REJECT COMMENT  Replaced by numbered Boolean rules.
+  RESET FILTER           Reset filters without restoring defaults.
+  RESET FILTER COMMENT   Replaced by numbered Boolean rules.
+  RESET FILTER RULE      Clear numbered personal rules.
+  RESUME                 End read pause.
+  RULE                   Numbered Boolean personal filters.
+  SAVE PRESET            Save filters and preferences to a preset.
+  SET CWSPEED            Show or hide RBN CW speed.
+  SET DEDUPE             Select dedupe policy.
+  SET DIAG               Select diagnostic comments.
+  SET GRID               Set your grid (4 or 6 characters).
+  SET JSON               Select JSON output for this session.
+  SET NOISE              Set noise class.
+  SET PATHSAMPLES        Set path sample floor.
+  SET SOLAR              Solar summary cadence.
+  SET/VE7CC              Enable session-only CC11 spot output.
+  SETTINGS               Change your location and settings.
+  SH DX                  Alias of SHOW DX.
+  SHOW                   See SHOW subcommands.
+  SHOW BUILD             Show binary build metadata.
+  SHOW DEDUPE            Show dedupe policy.
+  SHOW DX                Alias of SHOW MYDX.
+  SHOW DXCC              Look up DXCC/ADIF and zones.
+  SHOW FILTER            Display rules and separate controls.
+  SHOW FILTER COMMENT    Replaced by numbered Boolean rules.
+  SHOW HOLD              Show read-pause status.
+  SHOW MYDX              Show filtered spot history.
+  SHOW OWN               Show own-call identity.
+  SHOW PROP              Show propagation outlook.
+  SHOW SETTINGS          Display preferences and session behavior.
+  SHOW WCY               Show recent WCY bulletins.
+  SHOW WWV               Show recent WWV bulletins.
+  SPOTS                  Find spots or report a station.
+  SYMBOLS                Explain symbols on spot lines.
+  TROUBLE                Find help when something goes wrong.
+  UNSET/VE7CC            Restore ordinary-text spot output.
+  VALIDATE YAML CONFIG   Check a complete client proposal.
+  WHOSPOTSME             Show recent spotter countries.</pre><h4>HELP FILTERS</h4><pre>SHOW FILTER shows your active rules. Use RESUME if live spots pause.
+Coming from AR-Cluster? Try this GO shortcut for human reports on 20m.
+  PASS RULE BAND=20M AND SOURCE=HUMAN
+This replaces all of rule 0. Other rules and delivery settings still apply.
+AR-Cluster&#x27;s SET DX FILTER replaces the whole DX filter.
+Use PASS RULE 0 with your expression to replace a REJECT in rule 0.
+A matching REJECT blocks the spot. Include a number in every REJECT RULE.
+If you have PASS rules, a spot must match at least one of them.
+HELP RULE explains the syntax. HELP FILTER EXAMPLES shows complete setups.</pre><h4>HELP FILTER EXAMPLES</h4><pre>Coming from AR-Cluster? Try this GO shortcut for human reports on 20m.
+AR-Cluster command   SET DX FILTER BAND=20 AND NOT SKIMMER
+The GoCluster command sets rule 0 and replaces any PASS already there.
+This is enough when rule 0 is your only rule, as on a new GO account.
+If rule 1 allows FT8 on any band, it can still allow FT8 outside 20m.
+If rule 0 is a REJECT, include 0 in the PASS command to replace it.
+To keep your PASS and block 20m, use REJECT RULE 9 BAND=20M if 9 is free.
+  PASS RULE BAND=20M AND SOURCE=HUMAN
+  SHOW FILTER
+  RESUME
+
+Human-reported CW and FT8 spots on 20m and 40m:
+  Removes all your GO rules. Your other settings stay unchanged.
+  To keep your current setup, see HELP PRESETS before changing it.
+  RESET FILTER RULE ALL
+  PASS RULE 0 BAND=20M,40M AND MODE=CW,FT8 AND SOURCE=HUMAN
+  SHOW FILTER
+  RESUME
+
+Skimmer CW spots on 20m and 40m:
+  Removes all your GO rules. Your other settings stay unchanged.
+  RESET FILTER RULE ALL
+  PASS RULE 0 BAND=20M,40M AND MODE=CW AND SOURCE=SKIMMER
+  SHOW FILTER
+  RESUME
+
+CW spots on any band:
+  This recipe clears the existing GO rules before adding one.
+  RESET FILTER RULE ALL
+  PASS RULE 0 BAND=ALL AND MODE=CW
+  SHOW FILTER
+  RESUME
+
+Allow any band, mode and source except FT8:
+  Removes all your GO rules. Your other settings stay unchanged.
+  RESET FILTER RULE ALL
+  REJECT RULE 0 MODE=FT8
+  SHOW FILTER
+  RESUME
+
+Remove all GO rule restrictions:
+  This clears your rules. It does not restore the starting rule.
+  Your other settings stay unchanged.
+  RESET FILTER
+  SHOW FILTER
+  RESUME
+
+In text and VE7CC, SHOW FILTER pauses live spots while you read.
+In JSON, only PAUSE pauses live spots.
+RESUME restarts them. Missed spots are not replayed.
+Other filters and delivery settings still apply.
+With SELF on, spots of your own call can bypass these filters.
+
+Keep a setup you like:
+  HELP PRESETS</pre><h4>HELP PRESETS</h4><pre>A preset saves your active GO or CC filters and shared settings.
+  LIST PRESET        List your saved presets.
+When LIST PRESET pauses live spots, type RESUME to restart.
+  SAVE PRESET DAY    Save your current setup. Replaces DAY if it exists.
+  LOAD PRESET DAY    Apply DAY and save it for future logins.
+  DELETE PRESET DAY  Remove DAY without changing your active settings.
+Loading a preset switches to its dialect and replaces that dialect&#x27;s filters
+and your shared settings. The other dialect&#x27;s filters stay unchanged.
+Your callsign&#x27;s numeric SSIDs share the same presets.</pre><h4>HELP SYMBOLS</h4><pre>Call confidence
+  ?  One reporter; no added support for the call.
+  S  One reporter; stored or recent reports support the call.
+  P  Several reporters support the call.
+  V  Several reporters provide stronger support.
+  C  The cluster corrected the call.
+  B  A correction failed checks; the original call remains.
+
+Path reliability
+  &gt; Favorable   = Workable   &lt; Weak   - Poor   # Closed
+  A blank means no path rating is shown.
+
+Confidence glyphs:
+  ? - One reporter only; no prior/static support promoted it to S.
+  S - One reporter only, but the call has static or recent on-band support.
+  P - Resolver modes: lower-confidence multi-spotter support. FT modes:
+    corroboration burst support at or above the configured P threshold but
+    below the configured V threshold.
+  V - Resolver modes: higher-confidence multi-spotter support. FT modes:
+    corroboration burst support at or above the configured V threshold.
+  C - The call was corrected.
+  B - A correction was attempted, but base-call or CTY validation failed, so
+    the original call was kept.
+  The stabilizer keeps the strongest ?/S/P/V letter reached while a call
+    waits. A corrected call gets its own result.
+  DIAG CONF shows current support, which may fall or be unavailable. CONF
+    filters use the retained letter.
+
+Path reliability glyphs:
+  &quot;&gt;&quot; - HIGH: favorable path.
+  &quot;=&quot; - MEDIUM: workable path.
+  &quot;&lt;&quot; - LOW: weak or marginal path.
+  &quot;-&quot; - UNLIKELY: poor path.
+  &quot; &quot; - INSUFFICIENT: not enough recent evidence.
+  Recent reports provide the primary path rating.
+  When reports are insufficient, SondaML or VOACAP may provide a rating.
+  On 160m, a separate sunlight-based fallback may provide a rating.
+  &quot;#&quot; - CLOSED: the forecast or 160m fallback indicates a closed path.
+  PATH filters use HIGH, MEDIUM, LOW, UNLIKELY, CLOSED, INSUFFICIENT.</pre><h4>HELP TROUBLE</h4><pre>Live spots stopped? Type SHOW HOLD to check. Type RESUME to restart.
+Missed spots are not replayed.
+Too few or too many spots? Check SHOW FILTER and SHOW DEDUPE.
+No path ratings? Check your grid in SHOW SETTINGS. See HELP SET GRID.
+Command rejected? Type HELP before the command you tried.
+Reporting a problem? Include the exact error and the output of SHOW BUILD.</pre><h4>HELP BANDS</h4><pre>BANDS - Choose individual bands or fixed groups of bands.
+
+Individual bands:
+  2200m, 630m, 160m, 80m, 60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m, 6m, 4m, 2m
+  1.25m, 70cm, 33cm, 23cm, 13cm
+
+Meta bands:
+  WARC       30m, 17m, 12m
+  HFCONTEST  160m, 80m, 40m, 20m, 15m, 10m
+  HF         160m, 80m, 60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m
+  VHF        6m, 4m, 2m, 1.25m
+  UHF        70cm, 33cm, 23cm, 13cm
+  VHFUP      6m, 4m, 2m, 1.25m, 70cm, 33cm, 23cm, 13cm
+
+A meta name selects its member bands.
+Names ignore letter case.
+Mix names and bands in GO/history: WARC,6m.
+For native CC, use its individual selectors: WARC,6.
+Overlapping selections do not add anything twice.
+
+HF includes 160m and 60m.
+HFCONTEST selects bands, not contest activity.
+VHFUP selects supported bands, not every frequency above HF.
+4m covers 70.000-70.650 MHz.
+
+GO example:
+  This replaces rule 0, including its previous conditions.
+  Keep any other conditions you still want.
+  PASS RULE 0 BAND=WARC AND MODE=CW
+  Other PASS rules can allow spots on other bands.
+
+CC example - replace the DXBM selection with WARC:
+  SET/FILTER DXBM/OFF
+  SET/FILTER DXBM/PASS WARC
+  Mode, source and geography selections still apply.
+
+Search history without changing your filters:
+  GO: SHOW DX 20 BAND WARC
+  CC: SHOW/DX 20 BAND WARC
+
+More help:
+  HELP FILTERS
+  HELP RULE
+  In CC, type HELP SET/FILTER.</pre><h4>HELP RULE</h4><pre>PASS and REJECT rules
+
+Start with SHOW FILTER to see your rules.
+Rule numbers run from 0 to 9. Using a number again replaces that rule.
+Numbers do not set priority.
+PASS RULE without a number sets rule 0. See HELP FILTERS for a quick start.
+
+How rules work together
+  A matching REJECT rule blocks a spot, even if a PASS rule matches.
+  If you have PASS rules, a spot must match at least one of them.
+  With no PASS rules, only matching REJECT rules block spots.
+  Adding a PASS rule can let in more spots. Edit a rule to narrow it.
+  Other delivery settings still apply. SELF can let spots of your call
+  bypass your rules. Other delivery checks still apply.
+
+Examples
+  PASS RULE MODE=CW,FT8
+    Allow CW or FT8 under rule 0. Other PASS rules still apply.
+  REJECT RULE 9 BAND=20M AND MODE=FT8
+    Block FT8 on 20m, even if a PASS rule allows it.
+
+To narrow a PASS rule, edit it and add a condition with AND.
+To limit rule 0 to human reports: PASS RULE 0 MODE=CW,FT8 AND SOURCE=HUMAN
+To remove rule 9: RESET FILTER RULE 9
+Removing a rule does not bring back the rule it replaced.
+
+For WWV, WCY, announcements, or beacons, use the delivery switches.
+See HELP PASS or HELP REJECT.
+
+  Numbered PASS and REJECT rules are for GO. In CC, see HELP SET/FILTER.
+
+  Commands:
+  PASS RULE &lt;expression&gt;
+  PASS RULE &lt;0..9&gt; &lt;expression&gt;
+  REJECT RULE &lt;0..9&gt; &lt;expression&gt;
+  RESET FILTER RULE &lt;0..9|ALL&gt;
+  RESET FILTER
+  SHOW FILTER | SHOW FILTER RULE | SHOW FILTER FULL
+  HELP RULE
+
+  Editing and resetting:
+  PASS RULE without a number sets rule 0. Other rules still apply.
+  Use PASS RULE 0 with your expression to replace a REJECT in rule 0.
+  Include a number in every REJECT RULE command.
+  Each slot holds one action and expression.
+  Editing a slot replaces both.
+  Include every condition you want to keep when you replace a rule.
+  RESET FILTER RULE clears only the selected slots.
+  RESET FILTER clears all personal rules.
+  Neither reset changes other controls or profile settings.
+
+  Starting rules:
+  New accounts get default modes and sources in editable PASS rule 0.
+  Users moving from old filters get this rule too.
+  They keep their settings.
+  Current-generation rules stay unchanged on subsequent logins.
+  RESET FILTER does not reinstall that rule.
+
+  How rules combine:
+  PASS allows matching spots.
+  REJECT blocks matching spots.
+  Matching any PASS is enough.
+  REJECT wins over PASS.
+  Slot IDs are not priorities.
+  When a PASS already exists, adding a separate PASS can let in more spots.
+  To narrow defaults, edit or remove slot 0.
+  Without PASS rules, only REJECT rules restrict selection.
+  No rules means no personal restriction.
+  Separate controls still apply.
+
+  Report sources:
+  PASS without SOURCE allows humans and skimmers.
+  Add AND SOURCE=HUMAN to select human reports only.
+  SOURCE follows the same Boolean logic as other fields.
+  SOURCE=HUMAN,SKIMMER allows both report sources.
+  SOURCE does not change feed connections.
+
+  Writing expressions:
+  Combine comparisons with NOT, AND, OR and parentheses.
+  The order is NOT then AND then OR.
+  Parentheses change that order.
+  Use one value, comma lists or [comma,lists].
+  = matches any listed value.
+  &lt;&gt; excludes all listed values.
+  BAND=ALL matches every band, including an unknown band.
+  ALL works with = and &lt;&gt; in value lists. BAND&lt;&gt;ALL matches nothing.
+  Ordinary values in a list with ALL still have to be valid.
+  DXCALL, DECALL and COMMENT treat ALL as literal text.
+  Use quotes for a literal value named ALL, such as MODE=&quot;ALL&quot;.
+  &lt; &lt;= &gt; &gt;= take one value, only for FREQ, SNR, DXZONE and DEZONE.
+  FREQ uses kHz.
+  Numbers must be finite and at least zero.
+  With = or &lt;&gt;, low-high ranges include both endpoints.
+  SNR takes whole numbers.
+  DXZONE and DEZONE use CQ zones, numbered 1 through 40.
+
+  Text and comments:
+  Double-quote values that contain spaces or punctuation.
+  Inside quotes, write &quot;&quot; for a literal &quot;.
+  Backslash is not an escape.
+  COMMENT=&quot;CQ &quot;&quot;DX&quot;&quot;  !;=()[]&quot;
+  COMMENT preserves literal case, punctuation and spaces.
+  Phrases match anywhere in a comment.
+  Matching ignores ASCII letter case.
+  Regex, glob and whole-word matching are not supported.
+  Each phrase takes 1..64 printable ASCII bytes.
+  A phrase cannot be all spaces.
+
+  Missing values and special cases:
+  A missing or unknown value makes ordinary comparisons false.
+  ALL includes missing or unknown values.
+  NOT flips that false to true.
+  For an unknown DX zone, NOT (DXZONE=5) is true.
+  For that same spot, DXZONE&lt;&gt;5 is false.
+  MODE UNKNOWN selects blank modes.
+  EVENT NONE selects eventless spots.
+  PATH INSUFFICIENT is an explicit class, not a missing value.
+  CONF is unknown for exempt modes.
+  Expressions do not bypass those modes.
+  PATH classes are exact.
+  UNLIKELY does not include CLOSED.
+  SNR comparisons apply to any present report, including human spots.
+  Include SOURCE=SKIMMER to keep the old MINSNR human exemption.
+
+  NEARBY and separate controls:
+  NEARBY is a bare predicate, with no operator or value.
+  Either DX or DE in your H3 cell makes it true.
+  160m, 80m and 60m use coarse cells; other bands use fine cells.
+  Missing required location makes NEARBY false.
+  NOT NEARBY then becomes true; it does not prove a distant station.
+  NEARBY does not omit geography or change your dedupe policy.
+  Rule edits need no usable grid; other OR branches can still match.
+  PASS NEARBY ON/OFF and REJECT NEARBY ON/OFF are retired.
+  SELF/BEACON/WWV/WCY/ANNOUNCE/PC93 operate separately from rules.
+  SELF can let live spots of your own call bypass personal rules.
+  Use the control commands for those switches, not rule fields.
+
+  Fields and values:
+  Fields: BAND MODE SOURCE EVENT DXCALL DECALL DXCONT DECONT DXZONE DEZONE
+  DXDXCC DEDXCC DXSTATE DESTATE DXGRID2 DEGRID2 FREQ SNR CONF PATH COMMENT
+  DXCALL/DECALL accept exact calls or one * at either end, including * alone.
+  DXDXCC/DEDXCC take positive ADIF codes or exact CTY canonical labels.
+  Labels need CTY and are saved/read back as numeric ADIF codes.
+  DXDXCC&lt;&gt;K becomes DXDXCC&lt;&gt;291; labels select the whole entity.
+  Unknown or conflicting labels reject the entire edit.
+  Use MYCONT with DXCONT or DECONT for your operating continent.
+  Use MYDXCC with DXDXCC or DEDXCC for your operating entity.
+  CTY sets both values from your login for the whole connection.
+  Use either name unquoted with = or &lt;&gt;. Saved rules keep the name.
+  Mix either name with fixed values, like DECONT=MYCONT,EU.
+  If CTY is unavailable at login, both values are unknown.
+  DXGRID2/DEGRID2 take two letters AA..RR.
+  Outside COMMENT, values are case-insensitive and normalized.
+  Use CONF, not CONFIDENCE.
+  DX is the station being spotted.
+  DE is the spotter.
+  DXSTATE/DESTATE use US/Canadian registered mailing codes.
+  Missing values are unknown.
+
+  Examples:
+  PASS RULE 0 BAND=ALL AND MODE=CW
+  PASS RULE 1 COMMENT=ALL
+  PASS RULE 0 MODE=CW,FT8 AND SOURCE=HUMAN
+  REJECT RULE 9 SNR&lt;-15 OR COMMENT=&quot;test beacon&quot;
+  PASS RULE 2 NOT (DXCONT=EU OR BAND=20M)
+  PASS RULE 0 MODE=CW AND DXDXCC&lt;&gt;K
+  PASS RULE 0 DECONT=MYCONT AND DXDXCC&lt;&gt;MYDXCC
+  PASS RULE 0 MODE=CW AND (DXCONT=EU OR NEARBY)
+
+  Limits:
+  10 slots.
+  1024 bytes per expression, both raw and canonical.
+  Per rule: 32 atoms, 128 nodes, nesting depth 8.
+  32 values per comparison.
+  All rules combined: 128 atoms and 512 values.
+  Commands must fit the node&#x27;s command-line byte limit.
+  Use YAML schema 6 for longer expressions.
+  Old category commands and CC filter/mode shortcuts are not translated.
+  Use numbered rules instead.
+  RESET RULE and SET DX FILTER are not aliases.
+
+  Supported values:
+  BAND: 2200m, 630m, 160m, 80m, 60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m, 6m,
+  4m, 2m, 1.25m, 70cm, 33cm, 23cm, 13cm
+  MODE: CW, FT2, FT4, FT8, JS8, LSB, USB, RTTY, MSK144, PSK, SSTV, UNKNOWN
+  SOURCE: HUMAN, SKIMMER
+  EVENT: LLOTA, IOTA, POTA, SOTA, WWFF, NONE
+  DX/DECONT: AF, AN, AS, EU, NA, OC, SA
+  DX/DESTATE: AA, AB, AE, AK, AL, AP, AR, AS, AZ, BC, CA, CO, CT, DC, DE, FL,
+  GA, GU, HI, IA, ID, IL, IN, KS, KY, LA, MA, MB, MD, ME, MI, MN, MO, MP, MS,
+  MT, NB, NC, ND, NE, NH, NJ, NL, NM, NS, NT, NU, NV, NY, OH, OK, ON, OR, PA,
+  PE, PR, QC, RI, SC, SD, SK, TN, TX, UM, UT, VA, VI, VT, WA, WI, WV, WY, YT
+  CONF: ?, S, C, P, V, B
+  PATH: HIGH, MEDIUM, LOW, UNLIKELY, CLOSED, INSUFFICIENT</pre><h4>HELP HELP</h4><pre>HELP - Show the help menu or one topic.
+Usage: HELP [topic]
+Aliases: H
+Notes:
+  Type HELP for the quick menu and common tasks.
+  Type HELP COMMANDS for the full index in your dialect.
+  Type HELP followed by a topic, such as HELP SHOW SETTINGS.</pre><h4>HELP DX</h4><pre>DX - Post a spot (human entry).
+Usage: DX &lt;freq_khz&gt; &lt;callsign&gt; [comment]
+       DX &lt;callsign&gt; &lt;freq_khz&gt; [comment]
+Notes:
+  Frequency is in kHz (e.g., 7001.0).
+  Use plain decimal numbers; exponent notation is not accepted.
+  After 10 Hz rounding: 135.70 through 2450000.00 kHz.
+  Values in gaps between bands remain accepted.
+  Comment: ASCII letters, digits, spaces, and / # @ - . , * ? _ +.
+  Use + in the comment for reports such as FT8 +02.
+  Other punctuation and non-ASCII characters are rejected.
+  The whole command has a node-configured byte limit (default 128).
+  Mode/report may be parsed from the comment.
+  Rejects invalid callsigns and CTY-unknown DX when CTY is enabled.
+  Requires a valid logged-in callsign.
+  Logins ending TEST require a CTY-known baseline callsign.
+  When enabled, station reputation admission is shared across numeric SSIDs.
+  Posting admission may respond Spot rejected.
+  Spot queued confirms intake; filtering and processing determine delivery.
+  A missing or full input queue refuses the spot with an explicit response.</pre><h4>HELP SHOW DX</h4><pre>Example: SHOW DX 10 - Show up to 10 recent spots that match your filters.
+  SHOW DX K1ABC 10             Search for a callsign.
+  SHOW DX 10 BAND 20 MODE CW   Search for CW spots on 20m.
+  SHOW DX 10 COMMENT CQ        Find spots with CQ in the comment.
+These searches don&#x27;t change your saved filters.
+
+SHOW DX - Alias of SHOW MYDX (stored history).
+Usage: SHOW DX [count]
+       SHOW DX &lt;prefix|callsign&gt; [count]
+       SHOW DX [count] &lt;prefix|callsign&gt;
+       SHOW DX NEXT [cursor]
+       SHOW DX [selector] [count] COMMENT &lt;phrase&gt;
+       SHOW DX [selector] [count] BAND &lt;list&gt; MODE &lt;list&gt;
+Aliases: SH DX
+Notes:
+  Count range is 1-250 (default 50).
+  Full calls select exact normalized DX identities; prefixes select entities.
+  DX suffixes and numeric SSIDs follow stored station normalization.
+  Each page selects newest matches and displays them chronologically.
+  History excludes reports older than the configured retention cutoff.
+  Work limits may return zero spots with a continuation; this is incomplete.
+  Type SHOW DX NEXT on the same connection to search older spots.
+  With VE7CC output, use the continuation command in the reply.
+  Matching settings changes require a fresh search; observations stay current.
+  A valid fresh search replaces the previous cursor even if its read fails.
+  A failed continuation retains its position unless independently invalidated.
+  Canonical CTY labels, including slash labels, take precedence over
+  callsigns.
+  Numeric arguments remain counts, not DXCC selectors.
+Notes:
+  Append BAND &lt;list&gt; and/or MODE &lt;list&gt; after the optional selector/count.
+  Lists require commas between values; spaces around commas are allowed.
+  OR within lists, AND between selections; for example BAND 20,40 MODE CW,FT8.
+  BAND and MODE may appear in either order, at most once each.
+  Bands accept 20 or 20m; modes use existing names/aliases, including UNKNOWN.
+  Aliases named BAND/MODE are values first or after a comma; otherwise
+  clauses.
+  BAND/MODE ALL and NONE are invalid; omit a category to leave it
+  unrestricted.
+  Explicit BAND/MODE selections are required even for self-spots.
+  Put COMMENT &lt;phrase&gt; last; it consumes the remaining literal text.
+  The literal phrase is required even for self-spots; saved filters still
+  apply.
+  Uses stored comments, printable ASCII, case-insensitive matching, 1-64
+  bytes.
+  Interior spaces and punctuation are literal; NEXT retains all selections.
+  Searching does not change saved comment rules or other preferences.
+
+See HELP BANDS for individual bands and fixed band groups.</pre><h4>HELP SH DX</h4><pre>Example: SHOW DX 10 - Show up to 10 recent spots that match your filters.
+  SHOW DX K1ABC 10             Search for a callsign.
+  SHOW DX 10 BAND 20 MODE CW   Search for CW spots on 20m.
+  SHOW DX 10 COMMENT CQ        Find spots with CQ in the comment.
+These searches don&#x27;t change your saved filters.
+
+SHOW DX - Alias of SHOW MYDX (stored history).
+Usage: SHOW DX [count]
+       SHOW DX &lt;prefix|callsign&gt; [count]
+       SHOW DX [count] &lt;prefix|callsign&gt;
+       SHOW DX NEXT [cursor]
+       SHOW DX [selector] [count] COMMENT &lt;phrase&gt;
+       SHOW DX [selector] [count] BAND &lt;list&gt; MODE &lt;list&gt;
+Aliases: SH DX
+Notes:
+  Count range is 1-250 (default 50).
+  Full calls select exact normalized DX identities; prefixes select entities.
+  DX suffixes and numeric SSIDs follow stored station normalization.
+  Each page selects newest matches and displays them chronologically.
+  History excludes reports older than the configured retention cutoff.
+  Work limits may return zero spots with a continuation; this is incomplete.
+  Type SHOW DX NEXT on the same connection to search older spots.
+  With VE7CC output, use the continuation command in the reply.
+  Matching settings changes require a fresh search; observations stay current.
+  A valid fresh search replaces the previous cursor even if its read fails.
+  A failed continuation retains its position unless independently invalidated.
+  Canonical CTY labels, including slash labels, take precedence over
+  callsigns.
+  Numeric arguments remain counts, not DXCC selectors.
+Notes:
+  Append BAND &lt;list&gt; and/or MODE &lt;list&gt; after the optional selector/count.
+  Lists require commas between values; spaces around commas are allowed.
+  OR within lists, AND between selections; for example BAND 20,40 MODE CW,FT8.
+  BAND and MODE may appear in either order, at most once each.
+  Bands accept 20 or 20m; modes use existing names/aliases, including UNKNOWN.
+  Aliases named BAND/MODE are values first or after a comma; otherwise
+  clauses.
+  BAND/MODE ALL and NONE are invalid; omit a category to leave it
+  unrestricted.
+  Explicit BAND/MODE selections are required even for self-spots.
+  Put COMMENT &lt;phrase&gt; last; it consumes the remaining literal text.
+  The literal phrase is required even for self-spots; saved filters still
+  apply.
+  Uses stored comments, printable ASCII, case-insensitive matching, 1-64
+  bytes.
+  Interior spaces and punctuation are literal; NEXT retains all selections.
+  Searching does not change saved comment rules or other preferences.
+
+See HELP BANDS for individual bands and fixed band groups.</pre><h4>HELP SHOW MYDX</h4><pre>SHOW MYDX - Show filtered spot history.
+Usage: SHOW MYDX [count]
+       SHOW MYDX &lt;prefix|callsign&gt; [count]
+       SHOW MYDX [count] &lt;prefix|callsign&gt;
+       SHOW MYDX NEXT [cursor]
+       SHOW MYDX [selector] [count] COMMENT &lt;phrase&gt;
+       SHOW MYDX [selector] [count] BAND &lt;list&gt; MODE &lt;list&gt;
+Aliases: SH MYDX
+Notes:
+  History is pulled from stored spots (not live buffer).
+  Count range is 1-250 (default 50).
+  Own-call results can bypass personal rules. Search clauses still apply.
+  Full calls select exact normalized DX identities; prefixes select entities.
+  DX suffixes and numeric SSIDs follow stored station normalization.
+  Each page selects newest matches and displays them chronologically.
+  History excludes reports older than the configured retention cutoff.
+  Work limits may return zero spots with a continuation; this is incomplete.
+  Type SHOW MYDX NEXT on the same connection to search older spots.
+  With VE7CC output, use the continuation command in the reply.
+  Matching settings changes require a fresh search; observations stay current.
+  A valid fresh search replaces the previous cursor even if its read fails.
+  A failed continuation retains its position unless independently invalidated.
+  Canonical CTY labels, including slash labels, take precedence over
+  callsigns.
+  Numeric arguments remain counts, not DXCC selectors.
+Notes:
+  Append BAND &lt;list&gt; and/or MODE &lt;list&gt; after the optional selector/count.
+  Lists require commas between values; spaces around commas are allowed.
+  OR within lists, AND between selections; for example BAND 20,40 MODE CW,FT8.
+  BAND and MODE may appear in either order, at most once each.
+  Bands accept 20 or 20m; modes use existing names/aliases, including UNKNOWN.
+  Aliases named BAND/MODE are values first or after a comma; otherwise
+  clauses.
+  BAND/MODE ALL and NONE are invalid; omit a category to leave it
+  unrestricted.
+  Explicit BAND/MODE selections are required even for self-spots.
+  Put COMMENT &lt;phrase&gt; last; it consumes the remaining literal text.
+  The literal phrase is required even for self-spots; saved filters still
+  apply.
+  Uses stored comments, printable ASCII, case-insensitive matching, 1-64
+  bytes.
+  Interior spaces and punctuation are literal; NEXT retains all selections.
+  Searching does not change saved comment rules or other preferences.
+
+See HELP BANDS for individual bands and fixed band groups.</pre><h4>HELP SHOW DXCC</h4><pre>SHOW DXCC - Look up DXCC/ADIF and zones.
+Usage: SHOW DXCC &lt;prefix|callsign&gt;
+Aliases: SH DXCC
+Notes:
+  Uses the CTY database to resolve ADIF, country, and zones.
+  Returns other prefixes for the same country when available.</pre><h4>HELP SHOW WWV</h4><pre>SHOW WWV - Show recent WWV bulletins.
+Usage: SHOW WWV [FULL]
+Aliases: SH WWV, SHOW/WWV, SH/WWV
+Notes:
+  Without FULL, shows the latest five retained bulletins.
+  FULL shows retained bulletins received in the last 24 hours.
+  Retains at most 48 per type; warnings identify incomplete history.
+  This request and the login display bypass live bulletin filters.</pre><h4>HELP SHOW WCY</h4><pre>SHOW WCY - Show recent WCY bulletins.
+Usage: SHOW WCY [FULL]
+Aliases: SH WCY, SHOW/WCY, SH/WCY
+Notes:
+  Without FULL, shows the latest five retained bulletins.
+  FULL shows retained bulletins received in the last 24 hours.
+  Retains at most 48 per type; warnings identify incomplete history.
+  This request and the login display bypass live bulletin filters.</pre><h4>HELP SHOW PROP</h4><pre>SHOW PROP - Show point-to-point propagation outlook.
+Usage: SHOW PROP &lt;call|prefix|grid&gt; [band] [mode]
+Aliases: SH PROP, SHOW/PROP, SH/PROP
+Notes:
+  Set your station grid with SET GRID before running this command.
+  The server needs path reliability and a propagation forecast enabled.
+  SondaML is the shipped default. Some nodes may use VOACAP instead.
+  The outlook uses your SET NOISE setting. The default mode is CW.
+  With VOACAP, a single-band request may wait for a forecast.
+  EFF, RX, and TX show mode-specific glyphs; REL shows the merged class.
+  Only rows with REL HIGH, MEDIUM, or LOW are shown.</pre><h4>HELP SHOW BUILD</h4><pre>SHOW BUILD - Show binary build metadata.
+Usage: SHOW BUILD
+Aliases: SH BUILD
+Notes:
+  Shows the build version, release tag, and Go version when available.</pre><h4>HELP SHOW OWN</h4><pre>SHOW OWN - Show your login and baseline own call.
+Usage: SHOW OWN
+Aliases: SH OWN
+Notes:
+  Numeric SSIDs are ignored for own-call features.</pre><h4>HELP WHOSPOTSME</h4><pre>WHOSPOTSME - Show recent spotter countries for your call.
+Usage: WHOSPOTSME [band]
+Notes:
+  Uses the last 10 minutes of accepted observations.
+  Omit band to show bands with rolling-window data.
+  Counts accepted observations before secondary broadcast dedupe.
+  Counts are totals, not unique spotters.
+  Shows up to 5 DXCC prefixes per continent for your baseline call.</pre><h4>HELP PAUSE</h4><pre>PAUSE - Pause live spots temporarily.
+Usage: PAUSE [seconds 1-300]
+Notes:
+  Defaults to 30 seconds, even when automatic read pause is disabled.
+  PAUSE sets a fresh duration; automatic pauses can only extend it.
+  Only live spots pause; missed spots are not replayed.
+  Command replies and other control traffic continue.</pre><h4>HELP SHOW HOLD</h4><pre>SHOW HOLD - Show read-pause status.
+Usage: SHOW HOLD
+Notes:
+  Shows whether live spots are paused during delivery or for a set time.
+  Shows how many spots were held back during the current or last pause.</pre><h4>HELP RESUME</h4><pre>RESUME - End the read pause.
+Usage: RESUME
+Notes:
+  Live spots resume immediately; missed spots are not replayed.</pre><h4>HELP SHOW DEDUPE</h4><pre>SHOW DEDUPE - Show your broadcast dedupe policy.
+Usage: SHOW DEDUPE
+Notes:
+  FAST - 179s window. Key: band + DE DXCC (ADIF) + DE grid2 + DX call.
+  MED - 359s window. Key: band + DE DXCC (ADIF) + DE grid2 + DX call.
+  SLOW - 479s window. Key: band + DE DXCC (ADIF) + DE CQ zone + DX call.
+  NEARBY rules never change your saved or effective duplicate-suppression
+  policy.
+  SHOW DEDUPE reports the ordinary resolved policy and any unavailable choice.
+  Shows if a policy is disabled server-side.</pre><h4>HELP SET DEDUPE</h4><pre>SET DEDUPE - Select broadcast dedupe policy.
+Usage: SET DEDUPE &lt;FAST|MED|SLOW&gt;
+Notes:
+  FAST - 179s window. Key: band + DE DXCC (ADIF) + DE grid2 + DX call.
+  MED - 359s window. Key: band + DE DXCC (ADIF) + DE grid2 + DX call.
+  SLOW - 479s window. Key: band + DE DXCC (ADIF) + DE CQ zone + DX call.
+  NEARBY rules never change your saved or effective duplicate-suppression
+  policy.
+  SHOW DEDUPE reports the ordinary resolved policy and any unavailable choice.
+  If a policy is disabled, the nearest available is chosen.</pre><h4>HELP SET DIAG</h4><pre>SET DIAG - Select diagnostic comments.
+Usage: SET DIAG &lt;OFF|DEDUPE|SOURCE|CONF|PATH|MODE&gt;
+Notes:
+  DEDUPE shows &lt;DE-DXCC&gt;|&lt;DE-key&gt;|&lt;src&gt;|&lt;policy&gt;.
+  SOURCE shows compact ingest provenance.
+  CONF shows pipeline confidence percent when available.
+  CONFIDENCE is also accepted for CONF; use one value without extra words.
+  PATH shows observation count, weight, and age.
+  MODE shows &lt;mode&gt;|&lt;provenance&gt;.</pre><h4>HELP SET SOLAR</h4><pre>SET SOLAR - Opt into solar summaries.
+Usage: SET SOLAR &lt;15|30|60|OFF&gt;
+Notes:
+  Summaries are wall-clock aligned and start at the next tick.
+  Messages are sent only when solar conditions are active.
+  On disabled nodes, your cadence is saved but no messages are sent.
+  OFF disables summaries.</pre><h4>HELP SET CWSPEED</h4><pre>SET CWSPEED - Show or hide RBN CW speed.
+Usage: SET CWSPEED &lt;ON|OFF&gt;
+Notes:
+  Shows RBN CW speed on ordinary live spots and in history when available.
+  New profiles start ON. Existing profiles keep their choice.
+  Older saved profiles without a speed setting use OFF.
+  Diagnostic comments hide CW speed. Comment matching stays the same.
+  Native CC11 sends the stored comment regardless of CWSPEED or DIAG.</pre><h4>HELP SET GRID</h4><pre>SET GRID - Set your station grid.
+Usage: SET GRID &lt;locator&gt;
+Notes:
+  Use a 4- or 6-character Maidenhead grid, such as FN31 or FN31PR.
+  Your grid is used for path ratings, SHOW PROP and GO&#x27;s NEARBY rule.
+  Unavailable grid mapping is reported separately from invalid syntax.</pre><h4>HELP SET NOISE</h4><pre>SET NOISE - Set your noise class for glyphs.
+Usage: SET NOISE &lt;QUIET|RURAL|SUBURBAN|URBAN|INDUSTRIAL&gt;
+Notes:
+  Default is QUIET when unset.</pre><h4>HELP SET PATHSAMPLES</h4><pre>SET PATHSAMPLES - Set your path sample floor.
+Usage: SET PATHSAMPLES &lt;count|DEFAULT&gt;
+Notes:
+  Count must be higher than the cluster default.
+  Requires recent usable reports, reduced by aging.
+  Receiver caps also reduce units in enforce mode.
+  21 fresh unit reports become 10.5 after one half-life.
+  DEFAULT clears your personal override.</pre><h4>HELP NEARBY</h4><pre>NEARBY - Boolean proximity predicate.
+Usage: PASS RULE 0 NEARBY
+       PASS RULE 0 MODE=CW AND (DXCONT=EU OR NEARBY)
+Aliases: PASS NEARBY, REJECT NEARBY
+Notes:
+  See HELP RULE for the complete Boolean language.
+  Either DX or DE may match your same H3 cell: coarse on 160/80/60m, fine
+  otherwise.
+  No operator or value follows NEARBY. NOT NEARBY is also valid.
+  Unavailable required location makes NEARBY false; NOT then makes it true.
+  NEARBY does not remove geography conditions or change SET DEDUPE.
+  Rule edits need no usable GRID. Other OR branches can still match.
+  The old PASS/REJECT NEARBY ON/OFF commands are refused; use numbered rules.</pre><h4>HELP SHOW FILTER</h4><pre>SHOW FILTER - Display current filter state.
+Usage: SHOW FILTER
+       SHOW FILTER RULE
+       SHOW FILTER FULL
+Aliases: SHOW/FILTER, SH/FILTER
+Notes:
+  Shows canonical numbered rules and separate controls.
+  RULE matches SHOW FILTER; FULL shows canonical rules, controls and program
+  counts.
+  PASS rules are ORed; REJECT vetoes them. Slot IDs are not priorities.
+  No rules means no personal restriction. Default slot 0 is editable.
+  NEARBY is an ordinary predicate; geography and other conditions retain their
+  meaning.
+  Human lines use at most 78 ASCII characters; exact values use escapes.
+  Display quotes/escapes are not expression syntax; joined + pieces
+  concatenate exactly.
+  Separate controls show ON/OFF or DEFAULT; RESET FILTER does not reset them.
+  GET YAML FILTER SCHEMA 6 is the active GO legacy view; schema 7 uses a
+  tagged active bank.
+  GET YAML CONFIG SCHEMA 7 is the complete both-bank backup; schema 6 is not.
+  Preset (modified) means preferences differ from the applied snapshot.
+  In text and VE7CC, these readbacks always pause spots for reading.
+  In JSON, only PAUSE pauses spots.
+  The reading interval starts after server delivery; RESUME ends it now.
+  Responses are complete within 65,536 bytes or return an explicit size error.</pre><h4>HELP PASS</h4><pre>Spot rules (GO only)
+  PASS RULE 0 MODE=CW       Allow CW under rule 0.
+  REJECT RULE 9 MODE=FT8    Block FT8 even if a PASS rule allows it.
+  See HELP RULE for more examples.
+
+Delivery switches (GO and CC)
+  Switch     Turn on          Turn off
+  WWV        PASS WWV         REJECT WWV
+  WCY        PASS WCY         REJECT WCY
+  ANNOUNCE   PASS ANNOUNCE    REJECT ANNOUNCE
+  BEACON     PASS BEACON      REJECT BEACON
+
+WWV, WCY, and announcements are live messages, not spots.
+Numbered rules do not filter those messages.
+Beacon spots still go through your spot filters when BEACON is on.
+Changing a switch does not change any numbered rule.
+
+PASS - Allow matching spots or enable separate controls.
+Usage: PASS RULE &lt;0..9&gt; &lt;expression&gt;
+       PASS &lt;BEACON|WWV|WCY|ANNOUNCE|SELF&gt; [ALL]
+       PASS RULE &lt;expression&gt;
+Notes:
+  SELF separately controls live spots of your own call.
+  PC93 aliases ANNOUNCE. Switches accept no value or ALL.
+  The short PASS sets rule 0. Use explicit 0 to replace a REJECT.
+  Old category mutation syntax is refused, not translated; use HELP RULE.</pre><h4>HELP REJECT</h4><pre>Spot rules (GO only)
+  PASS RULE 0 MODE=CW       Allow CW under rule 0.
+  REJECT RULE 9 MODE=FT8    Block FT8 even if a PASS rule allows it.
+  See HELP RULE for more examples.
+
+Delivery switches (GO and CC)
+  Switch     Turn on          Turn off
+  WWV        PASS WWV         REJECT WWV
+  WCY        PASS WCY         REJECT WCY
+  ANNOUNCE   PASS ANNOUNCE    REJECT ANNOUNCE
+  BEACON     PASS BEACON      REJECT BEACON
+
+WWV, WCY, and announcements are live messages, not spots.
+Numbered rules do not filter those messages.
+Beacon spots still go through your spot filters when BEACON is on.
+Changing a switch does not change any numbered rule.
+
+REJECT - Veto matching spots or disable separate controls.
+Usage: REJECT RULE &lt;0..9&gt; &lt;expression&gt;
+       REJECT &lt;BEACON|WWV|WCY|ANNOUNCE|SELF&gt; [ALL]
+Notes:
+  SELF separately controls live spots of your own call.
+  PC93 aliases ANNOUNCE. Switches accept no value or ALL.
+  Include a number. Pick an empty rule number to keep your PASS rules.
+  Old category mutation syntax is refused, not translated; use HELP RULE.</pre><h4>HELP RESET FILTER</h4><pre>RESET FILTER - Reset filters without restoring defaults.
+Usage: RESET FILTER
+       RESET FILTER RULE &lt;0..9|ALL&gt;
+Notes:
+  RESET FILTER clears all personal rules.
+  RESET FILTER RULE clears only the selected slots.
+  Neither resets separate controls or profile settings; neither reinstalls
+  default slot 0.
+  No rules means no personal restriction. See HELP RULE.</pre><h4>HELP SAVE PRESET</h4><pre>SAVE PRESET - Save filters and preferences to a preset.
+Usage: SAVE PRESET &lt;name&gt;
+Notes:
+  Presets are shared across your numeric SSIDs; commands work in both
+  dialects.
+  Names: 1-32 ASCII letters, digits or hyphens; start with a letter or digit.
+  Names are case-insensitive and displayed uppercase.
+  Limit: 20 presets, 192 KiB per preset and 8 MiB per library.
+  Includes the active filter bank, its controls and shared settings.
+  Shared settings include DEDUPE, GRID, NOISE, PATHSAMPLES, SOLAR and CWSPEED.
+  Login/IP history and temporary session controls are excluded.
+  Saving an existing name replaces that snapshot.
+Notes:
+  Presets contain one tagged filter bank, its six controls and shared
+  preferences.
+  Success establishes that bank&#x27;s applied snapshot as its preset baseline.
+  Ordinary preference changes preserve the baseline; reversing them clears
+  modified.
+  Temporary-defaults sessions cannot SAVE; the preset library stays unchanged.
+  If snapshot save succeeds but association save fails, the old association is
+  retained.</pre><h4>HELP LIST PRESET</h4><pre>LIST PRESET - List your saved presets.
+Usage: LIST PRESET
+Notes:
+  Presets are shared across your numeric SSIDs; commands work in both
+  dialects.
+  Names: 1-32 ASCII letters, digits or hyphens; start with a letter or digit.
+  Names are case-insensitive and displayed uppercase.
+  Limit: 20 presets, 192 KiB per preset and 8 MiB per library.
+  Includes the active filter bank, its controls and shared settings.
+  Shared settings include DEDUPE, GRID, NOISE, PATHSAMPLES, SOLAR and CWSPEED.
+  Login/IP history and temporary session controls are excluded.
+  Lists names alphabetically, with the count and limit.</pre><h4>HELP LOAD PRESET</h4><pre>LOAD PRESET - Load a preset and save this SSID&#x27;s defaults.
+Usage: LOAD PRESET &lt;name&gt;
+Notes:
+  Presets are shared across your numeric SSIDs; commands work in both
+  dialects.
+  Names: 1-32 ASCII letters, digits or hyphens; start with a letter or digit.
+  Names are case-insensitive and displayed uppercase.
+  Limit: 20 presets, 192 KiB per preset and 8 MiB per library.
+  Includes the active filter bank, its controls and shared settings.
+  Shared settings include DEDUPE, GRID, NOISE, PATHSAMPLES, SOLAR and CWSPEED.
+  Login/IP history and temporary session controls are excluded.
+  A failed load leaves live settings and saved defaults unchanged.
+Notes:
+  Presets contain one tagged filter bank, its six controls and shared
+  preferences.
+  Success establishes that bank&#x27;s applied snapshot as its preset baseline.
+  Ordinary preference changes preserve the baseline; reversing them clears
+  modified.
+  LOAD selects the tagged dialect, announces it and preserves the other filter
+  bank. It commits before publishing.
+  Rules/native categories and separate controls use the same bounded
+  validation as direct edits.</pre><h4>HELP DELETE PRESET</h4><pre>DELETE PRESET - Delete a saved preset.
+Usage: DELETE PRESET &lt;name&gt;
+Notes:
+  Presets are shared across your numeric SSIDs; commands work in both
+  dialects.
+  Names: 1-32 ASCII letters, digits or hyphens; start with a letter or digit.
+  Names are case-insensitive and displayed uppercase.
+  Limit: 20 presets, 192 KiB per preset and 8 MiB per library.
+  Includes the active filter bank, its controls and shared settings.
+  Shared settings include DEDUPE, GRID, NOISE, PATHSAMPLES, SOLAR and CWSPEED.
+  Login/IP history and temporary session controls are excluded.
+  Deleting a preset leaves your current settings unchanged.</pre><h4>HELP DIALECT</h4><pre>DIALECT - Show or switch filter command dialect.
+Usage: DIALECT
+       DIALECT LIST
+       DIALECT &lt;go|cc&gt;
+Notes:
+  Dialect selection is persisted per callsign.
+  Dialect selection does not change session-only VE7CC spot output.</pre><h4>HELP SET/VE7CC</h4><pre>SET/VE7CC - Enable session-only CC11 spot output.
+Usage: SET/VE7CC
+Notes:
+  Works after login in GO and CC; no arguments.
+  Every new connection starts in text. This selection is not saved.
+  DIALECT, preset LOAD and YAML changes preserve native selection.
+  Live spots and DX history use CC11; other replies keep their current format.
+  Native raw comments ignore CWSPEED and DIAG display settings.
+  Complete native records and history replies are limited to 65,536 bytes.
+  Invalid/oversized live records are omitted; history fails as a whole.
+  Native history shares configuration output capacity; retry busy replies.
+  Stored GoCluster ADIF is not WPXLOC. CC User/HRD compatibility is
+  unqualified.</pre><h4>HELP UNSET/VE7CC</h4><pre>UNSET/VE7CC - Restore ordinary-text spot output.
+Usage: UNSET/VE7CC
+Notes:
+  Works after login in GO and CC; no arguments.
+  Every new connection starts in text. This selection is not saved.
+  DIALECT, preset LOAD and YAML changes preserve native selection.
+  Live spots and DX history use CC11; other replies keep their current format.
+  Native raw comments ignore CWSPEED and DIAG display settings.
+  Complete native records and history replies are limited to 65,536 bytes.
+  Invalid/oversized live records are omitted; history fails as a whole.
+  Native history shares configuration output capacity; retry busy replies.
+  Stored GoCluster ADIF is not WPXLOC. CC User/HRD compatibility is
+  unqualified.</pre><h4>HELP BYE</h4><pre>BYE - Disconnect from the cluster.
+Usage: BYE
+Aliases: QUIT, EXIT</pre><h4>HELP SHOW SETTINGS</h4><pre>SHOW SETTINGS - Display preferences and session behavior.
+Usage: SHOW SETTINGS
+Aliases: SHOW/SETTINGS, SH/SETTINGS
+Notes:
+  Shows configured settings separately from effective choices and session
+  state.
+  In text and VE7CC, spots pause during preparation, delivery and reading.
+  In JSON, only PAUSE pauses spots. The JSON setting appears under Session
+  only.
+  Uses the positive configured pause duration, or 30 seconds when it is zero.
+  The complete response, including its pause footer, is limited to 65,536
+  bytes.</pre><h4>HELP SET JSON</h4><pre>SET JSON - Select JSON output for this session.
+Usage: SET JSON ON [VERSION 1]
+       SET JSON OFF
+Notes:
+  Every login starts in text. Send SET JSON ON after each login or reconnect.
+  After JSON ON 1, read one JSON array per line. The first arrays give the
+  version, limits and field names.
+  JSON and VE7CC are mutually exclusive. Turn off the current format first.
+  Only PAUSE pauses live spots. RESUME restarts them.
+  After SET JSON OFF, wait for the json-off notice before sending another
+  command.</pre><h4>HELP GET YAML FILTER</h4><pre>GET YAML FILTER - Read filter for clients.
+Usage: GET YAML FILTER SCHEMA 6 [ID &lt;id&gt;]
+       GET YAML FILTER SCHEMA 7 [ID &lt;id&gt;]
+Notes:
+  Returns one framed YAML document; machine commands never change pause state.
+  Optional ID uses 1-32 ASCII letters, digits or hyphens and preserves case.
+  Responses include schema version, request ID and an opaque revision.
+  Choose explicit SCHEMA 6 or SCHEMA 7. Schema 6 is a legacy view, not a
+  complete backup.
+  Schema 7 FILTER describes the tagged active bank; CONFIG includes both
+  banks, controls, shared settings and selection.
+  Schema 6 FILTER/CONFIG is available only with GO active. SETTINGS and
+  CAPABILITIES work in either dialect.
+  GET YAML CONFIG SCHEMA 7 provides a complete both-bank backup.
+  Final framed limits: schema 6 is 65,536 bytes; schema 7 is 262,144 bytes.
+  Edit the writable configuration section; status is read-only.</pre><h4>HELP GET YAML SETTINGS</h4><pre>GET YAML SETTINGS - Read settings for clients.
+Usage: GET YAML SETTINGS SCHEMA 6 [ID &lt;id&gt;]
+       GET YAML SETTINGS SCHEMA 7 [ID &lt;id&gt;]
+Notes:
+  Returns one framed YAML document; machine commands never change pause state.
+  Optional ID uses 1-32 ASCII letters, digits or hyphens and preserves case.
+  Responses include schema version, request ID and an opaque revision.
+  Choose explicit SCHEMA 6 or SCHEMA 7. Schema 6 is a legacy view, not a
+  complete backup.
+  Schema 7 FILTER describes the tagged active bank; CONFIG includes both
+  banks, controls, shared settings and selection.
+  Schema 6 FILTER/CONFIG is available only with GO active. SETTINGS and
+  CAPABILITIES work in either dialect.
+  GET YAML CONFIG SCHEMA 7 provides a complete both-bank backup.
+  Final framed limits: schema 6 is 65,536 bytes; schema 7 is 262,144 bytes.
+  Edit the writable configuration section; status is read-only.</pre><h4>HELP GET YAML CONFIG</h4><pre>GET YAML CONFIG - Read config for clients.
+Usage: GET YAML CONFIG SCHEMA 6 [ID &lt;id&gt;]
+       GET YAML CONFIG SCHEMA 7 [ID &lt;id&gt;]
+Notes:
+  Returns one framed YAML document; machine commands never change pause state.
+  Optional ID uses 1-32 ASCII letters, digits or hyphens and preserves case.
+  Responses include schema version, request ID and an opaque revision.
+  Choose explicit SCHEMA 6 or SCHEMA 7. Schema 6 is a legacy view, not a
+  complete backup.
+  Schema 7 FILTER describes the tagged active bank; CONFIG includes both
+  banks, controls, shared settings and selection.
+  Schema 6 FILTER/CONFIG is available only with GO active. SETTINGS and
+  CAPABILITIES work in either dialect.
+  GET YAML CONFIG SCHEMA 7 provides a complete both-bank backup.
+  Final framed limits: schema 6 is 65,536 bytes; schema 7 is 262,144 bytes.
+  Edit the writable configuration section; status is read-only.</pre><h4>HELP GET YAML CAPABILITIES</h4><pre>GET YAML CAPABILITIES - Read capabilities for clients.
+Usage: GET YAML CAPABILITIES SCHEMA 6 [ID &lt;id&gt;]
+       GET YAML CAPABILITIES SCHEMA 7 [ID &lt;id&gt;]
+Notes:
+  Returns one framed YAML document; machine commands never change pause state.
+  Optional ID uses 1-32 ASCII letters, digits or hyphens and preserves case.
+  Responses include schema version, request ID and an opaque revision.
+  Choose explicit SCHEMA 6 or SCHEMA 7. Schema 6 is a legacy view, not a
+  complete backup.
+  Schema 7 FILTER describes the tagged active bank; CONFIG includes both
+  banks, controls, shared settings and selection.
+  Schema 6 FILTER/CONFIG is available only with GO active. SETTINGS and
+  CAPABILITIES work in either dialect.
+  GET YAML CONFIG SCHEMA 7 provides a complete both-bank backup.
+  Final framed limits: schema 6 is 65,536 bytes; schema 7 is 262,144 bytes.</pre><h4>HELP PUT YAML FILTER</h4><pre>PUT YAML FILTER - Write filter for clients.
+Usage: PUT YAML FILTER
+       PUT YAML FILTER SCHEMA 7
+Notes:
+  Send standalone --- and ... marker lines around one plain YAML document.
+  Legacy three-token upload headers select schema 6 and its 65,536-byte
+  physical limit.
+  For schema 7, put SCHEMA 7 in the header and schema_version: 7 in the body.
+  Include request_id, if_revision and configuration.
+  GET again after reconnect or a revision conflict before retrying a write.
+  Validation or persistence failure leaves live and saved configuration
+  unchanged.
+  Unavailable choices are rejected; named preset baselines are preserved.
+  Schema-seven body limit: 262,144 bytes; total upload deadline: 30 seconds.
+  Large transfers also use fixed process budgets.
+  Oversized, expired or unreliable framing closes the connection.
+  A complete invalid document gets a YAML error and keeps the connection open.
+  Schema 6 FILTER/CONFIG writes require GO active; CONFIG must also leave GO
+  selected. Schema 6 SETTINGS may switch either bank.
+  Schema 7 FILTER edits only the tagged active bank. SETTINGS owns shared
+  settings and selection; full CONFIG restores both banks.
+  Ordinary PATCH filter edits cannot also change bank selection or
+  inactive-bank filters. PUT CONFIG is the complete restore boundary.
+  Supplied GO rules replace the list; [] clears it. Native empty mode/source
+  lists admit no reports.
+  Native global geography PATCH replaces its list and clears band exceptions.
+  Bands-only edits change named rows; INHERIT removes one override. Do not
+  combine global and bands in one category PATCH.
+  No aliases, anchors, merge keys, custom tags, nulls or extra documents.
+  PUT replaces the requested resource. Include every required field.
+  In the schema 7 CC bank, omit DXBM frequency_overrides for no overrides.</pre><h4>HELP PUT YAML SETTINGS</h4><pre>PUT YAML SETTINGS - Write settings for clients.
+Usage: PUT YAML SETTINGS
+       PUT YAML SETTINGS SCHEMA 7
+Notes:
+  Send standalone --- and ... marker lines around one plain YAML document.
+  Legacy three-token upload headers select schema 6 and its 65,536-byte
+  physical limit.
+  For schema 7, put SCHEMA 7 in the header and schema_version: 7 in the body.
+  Include request_id, if_revision and configuration.
+  GET again after reconnect or a revision conflict before retrying a write.
+  Validation or persistence failure leaves live and saved configuration
+  unchanged.
+  Unavailable choices are rejected; named preset baselines are preserved.
+  Schema-seven body limit: 262,144 bytes; total upload deadline: 30 seconds.
+  Large transfers also use fixed process budgets.
+  Oversized, expired or unreliable framing closes the connection.
+  A complete invalid document gets a YAML error and keeps the connection open.
+  Schema 6 FILTER/CONFIG writes require GO active; CONFIG must also leave GO
+  selected. Schema 6 SETTINGS may switch either bank.
+  Schema 7 FILTER edits only the tagged active bank. SETTINGS owns shared
+  settings and selection; full CONFIG restores both banks.
+  Ordinary PATCH filter edits cannot also change bank selection or
+  inactive-bank filters. PUT CONFIG is the complete restore boundary.
+  Supplied GO rules replace the list; [] clears it. Native empty mode/source
+  lists admit no reports.
+  Native global geography PATCH replaces its list and clears band exceptions.
+  Bands-only edits change named rows; INHERIT removes one override. Do not
+  combine global and bands in one category PATCH.
+  No aliases, anchors, merge keys, custom tags, nulls or extra documents.
+  PUT replaces the requested resource. Include every required field.
+  In schema 7, omitting cw_speed sets it to OFF.
+  Schema 6 writes preserve the current CW speed setting.</pre><h4>HELP PUT YAML CONFIG</h4><pre>PUT YAML CONFIG - Write config for clients.
+Usage: PUT YAML CONFIG
+       PUT YAML CONFIG SCHEMA 7
+Notes:
+  Send standalone --- and ... marker lines around one plain YAML document.
+  Legacy three-token upload headers select schema 6 and its 65,536-byte
+  physical limit.
+  For schema 7, put SCHEMA 7 in the header and schema_version: 7 in the body.
+  Include request_id, if_revision and configuration.
+  GET again after reconnect or a revision conflict before retrying a write.
+  Validation or persistence failure leaves live and saved configuration
+  unchanged.
+  Unavailable choices are rejected; named preset baselines are preserved.
+  Schema-seven body limit: 262,144 bytes; total upload deadline: 30 seconds.
+  Large transfers also use fixed process budgets.
+  Oversized, expired or unreliable framing closes the connection.
+  A complete invalid document gets a YAML error and keeps the connection open.
+  Schema 6 FILTER/CONFIG writes require GO active; CONFIG must also leave GO
+  selected. Schema 6 SETTINGS may switch either bank.
+  Schema 7 FILTER edits only the tagged active bank. SETTINGS owns shared
+  settings and selection; full CONFIG restores both banks.
+  Ordinary PATCH filter edits cannot also change bank selection or
+  inactive-bank filters. PUT CONFIG is the complete restore boundary.
+  Supplied GO rules replace the list; [] clears it. Native empty mode/source
+  lists admit no reports.
+  Native global geography PATCH replaces its list and clears band exceptions.
+  Bands-only edits change named rows; INHERIT removes one override. Do not
+  combine global and bands in one category PATCH.
+  No aliases, anchors, merge keys, custom tags, nulls or extra documents.
+  PUT replaces the requested resource. Include every required field.
+  In schema 7, omitting cw_speed sets it to OFF.
+  In the schema 7 CC bank, omit DXBM frequency_overrides for no overrides.
+  Schema 6 writes preserve the current CW speed setting.</pre><h4>HELP PATCH YAML FILTER</h4><pre>PATCH YAML FILTER - Write filter for clients.
+Usage: PATCH YAML FILTER
+       PATCH YAML FILTER SCHEMA 7
+Notes:
+  Send standalone --- and ... marker lines around one plain YAML document.
+  Legacy three-token upload headers select schema 6 and its 65,536-byte
+  physical limit.
+  For schema 7, put SCHEMA 7 in the header and schema_version: 7 in the body.
+  Include request_id, if_revision and configuration.
+  GET again after reconnect or a revision conflict before retrying a write.
+  Validation or persistence failure leaves live and saved configuration
+  unchanged.
+  Unavailable choices are rejected; named preset baselines are preserved.
+  Schema-seven body limit: 262,144 bytes; total upload deadline: 30 seconds.
+  Large transfers also use fixed process budgets.
+  Oversized, expired or unreliable framing closes the connection.
+  A complete invalid document gets a YAML error and keeps the connection open.
+  Schema 6 FILTER/CONFIG writes require GO active; CONFIG must also leave GO
+  selected. Schema 6 SETTINGS may switch either bank.
+  Schema 7 FILTER edits only the tagged active bank. SETTINGS owns shared
+  settings and selection; full CONFIG restores both banks.
+  Ordinary PATCH filter edits cannot also change bank selection or
+  inactive-bank filters. PUT CONFIG is the complete restore boundary.
+  Supplied GO rules replace the list; [] clears it. Native empty mode/source
+  lists admit no reports.
+  Native global geography PATCH replaces its list and clears band exceptions.
+  Bands-only edits change named rows; INHERIT removes one override. Do not
+  combine global and bands in one category PATCH.
+  A supplied DXBM object replaces active, base_allow and slots.
+  Omit frequency_overrides within that object to clear those overrides.
+  No aliases, anchors, merge keys, custom tags, nulls or extra documents.
+  PATCH keeps fields you omit. Supplied lists replace the current selections.
+  Native band rows and DXBM follow the replacement rules above.</pre><h4>HELP PATCH YAML SETTINGS</h4><pre>PATCH YAML SETTINGS - Write settings for clients.
+Usage: PATCH YAML SETTINGS
+       PATCH YAML SETTINGS SCHEMA 7
+Notes:
+  Send standalone --- and ... marker lines around one plain YAML document.
+  Legacy three-token upload headers select schema 6 and its 65,536-byte
+  physical limit.
+  For schema 7, put SCHEMA 7 in the header and schema_version: 7 in the body.
+  Include request_id, if_revision and configuration.
+  GET again after reconnect or a revision conflict before retrying a write.
+  Validation or persistence failure leaves live and saved configuration
+  unchanged.
+  Unavailable choices are rejected; named preset baselines are preserved.
+  Schema-seven body limit: 262,144 bytes; total upload deadline: 30 seconds.
+  Large transfers also use fixed process budgets.
+  Oversized, expired or unreliable framing closes the connection.
+  A complete invalid document gets a YAML error and keeps the connection open.
+  Schema 6 FILTER/CONFIG writes require GO active; CONFIG must also leave GO
+  selected. Schema 6 SETTINGS may switch either bank.
+  Schema 7 FILTER edits only the tagged active bank. SETTINGS owns shared
+  settings and selection; full CONFIG restores both banks.
+  Ordinary PATCH filter edits cannot also change bank selection or
+  inactive-bank filters. PUT CONFIG is the complete restore boundary.
+  Supplied GO rules replace the list; [] clears it. Native empty mode/source
+  lists admit no reports.
+  Native global geography PATCH replaces its list and clears band exceptions.
+  Bands-only edits change named rows; INHERIT removes one override. Do not
+  combine global and bands in one category PATCH.
+  No aliases, anchors, merge keys, custom tags, nulls or extra documents.
+  PATCH keeps fields you omit. Supplied lists replace the current selections.
+  Omitting cw_speed in schema 7 keeps the current CW speed setting.
+  Schema 6 writes also keep that setting.</pre><h4>HELP PATCH YAML CONFIG</h4><pre>PATCH YAML CONFIG - Write config for clients.
+Usage: PATCH YAML CONFIG
+       PATCH YAML CONFIG SCHEMA 7
+Notes:
+  Send standalone --- and ... marker lines around one plain YAML document.
+  Legacy three-token upload headers select schema 6 and its 65,536-byte
+  physical limit.
+  For schema 7, put SCHEMA 7 in the header and schema_version: 7 in the body.
+  Include request_id, if_revision and configuration.
+  GET again after reconnect or a revision conflict before retrying a write.
+  Validation or persistence failure leaves live and saved configuration
+  unchanged.
+  Unavailable choices are rejected; named preset baselines are preserved.
+  Schema-seven body limit: 262,144 bytes; total upload deadline: 30 seconds.
+  Large transfers also use fixed process budgets.
+  Oversized, expired or unreliable framing closes the connection.
+  A complete invalid document gets a YAML error and keeps the connection open.
+  Schema 6 FILTER/CONFIG writes require GO active; CONFIG must also leave GO
+  selected. Schema 6 SETTINGS may switch either bank.
+  Schema 7 FILTER edits only the tagged active bank. SETTINGS owns shared
+  settings and selection; full CONFIG restores both banks.
+  Ordinary PATCH filter edits cannot also change bank selection or
+  inactive-bank filters. PUT CONFIG is the complete restore boundary.
+  Supplied GO rules replace the list; [] clears it. Native empty mode/source
+  lists admit no reports.
+  Native global geography PATCH replaces its list and clears band exceptions.
+  Bands-only edits change named rows; INHERIT removes one override. Do not
+  combine global and bands in one category PATCH.
+  A supplied DXBM object replaces active, base_allow and slots.
+  Omit frequency_overrides within that object to clear those overrides.
+  No aliases, anchors, merge keys, custom tags, nulls or extra documents.
+  PATCH keeps fields you omit. Supplied lists replace the current selections.
+  Omitting cw_speed in schema 7 keeps the current CW speed setting.
+  Schema 6 writes also keep that setting.
+  Native band rows and DXBM follow the replacement rules above.</pre><h4>HELP VALIDATE YAML CONFIG</h4><pre>VALIDATE YAML CONFIG - Check a complete client proposal.
+Usage: VALIDATE YAML CONFIG
+       VALIDATE YAML CONFIG SCHEMA 7
+Notes:
+  Uses the same framed upload and plain YAML rules as PUT.
+  Include schema_version, request_id and the complete configuration.
+  Schema 7 VALIDATE allows you to omit if_revision.
+  The explicit SCHEMA 7 header must match body version 7; the legacy header
+  selects version 6 and its smaller physical limit.
+  Schema 6 validation requires effective GO. Schema 7 validates the complete
+  both-bank restore.
+  Checks choices and complete CONFIG response size without applying or saving.
+  Does not change revisions, pause, diagnostics or scheduling.</pre><h4>HELP PASS RULE</h4><pre>PASS RULE &lt;0-9&gt; &lt;expression&gt;
+PASS RULE &lt;expression&gt;
+Example: PASS RULE MODE=CW,FT8
+The short form sets rule 0. A comma means either mode matches.
+Use PASS RULE 0 with your expression to replace a REJECT in rule 0.
+Include every condition you want to keep. Other rules still apply.
+PASS RULE 0 BAND=ALL AND MODE=CW allows CW on any band.
+Adding a PASS rule can let in more spots. Edit a rule to narrow it.
+A matching REJECT rule still blocks the spot. See HELP RULE.</pre><h4>HELP REJECT RULE</h4><pre>REJECT RULE &lt;0-9&gt; &lt;expression&gt;
+Include a number. To keep your PASS rules, pick an empty rule number.
+Example: REJECT RULE 9 BAND=20M AND MODE=FT8
+This replaces rule 9. AND means both conditions must match.
+REJECT RULE 9 BAND=ALL matches every spot the rules evaluate.
+A matching REJECT rule blocks a spot even if a PASS rule allows it.
+To remove this rule, type RESET FILTER RULE 9. See HELP RULE.</pre><h4>HELP RESET FILTER RULE</h4><pre>RESET FILTER RULE - Clear numbered personal rules.
+Usage: RESET FILTER RULE &lt;0..9|ALL&gt;
+Notes:
+  Clears one slot, or all slots with ALL. Separate controls and profile
+  settings are unchanged.
+  Does not restore default slot 0. See HELP RULE.</pre></details><details class="helpdump"><summary>CC dialect: topics that differ from GO</summary><h4>HELP</h4><pre>Getting help
+  HELP COMMANDS    List all commands.
+  HELP &lt;command&gt;   Get help with one command.
+  HELP SYMBOLS     Explain symbols on spot lines.
+  HELP TROUBLE     Get help when something isn&#x27;t working.
+
+Showing archive spots
+  SHOW/DX 10       Show up to 10 recent spots that match your filters.
+  HELP SHOW/DX     Learn to search by call, band, mode, or comment.
+
+Managing filters
+  SHOW/FILTER      See your active filters.
+  HELP FILTERS     Learn how to change which spots you receive.
+  SHOW SETTINGS    See your settings.
+
+Managing presets
+  LIST PRESET      List your saved presets.
+  SAVE PRESET DAY  Save your current setup as DAY.
+  LOAD PRESET DAY  Switch to your saved DAY setup.
+  HELP PRESETS     Learn how to manage saved setups.</pre><h4>HELP COMMANDS</h4><pre>All commands and help topics
+Type HELP before any name below for details. Example: HELP SHOW SETTINGS.
+Some commands are only available in GO or CC.
+
+  BANDS                  Choose individual bands or fixed groups of bands.
+  BYE                    Disconnect.
+  COMMANDS               List all commands and help topics.
+  DELETE PRESET          Delete a saved preset.
+  DIALECT                Show or switch dialect.
+  DX                     Post a spot (human entry).
+  FILTER EXAMPLES        Try a complete filter setup.
+  FILTERS                Learn how to change which spots you receive.
+  GET YAML CAPABILITIES  Read capabilities for clients.
+  GET YAML CONFIG        Read config for clients.
+  GET YAML FILTER        Read filter for clients.
+  GET YAML SETTINGS      Read settings for clients.
+  HELP                   Show the help menu or one topic.
+  LIST PRESET            List your saved presets.
+  LOAD PRESET            Load a preset and save this SSID&#x27;s defaults.
+  NEARBY                 GO dialect only.
+  PASS                   Change separate delivery switches.
+  PASS COMMENT           GO dialect only.
+  PASS MINSNR            GO dialect only.
+  PASS RULE              GO dialect only.
+  PATCH YAML CONFIG      Write config for clients.
+  PATCH YAML FILTER      Write filter for clients.
+  PATCH YAML SETTINGS    Write settings for clients.
+  PAUSE                  Pause live spots temporarily.
+  PRESETS                Save or load your settings.
+  PUT YAML CONFIG        Write config for clients.
+  PUT YAML FILTER        Write filter for clients.
+  PUT YAML SETTINGS      Write settings for clients.
+  REJECT                 Change separate delivery switches.
+  REJECT COMMENT         GO dialect only.
+  REJECT MINSNR          GO dialect only.
+  REJECT RULE            GO dialect only.
+  REMOVE PASS COMMENT    GO dialect only.
+  REMOVE REJECT COMMENT  GO dialect only.
+  RESET FILTER           GO dialect only.
+  RESET FILTER COMMENT   GO dialect only.
+  RESET FILTER RULE      GO dialect only.
+  RESUME                 End read pause.
+  RULE                   GO dialect only.
+  SAVE PRESET            Save filters and preferences to a preset.
+  SET CWSPEED            Show or hide RBN CW speed.
+  SET DEDUPE             Select dedupe policy.
+  SET DIAG               Select diagnostic comments.
+  SET GRID               Set your grid (4 or 6 characters).
+  SET JSON               Select JSON output for this session.
+  SET NOISE              Set noise class.
+  SET PATHSAMPLES        Set path sample floor.
+  SET SOLAR              Solar summary cadence.
+  SET/&lt;MODE&gt;             Change native CC selection.
+  SET/ANN                Enable announcements.
+  SET/ANNOUNCE           Change a separate switch.
+  SET/BEACON             Enable beacon spots.
+  SET/FILTER             Change native CC selections.
+  SET/NO&lt;MODE&gt;           Change native CC selection.
+  SET/NOANN              Disable announcements.
+  SET/NOANNOUNCE         Change a separate switch.
+  SET/NOBEACON           Disable beacon spots.
+  SET/NOFILTER           Change native CC selection.
+  SET/NOSELF             Disable spots of your own call.
+  SET/NOSKIMMER          Change native CC selection.
+  SET/NOWCY              Disable WCY bulletins.
+  SET/NOWWV              Disable WWV bulletins.
+  SET/SELF               Enable spots of your own call.
+  SET/SKIMMER            Change native CC selection.
+  SET/VE7CC              Enable session-only CC11 spot output.
+  SET/WCY                Enable WCY bulletins.
+  SET/WWV                Enable WWV bulletins.
+  SETTINGS               Change your location and settings.
+  SH/DX                  Alias of SHOW/DX.
+  SH/FILTER              Inspect native CC state.
+  SHOW                   See SHOW subcommands.
+  SHOW BUILD             Show binary build metadata.
+  SHOW DEDUPE            Show dedupe policy.
+  SHOW DXCC              Look up DXCC/ADIF and zones.
+  SHOW FILTER COMMENT    GO dialect only.
+  SHOW HOLD              Show read-pause status.
+  SHOW MYDX              Show filtered spot history.
+  SHOW OWN               Show own-call identity.
+  SHOW PROP              Show propagation outlook.
+  SHOW SETTINGS          Display preferences and session behavior.
+  SHOW WCY               Show recent WCY bulletins.
+  SHOW WWV               Show recent WWV bulletins.
+  SHOW/DX                Alias of SHOW MYDX.
+  SHOW/FILTER            Inspect native CC state.
+  SPOTS                  Find spots or report a station.
+  SYMBOLS                Explain symbols on spot lines.
+  TROUBLE                Find help when something goes wrong.
+  UNSET/&lt;MODE&gt;           Change native CC selection.
+  UNSET/ANN              Change a separate switch.
+  UNSET/ANNOUNCE         Change a separate switch.
+  UNSET/BEACON           Change a separate switch.
+  UNSET/FILTER           Disable separate controls.
+  UNSET/SELF             Change a separate switch.
+  UNSET/SKIMMER          Change native CC selection.
+  UNSET/VE7CC            Restore ordinary-text spot output.
+  UNSET/WCY              Change a separate switch.
+  UNSET/WWV              Change a separate switch.
+  VALIDATE YAML CONFIG   Check a complete client proposal.
+  WHOSPOTSME             Show recent spotter countries.</pre><h4>HELP FILTERS</h4><pre>SHOW/FILTER shows your active filters.
+Band, mode, source, country, and state filters all apply together.
+For example, selecting 20m doesn&#x27;t turn on a disabled mode.
+Replacing a country or state list removes its previous choices.
+Other delivery settings still apply. SELF can let your own spots bypass
+filters.
+HELP SET/FILTER lists the options. HELP FILTER EXAMPLES shows complete setups.</pre><h4>HELP FILTER EXAMPLES</h4><pre>Select the 20m and 40m frequency ranges:
+  Replaces all band and frequency-range choices.
+  Keeps your mode, source and country selections.
+  To keep your current setup, see HELP PRESETS before changing it.
+  SET/FILTER DXBM/OFF
+  SET/FILTER DXBM/PASS 20,40
+  SHOW/FILTER
+  RESUME
+
+Select reports from K or VE spotters:
+  Replaces your spotter-country list, including choices
+  for individual bands. Other filter categories stay unchanged.
+  SET/FILTER DOC/PASS K,VE
+  SHOW/FILTER
+  RESUME
+
+Hide FT8 spots:
+  Turns off FT8. Keeps your other selections.
+  Requires the FT8 command to be enabled on this cluster.
+  SET/NOFT8
+  SHOW/FILTER
+  RESUME
+
+Restore this cluster&#x27;s starting selections:
+  Restores the operator&#x27;s starting modes and report sources.
+  Clears country, state and band restrictions.
+  Keeps your beacon, own-call and other delivery settings.
+  This does not necessarily allow every spot.
+  SET/NOFILTER
+  SHOW/FILTER
+  RESUME
+
+In text and VE7CC, SHOW/FILTER pauses live spots while you read.
+In JSON, only PAUSE pauses live spots.
+RESUME restarts them. Missed spots are not replayed.
+Other filters and delivery settings still apply.
+With SELF on, spots of your own call can bypass these filters.
+
+Keep a setup you like:
+  HELP PRESETS</pre><h4>HELP TROUBLE</h4><pre>Live spots stopped? Type SHOW HOLD to check. Type RESUME to restart.
+Missed spots are not replayed.
+Too few or too many spots? Check SHOW/FILTER and SHOW DEDUPE.
+No path ratings? Check your grid in SHOW SETTINGS. See HELP SET GRID.
+Command rejected? Type HELP before the command you tried.
+Reporting a problem? Include the exact error and the output of SHOW BUILD.</pre><h4>HELP BANDS</h4><pre>BANDS - Choose individual bands or fixed groups of bands.
+
+Individual bands:
+  2200m, 630m, 160m, 80m, 60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m, 6m, 4m, 2m
+  1.25m, 70cm, 33cm, 23cm, 13cm
+
+Meta bands:
+  WARC       30m, 17m, 12m
+  HFCONTEST  160m, 80m, 40m, 20m, 15m, 10m
+  HF         160m, 80m, 60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m
+  VHF        6m, 4m, 2m, 1.25m
+  UHF        70cm, 33cm, 23cm, 13cm
+  VHFUP      6m, 4m, 2m, 1.25m, 70cm, 33cm, 23cm, 13cm
+
+A meta name selects its member bands.
+Names ignore letter case.
+Mix names and bands in GO/history: WARC,6m.
+For native CC, use its individual selectors: WARC,6.
+Overlapping selections do not add anything twice.
+
+HF includes 160m and 60m.
+HFCONTEST selects bands, not contest activity.
+VHFUP selects supported bands, not every frequency above HF.
+4m covers 70.000-70.650 MHz.
+
+GO example:
+  This replaces rule 0, including its previous conditions.
+  Keep any other conditions you still want.
+  PASS RULE 0 BAND=WARC AND MODE=CW
+  Other PASS rules can allow spots on other bands.
+
+CC example - replace the DXBM selection with WARC:
+  SET/FILTER DXBM/OFF
+  SET/FILTER DXBM/PASS WARC
+  Mode, source and geography selections still apply.
+
+Search history without changing your filters:
+  GO: SHOW DX 20 BAND WARC
+  CC: SHOW/DX 20 BAND WARC
+
+More help:
+  HELP FILTERS
+  HELP RULE
+  HELP SET/FILTER</pre><h4>HELP RULE</h4><pre>Numbered PASS and REJECT rules are for GO. In CC, see HELP SET/FILTER.
+
+RULE - GO dialect only.
+Usage: DIALECT GO
+Notes:
+  CC uses native mode/source, geography and DXBM selections; Boolean mutations
+  are refused here.
+  Switching banks preserves the other bank. Use HELP SET/FILTER or HELP
+  FILTERS for native CC commands.</pre><h4>HELP SHOW/DX</h4><pre>Example: SHOW/DX 10 - Show up to 10 recent spots that match your filters.
+  SHOW/DX K1ABC 10             Search for a callsign.
+  SHOW/DX 10 BAND 20 MODE CW   Search for CW spots on 20m.
+  SHOW/DX 10 COMMENT CQ        Find spots with CQ in the comment.
+These searches don&#x27;t change your saved filters.
+
+SHOW/DX - Alias of SHOW MYDX (stored history).
+Usage: SHOW/DX [count]
+       SHOW/DX &lt;prefix|callsign&gt; [count]
+       SHOW/DX [count] &lt;prefix|callsign&gt;
+       SHOW/DX NEXT [cursor]
+       SHOW/DX [selector] [count] COMMENT &lt;phrase&gt;
+       SHOW/DX [selector] [count] BAND &lt;list&gt; MODE &lt;list&gt;
+Aliases: SH/DX, SHOW DX, SH DX
+Notes:
+  Count range is 1-250 (default 50).
+  Full calls select exact normalized DX identities; prefixes select entities.
+  DX suffixes and numeric SSIDs follow stored station normalization.
+  Each page selects newest matches and displays them chronologically.
+  History excludes reports older than the configured retention cutoff.
+  Work limits may return zero spots with a continuation; this is incomplete.
+  Type SHOW/DX NEXT on the same connection to search older spots.
+  With VE7CC output, use the continuation command in the reply.
+  Matching settings changes require a fresh search; observations stay current.
+  A valid fresh search replaces the previous cursor even if its read fails.
+  A failed continuation retains its position unless independently invalidated.
+  Canonical CTY labels, including slash labels, take precedence over
+  callsigns.
+  Numeric arguments remain counts, not DXCC selectors.
+Notes:
+  Append BAND &lt;list&gt; and/or MODE &lt;list&gt; after the optional selector/count.
+  Lists require commas between values; spaces around commas are allowed.
+  OR within lists, AND between selections; for example BAND 20,40 MODE CW,FT8.
+  BAND and MODE may appear in either order, at most once each.
+  Bands accept 20 or 20m; modes use existing names/aliases, including UNKNOWN.
+  Aliases named BAND/MODE are values first or after a comma; otherwise
+  clauses.
+  BAND/MODE ALL and NONE are invalid; omit a category to leave it
+  unrestricted.
+  Explicit BAND/MODE selections are required even for self-spots.
+  Put COMMENT &lt;phrase&gt; last; it consumes the remaining literal text.
+  The literal phrase is required even for self-spots; saved filters still
+  apply.
+  Uses stored comments, printable ASCII, case-insensitive matching, 1-64
+  bytes.
+  Interior spaces and punctuation are literal; NEXT retains all selections.
+  Searching does not change saved comment rules or other preferences.
+
+See HELP BANDS for individual bands and fixed band groups.</pre><h4>HELP SH/DX</h4><pre>Example: SHOW/DX 10 - Show up to 10 recent spots that match your filters.
+  SHOW/DX K1ABC 10             Search for a callsign.
+  SHOW/DX 10 BAND 20 MODE CW   Search for CW spots on 20m.
+  SHOW/DX 10 COMMENT CQ        Find spots with CQ in the comment.
+These searches don&#x27;t change your saved filters.
+
+SHOW/DX - Alias of SHOW MYDX (stored history).
+Usage: SHOW/DX [count]
+       SHOW/DX &lt;prefix|callsign&gt; [count]
+       SHOW/DX [count] &lt;prefix|callsign&gt;
+       SHOW/DX NEXT [cursor]
+       SHOW/DX [selector] [count] COMMENT &lt;phrase&gt;
+       SHOW/DX [selector] [count] BAND &lt;list&gt; MODE &lt;list&gt;
+Aliases: SH/DX, SHOW DX, SH DX
+Notes:
+  Count range is 1-250 (default 50).
+  Full calls select exact normalized DX identities; prefixes select entities.
+  DX suffixes and numeric SSIDs follow stored station normalization.
+  Each page selects newest matches and displays them chronologically.
+  History excludes reports older than the configured retention cutoff.
+  Work limits may return zero spots with a continuation; this is incomplete.
+  Type SHOW/DX NEXT on the same connection to search older spots.
+  With VE7CC output, use the continuation command in the reply.
+  Matching settings changes require a fresh search; observations stay current.
+  A valid fresh search replaces the previous cursor even if its read fails.
+  A failed continuation retains its position unless independently invalidated.
+  Canonical CTY labels, including slash labels, take precedence over
+  callsigns.
+  Numeric arguments remain counts, not DXCC selectors.
+Notes:
+  Append BAND &lt;list&gt; and/or MODE &lt;list&gt; after the optional selector/count.
+  Lists require commas between values; spaces around commas are allowed.
+  OR within lists, AND between selections; for example BAND 20,40 MODE CW,FT8.
+  BAND and MODE may appear in either order, at most once each.
+  Bands accept 20 or 20m; modes use existing names/aliases, including UNKNOWN.
+  Aliases named BAND/MODE are values first or after a comma; otherwise
+  clauses.
+  BAND/MODE ALL and NONE are invalid; omit a category to leave it
+  unrestricted.
+  Explicit BAND/MODE selections are required even for self-spots.
+  Put COMMENT &lt;phrase&gt; last; it consumes the remaining literal text.
+  The literal phrase is required even for self-spots; saved filters still
+  apply.
+  Uses stored comments, printable ASCII, case-insensitive matching, 1-64
+  bytes.
+  Interior spaces and punctuation are literal; NEXT retains all selections.
+  Searching does not change saved comment rules or other preferences.
+
+See HELP BANDS for individual bands and fixed band groups.</pre><h4>HELP SHOW/FILTER</h4><pre>SHOW/FILTER - Inspect native CC state.
+Usage: SHOW/FILTER
+       SHOW/FILTER FULL
+       SHOW/FILTER &lt;DOC|DOS|DXCTY|DXSTATE|DXBM|MODE|SOURCE&gt;
+       SHOW/FILTER &lt;BEACON|WWV|WCY|ANNOUNCE|PC93|SELF&gt;
+Aliases: SHOW FILTER, SH/FILTER
+Notes:
+  Use SHOW/FILTER or SHOW/FILTER FULL to see all native selections.
+  PC93 is another name for ANNOUNCE.
+  Band INHERIT differs from explicit OFF.
+  DXBM OFF differs from an active filter that allows all ranges.
+  In text and VE7CC, spots pause during delivery and reading. Type RESUME to
+  continue.
+  In JSON, only PAUSE pauses live spots.
+  Missed spots are not replayed.
+  The complete reply, including the pause footer, is limited to 262,144 bytes.
+  Use GET YAML CONFIG SCHEMA 7 for a backup of both filter banks.</pre><h4>HELP SH/FILTER</h4><pre>SHOW/FILTER - Inspect native CC state.
+Usage: SHOW/FILTER
+       SHOW/FILTER FULL
+       SHOW/FILTER &lt;DOC|DOS|DXCTY|DXSTATE|DXBM|MODE|SOURCE&gt;
+       SHOW/FILTER &lt;BEACON|WWV|WCY|ANNOUNCE|PC93|SELF&gt;
+Aliases: SHOW FILTER, SH/FILTER
+Notes:
+  Use SHOW/FILTER or SHOW/FILTER FULL to see all native selections.
+  PC93 is another name for ANNOUNCE.
+  Band INHERIT differs from explicit OFF.
+  DXBM OFF differs from an active filter that allows all ranges.
+  In text and VE7CC, spots pause during delivery and reading. Type RESUME to
+  continue.
+  In JSON, only PAUSE pauses live spots.
+  Missed spots are not replayed.
+  The complete reply, including the pause footer, is limited to 262,144 bytes.
+  Use GET YAML CONFIG SCHEMA 7 for a backup of both filter banks.</pre><h4>HELP PASS</h4><pre>Spot rules (GO only)
+  PASS RULE 0 MODE=CW       Allow CW under rule 0.
+  REJECT RULE 9 MODE=FT8    Block FT8 even if a PASS rule allows it.
+  See HELP RULE for more examples.
+
+Delivery switches (GO and CC)
+  Switch     Turn on          Turn off
+  WWV        PASS WWV         REJECT WWV
+  WCY        PASS WCY         REJECT WCY
+  ANNOUNCE   PASS ANNOUNCE    REJECT ANNOUNCE
+  BEACON     PASS BEACON      REJECT BEACON
+
+WWV, WCY, and announcements are live messages, not spots.
+Numbered rules do not filter those messages.
+Beacon spots still go through your spot filters when BEACON is on.
+Changing a switch does not change any numbered rule.
+
+PASS - Change separate delivery switches.
+Usage: PASS &lt;BEACON|WWV|WCY|ANNOUNCE|SELF&gt; [ALL]
+Notes:
+  SELF separately controls live spots of your own call.
+  PC93 aliases ANNOUNCE. Switches accept no value or ALL.
+  Numbered PASS and REJECT rules are for GO. In CC, see HELP SET/FILTER.</pre><h4>HELP REJECT</h4><pre>Spot rules (GO only)
+  PASS RULE 0 MODE=CW       Allow CW under rule 0.
+  REJECT RULE 9 MODE=FT8    Block FT8 even if a PASS rule allows it.
+  See HELP RULE for more examples.
+
+Delivery switches (GO and CC)
+  Switch     Turn on          Turn off
+  WWV        PASS WWV         REJECT WWV
+  WCY        PASS WCY         REJECT WCY
+  ANNOUNCE   PASS ANNOUNCE    REJECT ANNOUNCE
+  BEACON     PASS BEACON      REJECT BEACON
+
+WWV, WCY, and announcements are live messages, not spots.
+Numbered rules do not filter those messages.
+Beacon spots still go through your spot filters when BEACON is on.
+Changing a switch does not change any numbered rule.
+
+REJECT - Change separate delivery switches.
+Usage: REJECT &lt;BEACON|WWV|WCY|ANNOUNCE|SELF&gt; [ALL]
+Notes:
+  SELF separately controls live spots of your own call.
+  PC93 aliases ANNOUNCE. Switches accept no value or ALL.
+  Numbered PASS and REJECT rules are for GO. In CC, see HELP SET/FILTER.</pre><h4>HELP SET/FILTER</h4><pre>SET/FILTER - Change native CC selections or switches.
+Usage: SET/FILTER &lt;switch&gt; [ALL]
+       SET/FILTER &lt;DOC|DOS|DXCTY|DXSTATE&gt;/&lt;PASS|REJECT&gt; &lt;list&gt;
+       SET/FILTER &lt;DOC|DOS|DXCTY|DXSTATE&gt;/OFF
+       SET/FILTER &lt;country-list&gt;/PASS or /REJECT
+       SET/FILTER DXBM/PASS &lt;band-or-slot-list&gt;
+       SET/FILTER DXBM/REJECT &lt;band-or-slot-list&gt;
+       SET/FILTER DXBM/OFF
+Notes:
+  Switches accept no value or ALL. PC93 aliases ANNOUNCE.
+  SELF controls spots of your own call in GoCluster, not other users&#x27;
+  self-spots.
+  OWN, BOB, DX/NODX, TALK, WX and announcement/weather geography are
+  unavailable.
+  DOC/DOS select spotter country/state; DXCTY/DXSTATE select the DX
+  country/state.
+  Lists accept commas or spaces. Countries use exact canonical CTY labels or
+  positive ADIF integers; states/provinces use the existing US/Canadian codes.
+  Each geography edit replaces that category&#x27;s PASS/REJECT list. Global edits
+  clear its band exceptions. Other categories remain unchanged.
+  Values in one list use OR; enabled categories use AND. Missing/invalid
+  metadata fails PASS and survives REJECT.
+  OFF disables only that category. SET/NOFILTER restores current operator
+  mode/source defaults and clears geography/DXBM, preserving six switches.
+  DXBM names frequency slots, regardless of decoded mode; decoded-mode
+  selection also applies. First PASS after OFF starts a whitelist; first
+  REJECT starts a blacklist. Later edits keep other slots.
+  The higher slot owns shared endpoints; each band&#x27;s final upper endpoint is
+  included.
+  SET/FILTER &lt;switch&gt;/ON or /OFF changes a listed switch, without extra
+  arguments.
+  Per-band geography is a GoCluster schema-seven YAML extension. Its terminal
+  grammar and CC User integration are unverified.
+  The configured command-line limit still applies. Use YAML for long replacing
+  lists; do not split them across replacing commands.
+  Examples: SET/FILTER DOC/PASS K,VE; SET/FILTER DXBM/PASS 20-CW,40;
+  SET/FILTER BEACON/OFF.
+Switches:
+  BEACON, WWV, WCY, ANNOUNCE, SELF
+Native bands:
+  160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4, 2, 1, MW
+Native slots:
+  160-CW, 160-SSB, 80-CW, 80-RTTY, 80-SSB, 60-SSB, 40-CW, 40-RTTY, 40-SSB
+  30-CW, 30-RTTY, 20-CW, 20-RTTY, 20-SSB, 17-CW, 17-RTTY, 17-SSB, 15-CW
+  15-RTTY, 15-SSB, 12-CW, 12-RTTY, 12-SSB, 10-CW, 10-RTTY, 10-SSB, 6-CW, 6-SSB
+  6-FM, 4-MTR, 2-CW, 2-SSB, 2-FM, 1-CW, 1-FM, 1-SSB, MW-MW
+State/province codes:
+  AA, AB, AE, AK, AL, AP, AR, AS, AZ, BC, CA, CO, CT, DC, DE, FL, GA, GU, HI
+  IA, ID, IL, IN, KS, KY, LA, MA, MB, MD, ME, MI, MN, MO, MP, MS, MT, NB, NC
+  ND, NE, NH, NJ, NL, NM, NS, NT, NU, NV, NY, OH, OK, ON, OR, PA, PE, PR, QC
+  RI, SC, SD, SK, TN, TX, UM, UT, VA, VI, VT, WA, WI, WV, WY, YT</pre><h4>HELP SET/NOFILTER</h4><pre>SET/NOFILTER - Change a native CC selection.
+Usage: SET/NOFILTER
+Notes:
+  No additional arguments are accepted. Use SHOW/FILTER to inspect the result.
+  Restores current operator mode/source defaults and clears geography, band
+  exceptions and DXBM. Keeps six switches, inactive GO bank and shared
+  preferences.</pre><h4>HELP SET/SKIMMER</h4><pre>SET/SKIMMER - Change a native CC selection.
+Usage: SET/SKIMMER
+Notes:
+  No additional arguments are accepted. Use SHOW/FILTER to inspect the result.
+  Changes only the SKIMMER source selection; modes stay unchanged and no feed
+  is activated.</pre><h4>HELP SET/NOSKIMMER</h4><pre>SET/NOSKIMMER - Change a native CC selection.
+Usage: SET/NOSKIMMER
+Notes:
+  No additional arguments are accepted. Use SHOW/FILTER to inspect the result.
+  Changes only the SKIMMER source selection; modes stay unchanged and no feed
+  is activated.</pre><h4>HELP SET/&lt;MODE&gt;</h4><pre>SET/&lt;MODE&gt; - Change a native CC selection.
+Usage: SET/&lt;MODE&gt;
+Notes:
+  No additional arguments are accepted. Use SHOW/FILTER to inspect the result.
+  Only modes with an enabled operator cc_shortcut flag are accepted;
+  configured aliases normalize to their canonical mode.
+  The mode selection applies to HUMAN and SKIMMER. Source selection is
+  unchanged.
+  SET/&lt;MODE&gt; enables; SET/NO&lt;MODE&gt; or UNSET/&lt;MODE&gt; disables. Empty mode/source
+  selections admit no reports.</pre><h4>HELP SET/NO&lt;MODE&gt;</h4><pre>SET/NO&lt;MODE&gt; - Change a native CC selection.
+Usage: SET/NO&lt;MODE&gt;
+Notes:
+  No additional arguments are accepted. Use SHOW/FILTER to inspect the result.
+  Only modes with an enabled operator cc_shortcut flag are accepted;
+  configured aliases normalize to their canonical mode.
+  The mode selection applies to HUMAN and SKIMMER. Source selection is
+  unchanged.
+  SET/&lt;MODE&gt; enables; SET/NO&lt;MODE&gt; or UNSET/&lt;MODE&gt; disables. Empty mode/source
+  selections admit no reports.</pre><h4>HELP UNSET/&lt;MODE&gt;</h4><pre>UNSET/&lt;MODE&gt; - Change a native CC selection.
+Usage: UNSET/&lt;MODE&gt;
+Notes:
+  No additional arguments are accepted. Use SHOW/FILTER to inspect the result.
+  Only modes with an enabled operator cc_shortcut flag are accepted;
+  configured aliases normalize to their canonical mode.
+  The mode selection applies to HUMAN and SKIMMER. Source selection is
+  unchanged.
+  SET/&lt;MODE&gt; enables; SET/NO&lt;MODE&gt; or UNSET/&lt;MODE&gt; disables. Empty mode/source
+  selections admit no reports.</pre><h4>HELP UNSET/SKIMMER</h4><pre>UNSET/SKIMMER - Change a native CC selection.
+Usage: UNSET/SKIMMER
+Notes:
+  No additional arguments are accepted. Use SHOW/FILTER to inspect the result.
+  Changes only the SKIMMER source selection; modes stay unchanged and no feed
+  is activated.</pre><h4>HELP UNSET/FILTER</h4><pre>UNSET/FILTER - Change native CC selections or switches.
+Usage: UNSET/FILTER &lt;switch&gt; [ALL]
+Notes:
+  Switches accept no value or ALL. PC93 aliases ANNOUNCE.
+  SELF controls spots of your own call in GoCluster, not other users&#x27;
+  self-spots.
+  OWN, BOB, DX/NODX, TALK, WX and announcement/weather geography are
+  unavailable.
+  UNSET/FILTER does not accept inline /ON or /OFF or geography lists.
+  Exact UNSET/&lt;mode&gt;, UNSET/SKIMMER and UNSET/&lt;switch&gt; shortcuts disable their
+  selection and accept no arguments.
+  Use SET/FILTER category/PASS, /REJECT or /OFF for native categories.
+Switches:
+  BEACON, WWV, WCY, ANNOUNCE, SELF</pre><h4>HELP SET/ANN</h4><pre>SET/ANN - Enable announcements.
+Usage: SET/ANN
+Notes:
+  Alias of PASS ANNOUNCE.</pre><h4>HELP SET/NOANN</h4><pre>SET/NOANN - Disable announcements.
+Usage: SET/NOANN
+Notes:
+  Alias of REJECT ANNOUNCE.</pre><h4>HELP SET/BEACON</h4><pre>SET/BEACON - Enable beacon spots.
+Usage: SET/BEACON
+Notes:
+  Alias of PASS BEACON.</pre><h4>HELP SET/NOBEACON</h4><pre>SET/NOBEACON - Disable beacon spots.
+Usage: SET/NOBEACON
+Notes:
+  Alias of REJECT BEACON.</pre><h4>HELP SET/WWV</h4><pre>SET/WWV - Enable WWV bulletins.
+Usage: SET/WWV
+Notes:
+  Alias of PASS WWV.</pre><h4>HELP SET/NOWWV</h4><pre>SET/NOWWV - Disable WWV bulletins.
+Usage: SET/NOWWV
+Notes:
+  Alias of REJECT WWV.</pre><h4>HELP SET/WCY</h4><pre>SET/WCY - Enable WCY bulletins.
+Usage: SET/WCY
+Notes:
+  Alias of PASS WCY.</pre><h4>HELP SET/NOWCY</h4><pre>SET/NOWCY - Disable WCY bulletins.
+Usage: SET/NOWCY
+Notes:
+  Alias of REJECT WCY.</pre><h4>HELP SET/SELF</h4><pre>SET/SELF - Enable spots of your own call.
+Usage: SET/SELF
+Notes:
+  Alias of PASS SELF.</pre><h4>HELP SET/NOSELF</h4><pre>SET/NOSELF - Disable spots of your own call.
+Usage: SET/NOSELF
+Notes:
+  Alias of REJECT SELF.</pre><h4>HELP VALIDATE YAML CONFIG</h4><pre>VALIDATE YAML CONFIG - Check a complete client proposal.
+Usage: VALIDATE YAML CONFIG
+       VALIDATE YAML CONFIG SCHEMA 7
+Notes:
+  Uses the same framed upload and plain YAML rules as PUT.
+  Include schema_version, request_id and the complete configuration.
+  Schema 7 VALIDATE allows you to omit if_revision.
+  The explicit SCHEMA 7 header must match body version 7; the legacy header
+  selects version 6 and its smaller physical limit.
+  Schema 6 validation requires effective GO. Schema 7 validates the complete
+  both-bank restore.
+  Checks choices and complete CONFIG response size without applying or saving.
+  Does not change revisions, pause, diagnostics or scheduling.</pre></details></article><aside class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#conventions">How to read this page</a></li><li><a href="#start">New here? Start with these ten</a></li><li><a href="#dialects">GO and CC: which dialect am I using?</a></li><li><a href="#overview">All commands at a glance</a></li><li><a href="#lookup">Look things up</a></li><li><a href="#session">This connection only</a></li><li><a href="#login">Saved for this login</a></li><li><a href="#call">Saved for all your SSIDs</a></li><li><a href="#everyone">Sent to everyone</a></li><li><a href="#clients">For client programs</a></li><li><a href="#retired">Retired commands</a></li><li><a href="#help-text">Complete HELP text</a></li></ol><p style="margin:18px 0 0;font-size:.86rem"><a href="../filter-lab/">Try rules in the Filter Lab →</a></p></aside></div></section><section class="section-tight"><div class="wrap"><div class="cta-band reveal">
+<div><h2>Watch live spots in 15 seconds.</h2><p>Open <strong>ui.n2wq.com</strong> in any web browser and type your callsign. Nothing to install. Using a logger instead? Point it at cluster.n2wq.com, port 8300.</p></div>
+<div class="cta-row"><a class="btn btn-primary" href="https://ui.n2wq.com/" rel="noopener">Open the web console <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a><a class="btn btn-ghost" href="../connect/#loggers">Logger setup</a></div>
+</div></div></section>
+</main>
+<footer class="site-footer">
+ <div class="wrap">
+  <div class="foot-grid">
+   <div>
+    <a class="brand" href="../"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+    <p>A free amateur radio DX cluster, built by a contester for contesters and DXers. Open it at <a href="https://ui.n2wq.com/" rel="noopener" style="color:#7ddcff">ui.n2wq.com</a>, or connect a logger to <code style="background:#0f1a31;border-color:#1f2c47;color:#9ee7ff">cluster.n2wq.com 8300</code>.</p>
+   </div>
+   <div><p class="fhead">Use it</p><ul>
+    <li><a href="../start/">Get started</a></li>
+    <li><a href="https://ui.n2wq.com/" rel="noopener">Web console</a></li>
+    <li><a href="../connect/">Connect your logger</a></li><li><a href="../commands/">DX cluster commands</a></li>
+    <li><a href="../filter-recipes/">Filter recipes</a></li><li><a href="../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../symbols/">Spot symbols</a></li>
+    <li><a href="../features/">Features</a></li><li><a href="../faq/">FAQ</a></li></ul></div>
+   <div><p class="fhead">Learn &amp; compare</p><ul>
+    <li><a href="../learn/what-is-a-dx-cluster/">What is a DX cluster?</a></li><li><a href="../learn/reverse-beacon-network/">RBN &amp; skimmer spots</a></li>
+    <li><a href="../compare/dx-spider/">Switching from DX Spider</a></li><li><a href="../compare/ar-cluster/">Switching from AR-Cluster</a></li>
+    <li><a href="../compare/cc-cluster/">Switching from CC Cluster</a></li><li><a href="../learn/dx-spider-filter-commands/">DX Spider filter commands</a></li><li><a href="../learn/ar-cluster-filter-commands/">AR-Cluster filter commands</a></li></ul></div>
+   <div><p class="fhead">Project</p><ul>
+    <li><a href="../whats-new/">What’s new</a></li><li><a href="../node-operators/">Run your own node</a></li>
+    <li><a href="../developers/">Developers</a></li><li><a href="../about/">About N2WQ</a></li>
+    <li><a href="https://github.com/N2WQ/GoCluster" rel="noopener">GitHub</a></li><li><a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io community</a></li></ul></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 GoCluster · 73 de N2WQ<span class="morse" title="73 in Morse code" aria-hidden="true">−−··· ···−−</span></span><span>Not affiliated with DX Spider, AR-Cluster, CC Cluster or any logger named here. Product names belong to their authors.</span></div>
+ </div>
+</footer>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

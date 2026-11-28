@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add('js')</script>
+<title>Why GoCluster vs DX Spider, AR-Cluster and CC Cluster</title>
+<meta name="description" content="Why GoCluster: busted-call repair, path rating for your station and click-built filters, plus a feature table vs DX Spider, AR-Cluster and CC Cluster.">
+<link rel="canonical" href="https://www.n2wq.com/compare/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="author" content="N2WQ">
+<meta name="theme-color" content="#070d1a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoCluster">
+<meta property="og:title" content="Why GoCluster vs DX Spider, AR-Cluster and CC Cluster">
+<meta property="og:description" content="Why GoCluster: busted-call repair, path rating for your station and click-built filters, plus a feature table vs DX Spider, AR-Cluster and CC Cluster.">
+<meta property="og:url" content="https://www.n2wq.com/compare/">
+<meta property="og:image" content="https://www.n2wq.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GoCluster: a cleaner, smarter DX cluster">
+<meta property="og:locale" content="en_US">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Why GoCluster vs DX Spider, AR-Cluster and CC Cluster">
+<meta name="twitter:description" content="Why GoCluster: busted-call repair, path rating for your station and click-built filters, plus a feature table vs DX Spider, AR-Cluster and CC Cluster.">
+<meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"Why use GoCluster?","description":"Why GoCluster: busted-call repair, path rating for your station and click-built filters, plus a feature table vs DX Spider, AR-Cluster and CC Cluster.","url":"https://www.n2wq.com/compare/","datePublished":"2026-11-25","dateModified":"2026-11-28","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/guide/console-overview.webp","mainEntityOfPage":"https://www.n2wq.com/compare/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Why GoCluster","item":"https://www.n2wq.com/compare/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="wrap nav">
+  <a class="brand" href="../" aria-label="GoCluster home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+  <ul class="nav-links"><li><a href="../features/">Features</a></li><li><a href="../connect/">Connect</a></li><li><a href="../commands/">Commands</a></li><li><a href="../filter-lab/">Filter Lab</a></li><li><a href="../compare/">Why GoCluster</a></li><li><a href="../faq/">FAQ</a></li><li><a href="../node-operators/">Run a Node</a></li><li><a href="../developers/">Developers</a></li></ul>
+  <div class="nav-cta">
+   <a class="btn btn-ghost btn-sm" href="../start/">Get started</a>
+   <a class="btn btn-primary btn-sm" href="https://ui.n2wq.com/" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Open web console</a>
+  </div>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </div>
+</header>
+<main id="main">
+<section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">Why GoCluster</li></ol></nav>
+<span class="eyebrow">Why GoCluster</span><h1>Why use GoCluster?</h1><p class="lede">It's free, it works with the logger you already have, and it shows spots you can trust, from your own station's point of view.</p><p class="updated">Last updated <time datetime="2026-11-28">28 November 2026</time> · by <a href="../about/" style="color:#c9d3e6">N2WQ</a></p></div></section>
+<section><div class="wrap layout-side"><article class="prose guide">
+<div class="callout info"><strong>In short:</strong> GoCluster is free, needs only your callsign, and works with the logger you already use. It gives you spots you can trust, rated for <em>your</em> station, and lets you choose what you see by clicking instead of learning filter syntax.</div>
+<h2 id="comparison">How does GoCluster compare with DX Spider, AR-Cluster and CC Cluster?</h2>
+<p>Compared with DX Spider, AR-Cluster and CC Cluster, GoCluster keeps the same telnet spot format and peering, and adds a built-in web console, PSKReporter and DXSummit spots alongside RBN, automatic busted-call repair, path ratings for your own station, and one filter set shared by your logger and your browser.</p>
+<div class="table-wrap"><table class="cmp"><caption>DX cluster software compared: GoCluster, DX Spider, AR-Cluster and CC Cluster</caption><thead><tr><th scope="col">Capability</th><th scope="col" class="us">GoCluster</th><th scope="col">DX Spider</th><th scope="col">AR-Cluster</th><th scope="col">CC Cluster</th></tr></thead><tbody><tr><th scope="row">Telnet access for loggers</th><td class="us"><span class="cmp-yes">Yes</span>, port 8300</td><td><span class="cmp-yes">Yes</span></td><td><span class="cmp-yes">Yes</span></td><td><span class="cmp-yes">Yes</span></td></tr><tr><th scope="row">Built-in web console</th><td class="us"><span class="cmp-yes">Yes</span>, <a href="https://ui.n2wq.com/" rel="noopener">ui.n2wq.com</a></td><td>Third-party web front ends</td><td><span class="cmp-yes">Yes</span>: AR-WebCluster, a separate live browser view (AR-Cluster 6.6)</td><td>Not built in; CC User is a Windows client</td></tr><tr><th scope="row">RBN skimmer spots</th><td class="us"><span class="cmp-yes">Yes</span></td><td><span class="cmp-yes">Yes</span></td><td><span class="cmp-yes">Yes</span></td><td><span class="cmp-yes">Yes</span></td></tr><tr><th scope="row">PSKReporter and DXSummit spots built in</th><td class="us"><span class="cmp-yes">Yes</span></td><td>Not documented</td><td>Not documented</td><td>Not documented</td></tr><tr><th scope="row">Automatic busted-call repair</th><td class="us"><span class="cmp-yes">Yes</span>, with a confidence letter on every spot</td><td>Not documented</td><td>Filter on skimmer-validated spots</td><td>Not documented</td></tr><tr><th scope="row">Path rating for your station</th><td class="us"><span class="cmp-yes">Yes</span>, SondaML model</td><td>Not documented</td><td>Not documented</td><td>Not documented</td></tr><tr><th scope="row">One filter set shared by web and telnet</th><td class="us"><span class="cmp-yes">Yes</span></td><td>No built-in web console</td><td>Not documented</td><td>No built-in web console</td></tr><tr><th scope="row">Peers with other cluster nodes</th><td class="us"><span class="cmp-yes">Yes</span>, DX Spider and CC Cluster</td><td><span class="cmp-yes">Yes</span></td><td><span class="cmp-yes">Yes</span></td><td><span class="cmp-yes">Yes</span></td></tr><tr><th scope="row">Server platforms</th><td class="us">Windows (prebuilt), Linux (from source)</td><td>Linux and Windows</td><td>Windows</td><td>Windows</td></tr></tbody></table></div>
+<p class="note">“Not documented” means we found no such feature in that project’s public documentation as of November 2026; it may still exist. DX Spider, AR-Cluster and CC Cluster are well-proven systems that much of the cluster network runs on. Corrections are welcome on <a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io</a>.</p>
+<h2 id="trust">Spots you can trust</h2>
+<p>Skimmers decode signals automatically, so a single bad decode can put a station that doesn't exist on thousands of bandmaps. GoCluster compares each report with the others it receives for the same frequency and time, corrects likely busted calls, and marks every spot with a confidence letter: <b>V</b> verified, <b>P</b> probable, <b>S</b> single report, <b>?</b> unconfirmed, <b>C</b> corrected, <b>B</b> correction failed. You can see at a glance which spots to chase and which to check by ear first.</p>
+<p class="how"><b>How:</b> nothing to set up. Read the letter at the end of each spot, or the colored <b>CONF</b> badge in the web console. To drop doubtful skimmer calls, add the <i>Hide doubtful calls</i> recipe. <a href="../symbols/">What the letters mean</a>.</p>
+<h2 id="path">Know whether you can work it</h2>
+<p>A spot heard in Europe doesn't mean the band is open from your shack. Tell GoCluster your grid and how noisy your location is, and each spot carries a hint for the path from <em>you</em>: favorable, workable, weak, poor or closed. The web console's <b>Openings</b> view shows at a glance which bands are open to which continents right now.</p>
+<p class="how"><b>How:</b> set your grid and noise once, in the console under <b>Settings → Your station</b>, or in telnet with <code>SET GRID</code> and <code>SET NOISE</code>.</p>
+<h2 id="filters">See only what you want, without learning syntax</h2>
+<p>In the web console, filters are plain Show and Hide rules you build by clicking bands, modes and places. A counter shows how many recent spots your rules would let through before you apply them, and ready-made recipes cover common setups. If you prefer typing, the same rules are short numbered commands you can read back a month later, with one-word band groups such as <code>HFCONTEST</code> and <code>WARC</code>, and a <b>Near me</b> condition for small stations that only want what they can hear.</p>
+<p class="how"><b>How:</b> open <b>Filters</b> in the <a href="../start/web-console/#filters">web console</a>, or follow the <a href="../start/telnet/#filters">telnet guide</a>. Try anything first in the <a href="../filter-lab/">Filter Lab</a>.</p>
+<h2 id="together">Your logger and your browser share one setup</h2>
+<p>Log in to the web console with the same callsign and SSID as your logger. Both stay connected, and a filter you change in the browser changes what your logger receives at once. The console has large-text and maximum-contrast settings, and works on phones and tablets too.</p>
+<p class="how"><b>How:</b> open <a href="https://ui.n2wq.com/" rel="noopener">ui.n2wq.com</a> and type exactly the login your logger uses. <a href="../start/web-console/#ssid">Which SSID?</a></p>
+<h2 id="presets">Switch setups in one step</h2>
+<p>Save your contest setup and your everyday setup as named presets, and switch between them with one click or one command. Presets keep your rules and settings, and every SSID of your callsign can load them.</p>
+<p class="how"><b>How:</b> in the console, <b>Filters → Presets → Save</b>; in telnet, <code>SAVE PRESET CONTEST</code> and <code>LOAD PRESET CONTEST</code>.</p>
+<h2 id="feed">Everything on one connection</h2>
+<p>Spots from other clusters, the Reverse Beacon Network, PSKReporter and DXSummit arrive on one connection, with skimmer frequencies averaged and repeat reports kept under control. You choose how many repeats you get, see CW speeds on skimmer spots, get spots of your own call even when your rules would hide them, and can ask which countries are hearing you right now.</p>
+<p class="how"><b>How:</b> repeats under <b>Settings → Spot feed</b> or <code>SET DEDUPE FAST</code>; who hears you under <b>Activity</b> or <code>WHOSPOTSME</code>.</p>
+<h2 id="compatible">Works with what you already use</h2>
+<p>GoCluster sends the standard DX cluster spot line, so N1MM+, DXLog, WriteLog, Log4OM, Ham Radio Deluxe, SpotCollector, MacLoggerDX, Logger32 and plain telnet read it without changes. CC User and other CC11 clients get native CC11 output with <code>SET/VE7CC</code>, and a separate CC-style filter set is available with <code>DIALECT CC</code>. GoCluster also links with DX Spider and CC Cluster nodes, so it is part of the same worldwide spot network.</p>
+<p class="how"><b>How:</b> change your logger's cluster host to <code>cluster.n2wq.com</code>, port <code>8300</code>. <a href="../connect/#loggers">Logger guides</a>.</p>
+<h2 id="open">Free, open and built with operators</h2>
+<p>There is no fee, account or password. The source code is public on GitHub, more than 370 design decisions are written down in the open, and operator feedback on Groups.io shapes what comes next. Clubs and sysops can run their own node.</p>
+<p class="how"><b>How:</b> join the <a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io community</a>, or read <a href="../node-operators/">Run a node</a>.</p>
+<h2 id="switching">Coming from another cluster?</h2>
+<p>These pages show what carries over, how to move your filters, and what you gain:</p>
+<div class="choices">
+ <div class="choice"><h3>DX Spider</h3><p>Translate your accept/ and reject/ filters line by line.</p><div class="cta-row"><a class="btn btn-light" href="dx-spider/">DX Spider guide</a></div></div>
+ <div class="choice"><h3>AR-Cluster</h3><p>Turn one long filter expression into short numbered rules.</p><div class="cta-row"><a class="btn btn-light" href="ar-cluster/">AR-Cluster guide</a></div></div>
+ <div class="choice"><h3>CC Cluster and CC User</h3><p>CC11 output, the CC filter dialect, and what is still being qualified.</p><div class="cta-row"><a class="btn btn-light" href="cc-cluster/">CC Cluster guide</a></div></div>
+</div>
+<p>Ready to try it? <a href="../start/">Get started</a> takes a couple of minutes.</p>
+</article><aside class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#comparison">Comparison table</a></li><li><a href="#trust">Spots you can trust</a></li><li><a href="#path">Can you work it?</a></li><li><a href="#filters">Simple filters</a></li><li><a href="#together">Logger and browser</a></li><li><a href="#presets">Presets</a></li><li><a href="#feed">One connection</a></li><li><a href="#compatible">Works with your logger</a></li><li><a href="#open">Free and open</a></li><li><a href="#switching">Coming from another cluster</a></li></ol><p style="margin:18px 0 0;font-size:.86rem;color:var(--muted)">Need every command? See the <a href="../commands/">command reference</a>.</p></aside></div></section>
+<section class="section-tight"><div class="wrap"><div class="cta-band reveal">
+<div><h2>Stuck? Ask other operators.</h2><p>Post your question in the GoCluster community on Groups.io. Include what you typed and the exact message you saw.</p></div>
+<div class="cta-row"><a class="btn btn-light" href="https://groups.io/g/Go-Cluster" rel="noopener">GoCluster on Groups.io <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a><a class="btn btn-ghost" href="../faq/">Read the FAQ</a></div>
+</div></div></section>
+</main>
+<footer class="site-footer">
+ <div class="wrap">
+  <div class="foot-grid">
+   <div>
+    <a class="brand" href="../"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+    <p>A free amateur radio DX cluster, built by a contester for contesters and DXers. Open it at <a href="https://ui.n2wq.com/" rel="noopener" style="color:#7ddcff">ui.n2wq.com</a>, or connect a logger to <code style="background:#0f1a31;border-color:#1f2c47;color:#9ee7ff">cluster.n2wq.com 8300</code>.</p>
+   </div>
+   <div><p class="fhead">Use it</p><ul>
+    <li><a href="../start/">Get started</a></li>
+    <li><a href="https://ui.n2wq.com/" rel="noopener">Web console</a></li>
+    <li><a href="../connect/">Connect your logger</a></li><li><a href="../commands/">DX cluster commands</a></li>
+    <li><a href="../filter-recipes/">Filter recipes</a></li><li><a href="../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../symbols/">Spot symbols</a></li>
+    <li><a href="../features/">Features</a></li><li><a href="../faq/">FAQ</a></li></ul></div>
+   <div><p class="fhead">Learn &amp; compare</p><ul>
+    <li><a href="../learn/what-is-a-dx-cluster/">What is a DX cluster?</a></li><li><a href="../learn/reverse-beacon-network/">RBN &amp; skimmer spots</a></li>
+    <li><a href="../compare/dx-spider/">Switching from DX Spider</a></li><li><a href="../compare/ar-cluster/">Switching from AR-Cluster</a></li>
+    <li><a href="../compare/cc-cluster/">Switching from CC Cluster</a></li><li><a href="../learn/dx-spider-filter-commands/">DX Spider filter commands</a></li><li><a href="../learn/ar-cluster-filter-commands/">AR-Cluster filter commands</a></li></ul></div>
+   <div><p class="fhead">Project</p><ul>
+    <li><a href="../whats-new/">What’s new</a></li><li><a href="../node-operators/">Run your own node</a></li>
+    <li><a href="../developers/">Developers</a></li><li><a href="../about/">About N2WQ</a></li>
+    <li><a href="https://github.com/N2WQ/GoCluster" rel="noopener">GitHub</a></li><li><a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io community</a></li></ul></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 GoCluster · 73 de N2WQ<span class="morse" title="73 in Morse code" aria-hidden="true">−−··· ···−−</span></span><span>Not affiliated with DX Spider, AR-Cluster, CC Cluster or any logger named here. Product names belong to their authors.</span></div>
+ </div>
+</footer>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

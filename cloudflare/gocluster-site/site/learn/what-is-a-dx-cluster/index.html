@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add('js')</script>
+<title>What Is a DX Cluster? Amateur Radio Spotting Explained</title>
+<meta name="description" content="What a DX cluster is, how DX spots work, the history from AK1A PacketCluster to DX Spider, AR-Cluster and CC Cluster, RBN skimmers, and how to connect.">
+<link rel="canonical" href="https://www.n2wq.com/learn/what-is-a-dx-cluster/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="author" content="N2WQ">
+<meta name="theme-color" content="#070d1a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="GoCluster">
+<meta property="og:title" content="What Is a DX Cluster? Amateur Radio Spotting Explained">
+<meta property="og:description" content="What a DX cluster is, how DX spots work, the history from AK1A PacketCluster to DX Spider, AR-Cluster and CC Cluster, RBN skimmers, and how to connect.">
+<meta property="og:url" content="https://www.n2wq.com/learn/what-is-a-dx-cluster/">
+<meta property="og:image" content="https://www.n2wq.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GoCluster: a cleaner, smarter DX cluster">
+<meta property="og:locale" content="en_US">
+<meta property="article:modified_time" content="2026-11-25">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What Is a DX Cluster? Amateur Radio Spotting Explained">
+<meta name="twitter:description" content="What a DX cluster is, how DX spots work, the history from AK1A PacketCluster to DX Spider, AR-Cluster and CC Cluster, RBN skimmers, and how to connect.">
+<meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"What Is a DX Cluster? A Guide for Ham Radio Operators","description":"What a DX cluster is, how DX spots work, the history from AK1A PacketCluster to DX Spider, AR-Cluster and CC Cluster, RBN skimmers, and how to connect.","url":"https://www.n2wq.com/learn/what-is-a-dx-cluster/","datePublished":"2026-11-20","dateModified":"2026-11-28","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/learn/what-is-a-dx-cluster/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"What is a DX cluster?","item":"https://www.n2wq.com/learn/what-is-a-dx-cluster/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="wrap nav">
+  <a class="brand" href="../../" aria-label="GoCluster home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+  <ul class="nav-links"><li><a href="../../features/">Features</a></li><li><a href="../../connect/">Connect</a></li><li><a href="../../commands/">Commands</a></li><li><a href="../../filter-lab/">Filter Lab</a></li><li><a href="../../compare/">Why GoCluster</a></li><li><a href="../../faq/">FAQ</a></li><li><a href="../../node-operators/">Run a Node</a></li><li><a href="../../developers/">Developers</a></li></ul>
+  <div class="nav-cta">
+   <a class="btn btn-ghost btn-sm" href="../../start/">Get started</a>
+   <a class="btn btn-primary btn-sm" href="https://ui.n2wq.com/" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Open web console</a>
+  </div>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </div>
+</header>
+<main id="main">
+<section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li aria-current="page">What is a DX cluster?</li></ol></nav>
+<span class="eyebrow">Guide</span><h1>What is a DX cluster?</h1><p class="lede">A plain-English guide to the network that tells hams who is on the air, where and on what frequency, and to how it has changed since the packet-radio days.</p><p class="updated">Last updated <time datetime="2026-11-28">28 November 2026</time> · by <a href="../../about/" style="color:#c9d3e6">N2WQ</a></p></div></section><section><div class="wrap layout-side"><article class="prose">
+<p><strong>A DX cluster is a network of servers, called nodes, that collect and share “spots”: short reports that a particular amateur radio station is on the air on a particular frequency.</strong> You connect to one node, usually over telnet, and receive spots from every node it links to, in real time. Contesters and DXers use spots to find rare or needed stations, and loggers such as N1MM+ place them straight onto a bandmap.</p>
+<h2 id="spot">What does a DX spot look like?</h2>
+<pre>DX de W1ABC:     14074.00  K1XYZ       FT8 -12 dB             &gt; FN31 V 1830Z</pre>
+<p>Left to right: who heard it (the <em>spotter</em>), the frequency in kHz, the station heard (the <em>DX</em>), a comment such as mode and signal report, and the time in UTC. Modern clusters may add fields at the right; GoCluster adds a path hint, the DX grid and a confidence letter (<a href="../../symbols/">explained here</a>). The line has a fixed 76-character layout, which is why almost every logger can read spots from almost every cluster.</p>
+<h2 id="history">Where did DX clusters come from?</h2>
+<p>DX clusters began in the late 1980s as AK1A’s PacketCluster, with nodes linked by packet radio. Nodes later moved to the internet and telnet, and DX Spider, AR-Cluster and CC Cluster became the common server software. Skimmers and the Reverse Beacon Network then added automated spots, which modern clusters such as GoCluster merge and check. The timeline:</p>
+<ul>
+ <li><strong>Late 1980s, PacketCluster:</strong> Dick Newell, AK1A, wrote the original DX cluster software for DOS. Nodes were linked by packet radio on the amateur bands.</li>
+ <li><strong>The internet era:</strong> nodes began linking over the internet, and users connected by telnet instead of radio.</li>
+ <li><strong>1998, DX Spider:</strong> Dirk Koopman, G1TLH, began DX Spider in Perl as a PacketCluster-compatible system. It became the most widely used internet cluster software.</li>
+ <li><strong>AR-Cluster and CC Cluster:</strong> Windows packages from AB5K and VE7CC. AR-Cluster was the early favorite; VE7CC’s CC User client became a contest-station staple.</li>
+ <li><strong>Skimmers:</strong> software receivers decode many CW and digital signals at once and report them automatically through the <a href="../../learn/reverse-beacon-network/">Reverse Beacon Network</a>; PSKReporter does the same for FT8 and other digital modes.</li>
+ <li><strong>Today:</strong> clusters such as <a href="../../">GoCluster</a> merge human, RBN and PSKReporter spots, catch decoding errors and tailor the feed to each station.</li>
+</ul>
+<h2 id="human-vs-skimmer">How do human spots differ from skimmer spots?</h2>
+<p>Human spots are typed by operators and often carry useful comments (“QSX up 2”, a POTA park reference). Skimmer spots are machine-generated: fast, numerous and precise on frequency, but sometimes wrong about the callsign. By convention skimmer spotters carry a <code>-#</code> suffix. A modern cluster’s job is to keep the speed of skimmers while filtering out their mistakes.</p>
+<h2 id="connect">How do I connect to a DX cluster?</h2>
+<p>There are three common ways, and you can use more than one:</p>
+<ul>
+ <li><b>In a web browser.</b> Some clusters have a web page. GoCluster’s is <a href="https://ui.n2wq.com/" rel="noopener">ui.n2wq.com</a>: type your callsign and select Connect. <a href="../../start/web-console/">Step-by-step guide</a>.</li>
+ <li><b>With telnet.</b> Connect a telnet program to the cluster’s address and port, for GoCluster <code>cluster.n2wq.com</code> port <code>8300</code>, and type your callsign at the <code>login:</code> prompt. <a href="../../start/telnet/">Step-by-step guide</a>.</li>
+ <li><b>In your logging program.</b> Add the same address and port in your logger’s DX cluster or telnet window, and spots appear on its bandmap. <a href="../../connect/#loggers">Logger guides</a>.</li>
+</ul>
+<p>Then set filters so you only see bands and modes you can use. Most clusters need no password or sign-up: your callsign is your login.</p>
+<h2 id="filters">Why do filters matter?</h2>
+<p>An unfiltered cluster can deliver a flood of spots during a big contest. Filters cut that down to spots you can act on: your bands, your modes, stations you can hear from your location. Each cluster package has its own filter syntax. GoCluster uses numbered expressions such as <code>PASS RULE 0 BAND=HFCONTEST AND MODE=CW AND NEARBY</code>; see the <a href="../../filter-recipes/">filter recipes</a>.</p>
+<h2 id="etiquette">What is good spotting etiquette?</h2>
+<ul><li>Only spot stations you have actually heard.</li><li>Don’t spot yourself; most contest rules forbid it.</li><li>Keep comments short and useful: mode, split, signal report or event reference.</li><li>Check the callsign before you send. A busted spot travels around the world in seconds.</li></ul>
+<h2 id="faq">Questions</h2>
+<div class="faq"><details><summary>What does DX mean in ham radio?</summary><div><p>DX means distance. A DX station is a distant one, usually in another country or continent, and DXing is the pursuit of contacts with such stations.</p></div></details><details><summary>Is a DX cluster the same as the Reverse Beacon Network?</summary><div><p>No. The RBN is a network of automated receivers that produce spots. A DX cluster distributes spots, including RBN spots, human spots and digital-mode reports, to connected users.</p></div></details><details><summary>Do I need a license to connect to a DX cluster?</summary><div><p>Clusters ask you to log in with an amateur radio callsign, and spotting is meant for licensed operators.</p></div></details><details><summary>Which DX cluster software is best?</summary><div><p>It depends on what you need. DX Spider, AR-Cluster and CC Cluster are long-established. GoCluster adds callsign correction, per-station path hints and numbered filters while staying compatible with the network.</p></div></details></div>
+<h2 id="sources">Sources</h2><ul class="srcnote"><li><a href="https://en.wikipedia.org/wiki/DX_cluster" rel="noopener">Wikipedia: DX cluster</a></li><li><a href="https://dxcluster.org/usermanual_en-1.html" rel="noopener">DXSpider user manual: history</a></li><li><a href="https://www.hamradiodeluxe.com/blog/Ham-Radio-Deluxe-Newsletter-April-19-2018--Understanding-DX-Clusters.html" rel="noopener">Ham Radio Deluxe: Understanding DX Clusters</a></li></ul></article><aside class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#spot">What a spot looks like</a></li><li><a href="#history">History</a></li><li><a href="#human-vs-skimmer">Human vs skimmer</a></li><li><a href="#connect">How to connect</a></li><li><a href="#filters">Why filters matter</a></li><li><a href="#etiquette">Etiquette</a></li><li><a href="#faq">Questions</a></li><li><a href="#sources">Sources</a></li></ol></aside></div></section><section class="section-tight"><div class="wrap"><h2 style="font-size:1.4rem">Keep reading</h2><div class="related"><a href="../../learn/reverse-beacon-network/"><b>RBN and skimmer spots</b><span>How automated spots work.</span></a><a href="../../compare/"><b>Compare cluster software</b><span>DX Spider, AR-Cluster, CC Cluster, GoCluster.</span></a><a href="../../connect/"><b>Connect your logger</b><span>Telnet address and setup.</span></a></div></div></section><section class="section-tight"><div class="wrap"><div class="cta-band reveal">
+<div><h2>Watch live spots in 15 seconds.</h2><p>Open <strong>ui.n2wq.com</strong> in any web browser and type your callsign. Nothing to install. Using a logger instead? Point it at cluster.n2wq.com, port 8300.</p></div>
+<div class="cta-row"><a class="btn btn-primary" href="https://ui.n2wq.com/" rel="noopener">Open the web console <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a><a class="btn btn-ghost" href="../../connect/#loggers">Logger setup</a></div>
+</div></div></section>
+</main>
+<footer class="site-footer">
+ <div class="wrap">
+  <div class="foot-grid">
+   <div>
+    <a class="brand" href="../../"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+    <p>A free amateur radio DX cluster, built by a contester for contesters and DXers. Open it at <a href="https://ui.n2wq.com/" rel="noopener" style="color:#7ddcff">ui.n2wq.com</a>, or connect a logger to <code style="background:#0f1a31;border-color:#1f2c47;color:#9ee7ff">cluster.n2wq.com 8300</code>.</p>
+   </div>
+   <div><p class="fhead">Use it</p><ul>
+    <li><a href="../../start/">Get started</a></li>
+    <li><a href="https://ui.n2wq.com/" rel="noopener">Web console</a></li>
+    <li><a href="../../connect/">Connect your logger</a></li><li><a href="../../commands/">DX cluster commands</a></li>
+    <li><a href="../../filter-recipes/">Filter recipes</a></li><li><a href="../../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../../symbols/">Spot symbols</a></li>
+    <li><a href="../../features/">Features</a></li><li><a href="../../faq/">FAQ</a></li></ul></div>
+   <div><p class="fhead">Learn &amp; compare</p><ul>
+    <li><a href="../../learn/what-is-a-dx-cluster/">What is a DX cluster?</a></li><li><a href="../../learn/reverse-beacon-network/">RBN &amp; skimmer spots</a></li>
+    <li><a href="../../compare/dx-spider/">Switching from DX Spider</a></li><li><a href="../../compare/ar-cluster/">Switching from AR-Cluster</a></li>
+    <li><a href="../../compare/cc-cluster/">Switching from CC Cluster</a></li><li><a href="../../learn/dx-spider-filter-commands/">DX Spider filter commands</a></li><li><a href="../../learn/ar-cluster-filter-commands/">AR-Cluster filter commands</a></li></ul></div>
+   <div><p class="fhead">Project</p><ul>
+    <li><a href="../../whats-new/">What’s new</a></li><li><a href="../../node-operators/">Run your own node</a></li>
+    <li><a href="../../developers/">Developers</a></li><li><a href="../../about/">About N2WQ</a></li>
+    <li><a href="https://github.com/N2WQ/GoCluster" rel="noopener">GitHub</a></li><li><a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io community</a></li></ul></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 GoCluster · 73 de N2WQ<span class="morse" title="73 in Morse code" aria-hidden="true">−−··· ···−−</span></span><span>Not affiliated with DX Spider, AR-Cluster, CC Cluster or any logger named here. Product names belong to their authors.</span></div>
+ </div>
+</footer>
+<script src="../../assets/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add('js')</script>
+<title>What’s New in GoCluster: DX Cluster Releases and Changes</title>
+<meta name="description" content="GoCluster release notes: the ui.n2wq.com web console, JSON output, SondaML path ratings, MYCONT and MYDXCC filters, numbered rules, presets and CC dialect.">
+<link rel="canonical" href="https://www.n2wq.com/whats-new/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="author" content="N2WQ">
+<meta name="theme-color" content="#070d1a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoCluster">
+<meta property="og:title" content="What’s New in GoCluster: DX Cluster Releases and Changes">
+<meta property="og:description" content="GoCluster release notes: the ui.n2wq.com web console, JSON output, SondaML path ratings, MYCONT and MYDXCC filters, numbered rules, presets and CC dialect.">
+<meta property="og:url" content="https://www.n2wq.com/whats-new/">
+<meta property="og:image" content="https://www.n2wq.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GoCluster: a cleaner, smarter DX cluster">
+<meta property="og:locale" content="en_US">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What’s New in GoCluster: DX Cluster Releases and Changes">
+<meta name="twitter:description" content="GoCluster release notes: the ui.n2wq.com web console, JSON output, SondaML path ratings, MYCONT and MYDXCC filters, numbered rules, presets and CC dialect.">
+<meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"Article","headline":"What’s new in GoCluster","description":"Release notes.","url":"https://www.n2wq.com/whats-new/","datePublished":"2026-11-20","dateModified":"2026-11-28","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/whats-new/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"What’s new","item":"https://www.n2wq.com/whats-new/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="wrap nav">
+  <a class="brand" href="../" aria-label="GoCluster home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+  <ul class="nav-links"><li><a href="../features/">Features</a></li><li><a href="../connect/">Connect</a></li><li><a href="../commands/">Commands</a></li><li><a href="../filter-lab/">Filter Lab</a></li><li><a href="../compare/">Why GoCluster</a></li><li><a href="../faq/">FAQ</a></li><li><a href="../node-operators/">Run a Node</a></li><li><a href="../developers/">Developers</a></li></ul>
+  <div class="nav-cta">
+   <a class="btn btn-ghost btn-sm" href="../start/">Get started</a>
+   <a class="btn btn-primary btn-sm" href="https://ui.n2wq.com/" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Open web console</a>
+  </div>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </div>
+</header>
+<main id="main">
+<section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">What’s new</li></ol></nav>
+<span class="eyebrow">Release notes</span><h1>What’s new in GoCluster</h1><p class="lede">The latest release is 261122r949b, and a web console has arrived since. Release 261119r566f was the biggest wave of operator-focused upgrades yet, driven by contester and DXer feedback from the <a href='https://groups.io/g/Go-Cluster' style='color:#5fd3ff'>GoCluster community</a>.</p><p class="updated">Last updated <time datetime="2026-11-28">28 November 2026</time> · by <a href="../about/" style="color:#c9d3e6">N2WQ</a></p></div></section>
+<section><div class="wrap"><div class="log">
+ <div><div class="table-wrap"><table><thead><tr><th>Release</th><th>Date</th><th>Summary</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/N2WQ/GoCluster/releases" rel="noopener">261122r949b</a></td><td class="nowrap">22 November 2026</td><td>Latest release. MYCONT and MYDXCC in rules, an ALL wildcard, CW correction safeguards, CW speed on by default, and cleaner help and login. Includes the smaller releases of 20 and 21 November.</td></tr>
+<tr><td><a href="https://github.com/N2WQ/GoCluster/releases" rel="noopener">261119r566f</a></td><td class="nowrap">19 November 2026</td><td>Numbered Boolean filters, meta bands, NEARBY, presets across SSIDs, a CC dialect and CC11 output, better call accuracy and path hints, and WWV/WCY history.</td></tr>
+<tr><td><a href="https://github.com/N2WQ/GoCluster/releases" rel="noopener">261016r429e</a></td><td class="nowrap">16 October 2026</td><td>Previous baseline release.</td></tr>
+</tbody></table></div>
+<p class="srcnote">Dates are read from GoCluster’s release identifiers; full notes live with each <a href="https://github.com/N2WQ/GoCluster/releases" rel="noopener">GitHub release</a>.</p></div>
+ <article class="card reveal"><h2><span class="ico green" style="margin:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z"/></svg></span>New in the code since 261122r949b</h2><p style="color:var(--muted);margin:-6px 0 16px">Changes on GoCluster’s main branch through 28 November 2026, not yet in a numbered release. They reach a node when its operator updates; the public node at cluster.n2wq.com and the web console already run them. To try them, see <a href="../start/">Get started</a>.</p><dl><div><dt>SondaML path forecasts</dt><dd>Path hints and <code>SHOW PROP</code> now use <a href="../features/#sondaml">SondaML</a>, a machine learning model trained on more than an 11-year solar cycle of on-air reception data and fed live solar and geomagnetic data. It estimates whether the path from your station to the DX is open right now, including quiet paths nobody is spotting. It runs on Windows and Linux nodes. VOACAP is being retired in the coming weeks and will be replaced by SondaML, which is more reliable for real-time use. Ratings are estimates, not guarantees, and sondaML will continue to evolve as we find ways to add archive data for improved training.</dd></div><div><dt>A web console</dt><dd>The <a href="https://ui.n2wq.com/" rel="noopener">GoCluster web console</a> at ui.n2wq.com shows live spots, a band map, history and settings in a browser, with a visual Show/Hide filter builder that writes ordinary numbered rules. Azimuth and distance columns estimate the short path from your grid. The antenna icon at the top left shows the connection (white, yellow, green), and the <b>All</b> tile shows the live spots-per-minute rate. Try the builder on sample spots in the <a href="../filter-lab/">Filter Lab</a>.</dd></div><div><dt>Logger and browser on one SSID</dt><dd>One telnet connection and one browser can be logged in with the same callsign and SSID at the same time, sharing one set of filters and settings. The logger is told when a browser connects and when the browser changes something.</dd></div><div><dt>JSON output</dt><dd><code>SET JSON ON VERSION 1</code> switches a session to one JSON array per line, with the full spot record, for client software. It is session-only, and in JSON only <code>PAUSE</code> pauses live spots.</dd></div><div><dt>A PASS RULE shortcut</dt><dd><code>PASS RULE BAND=20M AND SOURCE=HUMAN</code>, with no number, sets rule 0. It is the AR-Cluster quick start in <code>HELP FILTERS</code>. If rule 0 is a REJECT, GoCluster asks you to type the number.</dd></div></dl></article><article class="card reveal"><h2><span class="ico green" style="margin:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z"/></svg></span>Release 261122r949b (22 November 2026)</h2><p style="color:var(--muted);margin:-6px 0 16px">The latest numbered release, with the smaller releases between 20 and 22 November. Operators: see <a href="../node-operators/#upgrade">upgrading a node</a>.</p><dl><div><dt>Rules that know where you are</dt><dd><code>MYCONT</code> and <code>MYDXCC</code> stand for your operating continent and DXCC entity, taken from your login callsign. <code>PASS RULE 0 MODE=CW AND DECONT=MYCONT AND DXDXCC&lt;&gt;MYDXCC</code> shows CW heard on your continent about stations outside your country, for any operator, and a portable call such as N2WQ/VE3 counts as Canada.</dd></div><div><dt>An ALL wildcard</dt><dd><code>PASS RULE 0 BAND=ALL AND MODE=CW</code> selects CW on every band, including spots whose band is unknown.</dd></div><div><dt>Fewer wrong CW corrections</dt><dd>Two new safeguards keep the CW callsign a skimmer actually heard when the evidence shows two different stations, not one busted call: separate frequency groups, and distinct bursts at different CW speeds. Both are on in the supplied configuration.</dd></div><div><dt>CW speed on by default</dt><dd>New profiles start with <code>SET CWSPEED ON</code>, so RBN CW speed shows on ordinary spots. Existing profiles keep their choice.</dd></div><div><dt>Cleaner help and login</dt><dd><code>HELP SYMBOLS</code> lists confidence tags and path symbols, the login greeting is a short summary, and parser errors are clearer. Confidence is filtered with rules such as <code>CONF=P,V</code>, and spot comments may include <code>+</code>.</dd></div></dl></article>
+ <article class="card reveal"><h2><span class="ico" style="margin:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg></span>Release 261119r566f: simpler, more powerful filtering</h2><dl>
+  <div><dt>Numbered Boolean filters</dt><dd>Up to 10 <code>PASS</code> and <code>REJECT</code> rules using <code>AND</code>, <code>OR</code>, <code>NOT</code> and parentheses. Filter by band, mode, source, callsign pattern, DXCC entity (<code>DXDXCC=K,VE</code>), comment text, event (<code>EVENT=POTA,SOTA</code>), SNR or path class.</dd></div>
+  <div><dt>One-word meta bands, now with 4m</dt><dd><code>WARC</code>, <code>HFCONTEST</code>, <code>HF</code>, <code>VHF</code> (6m, 4m, 2m, 1.25m), <code>UHF</code> and <code>VHFUP</code>, alone or mixed with single bands. Type <code>HELP BANDS</code>.</dd></div>
+  <div><dt>States, provinces and NEARBY</dt><dd>Filter by registered US state or Canadian province (<code>DXSTATE</code>), or add <code>NEARBY</code> to focus on your local propagation cell.</dd></div>
+  <div><dt>Named presets across your radios</dt><dd><code>SAVE PRESET</code> and <code>LOAD PRESET</code> setups like CONTEST or DX. Numeric SSIDs keep separate live settings and share one preset library.</dd></div>
+  <div><dt>A separate CC dialect</dt><dd><code>DIALECT CC</code> keeps CC-style filters in their own bank alongside GO rules, and <code>SET/VE7CC</code> turns on CC11 output for the session.</dd></div>
+ </dl></article>
+ <article class="card reveal"><h2><span class="ico amber" style="margin:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M19.1 4.9a10 10 0 0 1 0 14.2"/><circle cx="12" cy="12" r="2"/></svg></span>Smarter spots, cleaner calls, better path hints</h2><dl>
+  <div><dt>Stronger callsign accuracy</dt><dd>Upgraded correction and stabilization reduce busted calls, and confidence letters now only ever step up while a call is held.</dd></div>
+  <div><dt>More accurate grids and path reliability</dt><dd>Country-to-grid conversion fixes, and VOACAP forecasts that now respond to changes in the solar input.</dd></div>
+  <div><dt>Fewer missed QSYs (operator option)</dt><dd>Frequency-change-aware repeat suppression can show stations that move sooner. It ships off; operators can try it in shadow mode first.</dd></div>
+  <div><dt>Faster spot delivery</dt><dd>Live telnet spot batching delivers spots about twice as fast, backed by self-healing source feeds.</dd></div>
+ </dl></article>
+ <article class="card reveal"><h2><span class="ico green" style="margin:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></svg></span>A friendlier telnet session</h2><dl>
+  <div><dt>History and solar bulletins</dt><dd>Search recent spots by station or entity, then page with <code>SHOW DX NEXT</code>. <code>SHOW WWV FULL</code> and <code>SHOW WCY FULL</code> show retained bulletins.</dd></div>
+  <div><dt>Task-focused HELP</dt><dd>Rewritten help screens get straight to commands and examples.</dd></div>
+  <div><dt>Read without scrolling chaos</dt><dd>Readbacks pause live spots for 30 seconds; <code>PAUSE 60</code> and <code>RESUME</code> give you manual control. Login shows a short summary; <code>SHOW SETTINGS</code> and <code>SHOW FILTER</code> show the rest.</dd></div>
+ </dl>
+ <div class="callout" style="margin-bottom:0"><strong>Heads-up for returning users:</strong> GO rules and native CC filters now live in independent banks, so older saved filters and presets were reset once. Set up your rules again and save them as a preset.</div></article>
+ <p class="srcnote">Running your own node? Upgrade steps and required config edits for 261119r566f are on <a href="../node-operators/#upgrade">Run a Node</a>.</p>
+</div></div></section>
+<section class="section-tight"><div class="wrap"><div class="cta-band reveal">
+<div><h2>Watch live spots in 15 seconds.</h2><p>Open <strong>ui.n2wq.com</strong> in any web browser and type your callsign. Nothing to install. Using a logger instead? Point it at cluster.n2wq.com, port 8300.</p></div>
+<div class="cta-row"><a class="btn btn-primary" href="https://ui.n2wq.com/" rel="noopener">Open the web console <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a><a class="btn btn-ghost" href="../connect/#loggers">Logger setup</a></div>
+</div></div></section>
+</main>
+<footer class="site-footer">
+ <div class="wrap">
+  <div class="foot-grid">
+   <div>
+    <a class="brand" href="../"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+    <p>A free amateur radio DX cluster, built by a contester for contesters and DXers. Open it at <a href="https://ui.n2wq.com/" rel="noopener" style="color:#7ddcff">ui.n2wq.com</a>, or connect a logger to <code style="background:#0f1a31;border-color:#1f2c47;color:#9ee7ff">cluster.n2wq.com 8300</code>.</p>
+   </div>
+   <div><p class="fhead">Use it</p><ul>
+    <li><a href="../start/">Get started</a></li>
+    <li><a href="https://ui.n2wq.com/" rel="noopener">Web console</a></li>
+    <li><a href="../connect/">Connect your logger</a></li><li><a href="../commands/">DX cluster commands</a></li>
+    <li><a href="../filter-recipes/">Filter recipes</a></li><li><a href="../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../symbols/">Spot symbols</a></li>
+    <li><a href="../features/">Features</a></li><li><a href="../faq/">FAQ</a></li></ul></div>
+   <div><p class="fhead">Learn &amp; compare</p><ul>
+    <li><a href="../learn/what-is-a-dx-cluster/">What is a DX cluster?</a></li><li><a href="../learn/reverse-beacon-network/">RBN &amp; skimmer spots</a></li>
+    <li><a href="../compare/dx-spider/">Switching from DX Spider</a></li><li><a href="../compare/ar-cluster/">Switching from AR-Cluster</a></li>
+    <li><a href="../compare/cc-cluster/">Switching from CC Cluster</a></li><li><a href="../learn/dx-spider-filter-commands/">DX Spider filter commands</a></li><li><a href="../learn/ar-cluster-filter-commands/">AR-Cluster filter commands</a></li></ul></div>
+   <div><p class="fhead">Project</p><ul>
+    <li><a href="../whats-new/">What’s new</a></li><li><a href="../node-operators/">Run your own node</a></li>
+    <li><a href="../developers/">Developers</a></li><li><a href="../about/">About N2WQ</a></li>
+    <li><a href="https://github.com/N2WQ/GoCluster" rel="noopener">GitHub</a></li><li><a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io community</a></li></ul></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 GoCluster · 73 de N2WQ<span class="morse" title="73 in Morse code" aria-hidden="true">−−··· ···−−</span></span><span>Not affiliated with DX Spider, AR-Cluster, CC Cluster or any logger named here. Product names belong to their authors.</span></div>
+ </div>
+</footer>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

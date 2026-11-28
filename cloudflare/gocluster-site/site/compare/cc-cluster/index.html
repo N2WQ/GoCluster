@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add('js')</script>
+<title>CC Cluster Alternative: GoCluster with CC User and CC11</title>
+<meta name="description" content="Switching from CC Cluster by VE7CC: the CC filter dialect, native CC11 output for CC User, CC Cluster peering, and what is still being qualified.">
+<link rel="canonical" href="https://www.n2wq.com/compare/cc-cluster/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="author" content="N2WQ">
+<meta name="theme-color" content="#070d1a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="GoCluster">
+<meta property="og:title" content="CC Cluster Alternative: GoCluster with CC User and CC11">
+<meta property="og:description" content="Switching from CC Cluster by VE7CC: the CC filter dialect, native CC11 output for CC User, CC Cluster peering, and what is still being qualified.">
+<meta property="og:url" content="https://www.n2wq.com/compare/cc-cluster/">
+<meta property="og:image" content="https://www.n2wq.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GoCluster: a cleaner, smarter DX cluster">
+<meta property="og:locale" content="en_US">
+<meta property="article:modified_time" content="2026-11-25">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CC Cluster Alternative: GoCluster with CC User and CC11">
+<meta name="twitter:description" content="Switching from CC Cluster by VE7CC: the CC filter dialect, native CC11 output for CC User, CC Cluster peering, and what is still being qualified.">
+<meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"Switching from CC Cluster","description":"What CC User and CC Cluster users gain with GoCluster, and how to switch.","url":"https://www.n2wq.com/compare/cc-cluster/","datePublished":"2026-11-20","dateModified":"2026-11-28","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/compare/cc-cluster/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Why GoCluster","item":"https://www.n2wq.com/compare/"},{"@type":"ListItem","position":3,"name":"CC Cluster","item":"https://www.n2wq.com/compare/cc-cluster/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="wrap nav">
+  <a class="brand" href="../../" aria-label="GoCluster home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+  <ul class="nav-links"><li><a href="../../features/">Features</a></li><li><a href="../../connect/">Connect</a></li><li><a href="../../commands/">Commands</a></li><li><a href="../../filter-lab/">Filter Lab</a></li><li><a href="../../compare/" aria-current=page>Why GoCluster</a></li><li><a href="../../faq/">FAQ</a></li><li><a href="../../node-operators/">Run a Node</a></li><li><a href="../../developers/">Developers</a></li></ul>
+  <div class="nav-cta">
+   <a class="btn btn-ghost btn-sm" href="../../start/">Get started</a>
+   <a class="btn btn-primary btn-sm" href="https://ui.n2wq.com/" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Open web console</a>
+  </div>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </div>
+</header>
+<main id="main">
+<section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../compare/">Why GoCluster</a></li><li aria-current="page">CC Cluster</li></ol></nav>
+<span class="eyebrow">Switching from CC Cluster</span><h1>Using CC User? Here’s exactly what works.</h1><p class="lede">The CC filter dialect, native CC11 output and CC Cluster peering, plus the parts still being qualified.</p><p class="updated">Last updated <time datetime="2026-11-28">28 November 2026</time> · by <a href="../../about/" style="color:#c9d3e6">N2WQ</a></p></div></section><section><div class="wrap layout-side"><article class="prose">
+<p><strong>GoCluster supports the CC workflow in three ways: a separate CC filter dialect, native CC11 spot output, and CC Cluster peering.</strong> Its documentation is candid that full CC User interoperability is not yet qualified, so this page says exactly what works today.</p>
+<h2 id="about">What are CC Cluster and CC User?</h2>
+<p>CC Cluster is DX cluster node software by Lee, VE7CC, who also wrote the popular CC User client. CC User is a Windows telnet client for CC Cluster, DX Spider and other nodes; it offers point-and-click filtering, automatic reconnect, and spot sharing with several programs at once, such as N1MM+.</p>
+<h2 id="support">How does GoCluster support CC users?</h2>
+<p>GoCluster supports CC users in three ways: it sends native CC11 spot lines to CC User and other CC11 clients after <code>SET/VE7CC</code>, it accepts CC-style filter commands in a separate CC dialect that never overwrites your GO rules, and it peers with CC Cluster nodes. Each works as follows:</p>
+<ul>
+ <li><strong>CC11 output:</strong> type <code>SET/VE7CC</code> after login for native CC11 spot lines; <code>UNSET/VE7CC</code> returns to ordinary text. It starts off on every connection and isn’t saved.</li>
+ <li><strong>A separate CC dialect:</strong> <code>DIALECT CC</code> switches to CC-style filter commands with their own saved state; <code>DIALECT GO</code> switches back. Neither overwrites the other.</li>
+ <li><strong>CC Cluster peering:</strong> a CC Cluster peer family alongside the default DXSpider one.</li>
+</ul>
+<h2 id="gain">What do you gain by switching?</h2>
+<p>Switching from CC Cluster keeps CC User and CC-style filters working: GoCluster sends native CC11 output and accepts a separate CC filter dialect. On top of that, it repairs busted skimmer calls, rates the path from your station, offers click-built filters in a web console, and saves named presets shared by all your SSIDs. In detail:</p>
+<ul>
+ <li><strong>Fewer busted calls.</strong> GoCluster checks skimmer calls against other reports, corrects likely busts, and marks every spot with a confidence letter, so you can see which spots to trust before you turn the dial (<a href="../../symbols/">what the letters mean</a>).</li>
+ <li><strong>A path hint for your station.</strong> Set your grid and local noise once, and each spot shows whether the path from you looks favorable, workable, weak, poor or closed.</li>
+ <li><strong>Filters you can read, or just click.</strong> Numbered Show and Hide rules with one-word band groups such as <code>HFCONTEST</code> and <code>WARC</code>. Or build them by clicking in the <a href="../../start/web-console/#filters">web console</a>, which also shows the matching telnet command.</li>
+ <li><strong>Your logger and your browser in step.</strong> Log in to <a href="https://ui.n2wq.com/" rel="noopener">ui.n2wq.com</a> with the same callsign and SSID as your logger, and a filter you change there changes your logger's feed too. The console works with GO rules; your CC filters are kept, and <code>DIALECT CC</code> brings them back after the browser disconnects.</li>
+ <li><strong>Named presets.</strong> Save a contest setup and an everyday setup, and switch with one command or one click. Presets are shared by all your SSIDs.</li>
+ <li><strong>Four sources on one connection.</strong> Peer clusters, the Reverse Beacon Network, PSKReporter and DXSummit, with repeat reports kept under control.</li>
+</ul>
+<h2 id="switch">How do I switch in three steps?</h2>
+<ol>
+ <li><strong>Change the host in your logger</strong> to <code>cluster.n2wq.com</code>, port <code>8300</code>. Nothing else in the logger needs to change: GoCluster sends the standard 76-character spot line. <a href="../../connect/#loggers">Logger guides</a>.</li>
+ <li><strong>Log in with your callsign</strong>, with the same SSID you used before if you want separate setups per station. In CC User, type <code>SET/VE7CC</code> after login for CC11 spot lines.</li>
+ <li><strong>Set your location and choose your spots:</strong> <code>SET GRID</code>, <code>SET NOISE</code>, then your filters. Step by step: <a href="../../start/web-console/">web console guide</a> or <a href="../../start/telnet/">telnet guide</a>.</li>
+</ol>
+<h2 id="commands">Which CC commands does GoCluster accept?</h2>
+<div class="table-wrap"><table><thead><tr><th>Command</th><th>Effect</th></tr></thead><tbody><tr><td><code>SET/FILTER DXBM/OFF</code></td><td>Clear the band and frequency-range selection.</td></tr><tr><td><code>SET/FILTER DXBM/PASS WARC</code></td><td>Allow only the bands you list. On a new login, or after <code>DXBM/OFF</code>, the first PASS starts a fresh list of allowed bands; band groups such as WARC work here too.</td></tr><tr><td><code>SET/FILTER DXCTY/PASS JA</code></td><td>Spotted-station country selection.</td></tr><tr><td><code>SET/FILTER DOC/PASS K,VE</code></td><td>Spotter-country selection.</td></tr><tr><td><code>SET/FILTER DXSTATE/REJECT CA</code></td><td>Spotted-station state or province rejection.</td></tr><tr><td><code>SET/CW, SET/NOFT8</code></td><td>Include or exclude a mode.</td></tr><tr><td><code>SET/SKIMMER, SET/NOSKIMMER</code></td><td>Include or exclude skimmer reports.</td></tr><tr><td><code>SET/NOFILTER</code></td><td>Back to the default modes and sources, with country, state and band selections cleared. Switches stay as they are.</td></tr><tr><td><code>SH/FILTER</code></td><td>Inspect your CC selections.</td></tr></tbody></table></div>
+<p class="srcnote">From GoCluster’s CC dialect documentation. After <code>DIALECT CC</code>, type <code>HELP SET/FILTER</code> on the node for the full reference.</p>
+<h2 id="limits">What isn’t supported yet?</h2>
+<p>GoCluster’s documentation lists CC12, other native event protocols, native settings readbacks, automatic client detection and full CC User/HRD interoperability as not provided or not yet qualified. Some CC band-slot behaviors are GoCluster’s explicit choices rather than verified native CC behavior. If something in CC User misbehaves, report it on <a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io</a>.</p>
+<h2 id="faq">CC Cluster questions</h2>
+<div class="faq"><details><summary>Does CC User work with GoCluster?</summary><div><p>CC User can connect to GoCluster like any telnet client. Type SET/VE7CC to switch the session to native CC11 spot output. GoCluster’s own documentation says full CC User interoperability is not yet qualified, so please report problems on Groups.io.</p></div></details><details><summary>Do I lose my GoCluster rules if I use CC filters?</summary><div><p>No. DIALECT CC and DIALECT GO each keep their own filters. Grid, noise, dedupe and solar settings are shared between them.</p></div></details><details><summary>Can CC Cluster nodes peer with GoCluster?</summary><div><p>Yes. GoCluster has a CC Cluster peer family alongside its default DXSpider family, and links can be outbound, inbound or both.</p></div></details></div>
+<h2 id="sources">Sources</h2><ul class="srcnote"><li><a href="https://www.hamradiodeluxe.com/blog/Ham-Radio-Deluxe-Newsletter-April-19-2018--Understanding-DX-Clusters.html" rel="noopener">Ham Radio Deluxe: Understanding DX Clusters (VE7CC, CC-Cluster and CC-User)</a></li><li><a href="https://www.dxzone.com/dx20734/cc-user.html" rel="noopener">DXZone: CC User</a></li><li><a href="https://w8tn.blogspot.com/2019/11/dx-cluster-client-program-cc-user.html" rel="noopener">W8TN: CC User overview</a></li><li><a href="https://github.com/N2WQ/GoCluster/blob/main/docs/cc-dialect.md" rel="noopener">GoCluster: CC dialect documentation</a></li><li><a href="https://github.com/N2WQ/GoCluster/blob/main/telnet/README.md" rel="noopener">GoCluster: native CC11 output limits</a></li></ul></article><aside class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#about">CC Cluster and CC User</a></li><li><a href="#support">How GoCluster supports CC</a></li><li><a href="#gain">What you gain</a></li><li><a href="#switch">Switch in three steps</a></li><li><a href="#commands">CC commands</a></li><li><a href="#limits">Not yet supported</a></li><li><a href="#faq">Questions</a></li><li><a href="#sources">Sources</a></li></ol><div style="margin-top:22px"><b>Try it now</b><p style="font-size:.92rem;color:var(--muted)">Add this host in CC User, then type SET/VE7CC.</p><div class="connect-box" style="background:var(--ink);margin:0"><span class="lbl">LIVE NODE</span><code>cluster.n2wq.com:8300</code><button class="copy" type="button" data-copy="telnet cluster.n2wq.com 8300"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy telnet</span></button></div><p style="margin:16px 0 0;font-size:.9rem"><a href="../../connect/">Full connection guide →</a></p></div></aside></div></section><section class="section-tight"><div class="wrap"><h2 style="font-size:1.4rem">Keep reading</h2><div class="related"><a href="../../compare/dx-spider/"><b>Switching from DX Spider</b><span>Peering and filter translations.</span></a><a href="../../compare/ar-cluster/"><b>Switching from AR-Cluster</b><span>Moving from AR-Cluster.</span></a><a href="../../connect/"><b>Connect your logger</b><span>Every logger.</span></a></div></div></section><section class="section-tight"><div class="wrap"><div class="cta-band reveal">
+<div><h2>Watch live spots in 15 seconds.</h2><p>Open <strong>ui.n2wq.com</strong> in any web browser and type your callsign. Nothing to install. Using a logger instead? Point it at cluster.n2wq.com, port 8300.</p></div>
+<div class="cta-row"><a class="btn btn-primary" href="https://ui.n2wq.com/" rel="noopener">Open the web console <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a><a class="btn btn-ghost" href="../../connect/#loggers">Logger setup</a></div>
+</div></div></section>
+</main>
+<footer class="site-footer">
+ <div class="wrap">
+  <div class="foot-grid">
+   <div>
+    <a class="brand" href="../../"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+    <p>A free amateur radio DX cluster, built by a contester for contesters and DXers. Open it at <a href="https://ui.n2wq.com/" rel="noopener" style="color:#7ddcff">ui.n2wq.com</a>, or connect a logger to <code style="background:#0f1a31;border-color:#1f2c47;color:#9ee7ff">cluster.n2wq.com 8300</code>.</p>
+   </div>
+   <div><p class="fhead">Use it</p><ul>
+    <li><a href="../../start/">Get started</a></li>
+    <li><a href="https://ui.n2wq.com/" rel="noopener">Web console</a></li>
+    <li><a href="../../connect/">Connect your logger</a></li><li><a href="../../commands/">DX cluster commands</a></li>
+    <li><a href="../../filter-recipes/">Filter recipes</a></li><li><a href="../../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../../symbols/">Spot symbols</a></li>
+    <li><a href="../../features/">Features</a></li><li><a href="../../faq/">FAQ</a></li></ul></div>
+   <div><p class="fhead">Learn &amp; compare</p><ul>
+    <li><a href="../../learn/what-is-a-dx-cluster/">What is a DX cluster?</a></li><li><a href="../../learn/reverse-beacon-network/">RBN &amp; skimmer spots</a></li>
+    <li><a href="../../compare/dx-spider/">Switching from DX Spider</a></li><li><a href="../../compare/ar-cluster/">Switching from AR-Cluster</a></li>
+    <li><a href="../../compare/cc-cluster/">Switching from CC Cluster</a></li><li><a href="../../learn/dx-spider-filter-commands/">DX Spider filter commands</a></li><li><a href="../../learn/ar-cluster-filter-commands/">AR-Cluster filter commands</a></li></ul></div>
+   <div><p class="fhead">Project</p><ul>
+    <li><a href="../../whats-new/">What’s new</a></li><li><a href="../../node-operators/">Run your own node</a></li>
+    <li><a href="../../developers/">Developers</a></li><li><a href="../../about/">About N2WQ</a></li>
+    <li><a href="https://github.com/N2WQ/GoCluster" rel="noopener">GitHub</a></li><li><a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io community</a></li></ul></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 GoCluster · 73 de N2WQ<span class="morse" title="73 in Morse code" aria-hidden="true">−−··· ···−−</span></span><span>Not affiliated with DX Spider, AR-Cluster, CC Cluster or any logger named here. Product names belong to their authors.</span></div>
+ </div>
+</footer>
+<script src="../../assets/app.js" defer></script>
+</body>
+</html>
