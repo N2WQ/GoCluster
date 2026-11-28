@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add('js')</script>
+<title>Run Your Own DX Cluster Node: Free Go Server Software</title>
+<meta name="description" content="Free DX cluster server software in Go: run your own GoCluster node on Windows or Linux, peer with DX Spider and CC Cluster nodes, and upgrade safely.">
+<link rel="canonical" href="https://www.n2wq.com/node-operators/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="author" content="N2WQ">
+<meta name="theme-color" content="#070d1a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoCluster">
+<meta property="og:title" content="Run Your Own DX Cluster Node: Free Go Server Software">
+<meta property="og:description" content="Free DX cluster server software in Go: run your own GoCluster node on Windows or Linux, peer with DX Spider and CC Cluster nodes, and upgrade safely.">
+<meta property="og:url" content="https://www.n2wq.com/node-operators/">
+<meta property="og:image" content="https://www.n2wq.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GoCluster: a cleaner, smarter DX cluster">
+<meta property="og:locale" content="en_US">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Run Your Own DX Cluster Node: Free Go Server Software">
+<meta name="twitter:description" content="Free DX cluster server software in Go: run your own GoCluster node on Windows or Linux, peer with DX Spider and CC Cluster nodes, and upgrade safely.">
+<meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"SoftwareApplication","@id":"https://www.n2wq.com/#software","name":"GoCluster","description":"Free amateur radio DX cluster server software written in Go, with a web console. Merges spots from peer clusters, the Reverse Beacon Network (RBN), PSKReporter and DXSummit into one feed for web browsers, loggers and telnet, with busted-call correction, confidence tags, path-reliability hints and numbered Boolean filters. Peers with DX Spider and CC Cluster nodes.","applicationCategory":"CommunicationApplication","applicationSubCategory":"Amateur radio DX cluster","operatingSystem":"Web browser or telnet client; server runs on Windows (prebuilt) and Linux (from source)","url":"https://www.n2wq.com/","downloadUrl":"https://github.com/N2WQ/GoCluster/releases","softwareVersion":"261122r949b","datePublished":"2026-11-22","releaseNotes":"https://www.n2wq.com/whats-new/","softwareHelp":{"@type":"CreativeWork","url":"https://www.n2wq.com/commands/"},"screenshot":"https://www.n2wq.com/assets/og.png","sameAs":["https://github.com/N2WQ/GoCluster"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"featureList":["RBN, PSKReporter and human spot aggregation","Busted callsign correction with confidence tags","Station-aware path reliability hints","Numbered PASS/REJECT Boolean filters and meta bands","DXSpider-family and CC Cluster peering","Native CC11 spot output (SET/VE7CC)"],"installUrl":"https://ui.n2wq.com/","isAccessibleForFree":true},{"@type":"TechArticle","headline":"DX cluster server software, built for peak contest weekends.","description":"Free DX cluster server software in Go: run your own GoCluster node on Windows or Linux, peer with DX Spider and CC Cluster nodes, and upgrade safely.","url":"https://www.n2wq.com/node-operators/","dateModified":"2026-11-28","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"mainEntityOfPage":"https://www.n2wq.com/node-operators/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Run a node","item":"https://www.n2wq.com/node-operators/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="wrap nav">
+  <a class="brand" href="../" aria-label="GoCluster home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+  <ul class="nav-links"><li><a href="../features/">Features</a></li><li><a href="../connect/">Connect</a></li><li><a href="../commands/">Commands</a></li><li><a href="../filter-lab/">Filter Lab</a></li><li><a href="../compare/">Why GoCluster</a></li><li><a href="../faq/">FAQ</a></li><li><a href="../node-operators/" aria-current=page>Run a Node</a></li><li><a href="../developers/">Developers</a></li></ul>
+  <div class="nav-cta">
+   <a class="btn btn-ghost btn-sm" href="../start/">Get started</a>
+   <a class="btn btn-primary btn-sm" href="https://ui.n2wq.com/" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Open web console</a>
+  </div>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </div>
+</header>
+<main id="main">
+<section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">Run a node</li></ol></nav>
+<span class="eyebrow">For cluster sysops</span><h1>DX cluster server software, built for peak contest weekends.</h1><p class="lede">GoCluster compiles to a single native Go binary built for bounded memory and CPU. It pairs standards-faithful DXSpider-family and CC Cluster peering with layered abuse defense and clear upgrade steps.</p><div class="cta-row" style="margin-top:28px"><a class="btn btn-primary" href="https://github.com/N2WQ/GoCluster/releases" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download Windows release</a><a class="btn btn-ghost" href="https://github.com/N2WQ/GoCluster/blob/main/docs/OPERATOR_GUIDE.md" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM20 17v5H6.5A2.5 2.5 0 0 1 4 19.5"/></svg>Read the operator guide</a></div><p class="updated">Last updated <time datetime="2026-11-28">28 November 2026</time> · by <a href="../about/" style="color:#c9d3e6">N2WQ</a></p></div></section>
+<section><div class="wrap">
+ <div class="anatomy reveal">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:6px"><div><span class="eyebrow amber">Deployment paths</span><h2 style="font-size:1.6rem;margin:0">How do I launch a node?</h2></div>
+  <div class="tabs" role="tablist" aria-label="Platform" style="margin:0"><button role="tab" id="t-win" aria-controls="p-win" aria-selected="true">Windows (ready-to-run ZIP)</button><button role="tab" id="t-lin" aria-controls="p-lin" aria-selected="false" tabindex="-1">Linux (build from source)</button></div></div>
+  <div role="tabpanel" id="p-win" aria-labelledby="t-win" style="margin-top:18px"><pre><span class="c"># 1. Download gocluster-windows-amd64.zip from GitHub Releases</span>
+<span class="c"># 2. Copy data/config to a private data/config.local and point DXC_CONFIG_PATH at it</span>
+<span class="w">$env:DXC_CONFIG_PATH = &quot;data/config.local&quot;</span>
+<span class="w">.\gocluster.exe</span>
+<span class="c"># The release includes UPGRADE.md and CONFIG-DIFF.md</span></pre></div>
+  <div role="tabpanel" id="p-lin" aria-labelledby="t-lin" hidden style="margin-top:18px"><pre><span class="c"># Requires Go 1.27.1 or later (see go.mod)</span>
+<span class="w">git clone https://github.com/N2WQ/GoCluster.git &amp;&amp; cd GoCluster</span>
+<span class="w">go test ./...</span>
+<span class="w">GOOS=linux GOARCH=amd64 go build -trimpath -o gocluster .</span>
+<span class="c"># Install beside data/cty, data/h3 and your private config, e.g. /opt/gocluster</span>
+<span class="w">export DXC_CONFIG_PATH=/opt/gocluster/data/config.local</span>
+<span class="w">./gocluster</span>
+<span class="c"># For a service, set ui.mode: headless in the private app.yaml</span>
+<span class="c"># SondaML path forecasts run on Linux too; VOACAP is off by default and is being retired</span></pre></div>
+  <p class="srcnote">Prebuilt releases are Windows amd64; Linux operators build from source. Newer Windows ZIPs include the model files and FCC exception list; for an older ZIP that lacks them, follow the <a href="https://github.com/N2WQ/GoCluster/blob/main/download/README.md#recover-an-older-windows-zip" rel="noopener">recovery steps for your release</a>. Path forecasts now use <a href="../features/#sondaml">SondaML</a> on Windows and Linux. VOACAP is being retired in the coming weeks and will be replaced by SondaML, which is more reliable for real-time use. A private configuration that still enables VOACAP should switch to SondaML. Commands follow the <a href="https://github.com/N2WQ/GoCluster/blob/main/docs/OPERATOR_GUIDE.md" rel="noopener">operator guide</a>.</p>
+ </div>
+ <div class="grid g3" style="margin-top:28px">
+  <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><h3>Bounded high-throughput runtime</h3><p>Built for contest-peak load, with value-queue broadcasts, sharded path maps, bounded archive retention and runtime memory and <code>GOMAXPROCS</code> tuning.</p></article>
+  <article class="card reveal"><div class="ico green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Safe config and upgrades</h3><p>Checked-in example YAML stays separate from your private config via <code>DXC_CONFIG_PATH</code>. Each release ships an <code>UPGRADE.md</code> listing required edits; <code>--version</code> and <code>SHOW BUILD</code> confirm what runs.</p></article>
+  <article class="card reveal"><div class="ico violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div><h3>Standards-faithful peering</h3><p>DXSpider-family (the default) and CC Cluster peer families, outbound, inbound or both. PC11, PC61 and PC26 originals are validated on arrival and relayed with their original fields.</p></article>
+  <article class="card reveal"><div class="ico red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg></div><h3>Layered abuse defense</h3><p>Pre-login timeouts, per-call and per-IP session limits, command pacing, IP reputation gating, shared ingest flood control and optional toxic-comment screening.</p></article>
+  <article class="card reveal"><div class="ico amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7l10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></div><h3>Resilient multi-source ingest</h3><p>Four sources, each supervised: peer cluster links and the RBN feed reconnect with jittered backoff, PSKReporter MQTT heals itself, and DXSummit is polled over HTTP.</p></article>
+  <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></div><h3>Live console and telemetry</h3><p>A terminal dashboard of ingest rates, SondaML forecast cache and space-weather status and node health, with dated event and propagation logs. Run headless for services.</p></article>
+ </div>
+</div></section>
+<section class="bg-white"><div class="wrap prose">
+ <h2 id="peering">How do I peer with other cluster nodes?</h2>
+ <p>Peering is explicit: each record in <code>peering.peers[]</code> must be enabled on its own. <code>direction: outbound</code> dials the peer, <code>inbound</code> waits for it, and <code>both</code> allows either side to connect (the first established session wins). The <code>family</code> defaults to <code>dxspider</code>; a CC Cluster family is also available. An inbound peer must match an enabled record by callsign, optionally pinned to specific IP addresses. With <code>forward_spots</code> off, the node runs receive-only: it ingests valid peer spots but publishes only its own local DX spots.</p>
+ <h2 id="upgrade">How do I upgrade safely?</h2>
+ <p>Upgrading from release 261016r429e to 261119r566f requires these config edits; missing settings stop startup:</p>
+ <ul><li><code>runtime.yaml</code>: new per-call and per-IP session limits and command pacing</li><li><code>archive.yaml</code>: a bulletin archive path for WWV and WCY history</li><li><code>dedupe.yaml</code>: the new frequency-change block (ship it <code>off</code>)</li><li><code>path_reliability.yaml</code>: a new solar-input age setting; one retired key</li><li>H3 geography tables are now required at startup</li></ul>
+ <p>Two more points from that release’s notes: set <code>call_correction.bayes_bonus.enabled: false</code> in <code>pipeline.yaml</code> to adopt the shipped policy, and tell your users that the upgrade resets older filters, their switches and older named presets once, when GO and CC filters move into separate banks. Code on the main branch since 261122r949b adds a <code>web:</code> block to <code>runtime.yaml</code> for the browser console, shipped disabled. Always follow the <code>UPGRADE.md</code> of the release you install.</p>
+ <p>The latest release, 261122r949b (22 November 2026), upgrades from 261121r74c2. Its notes list structural changes in <code>pipeline.yaml</code> and wording-only changes in <code>archive.yaml</code>, <code>path_reliability.yaml</code>, <code>reputation.yaml</code>, <code>runtime.yaml</code>, <code>toxicity.yaml</code> and <code>toxicity_safe_gate.yaml</code>; <code>CONFIG-DIFF.md</code> in the release ZIP shows each change. The notes say this report was generated automatically and may not show every upgrade step, so back up first. Each release names the version it upgrades from; if you run an older one, read the notes of every release in between.</p>
+ <p>Then follow the steps:</p>
+ <ol><li>Read <code>UPGRADE.md</code> in the release; check its baseline matches the version you run.</li><li>Stop the cluster and back up the executable, private config, user profiles, preset library, archive and grid store.</li><li>Apply the listed edits to a copy of your private config, deploy the new executable, and point <code>DXC_CONFIG_PATH</code> at the copy.</li></ol>
+ <p>See <a href="../whats-new/">What’s new</a> for recent changes and <a href="https://github.com/N2WQ/GoCluster/blob/main/peer/README.md" rel="noopener">the peering reference</a> for protocol details.</p>
+</div></section>
+<section class="section-tight"><div class="wrap"><div class="cta-band reveal">
+<div><h2>Watch live spots in 15 seconds.</h2><p>Open <strong>ui.n2wq.com</strong> in any web browser and type your callsign. Nothing to install. Using a logger instead? Point it at cluster.n2wq.com, port 8300.</p></div>
+<div class="cta-row"><a class="btn btn-primary" href="https://ui.n2wq.com/" rel="noopener">Open the web console <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a><a class="btn btn-ghost" href="../connect/#loggers">Logger setup</a></div>
+</div></div></section>
+</main>
+<footer class="site-footer">
+ <div class="wrap">
+  <div class="foot-grid">
+   <div>
+    <a class="brand" href="../"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd3ff"/><stop offset=".55" stop-color="#0a84d6"/><stop offset="1" stop-color="#7c6cf2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".55"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".55"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill="#fff"/></svg><span>GoCluster<small>DX CLUSTER · GO</small></span></a>
+    <p>A free amateur radio DX cluster, built by a contester for contesters and DXers. Open it at <a href="https://ui.n2wq.com/" rel="noopener" style="color:#7ddcff">ui.n2wq.com</a>, or connect a logger to <code style="background:#0f1a31;border-color:#1f2c47;color:#9ee7ff">cluster.n2wq.com 8300</code>.</p>
+   </div>
+   <div><p class="fhead">Use it</p><ul>
+    <li><a href="../start/">Get started</a></li>
+    <li><a href="https://ui.n2wq.com/" rel="noopener">Web console</a></li>
+    <li><a href="../connect/">Connect your logger</a></li><li><a href="../commands/">DX cluster commands</a></li>
+    <li><a href="../filter-recipes/">Filter recipes</a></li><li><a href="../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../symbols/">Spot symbols</a></li>
+    <li><a href="../features/">Features</a></li><li><a href="../faq/">FAQ</a></li></ul></div>
+   <div><p class="fhead">Learn &amp; compare</p><ul>
+    <li><a href="../learn/what-is-a-dx-cluster/">What is a DX cluster?</a></li><li><a href="../learn/reverse-beacon-network/">RBN &amp; skimmer spots</a></li>
+    <li><a href="../compare/dx-spider/">Switching from DX Spider</a></li><li><a href="../compare/ar-cluster/">Switching from AR-Cluster</a></li>
+    <li><a href="../compare/cc-cluster/">Switching from CC Cluster</a></li><li><a href="../learn/dx-spider-filter-commands/">DX Spider filter commands</a></li><li><a href="../learn/ar-cluster-filter-commands/">AR-Cluster filter commands</a></li></ul></div>
+   <div><p class="fhead">Project</p><ul>
+    <li><a href="../whats-new/">What’s new</a></li><li><a href="../node-operators/">Run your own node</a></li>
+    <li><a href="../developers/">Developers</a></li><li><a href="../about/">About N2WQ</a></li>
+    <li><a href="https://github.com/N2WQ/GoCluster" rel="noopener">GitHub</a></li><li><a href="https://groups.io/g/Go-Cluster" rel="noopener">Groups.io community</a></li></ul></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 GoCluster · 73 de N2WQ<span class="morse" title="73 in Morse code" aria-hidden="true">−−··· ···−−</span></span><span>Not affiliated with DX Spider, AR-Cluster, CC Cluster or any logger named here. Product names belong to their authors.</span></div>
+ </div>
+</footer>
+<script src="../assets/app.js" defer></script>
+</body>
+</html>

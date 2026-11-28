@@ -1,0 +1,2 @@
+# Preserve the release bytes of the imported static assets on every checkout.
+site/** -text

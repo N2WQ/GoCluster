@@ -1,0 +1,31 @@
+# GoCluster
+
+> GoCluster is a free amateur radio DX cluster written in Go by N2WQ. It merges spots from peer clusters (DXSpider-family and CC Cluster), the Reverse Beacon Network, PSKReporter and DXSummit into one feed, corrects busted callsigns, tags each spot with a callsign confidence letter (V, P, S, ?, C, B) and can add a path hint (> = < - #) for the user's own grid, from recent reports and, when those are too thin, SondaML, a machine learning propagation model trained on more than an 11-year solar cycle of on-air reception data ; VOACAP, still used on some nodes, is being retired in the coming weeks. Connect any telnet client or logger to cluster.n2wq.com port 8300 and log in with a callsign, or use the web console at https://ui.n2wq.com/.
+
+Key facts:
+- Filters (GO dialect): numbered rules 0-9, e.g. `PASS RULE 0 BAND=HFCONTEST AND MODE=CW` and `REJECT RULE 9 MODE=FT8`. Any matching REJECT wins; otherwise any matching PASS qualifies. `PASS RULE <expr>` without a number sets rule 0.
+- Rule fields: BAND MODE SOURCE EVENT DXCALL DECALL DXCONT DECONT DXZONE DEZONE DXDXCC DEDXCC DXSTATE DESTATE DXGRID2 DEGRID2 FREQ SNR CONF PATH COMMENT, plus the NEARBY predicate; MYCONT and MYDXCC mean the user's own continent and DXCC entity.
+- Meta bands: WARC, HFCONTEST, HF, VHF, UHF, VHFUP.
+- A CC Cluster-style dialect (`DIALECT CC`, `SET/FILTER ...`) keeps separate filters; `SET/VE7CC` gives CC11 output and `SET JSON ON` gives JSON output for the session.
+- Filters, settings and presets are stored on the server per callsign and SSID; one telnet and one browser session can share an SSID.
+- Source code: https://github.com/N2WQ/GoCluster (Windows amd64 releases; Linux builds from source).
+
+## Docs
+- [Get started](https://www.n2wq.com/start/): choose browser, telnet or logger
+- [Web console guide](https://www.n2wq.com/start/web-console/): step-by-step use of ui.n2wq.com: login, reading spots, filters, presets
+- [Telnet guide](https://www.n2wq.com/start/telnet/): enabling telnet on Windows/Mac/Linux, logging in, first commands, filters
+- [Connect](https://www.n2wq.com/connect/): host, port, logger guides, troubleshooting
+- [Command reference](https://www.n2wq.com/commands/): every command grouped by scope (lookup, this connection, saved per login, shared across SSIDs, sent to everyone) and marked GO, CC or both; rule fields; the complete HELP text
+- [DX Spider filter commands](https://www.n2wq.com/learn/dx-spider-filter-commands/): how accept/spots and reject/spots work, with GoCluster equivalents
+- [AR-Cluster filter commands](https://www.n2wq.com/learn/ar-cluster-filter-commands/): SET DX FILTER examples, with GoCluster equivalents
+- [Filter recipes](https://www.n2wq.com/filter-recipes/): ready-to-paste filter setups
+- [Spot symbols](https://www.n2wq.com/symbols/): confidence letters and path symbols
+- [FAQ](https://www.n2wq.com/faq/): common questions
+- [Filter Lab](https://www.n2wq.com/filter-lab/): the web console's filter builder on sample spots
+
+## Optional
+- [Features](https://www.n2wq.com/features/)
+- [Why GoCluster](https://www.n2wq.com/compare/): benefits, and switching from DX Spider, AR-Cluster or CC Cluster
+- [Run a node](https://www.n2wq.com/node-operators/)
+- [Developers](https://www.n2wq.com/developers/)
+- [What's new](https://www.n2wq.com/whats-new/)

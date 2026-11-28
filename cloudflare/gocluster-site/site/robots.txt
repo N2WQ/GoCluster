@@ -1,0 +1,39 @@
+# GoCluster: https://www.n2wq.com/
+# Search engines and AI answer engines are welcome to crawl the whole site.
+# To opt out of AI model training while staying in search and AI answers,
+# change "Allow: /" to "Disallow: /" under Google-Extended, GPTBot and ClaudeBot.
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: https://www.n2wq.com/sitemap.xml
