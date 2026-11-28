@@ -615,7 +615,13 @@ when a signal report or the beacon prefix also uses comment space.
 For example, an FT8 report of -10 dB can leave only `n21/u10.5|lo`, or
 `brx|n11/u5.5` for a beacon; the complete reason remains in the prediction.
 
-VOACAP fallback results are shown as:
+SondaML diagnostics use `ppcap`, `ppaln`, `ppup`, and `ppop` (or `bpp` for
+beacon receive-only variants). They indicate closed, aligned, upgraded, and
+open fallback results respectively. `engine=propprior` identifies SondaML in
+`SHOW PROP`; existing `voacap_*` aggregate counter names remain unchanged.
+The local Overview shows `Prop prior cache` and `Prop prior weather` when active.
+
+Windows VOACAP fallback results are shown as:
 
 ```text
 vcap|<snr>|h<hour>|s<ssn>
@@ -833,8 +839,10 @@ Example readings:
 ### Reading `SHOW PROP`
 
 `SHOW PROP <call|prefix|grid> [band] [mode]` exposes the active propagation
-fallback outlook (`prop_prior_fallback` by default on Windows and Linux, or
-legacy Windows `voacap_fallback` if explicitly rolled back). Omitted mode
+fallback outlook (SondaML, `prop_prior_fallback`, in the shipped Windows and
+Linux configuration, or Windows `voacap_fallback` when selected). Existing
+private configurations do not switch automatically. If neither provider is
+enabled, the command reports that the fallback is disabled. Omitted mode
 defaults to CW. Under `prop_prior_fallback`, both single-band and all-band
 outlooks compute immediately in pure Go with `engine=propprior` in the header
 (zero warm-up delay and zero VOACAP subprocesses). Under legacy Windows
@@ -843,18 +851,18 @@ VOACAP worker, and non-Windows builds do not start VOACAP.
 
 The target can be an explicit Maidenhead grid, a callsign found in the grid
 store, or a CTY-derived prefix/callsign center. With no band, the command
-queries all configured VOACAP fallback bands. With no mode, it uses `CW`.
+queries all bands configured for the active provider. With no mode, it uses `CW`.
 CTY estimates describe representative coordinates, not verified station locations.
 New estimates remain persisted with derived provenance; reported locators take
 precedence. See the [CTY/grid rebuild procedure](runbooks/cty-grid-rebuild.md)
 for coordinates, active-file classification and the separately authorized
 backup/empty-store cutover.
-Rows run from the current UTC hour through the configured
-`voacap_fallback.forecast_hours` cache horizon, but only rows whose `REL`
+Rows run from the current UTC hour through the active provider's configured
+`forecast_hours` horizon, but only rows whose `REL`
 prediction is `HIGH`, `MEDIUM`, or `LOW` are displayed.
 
 ```text
-PROP FN31 -> JM77 target=IT9 source=cty-derived mode=FT8 band=20m noise=SUBURBAN ssn=112 hours=24
+PROP FN31 -> JM77 target=IT9 source=cty-derived mode=FT8 band=20m noise=SUBURBAN engine=propprior hours=24
 UTC  EFF  RX  TX  REL
 18Z  <    -   <   LOW
 ```
@@ -868,7 +876,7 @@ UTC  EFF  RX  TX  REL
   `HIGH`/`MEDIUM`/`LOW` rows in the current forecast window.
 - Bucket p50 is intentionally not shown; sufficient bucket p50 remains
   authoritative for live spot glyphs.
-- The header shows the forecast's actual SSN, including valid zero. If returned
+- A VOACAP header shows the forecast's actual SSN, including valid zero. If returned
   bands use different SSNs it shows `ssn=mixed`, with each band's SSN beside it.
 
 ## Logs And Health

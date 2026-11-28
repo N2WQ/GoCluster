@@ -424,9 +424,10 @@ func buildHelpCatalog(dialect string, dedupeHelp DedupeHelpConfig, whoSpotsMeHel
 		[]string{"SH PROP", "SHOW/PROP", "SH/PROP"},
 		[]string{
 			"Set your station grid with SET GRID before running this command.",
-			"The server needs path reliability and VOACAP forecasts.",
+			"The server needs path reliability and a propagation forecast enabled.",
+			"SondaML is the shipped default. Some nodes may use VOACAP instead.",
 			"The outlook uses your SET NOISE setting. The default mode is CW.",
-			"Single-band misses may wait briefly; all-band requests refresh in the background.",
+			"With VOACAP, a single-band request may wait for a forecast.",
 			"EFF, RX, and TX show mode-specific glyphs; REL shows the merged class.",
 			"Only rows with REL HIGH, MEDIUM, or LOW are shown.",
 		},
@@ -1074,9 +1075,10 @@ func pathGlyphHelpLines(cfg PathGlyphHelpConfig) []string {
 		fmt.Sprintf("%s - LOW: weak or marginal path.", quoteHelpGlyph(cfg.Low)),
 		fmt.Sprintf("%s - UNLIKELY: poor path.", quoteHelpGlyph(cfg.Unlikely)),
 		fmt.Sprintf("%s - INSUFFICIENT: not enough recent evidence.", quoteHelpGlyph(cfg.Insufficient)),
-		"Bucket p50 data is authoritative; VOACAP may only replace insufficient data when closed, aligned with sparse p50, or REL-gated from cached VOACAP.",
-		"Native 160m fallback may fill insufficient 160m data with CLOSED, LOW, or UNLIKELY from endpoint sunlight/twilight first, then civil-dark path fraction.",
-		fmt.Sprintf("%s - CLOSED: VOACAP fallback predicts closed SNR, or native 160m fallback marks endpoint daylight or a low-darkness 160m path as a solar proxy.", quoteHelpGlyph(cfg.Closed)),
+		"Recent reports provide the primary path rating.",
+		"When reports are insufficient, SondaML or VOACAP may provide a rating.",
+		"On 160m, a separate sunlight-based fallback may provide a rating.",
+		fmt.Sprintf("%s - CLOSED: the forecast or 160m fallback indicates a closed path.", quoteHelpGlyph(cfg.Closed)),
 		"PATH filters use HIGH, MEDIUM, LOW, UNLIKELY, CLOSED, INSUFFICIENT.",
 	} {
 		lines = append(lines, wrapTextLines(note, "    ")...)

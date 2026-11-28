@@ -4,17 +4,19 @@
 
 When you connect to the cluster, you'll notice a single character appearing next to each spot. This character is a **path prediction glyph** - it's the cluster's educated guess about how good the radio path is between you and the DX station, based on real propagation data collected from thousands of stations worldwide.
 
-Think of it as crowdsourced propagation forecasting. Every FT8, CW, PSK, and WSPR signal that gets decoded anywhere in the world feeds into a massive, constantly-updating database of what's actually working right now on each band.
+Recent reports contribute observed path evidence. When evidence is insufficient,
+the configured forecast may provide a rating. These are estimates; a favorable
+rating does not guarantee a contact.
 
 ## The Glyphs Explained
 
 Here's what each symbol means:
 
-- **`>`** (greater-than) = **High** - Excellent path. You should be able to work this station easily.
-- **`=`** (equals) = **Medium** - Moderate path. Definitely workable with good technique.
+- **`>`** (greater-than) = **High** - Favorable estimated path.
+- **`=`** (equals) = **Medium** - Workable estimated path.
 - **`<`** (less-than) = **Low** - Weak path. It'll take patience, but it's possible.
 - **`-`** (dash) = **Unlikely** - Very difficult path. Marginal conditions, but don't rule it out completely.
-- **configured closed glyph** = **Closed** - Optional VOACAP fallback predicts
+- **configured closed glyph** = **Closed** - The configured SondaML or VOACAP fallback predicts
   the current UTC hour is at or below the closed threshold, or native 160m
   fallback emits the low-darkness solar proxy bucket.
 - **` `** (space) = **Insufficient data** - The system doesn't have enough information yet to make a prediction.
@@ -221,16 +223,16 @@ approximations; exact histogram accounting does not calibrate QSO success.
 The displayed tag follows a simple precedence order:
 
 1. **Enough observed evidence**: Use the observed median SNR, also called p50.
-2. **Not enough p50, but VOACAP is usable**: Use cached current-hour VOACAP
-   when the request is on a supported fallback band and the open-path REL gate
-   passes. Closed VOACAP fallback uses the closed SNR threshold and does not
-   need REL.
-3. **Not enough p50, no usable VOACAP, and 160m**: Use native 160m fallback,
+2. **Not enough p50, but a forecast is usable**: SondaML or VOACAP may provide
+   a closed rating, agree with sparse evidence, or provide a gated open rating.
+   The shipped SondaML configuration covers 80m through 10m.
+3. **Not enough p50, no usable forecast, and 160m**: Use native 160m fallback,
    which traces the path through civil darkness and can emit only `CLOSED`,
    `LOW`, or `UNLIKELY`.
 4. **Everything else**: Leave the tag blank as insufficient data.
 
-The solar input polls NOAA `sunspot_report.json` every 30 minutes by default.
+When Windows VOACAP is selected, its solar input polls NOAA
+`sunspot_report.json` every 30 minutes by default.
 Validated report groups yield a local `10 * groups + spots` index, smoothed by
 a floating-point EWMA with a 48-hour half-life and actual elapsed observation
 time. Round only the final SSN; no blend or flux conversion is used. This is
@@ -331,7 +333,7 @@ reports `candidates`, `emitted`, class splits, `not_dark`, `unknown`,
 `dark_ge_90`.
 
 `SHOW PROP <call|prefix|grid> [band] [mode]` is the on-demand view of the active
-propagation fallback horizon (`prop_prior_fallback` by default, or legacy
+propagation fallback horizon (SondaML, `prop_prior_fallback`, in the shipped configuration, or
 Windows `voacap_fallback` if rolled back). It starts from your saved `SET GRID`,
 applies your `SET NOISE` receive penalty to the RX leg, merges RX and TX into
 `EFF`, and maps `EFF`, `RX`, and `TX` to mode-specific glyphs. `REL` remains the
@@ -353,15 +355,15 @@ The glyphs help you prioritize. If you see:
 - **`>` or `=`**: Go for it! These are solid opportunities.
 - **`<`**: Worth trying, especially if you need that entity or grid.
 - **`-`**: Probably not worth your time unless it's a rare one.
-- **Closed glyph**: Optional VOACAP fallback thinks the band is closed for this
-  mode, path, and receive-noise setting.
-- **VOACAP-aligned normal glyph**: Bucket evidence was insufficient, but sparse
-  bucket p50 and current-hour VOACAP mapped to the same path class.
-- **REL-gated VOACAP normal glyph**: Bucket evidence was insufficient, but
-  cached current-hour VOACAP mapped to an open class and passed the configured
+- **Closed glyph**: SondaML or VOACAP estimates the band is closed for this
+  mode, path, and receive-noise setting, or the 160m sunlight fallback applies.
+- **Forecast-aligned normal glyph**: Bucket evidence was insufficient, but sparse
+  bucket p50 and the current-hour forecast mapped to the same path class.
+- **REL-gated forecast glyph**: Bucket evidence was insufficient, but the
+  current-hour forecast mapped to an open class and passed the configured
   request-SNR REL gate. Sparse p50 can only upgrade by one class in this mode.
 - **Native 160m fallback glyph**: Bucket evidence was insufficient on 160m, no
-  usable current-hour VOACAP result had precedence, and the native 160m solar
+  usable current-hour forecast had precedence, and the native 160m solar
   proxy emitted. For known geometry and shipped settings, daylight emits
   `CLOSED`, twilight emits `UNLIKELY`, and two civil-dark endpoints emit `LOW`.
 - **Space**: No prediction available - you're on your own. Could be good or bad.

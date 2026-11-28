@@ -1649,11 +1649,12 @@ The telnet layer asks the path predictor for a class and glyph when path display
 
 `SHOW PROP` is a command path rather than a spot-display glyph path. It resolves
 an explicit grid, gridstore callsign, or CTY-derived prefix/callsign to a target
-grid and asks the VOACAP fallback cache for the current UTC hour through the
-configured forecast horizon. Empty or partial single-band lookups enqueue a
-refresh through the existing VOACAP fallback worker and may wait briefly;
-all-band lookups show cached rows while refreshing missing or partial bands in
-the background. Cached rows show mode-specific glyphs for `EFF`, `RX`, and
+grid and asks the configured forecast provider for the current UTC hour through
+its forecast horizon. The shipped SondaML configuration computes outlooks on
+Windows and Linux. With Windows VOACAP, empty or partial single-band lookups
+may wait for a refresh; all-band lookups refresh missing bands in the background.
+If forecasting is disabled, the command reports that it is unavailable.
+Forecast rows show mode-specific glyphs for `EFF`, `RX`, and
 `TX`, plus text `REL` for the merged path class. `RX` and `TX` are per-leg
 projections on the same glyph scale, not independent live spot glyph decisions.
 Rows whose `REL` prediction is `UNLIKELY` or `CLOSED` are hidden. Bucket p50 is
