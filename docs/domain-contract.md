@@ -1074,9 +1074,13 @@ configuration ownership remains full-SSID. Benign reconnects preserve spent
 counts and the current window except normal elapsed advancement. Risk penalties
 may tighten restrictions or extend deadlines without clearing spent counts or
 shortening an applicable deadline. Baseline ASN/country history is reused; old
-SSID files are preserved and unmerged. Counters are runtime-only and may be lost
-on restart or state eviction. See
-[ADR-0271](decisions/ADR-0271-shared-station-reputation.md).
+SSID files are preserved and unmerged. With a positive registered-session
+ceiling, a registered Telnet or browser slot protects the baseline station's
+runtime state from idle expiry and capacity trimming. Protection lasts until
+its last slot leaves. New slots do not establish trust or bypass probation.
+The existing sweep applies to inactive entries, and restart discards the
+runtime counters. See [ADR-0271](decisions/ADR-0271-shared-station-reputation.md)
+and [ADR-0386](decisions/ADR-0386-registered-station-reputation-retention.md).
 
 Main enrichment and Cymru DNS lookup records have distinct namespaces in one
 Gate-owned cache. `lookup_cache_max_entries` bounds their combined record count;

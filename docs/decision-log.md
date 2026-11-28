@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0386 | Registered Session Ownership of Station Reputation | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | refines ADR-0271 | none | [ADR-0386](decisions/ADR-0386-registered-station-reputation-retention.md) |
 | ADR-0385 | CW Retention Visibility on Telnet | Accepted | 2026-11-28 | exact-rival, per-attempt family display and queue admission counting | refines ADR-0295 | none | [ADR-0385](decisions/ADR-0385-cw-retention-telnet-visibility.md) |
 | ADR-0384 | CW Resolver Receiver Budget | Accepted | 2026-11-27 | CW receiver capacity, demand allocation and map reclamation | extends capacity under ADR-0292 | none | [ADR-0384](decisions/ADR-0384-cw-resolver-receiver-budget.md) |
 | ADR-0383 | Pure-Go propprior sparse-path fallback and soft VOACAP cutover | Accepted | 2026-11-27 | Pure-Go HF fallback, reciprocal cache, SHOW PROP, Overview, staleness fix and shipped defaults | soft-retires default voacap_fallback enablement | none | [ADR-0383](decisions/ADR-0383-propprior-fallback-voacap-cutover.md) |
@@ -137,7 +138,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0274 | Terminal Classifier Retirement | Accepted | 2026-10-10 | toxicity lifecycle, admission, cancellation and result ownership | none | none | `docs/decisions/ADR-0274-terminal-classifier-retirement.md` |
 | ADR-0273 | History COMMENT Alias Boundary | Accepted | 2026-10-10 | commands, telnet, history, aliases, literal phrases | Refines ADR-0263 COMMENT boundary only | - | `docs/decisions/ADR-0273-history-comment-alias-boundary.md` |
 | ADR-0272 | MODE Visibility Deltas | Superseded | 2026-10-09 | filter, telnet, MODE, persistence, effective feedback | Refines ADR-0018 for MODE | ADR-0317 for Boolean MVP | `docs/decisions/ADR-0272-mode-visibility-deltas.md` |
-| ADR-0271 | Shared Station Reputation | Accepted | 2026-10-09 | reputation, telnet, station identity, allowance, history ownership | Refines ADR-0115 | - | `docs/decisions/ADR-0271-shared-station-reputation.md` |
+| ADR-0271 | Shared Station Reputation | Accepted | 2026-10-09 | reputation, telnet, station identity, allowance, history ownership | Refines ADR-0115 | retention refined by ADR-0386 | `docs/decisions/ADR-0271-shared-station-reputation.md` |
 | ADR-0270 | Complete Storage Admission | Accepted | 2026-10-09 | filter, telnet, quotas, temporary settings, SAVE ordering | Refines ADR-0267/0268/0269 | - | `docs/decisions/ADR-0270-complete-storage-admission.md` |
 | ADR-0269 | Detached Human Preference Publication | Accepted | 2026-10-09 | telnet, configuration, staging, publication, ownership | Refines ADR-0244 | ADR-0317 replaces category/map snapshot clauses for MVP | `docs/decisions/ADR-0269-detached-human-preference-publication.md` |
 | ADR-0268 | Exact-Byte User Record Preparation | Accepted | 2026-10-09 | filter, persistence, configuration, ownership, exact bytes | Refines ADR-0244 | - | `docs/decisions/ADR-0268-exact-byte-user-record-preparation.md` |

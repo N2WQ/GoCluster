@@ -400,7 +400,7 @@ Loader behavior:
   API before using a valid stale local match. Pre-login admission uses retained
   and local metadata without starting network lookups. See
   [IPinfo refresh and recovery](../../docs/OPERATOR_GUIDE.md#ipinfo-refresh-and-recovery).
-- Manual DX reputation uses the baseline station across numeric SSIDs. Reconnect preserves active spent counts and deadlines, with normal elapsed-window advancement and configured risk tightening. Baseline ASN/country history is reused; old SSID histories are untouched and unmerged. Counters are runtime-only and can be lost on restart or state eviction. Configuration remains full-SSID. See [ADR-0271](../../docs/decisions/ADR-0271-shared-station-reputation.md).
+- Manual DX reputation uses the baseline station across numeric SSIDs. Reconnect preserves spent counts and deadlines, with normal elapsed-window advancement and configured risk tightening. The station stays protected from idle expiry and capacity trimming while any registered Telnet or browser slot remains. After the final slot leaves, `state_ttl_seconds` governs idle eligibility using the last reputation activity. `state_max_entries` is a per-shard sweep target, and protected stations count toward it. The registered-session ceiling bounds protected stations. Counters are runtime-only, and ASN/country history uses the existing baseline file. See [ADR-0271](../../docs/decisions/ADR-0271-shared-station-reputation.md) and [ADR-0386](../../docs/decisions/ADR-0386-registered-station-reputation-retention.md).
 - Reputation `lookup_cache_max_entries` is one hard combined record cap for main
   enrichment and Cymru DNS results. The same IP in both caches counts twice.
   This retains address lookup history, including reached prelogin lookups, rather

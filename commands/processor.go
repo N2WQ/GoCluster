@@ -1425,7 +1425,9 @@ func (p *Processor) handleDX(fields []string, spotter string, spotterIP string) 
 		now := time.Now().UTC()
 		band := spot.FreqToBand(canonicalFreq)
 		decision := p.repGate.Check(reputation.Request{
-			Call: spotterNorm,
+			// Give the gate the registered identity, just as RecordLogin does.
+			// Normalizing a portable suffix twice can change the baseline.
+			Call: spotterRaw,
 			Band: band,
 			IP:   spotterIP,
 			Now:  now,

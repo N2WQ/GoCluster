@@ -329,8 +329,9 @@ Manual DX reputation and posting allowances are shared by the baseline station:
 An ordinary reconnect preserves an active spent allowance; normal elapsed windows
 can replenish it, while configured risk penalties may tighten restrictions.
 ASN/country history uses the baseline record. Old SSID history files are preserved
-and are not merged. Posting counters are temporary runtime state, so restart or
-state eviction can discard them; history does not persist those counters.
+without merging. A station's registered Telnet or browser session keeps its
+reputation state through idle and capacity sweeps. Once the last session leaves,
+the state can expire. Posting counters are runtime-only and reset on restart.
 Gate refusals return `Spot rejected.` and queue no spot. Operators can inspect
 their configured reputation-drop diagnostics for the detailed cause.
 

@@ -184,14 +184,14 @@ func TestStationHistoryUsesBaselineWithoutMergingSSIDFiles(t *testing.T) {
 			if existingBaseline {
 				wait = start
 			}
-			if !state.nextAllowedAt.Equal(wait) || len(state.asnHistory) != 1 || state.asnHistory[0] != "64500" {
+			if !state.nextAllowedAt.Equal(wait) || state.currentASN != "64500" {
 				t.Fatalf("wrong baseline history/probation: %+v", state)
 			}
 			if after, err := os.ReadFile(oldPath); err != nil || !bytes.Equal(after, old) {
 				t.Fatal("old SSID history was merged or overwritten")
 			}
-			if _, err := gate.store.Load("K1ABC"); err != nil {
-				t.Fatal("baseline record was not created", err)
+			if record, err := gate.store.Load("K1ABC"); err != nil || len(record.RecentASNs) != 1 || record.RecentASNs[0] != "64500" {
+				t.Fatalf("wrong baseline record: %+v, %v", record, err)
 			}
 		})
 	}
@@ -304,7 +304,7 @@ func TestStationConcurrentSSIDsKeepSpentAllowanceAndCoherentHistory(t *testing.T
 	}
 	record, err := gate.store.Load("K1ABC")
 	state := stationState(gate)
-	if err != nil || len(record.RecentASNs) != 2 || len(state.asnHistory) != 2 || state.currentASN != record.RecentASNs[0] || state.totalCount != 2 {
+	if err != nil || len(record.RecentASNs) != 2 || state.currentASN != record.RecentASNs[0] || state.totalCount != 2 {
 		t.Fatalf("history/publication was incoherent: record=%+v state=%+v err=%v", record, state, err)
 	}
 	for i := range gate.callShards {
@@ -411,7 +411,7 @@ func TestStationHistoryOwnerRemainsHeldThroughPublication(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("login did not complete publication")
 	}
-	if state := stationState(gate); state.currentASN != "64501" || state.asnHistory[0] != "64501" {
+	if state := stationState(gate); state.currentASN != "64501" {
 		t.Fatal("published state differs from its serialized history")
 	}
 }

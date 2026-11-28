@@ -70,4 +70,5 @@ Support should explain active runtime continuity and the restart/eviction limit.
 - Evidence: [execution record](../command-fix-execution.md#checkpoint-05a-shared-station-reputation-without-reconnect-replenishment)
 - Implementation: `reputation/gate.go`, `reputation/login_restrictions.go`
 - Validation: `reputation/login_restrictions_test.go`, actual checkout runner
-- Supersedes / superseded by: none; configuration ownership remains unchanged.
+- Retention while a registered session remains connected is refined by
+  [ADR-0386](ADR-0386-registered-station-reputation-retention.md).
