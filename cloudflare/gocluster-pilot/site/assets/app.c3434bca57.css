@@ -861,7 +861,8 @@ select.txt { appearance: auto; }
 .col-label { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; }
 .th-conf .grip { display: none; }
 .resize-grip { position: absolute; right: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; }
-.resize-grip:hover::after { content: ""; position: absolute; inset: 4px 4px; background: var(--accent); }
+.resize-grip::after { content: ""; position: absolute; inset: 4px 0 4px 8px; border-left: 2px solid color-mix(in srgb, var(--line-2) 75%, var(--soft)); pointer-events: none; }
+.resize-grip:hover::after { border-color: var(--accent); }
 @media (max-width: 760px) { .spot-grid { min-width: 0; } .spot-scroll { scroll-padding-top: 0; } }
 
 .repeat-summary { cursor: default; }

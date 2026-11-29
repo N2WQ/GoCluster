@@ -4502,6 +4502,7 @@ function SettingsDrawer() {
         <div class="field"><span class="flabel">Contrast</span><${Seg} label="Contrast" value=${S.prefs.contrast} onChange=${v => setPrefs({ contrast: v })} options=${[["system", "System"], ["standard", "Standard"], ["high", "Maximum"]]} />
           <p class="hint">Maximum uses black and white text, heavier borders and no faded items. System follows your device's “increase contrast” setting.</p></div>
         <div class="field"><span class="flabel">Text size</span><${Seg} label="Text size" value=${S.prefs.textSize} onChange=${v => setPrefs({ textSize: v })} options=${[["normal", "Normal"], ["large", "Large"], ["xl", "Extra large"]]} /></div>
+        <div class="field"><span class="flabel">Row density</span><${Seg} label="Density" value=${S.prefs.density} onChange=${v => setPrefs({ density: v })} options=${[["comfortable", "Comfortable"], ["compact", "Compact"]]} /></div>
       </section>
       <section class="sgroup">
         <h3>Your station</h3>
@@ -4547,7 +4548,6 @@ function SettingsDrawer() {
 
       <section class="sgroup">
         <h3>Display <span class="muted small">this browser</span></h3>
-        <div class="field"><span class="flabel">Row density</span><${Seg} label="Density" value=${S.prefs.density} onChange=${v => setPrefs({ density: v })} options=${[["comfortable", "Comfortable"], ["compact", "Compact"]]} /></div>
         <div class="field"><span class="flabel">Time</span><${Seg} label="Time" value=${S.prefs.timeMode} onChange=${v => setPrefs({ timeMode: v })} options=${[["utc", "UTC"], ["local", "Local"]]} /></div>
         <div class="field"><span class="flabel">Columns</span><${ColumnEditor} /><p class="hint">Or drag the column titles in the spot list. Narrow desktop windows hide some columns to fit.</p></div>
         <div class="field"><span class="flabel">Distance units</span><${Seg} label="Distance units" value=${S.prefs.distanceUnit} onChange=${v => setPrefs({ distanceUnit: v })} options=${[["km", "Kilometers"], ["mi", "Miles"]]} /></div>
