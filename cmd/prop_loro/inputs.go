@@ -239,8 +239,9 @@ func readSpotGzipFile(path string, startUnix, endUnix int64) ([]capturedSpot, in
 	for {
 		row, err := cr.Read()
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			// ErrUnexpectedEOF can occur only on the actively open current-hour file
-			// between 10s sync flushes; completed rows prior to the tail remain valid.
+			// A live capture file can end before its active gzip member's trailer.
+			// During hour overlap either file can have such a tail. Completed
+			// rows already visible to the reader are still usable.
 			break
 		}
 		if err != nil {

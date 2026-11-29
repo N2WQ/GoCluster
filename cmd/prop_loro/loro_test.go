@@ -318,6 +318,67 @@ func TestStreamSpotFilesConcatenatedGzipAndHeaders(t *testing.T) {
 	}
 }
 
+func TestStreamSpotFilesWithTwoActiveGzipTails(t *testing.T) {
+	dir := t.TempDir()
+	const header = "observed_unix,arrived_unix,band,mode,source,raw_snr_db,ft8_db,de_grid,dx_grid,de_call,de_hash,is_beacon,de_grid_derived,dx_grid_derived\n"
+	oldPath := filepath.Join(dir, "spots-2026-11-28-23.csv.gz")
+	newPath := filepath.Join(dir, "spots-2026-11-29-00.csv.gz")
+
+	openWriter := func(path string) *gzip.Writer {
+		t.Helper()
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gz := gzip.NewWriter(f)
+		t.Cleanup(func() {
+			_ = gz.Close()
+			_ = f.Close()
+		})
+		return gz
+	}
+	write := func(gz *gzip.Writer, text string) {
+		t.Helper()
+		if _, err := gz.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		if err := gz.Flush(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	previous := openWriter(oldPath)
+	write(previous, header+"1795910398,1795910399,20m,FT8,PSK,-12,-12.00,FN31,JO22,W1AW,21,0,0,0\n")
+	if err := previous.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	oldTail := openWriter(oldPath)
+	newTail := openWriter(newPath)
+	write(oldTail, "1795910399,1795910401,20m,FT8,PSK,-12,-12.00,FN31,JO22,W1AW,22,0,0,0\n")
+	write(newTail, header+"1795910400,1795910401,20m,FT8,PSK,-12,-12.00,FN31,JO22,W1AW,23,0,0,0\n")
+	for _, checkpoint := range []string{"both open", "previous finished", "both finished"} {
+		switch checkpoint {
+		case "previous finished":
+			if err := oldTail.Close(); err != nil {
+				t.Fatal(err)
+			}
+		case "both finished":
+			if err := newTail.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var seen []uint64
+		stats, err := streamSpotFiles([]string{oldPath, newPath}, 0, 0, func(rec capturedSpot) error {
+			seen = append(seen, rec.deHash)
+			return nil
+		})
+		if err != nil || stats.FilesRead != 2 || stats.RowsRead != 3 || stats.RowsBad != 0 ||
+			len(seen) != 3 || seen[0] != 21 || seen[1] != 22 || seen[2] != 23 {
+			t.Fatalf("%s: got IDs %v, stats %+v, error %v", checkpoint, seen, stats, err)
+		}
+	}
+}
+
 func TestDiagnosticSlicesNonPolarCliffAndHighBandRel(t *testing.T) {
 	if err := pathreliability.InitH3MappingsFromDir(testsupport.H3TableDir(t)); err != nil {
 		t.Fatalf("InitH3MappingsFromDir: %v", err)

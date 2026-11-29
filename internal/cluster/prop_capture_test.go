@@ -2,9 +2,12 @@ package cluster
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -349,4 +352,411 @@ func readSWJSONL(t *testing.T, path string) []propCaptureSWRecord {
 		t.Fatalf("scan %s: %v", path, err)
 	}
 	return out
+}
+
+// The first record is in the old hour in every fixture. Its receive time,
+// like every other record in the crossover, is in the new hour.
+var captureTestBoundary = time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+
+func captureTestSpot(observed, id int64) propCaptureSpot {
+	return propCaptureSpot{
+		observedUnix: observed,
+		arrivedUnix:  captureTestBoundary.Unix(),
+		band:         "20m",
+		mode:         "FT8",
+		source:       "PSK",
+		deGrid:       "FN31",
+		dxGrid:       "JO22",
+		deCall:       "W1AW",
+		rawSNRDB:     -10,
+		ft8DB:        -12,
+		deHash:       uint64(id),
+	}
+}
+
+// Verify every row independently from the production CSV encoder. Reading
+// each member to EOF also checks its trailer and checksum.
+func verifyCaptureFixture(tb testing.TB, dir string, total int, late func(int) bool) int {
+	tb.Helper()
+	members := 0
+	files := []struct {
+		name     string
+		observed int64
+		old      bool
+	}{
+		{"spots-2026-11-28-23.csv.gz", captureTestBoundary.Unix() - 1, true},
+		{"spots-2026-11-29-00.csv.gz", captureTestBoundary.Unix(), false},
+	}
+	for _, file := range files {
+		var ids []int
+		for id := range total {
+			if late(id) == file.old {
+				ids = append(ids, id)
+			}
+		}
+		path := filepath.Join(dir, file.name)
+		if len(ids) == 0 {
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				tb.Fatalf("unexpected capture file %s: %v", file.name, err)
+			}
+			continue
+		}
+		members += readCaptureMembers(tb, path, func(csvline string, row int) {
+			if row == 0 {
+				if csvline != strings.TrimSuffix(propCaptureCSVHeader, "\n") {
+					tb.Fatalf("invalid header in %s: %q", file.name, csvline)
+				}
+				return
+			}
+			if row > len(ids) {
+				tb.Fatalf("extra row %d in %s: %q", row, file.name, csvline)
+			}
+			want := fmt.Sprintf("%d,%d,20m,FT8,PSK,-10,-12.00,FN31,JO22,W1AW,%d,0,0,0",
+				file.observed, captureTestBoundary.Unix(), ids[row-1])
+			if csvline != want {
+				tb.Fatalf("%s row %d = %q, want %q", file.name, row, csvline, want)
+			}
+		}, len(ids)+1)
+	}
+	return members
+}
+
+func readCaptureMembers(tb testing.TB, path string, checkLine func(string, int), wantLines int) int {
+	tb.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	defer f.Close()
+
+	raw := bufio.NewReader(f)
+	gz, err := gzip.NewReader(raw)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	defer gz.Close()
+	members, lines := 0, 0
+	for {
+		members++
+		gz.Multistream(false)
+		scanner := bufio.NewScanner(gz)
+		for scanner.Scan() {
+			checkLine(scanner.Text(), lines)
+			lines++
+		}
+		if err := scanner.Err(); err != nil {
+			tb.Fatalf("invalid member %d in %s: %v", members, path, err)
+		}
+		if err := gz.Reset(raw); err != nil {
+			if !errors.Is(err, io.EOF) {
+				tb.Fatalf("invalid gzip tail in %s: %v", path, err)
+			}
+			break
+		}
+	}
+	if lines != wantLines {
+		tb.Fatalf("%s: got %d lines, want %d", path, lines, wantLines)
+	}
+	return members
+}
+
+func BenchmarkPropCaptureRollover(b *testing.B) {
+	for _, fixture := range []struct {
+		name string
+		late func(int) bool
+	}{
+		{"SameHour", func(int) bool { return true }},
+		{"Alternating", func(i int) bool { return i%2 == 0 }},
+	} {
+		b.Run(fixture.name, func(b *testing.B) {
+			dir := b.TempDir()
+			w, err := newPropCaptureWriter(propCaptureConfig{Dir: dir})
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer w.closeAllFiles()
+			b.ReportAllocs()
+			id := 0
+			for b.Loop() {
+				observed := captureTestBoundary.Unix()
+				if fixture.late(id) {
+					observed--
+				}
+				w.writeSpotRecord(captureTestSpot(observed, int64(id)))
+				id++
+				if id%256 == 0 {
+					w.flushSpots()
+				}
+			}
+			w.closeAllFiles()
+			b.ReportMetric(float64(verifyCaptureFixture(b, dir, id, fixture.late)), "members")
+		})
+	}
+}
+
+// Pace a real capture worker across two default flush ticks. Late rows are
+// four per 32, separated by fresh rows as in a busy hour boundary.
+func BenchmarkPropCaptureWorkerReplay(b *testing.B) {
+	const batchSize, replayBatches = 32, 640
+	late := func(i int) bool { return i%8 == 0 }
+	report := &spot.Spot{
+		SourceType: spot.SourcePSKReporter, Report: -10,
+		DECallNorm: "W1AW", DEGridNorm: "FN31", DXGridNorm: "JO22",
+	}
+	dir := b.TempDir()
+	replays := 0
+	for b.Loop() {
+		// Fresh directories keep each replay independent during calibration.
+		runDir := filepath.Join(dir, strconv.Itoa(replays))
+		w, err := newPropCaptureWriter(propCaptureConfig{Dir: runDir})
+		if err != nil {
+			b.Fatal(err)
+		}
+		w.Start()
+		ticker := time.NewTicker(32 * time.Millisecond)
+		for batch := range replayBatches {
+			<-ticker.C
+			for i := range batchSize {
+				id := batch*batchSize + i
+				observed := captureTestBoundary
+				if late(id) {
+					observed = observed.Add(-time.Second)
+				}
+				w.EnqueueSpot(report, observed, captureTestBoundary, "20m", "FT8", -12, uint64(id))
+			}
+		}
+		ticker.Stop()
+		w.Stop()
+		const rows = batchSize * replayBatches
+		if w.WrittenCount() != rows || w.DroppedCount() != 0 {
+			b.Fatalf("replay wrote %d of %d, dropped %d", w.WrittenCount(), rows, w.DroppedCount())
+		}
+		b.StopTimer()
+		members := verifyCaptureFixture(b, runDir, rows, late)
+		b.ReportMetric(float64(members), "members")
+		b.ReportMetric(float64(rows), "rows/replay")
+		replays++
+		b.StartTimer()
+	}
+}
+
+func captureFileForTest(w *propCaptureWriter, observed int64) *os.File {
+	hour := time.Unix(observed, 0).UTC().Truncate(time.Hour)
+	for _, out := range w.spotFiles {
+		if out.file != nil && out.hour.Equal(hour) {
+			return out.file
+		}
+	}
+	return nil
+}
+
+func requireCaptureFileClosed(t *testing.T, file *os.File) {
+	t.Helper()
+	if file == nil {
+		t.Fatal("expected a previously open capture file")
+	}
+	// A zero-byte Write checks the Go file's close state without changing
+	// archive contents. On Windows, Stat may return an OS-specific error.
+	if _, err := file.Write(nil); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("%s still open or wrong close error: %v", file.Name(), err)
+	}
+}
+
+func requireCaptureIDs(t *testing.T, dir, name string, ids ...int) {
+	t.Helper()
+	rows := readGzipCSVRows(t, filepath.Join(dir, name))
+	if len(rows) != len(ids)+1 || strings.Join(rows[0], ",")+"\n" != propCaptureCSVHeader {
+		t.Fatalf("%s: expected one header and rows %v, got %v", name, ids, rows)
+	}
+	for i, id := range ids {
+		if got := rows[i+1][10]; got != strconv.Itoa(id) {
+			t.Fatalf("%s: record %d has id %q, want %d", name, i+1, got, id)
+		}
+	}
+}
+
+func TestPropCaptureRolloverCheckpoints(t *testing.T) {
+	const oldName = "spots-2026-11-28-23.csv.gz"
+	dir := t.TempDir()
+	w, err := newPropCaptureWriter(propCaptureConfig{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.closeAllFiles()
+	newHour := captureTestBoundary.Unix()
+	oldHour := newHour - 1
+	w.writeSpotRecord(captureTestSpot(oldHour, 0))
+	oldMain := captureFileForTest(w, oldHour)
+	w.writeSpotRecord(captureTestSpot(newHour, 1))
+	requireCaptureFileClosed(t, oldMain)
+	requireCaptureIDs(t, dir, oldName, 0)
+
+	w.writeSpotRecord(captureTestSpot(oldHour, 2))
+	late := captureFileForTest(w, oldHour)
+	current := captureFileForTest(w, newHour)
+	w.writeSpotRecord(captureTestSpot(newHour, 3))
+	w.writeSpotRecord(captureTestSpot(oldHour, 4))
+	if late == nil || current == nil || captureFileForTest(w, oldHour) != late || captureFileForTest(w, newHour) != current {
+		t.Fatal("interleaved spots did not reuse both open files")
+	}
+	// The previous hour remains readable through the already completed member.
+	requireCaptureIDs(t, dir, oldName, 0)
+	w.flushSpots()
+	requireCaptureFileClosed(t, late)
+	requireCaptureIDs(t, dir, oldName, 0, 2, 4)
+	if captureFileForTest(w, newHour) != current {
+		t.Fatal("flush rotated the current-hour file")
+	}
+
+	w.writeSpotRecord(captureTestSpot(newHour, 5))
+	w.writeSpotRecord(captureTestSpot(oldHour, 6))
+	late = captureFileForTest(w, oldHour)
+	w.closeAllFiles()
+	requireCaptureFileClosed(t, current)
+	requireCaptureFileClosed(t, late)
+	if members := verifyCaptureFixture(t, dir, 7, func(i int) bool { return i%2 == 0 }); members != 4 {
+		t.Fatalf("got %d members, want three previous-hour checkpoints and one current stream", members)
+	}
+}
+
+func TestPropCaptureEvictsLeastRecentlyUsedHour(t *testing.T) {
+	dir := t.TempDir()
+	w, err := newPropCaptureWriter(propCaptureConfig{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.closeAllFiles()
+	now := captureTestBoundary.Unix()
+	prev, older := now-1, now-3601
+	w.writeSpotRecord(captureTestSpot(now, 0))
+	w.writeSpotRecord(captureTestSpot(prev, 1))
+	old := captureFileForTest(w, prev)
+	w.writeSpotRecord(captureTestSpot(now, 2))
+	current := captureFileForTest(w, now)
+	w.writeSpotRecord(captureTestSpot(older, 3))
+	requireCaptureFileClosed(t, old)
+	requireCaptureIDs(t, dir, "spots-2026-11-28-23.csv.gz", 1)
+	third := captureFileForTest(w, older)
+	w.writeSpotRecord(captureTestSpot(prev, 4))
+	requireCaptureFileClosed(t, current) // the third hour was the most recent write
+	if captureFileForTest(w, older) != third {
+		t.Fatal("least recently used eviction closed the last written file")
+	}
+	w.closeAllFiles()
+	requireCaptureFileClosed(t, third)
+	requireCaptureIDs(t, dir, "spots-2026-11-28-22.csv.gz", 3)
+	requireCaptureIDs(t, dir, "spots-2026-11-28-23.csv.gz", 1, 4)
+	requireCaptureIDs(t, dir, "spots-2026-11-29-00.csv.gz", 0, 2)
+}
+
+func TestPropCaptureFileFailuresAreIsolated(t *testing.T) {
+	const oldName = "spots-2026-11-28-23.csv.gz"
+	const newName = "spots-2026-11-29-00.csv.gz"
+	dir := t.TempDir()
+	var warnings bytes.Buffer
+	w, err := newPropCaptureWriter(propCaptureConfig{Dir: dir, Logger: log.New(&warnings, "", 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.closeAllFiles()
+	now, late := captureTestBoundary.Unix(), captureTestBoundary.Unix()-1
+	blocked := filepath.Join(dir, oldName)
+	if err := os.Mkdir(blocked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w.writeSpotRecord(captureTestSpot(now, 0))
+	current := captureFileForTest(w, now)
+	w.writeSpotRecord(captureTestSpot(late, 1))
+	if w.WrittenCount() != 1 || captureFileForTest(w, now) != current || captureFileForTest(w, late) != nil {
+		t.Fatal("open failure disturbed the healthy output or counted a row")
+	}
+	if err := os.Remove(blocked); err != nil {
+		t.Fatal(err)
+	}
+	w.writeSpotRecord(captureTestSpot(late, 2))
+	older := captureFileForTest(w, late)
+	if older == nil {
+		t.Fatal("later record did not reopen the previously blocked hour")
+	}
+	// Force the older file's real buffered completion to fail. The new
+	// hour must still flush and accept subsequent writes in the same file.
+	if err := older.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w.flushSpots()
+	if captureFileForTest(w, now) != current || captureFileForTest(w, late) != nil {
+		t.Fatal("failed checkpoint disturbed the healthy output or retained the failed slot")
+	}
+	w.writeSpotRecord(captureTestSpot(now, 3))
+	w.writeSpotRecord(captureTestSpot(late, 4))
+	w.flushSpots()
+	requireCaptureIDs(t, dir, oldName, 4)
+	w.closeAllFiles()
+	requireCaptureIDs(t, dir, newName, 0, 3)
+	for _, want := range []string{
+		"spot file open (2026-11-28-23)",
+		"spot close (2026-11-28-23)",
+	} {
+		if !strings.Contains(warnings.String(), want) {
+			t.Fatalf("missing diagnostic %q in %q", want, warnings.String())
+		}
+	}
+}
+
+func TestPropCaptureFlushFailureReopensHour(t *testing.T) {
+	dir := t.TempDir()
+	var warnings bytes.Buffer
+	w, err := newPropCaptureWriter(propCaptureConfig{Dir: dir, Logger: log.New(&warnings, "", 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.closeAllFiles()
+	now := captureTestBoundary.Unix()
+	w.writeSpotRecord(captureTestSpot(now, 0))
+	file := captureFileForTest(w, now)
+	if file == nil {
+		t.Fatal("expected open file")
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w.flushSpots()
+	if captureFileForTest(w, now) != nil || !strings.Contains(warnings.String(), "spot flush (2026-11-29-00)") {
+		t.Fatalf("failed output not removed or reported: %s", warnings.String())
+	}
+	w.writeSpotRecord(captureTestSpot(now, 1))
+	w.closeAllFiles()
+	requireCaptureIDs(t, dir, "spots-2026-11-29-00.csv.gz", 1)
+}
+
+func TestPropCaptureFileHandlesStayBoundedThroughChurn(t *testing.T) {
+	w, err := newPropCaptureWriter(propCaptureConfig{Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.closeAllFiles()
+	now := captureTestBoundary.Unix()
+	w.writeSpotRecord(captureTestSpot(now, 0))
+	current := captureFileForTest(w, now)
+	var previous *os.File
+	for i := 1; i <= 64; i++ {
+		older := now - int64(i)*3600
+		w.writeSpotRecord(captureTestSpot(older, int64(i)*2-1))
+		if previous != nil {
+			requireCaptureFileClosed(t, previous)
+		}
+		previous = captureFileForTest(w, older)
+		if previous == nil || captureFileForTest(w, now) != current {
+			t.Fatal("churn lost the current capture output")
+		}
+		w.writeSpotRecord(captureTestSpot(now, int64(i)*2))
+	}
+	w.closeAllFiles()
+	requireCaptureFileClosed(t, current)
+	requireCaptureFileClosed(t, previous)
+	for _, output := range w.spotFiles {
+		if output != (propCaptureSpotFile{}) {
+			t.Fatal("capture slot kept state after close")
+		}
+	}
 }
