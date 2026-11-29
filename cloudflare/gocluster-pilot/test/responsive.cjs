@@ -757,6 +757,82 @@ test("Tight keeps the standard band strip on a wide touch screen", async t => {
   assert.equal(await band.locator(".bt-bars").isVisible(), true);
 });
 
+for (const [density, height] of [["Comfortable", 44], ["Compact", 32]]) {
+  test(`Small uses 28px spot rows without changing ${density} History rows`, async t => {
+    const page = await openPage(t, { width: 1065, height: 900 }, false);
+    await simulatedNode(page, 2);
+    const spot = page.getByRole("region", { name: "Spots", exact: true }).locator(".row").first();
+    const toolbarButton = page.locator(".topbar .tool-btn").first();
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    const choices = settings.getByRole("radiogroup", { name: "Density", exact: true });
+    const select = async name => {
+      await button(page, "Settings").click();
+      await choices.getByRole("radio", { name, exact: true }).click();
+      await choices.getByRole("radio", { name, exact: true, checked: true }).waitFor();
+      await button(settings, "Close settings").click();
+      await settings.waitFor({ state: "hidden" });
+    };
+    const ink = () => spot.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      const height = s => el.querySelector(s).getBoundingClientRect().height;
+      return {
+        call: getComputedStyle(el.querySelector(".c-dx b")).fontSize,
+        confidence: height(".conf"), age: height(".c-time .age"),
+        cellsFit: Array.from(el.children, cell => cell.getBoundingClientRect())
+          .every(cell => !cell.height || (cell.top >= bounds.top && cell.bottom <= bounds.bottom)),
+      };
+    });
+
+    await page.evaluate(() => document.fonts.ready);
+    await select(density);
+    assert.equal((await spot.boundingBox()).height, height);
+    const before = await ink();
+    assert.equal(before.cellsFit, true);
+    const buttonHeight = (await toolbarButton.boundingBox()).height;
+    await page.setViewportSize({ width: 320, height: 600 });
+    const narrowHeight = (await spot.boundingBox()).height;
+    await select("Small");
+    assert.equal((await spot.boundingBox()).height, narrowHeight);
+    await page.setViewportSize({ width: 1065, height: 900 });
+    assert.equal((await spot.boundingBox()).height, 28);
+    assert.deepEqual(await ink(), before);
+    assert.equal((await toolbarButton.boundingBox()).height, buttonHeight);
+
+    await view(page, "History").click();
+    const history = page.getByRole("region", { name: "History", exact: true });
+    await button(history, "Search").click();
+    const historyRow = history.locator(".row").first();
+    await historyRow.waitFor();
+    assert.equal((await historyRow.boundingBox()).height, height);
+
+    await view(page, "Spots").click();
+    await page.reload();
+    await simulatedNode(page, 2);
+    assert.equal((await spot.boundingBox()).height, 28);
+    await button(page, "Settings").click();
+    await choices.getByRole("radio", { name: "Small", exact: true, checked: true }).waitFor();
+    await button(settings, "Close settings").click();
+    await settings.waitFor({ state: "hidden" });
+    await select(density);
+    assert.equal((await spot.boundingBox()).height, height);
+  });
+}
+
+test("Small applies to desktop Replay and keeps the base density on touch", async t => {
+  for (const touch of [false, true]) {
+    const page = await openPage(t, { width: 1065, height: 900 }, touch);
+    await page.evaluate(records => {
+      setPrefs({ density: "compact", smallSpotRows: true });
+      cluster.startReplay(records.map(record => JSON.stringify(record)).join("\n"), "Local fixture");
+      showView("stream", { connectOpen: false });
+    }, capture);
+    const spot = page.getByRole("region", { name: "Spots", exact: true }).locator(".row").first();
+    await spot.waitFor();
+    assert.equal(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), touch);
+    assert.equal((await spot.boundingBox()).height, touch ? 32 : 28);
+  }
+});
+
 test("short landscape scrolls the page and keeps the four views operable", async t => {
   const page = await openPage(t, short);
   await simulatedNode(page);

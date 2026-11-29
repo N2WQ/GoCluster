@@ -761,6 +761,7 @@ select.txt { appearance: auto; }
 .actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 
 @media (width > 760px) and (pointer: fine) {
+  .stream.small-spot-rows .row { height: 28px; }
   .tight-spots-header .topbar { min-height: 54px; padding-block: 4px; }
   .tight-spots-header .subbar { padding-block: 5px; }
   .tight-spots-header .bandstrip { padding-block: 2px; }

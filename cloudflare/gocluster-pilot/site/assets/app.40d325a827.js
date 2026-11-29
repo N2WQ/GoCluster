@@ -2770,7 +2770,7 @@ const LS = {
 };
 const DEFAULT_PREFS = {
   theme: "system", contrast: "system", textSize: "normal", density: "comfortable", timeMode: "utc", rowCap: 250, watch: ["VP8", "ZD7", "T32"],
-  groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false,
+  groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false,
   distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {},
 };
 
@@ -4264,7 +4264,7 @@ function StreamView({ focusBand, preview }) {
   };
   const hiddenN = preview ? rows.filter(r => !r.pass).length : 0;
   const auto = mobile ? [] : colOrder().filter(k => colVisible(k) && COLUMNS[k].minW && w < COLUMNS[k].minW);
-  return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, drag && "is-dragging")} style=${layout} aria-label="Spots">
+  return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, S.prefs.smallSpotRows === true && "small-spot-rows", drag && "is-dragging")} style=${layout} aria-label="Spots">
     ${newer > 0 ? html`<button type="button" class="newer" onClick=${resume}><${Icon} name="chevronDown" size=${14} /> ${plural(newer, "newer spot")}</button>` : null}
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
     <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} drag=${drag} setDrag=${setDrag} />`)}</div>
@@ -4502,7 +4502,12 @@ function SettingsDrawer() {
         <div class="field"><span class="flabel">Contrast</span><${Seg} label="Contrast" value=${S.prefs.contrast} onChange=${v => setPrefs({ contrast: v })} options=${[["system", "System"], ["standard", "Standard"], ["high", "Maximum"]]} />
           <p class="hint">Maximum uses black and white text, heavier borders and no faded items. System follows your device's “increase contrast” setting.</p></div>
         <div class="field"><span class="flabel">Text size</span><${Seg} label="Text size" value=${S.prefs.textSize} onChange=${v => setPrefs({ textSize: v })} options=${[["normal", "Normal"], ["large", "Large"], ["xl", "Extra large"]]} /></div>
-        <div class="field"><span class="flabel">Row density</span><${Seg} label="Density" value=${S.prefs.density} onChange=${v => setPrefs({ density: v })} options=${[["comfortable", "Comfortable"], ["compact", "Compact"]]} /></div>
+        <div class="field">
+          <span class="flabel">Row density</span>
+          <${Seg} label="Density" value=${S.prefs.smallSpotRows === true ? "small" : S.prefs.density}
+            onChange=${v => setPrefs(v === "small" ? { smallSpotRows: true } : { density: v, smallSpotRows: false })}
+            options=${[["comfortable", "Comfortable"], ["compact", "Compact"], ["small", "Small"]]} />
+        </div>
         <div class="field">
           <span class="flabel">Show filter summary</span>
           <${Seg} label="Show filter summary" value=${S.prefs.showFilterSummary} onChange=${v => setPrefs({ showFilterSummary: v })} options=${[[true, "On"], [false, "Off"]]} />

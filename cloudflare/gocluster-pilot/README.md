@@ -35,6 +35,11 @@ the band activity charts. Touch and narrow layouts use the standard band strip.
 The browser remembers this preference alongside the separate **Row density**
 setting for the spot list.
 
+Choose **Small** under **Row density** for 28 px desktop Spots rows at Normal
+text size, including in Replay. **Text size** controls text and interface scale.
+History, touch, and narrow layouts use your last **Comfortable** or **Compact**
+selection.
+
 A valid draft updates the summary and the band strip under **Previewing unapplied
 rules**. An invalid, stale, or conflicting draft leaves both on the last confirmed
 rules.
