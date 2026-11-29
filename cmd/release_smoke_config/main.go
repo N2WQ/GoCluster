@@ -1,4 +1,4 @@
-// Command release_smoke_config configures a disposable, extracted Windows package
+// Command release_smoke_config configures a disposable, extracted release package
 // for its startup probe. All packaged model and reference-data paths stay intact.
 package main
 
@@ -31,9 +31,12 @@ func set(section settings, name string, value any) error {
 	return nil
 }
 
-func configure(dir string, port, sinkPort int, prompt string) error {
+func configure(dir string, port, sinkPort int, prompt, uiMode string) error {
 	if port < 1 || port > 65535 || sinkPort < 1 || sinkPort > 65535 || port == sinkPort || prompt == "" {
 		return errors.New("invalid local smoke endpoints or prompt")
+	}
+	if uiMode != "headless" && uiMode != "tview-v2" {
+		return fmt.Errorf("invalid ui mode %q: must be headless or tview-v2", uiMode)
 	}
 	localURL := "http://127.0.0.1:" + strconv.Itoa(sinkPort) + "/release-smoke"
 	type field struct {
@@ -41,7 +44,7 @@ func configure(dir string, port, sinkPort int, prompt string) error {
 		value              any
 	}
 	fields := []field{
-		{"app", "ui", "mode", "headless"},
+		{"app", "ui", "mode", uiMode},
 		{"app", "logging", "dir", "data/release-smoke/system"},
 		{"app", "logging", "enabled", true},
 		{"runtime", "web", "enabled", false},
@@ -138,12 +141,13 @@ func main() {
 	port := flag.Int("port", 0, "ephemeral Telnet port")
 	sink := flag.Int("sink", 0, "owned loopback reference endpoint")
 	prompt := flag.String("prompt", "", "per-process Telnet probe challenge")
+	uiMode := flag.String("ui-mode", "headless", "local UI mode: headless or tview-v2")
 	flag.Parse()
 	if *dir == "" || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := configure(*dir, *port, *sink, *prompt); err != nil {
+	if err := configure(*dir, *port, *sink, *prompt, *uiMode); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

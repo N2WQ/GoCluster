@@ -14,12 +14,23 @@ from the repository root.
 
 ## Get A Binary
 
-Windows amd64 builds are available on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
+Windows and Linux amd64 builds are available on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
 For release `261121r74c2`, open the [download instructions](https://github.com/N2WQ/GoCluster/blob/main/download/README.md)
 for the four model files required before a fresh start. Use the source tree
 matching the release tag to open references that are outside the extracted ZIP.
 
-Linux operators currently build from source:
+Linux operators can install the packaged release as a systemd service:
+
+```sh
+curl -fsSL https://github.com/N2WQ/GoCluster/releases/latest/download/install-linux.sh -o /tmp/gocluster-install.sh && sudo bash /tmp/gocluster-install.sh
+```
+
+The installer verifies the release tarball against `SHA256SUMS`, installs under
+`/opt/gocluster`, creates a private `data/config.local`, and leaves the
+service disabled. Edit the private config before enabling it. See
+[Run On Linux](#run-on-linux) for the manual and source-build routes.
+
+Linux operators can also build from source:
 
 ```sh
 GOOS=linux GOARCH=amd64 go build -trimpath -o gocluster .
@@ -184,6 +195,45 @@ go build -trimpath -o gocluster.exe .
 
 ## Run On Linux
 
+### Packaged Install
+
+Use the packaged linux/amd64 release when the host runs systemd and does not
+need to build from source:
+
+```sh
+curl -fsSL https://github.com/N2WQ/GoCluster/releases/latest/download/install-linux.sh -o /tmp/gocluster-install.sh && sudo bash /tmp/gocluster-install.sh
+```
+
+Pin a release with `--version <tag>`, or run `sudo ./install.sh` from an
+extracted tarball. The installer verifies the downloaded tarball against the
+release `SHA256SUMS`, rejects unsafe archive paths, and installs under
+`/opt/gocluster`. It creates the `gocluster` service account, copies the public
+data, creates `data/config.local` from the public example config, writes the
+unit, and leaves the service disabled.
+
+Edit `/opt/gocluster/data/config.local` before starting the node. Then run:
+
+```sh
+sudo systemctl enable --now gocluster
+sudo systemctl status gocluster
+sudo journalctl -u gocluster -f
+```
+
+The installer is fresh-install only. It refuses an existing install unless
+`--force` is used; `--force` replaces the binary, documentation, and unit while
+preserving data and config. To remove the executable and unit while preserving
+configuration and data:
+
+```sh
+sudo bash /tmp/gocluster-install.sh --uninstall
+```
+
+`--purge` with `--uninstall` removes the install directory. The installer and
+the packaged unit are documented in
+[ADR-0385](decisions/ADR-0385-linux-amd64-release-package.md).
+
+### Manual Or Source Install
+
 Build from the repository root with Go `1.27.1+`:
 
 ```sh
@@ -213,11 +263,13 @@ sudo cp -R data /opt/gocluster/
 sudo chown -R gocluster:gocluster /opt/gocluster
 ```
 
-Save this unit file as `/etc/systemd/system/gocluster.service`:
+This is the unit the packaged installer writes. Use it when installing
+manually. Save it as `/etc/systemd/system/gocluster.service`:
 
 ```ini
 [Unit]
 Description=GoCluster DX Cluster
+Documentation=https://github.com/N2WQ/GoCluster
 After=network-online.target
 Wants=network-online.target
 
@@ -226,10 +278,15 @@ Type=simple
 User=gocluster
 Group=gocluster
 WorkingDirectory=/opt/gocluster
-Environment=DXC_CONFIG_PATH=/opt/gocluster/data/config.local
-ExecStart=/opt/gocluster/gocluster
+Environment="DXC_CONFIG_PATH=/opt/gocluster/data/config.local"
+ExecStart="/opt/gocluster/gocluster"
 Restart=on-failure
 RestartSec=5s
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
 
 [Install]
 WantedBy=multi-user.target

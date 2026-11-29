@@ -1,14 +1,22 @@
 # Download GoCluster
 
-Windows amd64 packages are published on GitHub Releases. Start with the
-latest release.
+Windows amd64 and Linux amd64 packages are published on GitHub Releases. Start
+with the latest release.
 
 https://github.com/N2WQ/GoCluster/releases/latest
 
-Download this release asset:
+Windows release asset:
 
 ```text
 gocluster-windows-amd64.zip
+```
+
+Linux release assets:
+
+```text
+gocluster-linux-amd64.tar.gz
+install-linux.sh
+SHA256SUMS
 ```
 
 Do not use GitHub's automatic `Source code (zip)` or `Source code (tar.gz)`
@@ -66,6 +74,31 @@ For a real node, copy `ready_to_run/data/config` to a private complete config
 directory such as `ready_to_run/data/config.local`, edit that private copy, and
 run with `DXC_CONFIG_PATH` pointing at the private directory.
 
-The source repository does not commit generated binaries or zip files. The
-release script attaches build artifacts to GitHub Releases so the Git history
-stays source-only.
+## Install On Linux
+
+The Linux package requires systemd and supports amd64. Install the latest
+release in one command:
+
+```sh
+curl -fsSL https://github.com/N2WQ/GoCluster/releases/latest/download/install-linux.sh -o /tmp/gocluster-install.sh && sudo bash /tmp/gocluster-install.sh
+```
+
+Or download `gocluster-linux-amd64.tar.gz`, extract it, and run
+`sudo ./install.sh` from the extracted directory. The installer verifies the
+tarball against `SHA256SUMS`, installs under `/opt/gocluster`, creates
+`/opt/gocluster/data/config.local` from the public example config, writes
+`/etc/systemd/system/gocluster.service`, and leaves the service disabled. Edit
+the private config and replace `N0CALL-1` before starting the node.
+
+Use `--version <tag>` to pin a release. `--force` replaces the binary,
+documentation, and unit while preserving data and config. `--uninstall` removes
+the executable and unit while preserving data and config. The package is
+fresh-install only; it does not migrate an existing manual installation.
+
+VOACAP path prediction is Windows-only. Linux startup disables that fallback
+and keeps the other path features. If the latest release has no Linux asset
+yet, use the [source build and manual service route](../docs/OPERATOR_GUIDE.md#run-on-linux).
+
+The source repository does not commit generated binaries or archive files. The
+release script and the Linux packaging workflow attach build artifacts to
+GitHub Releases so the Git history stays source-only.

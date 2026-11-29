@@ -1,0 +1,63 @@
+name: Linux Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to package
+        required: true
+        default: main
+        type: string
+      release_tag:
+        description: Release tag to stamp, for example 261128r1234
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Hydrate release LFS assets
+        run: |
+          git lfs install --local
+          git lfs pull --include="data/fcc/allowlist.txt,data/rbn/priors/**"
+
+      - name: Build and smoke-test the Linux package
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          args=(--output dist/linux)
+          if [[ -n "$RELEASE_TAG" ]]; then
+            args+=(--release-tag "$RELEASE_TAG")
+          fi
+          ./scripts/package-linux-amd64.sh "${args[@]}"
+
+      - name: Show artifact checksums
+        run: cat dist/linux/SHA256SUMS
+
+      - name: Upload Linux package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gocluster-linux-amd64
+          path: |
+            dist/linux/gocluster-linux-amd64.tar.gz
+            dist/linux/install-linux.sh
+            dist/linux/SHA256SUMS
+          if-no-files-found: error

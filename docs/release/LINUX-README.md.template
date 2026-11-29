@@ -1,0 +1,137 @@
+# GoCluster Linux Release Package
+
+This tarball contains the Linux amd64 executable, public example configuration,
+selected runtime data, a systemd unit template, the installer, and an operator
+documentation bundle.
+
+`binaries.json` records the executable hash. `data/config-bundle.json` records
+the public YAML inventory and checksums. `licenses/` includes the topology
+SQLite fork and engine notices, and the Go BSD notice for adapted bounded path
+resolution.
+
+## Install
+
+From the extracted package directory, run:
+
+```sh
+sudo ./install.sh
+```
+
+The installer requires systemd and installs under `/opt/gocluster` by default.
+It creates the `gocluster` service account, copies the public data, creates a
+private `data/config.local`, writes the unit file, and leaves the service
+disabled until you finish configuring the node.
+
+To download and install the latest release asset in one command:
+
+```sh
+curl -fsSL https://github.com/N2WQ/GoCluster/releases/latest/download/install-linux.sh -o /tmp/gocluster-install.sh && sudo bash /tmp/gocluster-install.sh
+```
+
+Use `--version <tag>` to pin a release. The installer verifies the downloaded
+tarball against the release `SHA256SUMS` before extracting it. It refuses an
+existing install unless `--force` is used; `--force` replaces the binary and
+unit while preserving data and config.
+
+## Configure
+
+The packaged `data/config` directory is public example config. The installer
+creates `/opt/gocluster/data/config.local` for the live node:
+
+1. Edit `/opt/gocluster/data/config.local/app.yaml` and set `server.node_id`.
+2. Edit `ingest.yaml` and replace the placeholder RBN and PSKReporter logins.
+3. Edit `runtime.yaml` and set the Telnet port and default filters.
+4. Set `ui.mode: headless` for unattended service operation.
+
+At minimum, replace the public placeholder identity `N0CALL-1` before starting
+the node. Keep private config, credentials, and tokens out of Git and shared
+archives.
+
+Minimum files to review:
+
+- `app.yaml`: server identity, UI/headless mode, and logging paths.
+- `runtime.yaml`: telnet port, default filters, buffers, and Go runtime controls.
+- `ingest.yaml`: RBN, PSKReporter, DXSummit, and human/manual ingest settings.
+- `peering.yaml`: only if peering with other clusters is used.
+- `reputation.yaml`: only if IPinfo/Cymru enrichment is enabled.
+- `solarweather.yaml`: only if solar/geomagnetic path overrides are enabled.
+- `data.yaml`: data paths when this deployment layout differs.
+- `spot_taxonomy.yaml`: only when changing modes, events, or PSKReporter mode routing.
+
+The config loader expects a complete directory. If you use `DXC_CONFIG_PATH`,
+point it at the whole private config directory, not at one YAML file.
+
+## Check Runtime Data
+
+The package includes the three spotter reliability tables and the confusion
+model under `data/rbn/priors`, plus the FCC exception list at
+`data/fcc/allowlist.txt`. Keep the packaged directory layout beside the
+executable. On startup the system log reports a weight count for each table and
+confirms that the confusion model loaded. A zero-weight warning names the table
+to check. If startup stops, look for `FATAL: startup aborted` and the named path.
+
+## Start And Stop
+
+After editing the private config:
+
+```sh
+sudo systemctl enable --now gocluster
+sudo systemctl status gocluster
+sudo journalctl -u gocluster -f
+```
+
+The service runs with `DXC_CONFIG_PATH=/opt/gocluster/data/config.local`. Logs
+are written under the configured logging directories and also appear in
+journald. To stop the service:
+
+```sh
+sudo systemctl stop gocluster
+```
+
+## Connect
+
+Use a telnet client against the configured Telnet port, then log in with your
+callsign:
+
+```text
+telnet localhost {{ .TelnetPort }}
+```
+
+After login, type `HELP` for common tasks or `HELP COMMANDS` for the full index.
+
+- `SHOW MYDX` or `SHOW DX`: show filtered spot history.
+- `WHOSPOTSME [band]`: show recent spotter countries for your call.
+- `SET GRID <grid>`: set your 4 or 6 character Maidenhead grid.
+- `SHOW FILTER`: display active filters.
+- `HELP FILTERS` explains how to change filters in your active dialect.
+- `SHOW DEDUPE` and `SET DEDUPE FAST|MED|SLOW`: inspect or change duplicate suppression.
+- `DIALECT`, `DIALECT LIST`, `DIALECT <go|cc>`: show or switch command dialect.
+- `BYE`: disconnect.
+
+## Linux Notes
+
+VOACAP path prediction is Windows-only because the runtime launches the Windows
+VOACAP engine. Linux startup disables that fallback and keeps path reliability,
+native 160m fallback, and ordinary predictions. Set `voacap_fallback.enabled`
+to `false` in the private `path_reliability.yaml`.
+
+The interactive local console requires `ui.mode: tview-v2` and a real terminal.
+For unattended service operation, keep `ui.mode: headless`.
+
+## Uninstall
+
+```sh
+sudo bash /tmp/gocluster-install.sh --uninstall
+```
+
+The uninstall path removes the executable and unit and preserves configuration
+and data. Use `--purge` with `--uninstall` to remove the install directory.
+
+## Included Docs
+
+- `docs/OPERATOR_GUIDE.md` - practical operator guide.
+- `data/config/README.md` - config file layout and loader rules.
+
+For full documentation, source, issues, and release history, use GitHub:
+
+https://github.com/N2WQ/GoCluster

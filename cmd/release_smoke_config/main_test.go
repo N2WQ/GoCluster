@@ -19,7 +19,7 @@ func TestSmokeConfigUsesPackagedAssetsAndLocalEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = configure(dir, 54001, 54002, "owned-smoke> "); err != nil {
+	if err = configure(dir, 54001, 54002, "owned-smoke> ", "headless"); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.Load(dir)
@@ -46,5 +46,42 @@ func TestSmokeConfigUsesPackagedAssetsAndLocalEndpoints(t *testing.T) {
 	if !reflect.DeepEqual(cfg.CallCorrection, before.CallCorrection) ||
 		cfg.H3TablePath != before.H3TablePath || cfg.FCCULS.AllowlistPath != before.FCCULS.AllowlistPath {
 		t.Fatal("smoke config replaced packaged startup inputs")
+	}
+}
+
+func TestSmokeConfigUIMode(t *testing.T) {
+	src := filepath.Join("..", "..", "data", "config")
+	for _, tc := range []struct {
+		mode    string
+		want    string
+		wantErr bool
+	}{
+		{mode: "tview-v2", want: "tview-v2"},
+		{mode: "headless", want: "headless"},
+		{mode: "bogus", wantErr: true},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
+				t.Fatal(err)
+			}
+			err := configure(dir, 54001, 54002, "owned-smoke> ", tc.mode)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("expected invalid ui mode rejection")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := config.Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.UI.Mode != tc.want {
+				t.Fatalf("ui mode = %q, want %q", cfg.UI.Mode, tc.want)
+			}
+		})
 	}
 }

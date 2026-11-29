@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -222,5 +223,50 @@ func TestStageCommittedContent(t *testing.T) {
 		if _, err := source.stageAsset(stage, tc.name); err == nil || !strings.Contains(err.Error(), tc.wantError) {
 			t.Errorf("%s: expected %q, got %v", tc.name, tc.wantError, err)
 		}
+	}
+}
+
+func TestWriteConfigBundle(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "data", "config-bundle.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	commit := strings.Repeat("a", 40)
+	entries := []manifestEntry{
+		{Path: "data/config/app.yaml", SHA256: "aa"},
+		{Path: "data/config/notes.txt", SHA256: "bb"},
+		{Path: "data/config/runtime.yaml", SHA256: "cc"},
+		{Path: "data/cty/cty.plist", SHA256: "dd"},
+	}
+	if err := writeConfigBundle(path, "261128r1234", commit, true, entries); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got configBundle
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.FormatVersion != 1 || got.ReleaseTag != "261128r1234" ||
+		got.SourceCommit != commit || !got.DirtyPreview {
+		t.Fatalf("unexpected bundle header: %+v", got)
+	}
+	wantPaths := []string{"data/config/app.yaml", "data/config/runtime.yaml"}
+	if len(got.Files) != len(wantPaths) {
+		t.Fatalf("bundle files = %+v, want %v", got.Files, wantPaths)
+	}
+	for i, want := range wantPaths {
+		if got.Files[i].Path != want {
+			t.Fatalf("bundle file %d = %q, want %q", i, got.Files[i].Path, want)
+		}
+	}
+	if err := writeConfigBundle(path, "", commit, false, entries); err == nil {
+		t.Fatal("expected missing release tag rejection")
+	}
+	if err := writeConfigBundle(path, "261128r1234", commit, false, nil); err == nil {
+		t.Fatal("expected empty inventory rejection")
 	}
 }
