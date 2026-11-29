@@ -1,7 +1,9 @@
 # Build artifacts
 .tmp/
+dist/
 ready_to_run/
 gocluster-windows-amd64.zip
+gocluster-linux-amd64.tar.gz
 *.exe
 *.dll
 *.pdb

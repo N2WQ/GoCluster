@@ -111,22 +111,28 @@ can follow the operator who uses it. Type `HELP RULE` for field and list syntax.
 
 ## Linux
 
-This release package is Windows amd64 only. Linux operators should build from
-source with Go `1.27.1+`:
+Linux amd64 packages are published on the same GitHub Releases. Install the
+latest release as a systemd service:
+
+```sh
+curl -fsSL https://github.com/N2WQ/GoCluster/releases/latest/download/install-linux.sh -o /tmp/gocluster-install.sh && sudo bash /tmp/gocluster-install.sh
+```
+
+The installer requires systemd, installs under `/opt/gocluster`, creates a
+private `data/config.local`, and leaves the service disabled. See the
+[Linux run guide](https://github.com/N2WQ/GoCluster/blob/main/docs/OPERATOR_GUIDE.md#run-on-linux).
+
+Advanced users can build from source with Go `1.27.1+`:
 
 ```sh
 GOOS=linux GOARCH=amd64 go build -trimpath -o gocluster .
 ```
 
-Deploy the Linux executable with the required
-runtime data from the source tree, including `data/cty`, `data/h3`, `data/peers/topology.db`, and
+Deploy the Linux executable with the required runtime data from the source
+tree, including `data/cty`, `data/h3`, `data/peers/topology.db`, and
 `data/skm_correction/rbnskew.json` when those inputs are used by your config.
-
-For `systemd`, create a dedicated service account, install the binary, config,
-and runtime data under a stable path such as `/opt/gocluster`, assign ownership
-to that account, save the unit as `/etc/systemd/system/gocluster.service`, set
-`DXC_CONFIG_PATH`, and use `ui.mode: headless` in `app.yaml`. Service logs are
-available with:
+For `systemd`, follow the manual unit in the operator guide and use
+`ui.mode: headless` in `app.yaml`. Service logs are available with:
 
 ```sh
 journalctl -u gocluster -f

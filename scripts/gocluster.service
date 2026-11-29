@@ -1,0 +1,25 @@
+# GoCluster systemd unit template. The Linux installer substitutes @PREFIX@,
+# @SERVICE_USER@, and @SERVICE_NAME@ before writing the active unit.
+[Unit]
+Description=GoCluster DX Cluster
+Documentation=https://github.com/N2WQ/GoCluster
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_USER@
+WorkingDirectory=@PREFIX@
+Environment="DXC_CONFIG_PATH=@PREFIX@/data/config.local"
+ExecStart="@PREFIX@/gocluster"
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

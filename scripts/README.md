@@ -254,6 +254,42 @@ manual inspection of local/remote state before retrying, without automatic ref
 deletion. See [ADR-0242](../docs/decisions/ADR-0242-release-preparation-safety.md)
 and [TSR-0040](../docs/troubleshooting/TSR-0040-release-preflight-and-output-safety.md).
 
+## Linux Release Package
+
+`package-linux-amd64.sh` builds the Linux amd64 release assets. It stages the
+committed public data through `cmd/release_assets`, renders
+`docs/release/LINUX-README.md.template`, builds a stamped `linux/amd64`
+binary, writes `binaries.json`, creates `gocluster-linux-amd64.tar.gz`,
+copies `install-linux.sh`, and writes `SHA256SUMS`. It refuses a dirty tracked
+tree unless `--allow-dirty` is explicit. `--release-tag` stamps an existing
+release identity; without it the packager uses the UTC date plus the last four
+commit characters, matching `ADR-0236` and `ADR-0252`.
+
+```sh
+./scripts/package-linux-amd64.sh --release-tag 261128r1234 --output dist/linux
+```
+
+`test-release-smoke-linux.sh` extracts the tarball, prepares an isolated smoke
+config, starts the packaged executable with a minimal environment, verifies
+the process-owned listener, the unique login prompt, the three reliability
+table loads and the confusion model, logs in as `W6TEST-1`, checks
+`SHOW BUILD`, and stops the process with `SIGTERM`. The packager runs it by
+default.
+
+`install-linux.sh` is shipped in the tarball and published as
+`install-linux.sh`. It requires root and systemd, installs under
+`/opt/gocluster` by default, creates a `gocluster` service account, preserves
+an existing `data/config.local`, and does not enable or start the service.
+`--force` replaces the binary and unit while preserving data. `--uninstall`
+removes the executable and unit and preserves config and data. `--purge` is
+explicit. The isolated test flags are `--prefix`, `--unit-dir`,
+`--no-systemctl`, and `--skip-user`.
+
+`.github/workflows/linux-package.yml` is a manual, `contents: read` workflow
+that builds and smoke-tests the package and uploads the three assets. It does
+not publish a release. The owner attaches the workflow artifact to the
+matching GitHub Release. See [ADR-0387](../docs/decisions/ADR-0387-linux-amd64-release-package.md).
+
 ## Operational Helpers
 
 - `watch-voacap-ssn.ps1` runs the repo-local lightweight SSN watcher
@@ -418,7 +454,9 @@ both finite inventories. See the [replay contract](../docs/rbn_replay.md#selecti
 ## Header Standard
 
 Every tracked first-party `.ps1` script should start with PowerShell
-comment-based help before executable statements:
+comment-based help before executable statements. Tracked first-party `.sh`
+scripts should start with a `#` header covering purpose, ownership, runtime
+behavior, safe edits, and the owning source:
 
 ```powershell
 <#

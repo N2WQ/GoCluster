@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0387 | Linux amd64 release package and installer | Accepted | 2026-11-28 | Linux release packaging, systemd installer, native smoke test and read-only CI artifact | extends ADR-0076; refines ADR-0378 | none | [ADR-0387](decisions/ADR-0387-linux-amd64-release-package.md) |
 | ADR-0386 | Registered Session Ownership of Station Reputation | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | refines ADR-0271 | none | [ADR-0386](decisions/ADR-0386-registered-station-reputation-retention.md) |
 | ADR-0385 | CW Retention Visibility on Telnet | Accepted | 2026-11-28 | exact-rival, per-attempt family display and queue admission counting | refines ADR-0295 | none | [ADR-0385](decisions/ADR-0385-cw-retention-telnet-visibility.md) |
 | ADR-0384 | CW Resolver Receiver Budget | Accepted | 2026-11-27 | CW receiver capacity, demand allocation and map reclamation | extends capacity under ADR-0292 | none | [ADR-0384](decisions/ADR-0384-cw-resolver-receiver-budget.md) |

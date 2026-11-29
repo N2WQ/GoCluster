@@ -25,11 +25,24 @@ type manifestEntry struct {
 	SHA256 string `json:"sha256"`
 }
 
+// configBundle records the public YAML inventory carried by a release package.
+// It lets an operator or support review identify the exact shipped config.
+type configBundle struct {
+	FormatVersion int             `json:"format_version"`
+	ReleaseTag    string          `json:"release_tag"`
+	SourceCommit  string          `json:"source_commit"`
+	DirtyPreview  bool            `json:"dirty_preview"`
+	Files         []manifestEntry `json:"files"`
+}
+
 func main() {
 	repo := flag.String("repo", "", "source checkout")
 	commit := flag.String("commit", "", "full release commit ID")
 	stage := flag.String("stage", "", "prepared package directory")
 	manifest := flag.String("manifest", "", "private output manifest path")
+	configBundlePath := flag.String("config-bundle", "", "optional public config inventory output path")
+	releaseTag := flag.String("release-tag", "", "release tag recorded in the config inventory")
+	dirtyPreview := flag.Bool("dirty-preview", false, "record a dirty package preview in the config inventory")
 	smoke := flag.String("check-smoke-config", "", "check an isolated startup probe's rewritten YAML directory")
 	flag.Parse()
 	var err error
@@ -40,7 +53,7 @@ func main() {
 			err = checkSmokeDirectory(*smoke)
 		}
 	} else {
-		err = run(*repo, *commit, *stage, *manifest)
+		err = run(*repo, *commit, *stage, *manifest, *configBundlePath, *releaseTag, *dirtyPreview)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "release assets:", err)
@@ -48,7 +61,7 @@ func main() {
 	}
 }
 
-func run(repo, commit, stage, manifest string) error {
+func run(repo, commit, stage, manifest, configBundlePath, releaseTag string, dirtyPreview bool) error {
 	if repo == "" || stage == "" || manifest == "" || !fullObjectID.MatchString(commit) {
 		return errors.New("supply -repo, -stage, -manifest and a full -commit")
 	}
@@ -133,7 +146,42 @@ func run(repo, commit, stage, manifest string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(manifest, encoded, 0600)
+	if err := os.WriteFile(manifest, encoded, 0600); err != nil {
+		return err
+	}
+	if configBundlePath != "" {
+		return writeConfigBundle(configBundlePath, releaseTag, commit, dirtyPreview, entries)
+	}
+	return nil
+}
+
+// writeConfigBundle records only the public YAML files staged under data/config.
+// Entries arrive sorted by path, so the bundle stays deterministic.
+func writeConfigBundle(path, releaseTag, commit string, dirtyPreview bool, entries []manifestEntry) error {
+	if releaseTag == "" || !fullObjectID.MatchString(commit) {
+		return errors.New("supply a release tag and full commit for the config bundle")
+	}
+	files := make([]manifestEntry, 0, len(entries))
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Path, "data/config/") && isYAML(entry.Path) {
+			files = append(files, entry)
+		}
+	}
+	if len(files) == 0 {
+		return errors.New("no public YAML files are available for the config bundle")
+	}
+	bundle := configBundle{
+		FormatVersion: 1,
+		ReleaseTag:    releaseTag,
+		SourceCommit:  commit,
+		DirtyPreview:  dirtyPreview,
+		Files:         files,
+	}
+	encoded, err := json.MarshalIndent(bundle, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(encoded, '\n'), 0600)
 }
 
 // Dirty previews also pass public-config checks. Never silently replace an

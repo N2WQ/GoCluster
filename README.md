@@ -28,6 +28,7 @@ hide repeated reports, and view optional hints about radio conditions.
 - [Troubleshoot missing or surprising spots](#troubleshooting)
 - [Advanced examples and command reference](#advanced-reference)
 - [Run your own node](#running-a-node)
+- [Install on Linux](#install-on-linux)
 - [Operator and developer documentation](#deeper-docs)
 
 ## Start As A Telnet User
@@ -843,11 +844,33 @@ Managing presets
 See the [CW call-retention guide](docs/cw-call-correction-branch.md) for configuration, rollback, and experiment results.
 
 Telnet users connecting to an existing cluster can skip this section.
-Windows amd64 builds are available on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
+Windows and Linux amd64 builds are available on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
 Check the [download instructions](download/README.md) for the runtime data
 needed by the release you select. See the [Operator Guide](docs/OPERATOR_GUIDE.md)
-for installation and service operation. Linux operators can build from source.
-Runtime VOACAP execution requires Windows.
+for installation and service operation.
+
+### Install On Linux
+
+The Linux package requires systemd and supports amd64. Install the latest
+release as a service:
+
+```sh
+curl -fsSL https://github.com/N2WQ/GoCluster/releases/latest/download/install-linux.sh -o /tmp/gocluster-install.sh && sudo bash /tmp/gocluster-install.sh
+```
+
+The installer verifies the release tarball against `SHA256SUMS`, installs under
+`/opt/gocluster`, creates a private `data/config.local`, and leaves the service
+disabled until you replace `N0CALL-1` and finish configuring the node. Use
+`--version <tag>` to pin a release, `--force` to replace the binary and unit
+while preserving data and config, and `--uninstall` to remove the executable and
+unit while preserving data and config.
+
+![GoCluster Linux dashboard](docs/images/gocluster-linux-dashboard.png)
+
+The screenshot shows the Linux TUI dashboard after installation. VOACAP path
+prediction is Windows-only; Linux startup disables that fallback and keeps the
+other path features. See the [Operator Guide](docs/OPERATOR_GUIDE.md#run-on-linux)
+for manual and source-build routes.
 
 ## Configuring A Real Node
 
@@ -868,7 +891,9 @@ GoCluster builds from the repository root with Go `1.27.1+`. Follow the
 and [environment guide](docs/ENVIRONMENT.md#development-tools-and-wsl).
 Use the [release preparation guide](scripts/README.md#release-preparation)
 for packaging and publishing, and the [Operator Guide](docs/OPERATOR_GUIDE.md)
-for Windows startup or unattended Linux service operation.
+for Windows startup or unattended Linux service operation. Linux package builds
+use `scripts/package-linux-amd64.sh`; the manual `Linux Package` workflow
+produces a read-only CI artifact that the owner attaches to a release.
 
 Build identity uses the UTC date as `YYMMDD`; release builds also carry a
 separate tag such as `261006r9abc` (date plus the last four commit-hash
