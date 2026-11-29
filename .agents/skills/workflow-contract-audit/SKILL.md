@@ -1,6 +1,6 @@
 ---
 name: workflow-contract-audit
-description: "Use when reviewing or changing Codex workflow authority, approval, validation routing, review rules, templates, repo-managed skills, or enforcing scripts. Select conformance mode when checking implementation against accepted workflow policy. Select effectiveness mode when the user explicitly asks whether the workflow, its rules, or its architecture should be retained, changed, consolidated, replaced, or removed. Do not trigger for ordinary product documentation or runtime work whose workflow contract is unchanged."
+description: "Use when reviewing or changing agent workflow authority, approval, validation routing, review rules, templates, repo-managed skills, or enforcing scripts. Select conformance mode when checking implementation against accepted workflow policy. Select effectiveness mode when the user explicitly asks whether the workflow, its rules, or its architecture should be retained, changed, consolidated, replaced, or removed. Do not trigger for ordinary product documentation or runtime work whose workflow contract is unchanged."
 ---
 
 # Workflow Contract Audit
@@ -31,17 +31,17 @@ unless the approved change explicitly modifies them.
 
 ### Effectiveness Mode
 
-Use effectiveness mode when the user explicitly asks whether the Codex
+Use effectiveness mode when the user explicitly asks whether the agent
 workflow, its architecture, rules, approval mechanisms, classifications,
 specialist boundaries, triggers, templates, checker assertions, or accepted
 workflow decisions limit reasoning or should be improved.
 
 In effectiveness mode:
 
-* Treat all current Codex workflow policy as evidence and an object of
+* Treat all current agent workflow policy as evidence and an object of
   evaluation, not as a conclusion that must be preserved.
 * The review may recommend retaining, modifying, consolidating, replacing, or
-  removing any Codex workflow policy, specialist identity, trigger, template,
+  removing any agent workflow policy, specialist identity, trigger, template,
   checker assertion, approval mechanism, classification, or workflow decision.
 * Do not apply a preservation requirement from conformance mode to a mechanism
   whose effectiveness is being evaluated.
@@ -71,15 +71,14 @@ Both modes preserve these constraints:
   and independent review.
 * Validation appropriate to the affected behavior and actual engineering risk.
 * Bounded resources, lifecycle safety, compatibility, and operator contracts.
-* No mutation of Fable-owned files through a Codex-only change.
+* Do not mutate workflow surfaces outside the approved scope.
 
 These constraints govern how workflow policy is reviewed or changed. They do
 not require preservation of every current workflow mechanism.
 
 ## Conformance Method
 
-1. Identify the changed Codex contract surfaces and any shared documents used
-   by Fable.
+1. Identify the changed shared contract surfaces and platform-specific routes.
 2. Preserve accepted authority routes, agreed scope, reapproval requirements,
    current-evidence requirements, and touched-surface validation except where
    the approved change explicitly modifies them.

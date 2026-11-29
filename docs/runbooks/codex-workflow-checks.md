@@ -1,13 +1,13 @@
 # Codex Workflow Checks
 
-This component lists Codex-specific checks for the workflow/skill-doc lane. It
+This component lists shared agent workflow checks for the workflow/skill-doc lane. It
 does not select a validation lane; `docs/dev-runbook.md` remains authoritative.
 
 Run only checks triggered by the changed surface:
 
 - `scripts/check-workflow-contract.ps1 -BaselineRevision <approved-baseline>`
-  for Codex authority, routing, retired-requirement, reference, and protected-
-  path invariants, plus mechanically representable push-CI, Codex-contract-CI,
+  for shared authority, routing, retired-requirement, reference, and Claude
+  skill/reviewer invariants, plus mechanically representable push-CI, Codex-contract-CI,
   nightly-race, and CI-backstop documentation requirements;
 - `scripts/test-workflow-contract.ps1` when the contract checker or its owned
   semantics change;
@@ -24,7 +24,7 @@ Run only checks triggered by the changed surface:
   change;
 - PowerShell parser checks for changed scripts;
 - targeted cross-reference and metadata/body checks;
-- cross-executor semantic review for shared documents;
+- review shared policy and platform-specific routing for contradictions;
 - final diff review and `git diff --check`.
 
 Static checks do not prove conversational approval, classification, discovery,

@@ -1,13 +1,13 @@
-# Codex Skills Bundle
+# Shared Skills Bundle
 
-This directory is the authoritative repo-managed Codex skill source. Load a
+This directory is the authoritative repo-managed skill source. Load a
 skill only when its positive trigger applies; Non-trivial work alone is not a
 trigger. Retained skills preserve their unique engineering methods even when
 their orchestration or reporting is simplified.
 
 | Skill | Positive trigger |
 | --- | --- |
-| `workflow-contract-audit` | Codex workflow authority, routing, skills, or enforcement changes |
+| `workflow-contract-audit` | Agent workflow authority, routing, skills, or enforcement changes |
 | `unattended-execution` | Plan, execute, or resume approved multi-slice work while the owner is unavailable |
 | `requirements-ambiguity-review` | Current evidence leaves material semantics genuinely multi-valued |
 | `scientific-model-oracle` | Scientific/model semantics, boundaries, classifications, or claims change |
@@ -53,3 +53,15 @@ Verify the bundle with:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\verify-codex-skills.ps1
 ```
+
+Claude Code project skills under `.claude/skills/` are discovery entry points
+that direct agents to these canonical methods and their relative references.
+Claude reviewer definitions provide separate contexts and restrict edit tools;
+Bash remains instruction-restricted. A required independent review that is
+unavailable follows the shared workflow stop and disclosure boundary.
+
+Claude Code 2.1.277 or newer normally loads root `AGENTS.md` only when no
+project or ancestor `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md`
+intervenes. User, managed and session settings can change this; inspect the
+loading receipt in a fresh session. Other hosts may not load project rules or
+skills automatically. A static verifier cannot establish live discovery.

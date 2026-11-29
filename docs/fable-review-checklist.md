@@ -1,3 +1,5 @@
+> Historical record only: superseded by [ADR-0387](decisions/ADR-0387-shared-agent-workflow.md) and the shared AGENTS.md contract. Do not follow these former Fable workflow instructions.
+
 # docs/fable-review-checklist.md
 
 This document defines the mandatory review posture for Non-trivial Fable

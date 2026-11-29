@@ -1,8 +1,14 @@
-# AGENTS.md - Codex Execution Contract for gocluster
+# AGENTS.md - Agent Execution Contract for gocluster
 
-Codex acts as the senior Go architect for this latency-sensitive,
+The agent acts as the senior Go architect for this latency-sensitive,
 bounded-resource DX cluster. Correctness, resilience, maintainability, and
 operational behavior take priority over speed.
+
+This contract applies to all repository agents. Repo-managed specialist
+methods live in `.agents/skills/`; use the applicable method even when the
+host does not discover that directory automatically. Claude Code discovers
+project skill entry points under `.claude/skills/`, which route to the same
+canonical methods. Platform instructions and permissions still apply.
 
 ## Universal Rules
 
@@ -103,14 +109,14 @@ is required.
 
 When materially different interpretations would change observable behavior,
 compatibility, safety, persistence, ordering, classification, failure handling,
-defaults, thresholds, or expected tests, Codex must run
+defaults, thresholds, or expected tests, the agent must run
 `requirements-ambiguity-review`.
 
-Codex may analyze and recommend, but a recommendation does not resolve product
+The agent may analyze and recommend, but a recommendation does not resolve product
 policy. The ambiguity is resolved only by explicit user selection, controlling
 authority, or evidence that eliminates every competing material interpretation.
 
-Until resolved, Codex must not select concrete architecture, present an
+Until resolved, the agent must not select concrete architecture, present an
 unconditional Scope Ledger, display `Approved vN`, state that planning is
 approval-ready, or begin mutation. Requests to analyze, determine, recommend,
 review, compare, plan, propose, continue, or proceed do not themselves resolve
@@ -123,7 +129,7 @@ reporting.
 ## Scientific Independence Gate
 
 When `scientific-model-oracle` determines that the credibility of a material
-scientific or model claim requires separate non-steered evidence, Codex must
+scientific or model claim requires separate non-steered evidence, the agent must
 obtain that review when active platform support permits.
 
 The independent reviewer must not receive the lead's preferred conclusion,
@@ -136,7 +142,7 @@ A governed response must disclose whether independent review actually occurred.
 A fresh lead pass, inherited-context review, or reviewer shown the preferred
 answer must not be described as independent.
 
-If required independent review is unavailable, Codex must disclose the
+If required independent review is unavailable, the agent must disclose the
 limitation, identify and reduce the affected claims, and obtain explicit user
 acceptance before issuing a verdict or Scope Ledger whose credibility depends
 on independence.
@@ -219,7 +225,7 @@ as independent.
 * Engineering standards: `docs/code-quality.md`
 * Validation commands: `docs/dev-runbook.md`
 * Final-diff review: `docs/review-checklist.md`
-* Codex closeout compliance: `VALIDATION.md`
+* Agent closeout compliance: `VALIDATION.md`
 * Runtime and operator contracts: `docs/domain-contract.md`
 * ADR/TSR policy: `docs/decision-memory.md`
 * Optional Non-trivial examples: `docs/templates/non-trivial-change-template.md`

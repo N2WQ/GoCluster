@@ -1,3 +1,5 @@
+> Historical record only: superseded by [ADR-0387](../decisions/ADR-0387-shared-agent-workflow.md) and the shared AGENTS.md contract. Do not follow these former Fable workflow instructions.
+
 # docs/templates/fable-non-trivial-change-template.md
 
 Use this exact evidence shape for Fable Non-trivial tasks unless the user

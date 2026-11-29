@@ -11,9 +11,9 @@ architecture, implementation details, completeness, performance engineering
 and failure diagnosis within approved scope. It should use earlier decisions
 before asking questions and explain alternatives with concrete examples.
 
-`AGENTS.md` is the Codex execution contract. `CLAUDE.md` separately governs
-Fable. They share codebase engineering standards but do not share planning,
-reporting, or agent-orchestration requirements.
+`AGENTS.md` is the shared execution contract for repository agents, including
+Claude Code. See .agents/skills/README.md for specialist discovery and
+platform limitations.
 
 ## Read-only Requests
 
@@ -97,9 +97,7 @@ when applicable. It does not require numeric scores, fixed marker order,
 process score rows, repeated agent envelopes, or visible irrelevant categories.
 
 For commands, use `docs/dev-runbook.md`. For engineering rules, use only the
-applicable sections of `docs/code-quality.md`. Fable continues to follow its
-own workflow, review, validation, and template documents until separately
-changed.
+applicable sections of `docs/code-quality.md`.
 
 Your existing GitHub CI runs under its current push-to-main triggers and path
 filters; nightly race checks remain scheduled. You can continue pushing
