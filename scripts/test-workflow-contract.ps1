@@ -98,7 +98,7 @@ try {
     "docs/templates/non-trivial-change-template.md",
     "docs/runbooks/codex-workflow-checks.md",
     "docs/runbooks/codex-triggered-validation-tools.md",
-    "docs/workflow-eval-cases.md", ".agents/skills", "scripts/README.md"
+    "docs/workflow-eval-cases.md", ".agents/skills", ".claude", "scripts/README.md"
   )) { Copy-ItemTree $path }
 
   $fixtureAgents = Join-Path $fixtureRoot "AGENTS.md"
@@ -407,7 +407,7 @@ try {
     Invoke-MutationFixture "docs/dev-runbook.md" { Replace-Once "docs/dev-runbook.md" $case.From $case.To } { Invoke-Fixture 1 $case.Expected $case.Label }
   }
 
-  Invoke-MutationFixture "docs/dev-runbook.md" { Replace-Once "docs/dev-runbook.md" "Fable's code/mixed/runtime-contract lane remains defined" "Fable may choose a narrower lane" } { Invoke-Fixture 1 "shared Fable validation lane changed" "shared Fable validation lane preserved" }
+  Invoke-MutationFixture "docs/dev-runbook.md" { Replace-Once "docs/dev-runbook.md" "Every Non-trivial change that touches production Go" "Some production Go changes" } { Invoke-Fixture 1 "production-Go final lane trigger missing" "shared production Go lane preserved" }
 
   Invoke-MutationFixture "docs/code-quality.md" { Replace-Once "docs/code-quality.md" "provenance-independent golden vectors" "implementation-derived expected values" } { Invoke-Fixture 1 "shared scientific obligation missing: provenance-independent golden vectors" "shared Fable scientific obligation preserved" }
 
@@ -466,37 +466,14 @@ try {
 
   Invoke-ApprovedChangedPathsFixture
 
-  foreach ($protectedPath in @('CLAUDE.md', '.claude/agents/example.md', 'docs/fable-workflow.md',
-      'docs/templates/fable-change.md', 'scripts/check-fable.ps1', 'docs/decisions/ADR-0206-example.md')) {
-    Invoke-Fixture 1 "protected Fable path changed: $protectedPath" "Fable path protected: $protectedPath" @($protectedPath)
-  }
-  Invoke-Fixture 0 "PASS Codex workflow static invariants passed." "release script follows normal scope authority" @("scripts/create-release.ps1")
-
-  $counterpart = '.claude/agents/relocation-fixture.md'
-  $counterpartPath = Join-Path $fixtureRoot $counterpart
-  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $counterpartPath) | Out-Null
-  $oldCounterpart = "---`nname: relocation-fixture`n---`nCounterpart: codex-skills/design-challenger/SKILL.md`n"
-  Set-Content -LiteralPath $counterpartPath -Value $oldCounterpart -NoNewline
-  & git -C $fixtureRoot init -q
-  if ($LASTEXITCODE -ne 0) { throw 'unable to initialize counterpart fixture repository' }
-  # This private repository owns its line endings; user Git settings must not
-  # turn the LF fixture into a native stderr warning in Windows PowerShell.
-  & git -C $fixtureRoot config --local core.autocrlf false
-  if ($LASTEXITCODE -ne 0) { throw 'unable to configure counterpart fixture line endings' }
-  & git -C $fixtureRoot add -- $counterpart
-  if ($LASTEXITCODE -ne 0) { throw 'unable to stage counterpart baseline fixture' }
-  & git -C $fixtureRoot -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm baseline
-  if ($LASTEXITCODE -ne 0) { throw 'unable to create counterpart baseline fixture' }
-  $counterpartRevision = & git -C $fixtureRoot rev-parse HEAD
-  if ($LASTEXITCODE -ne 0) { throw 'unable to resolve counterpart fixture baseline' }
-  $counterpartBaseline = ([string]$counterpartRevision).Trim()
-  if ($counterpartBaseline -eq '') { throw 'counterpart fixture baseline is empty' }
-  $newCounterpart = $oldCounterpart.Replace('codex-skills/', '.agents/skills/')
-  Set-Content -LiteralPath $counterpartPath -Value $newCounterpart -NoNewline
-  Invoke-Fixture 0 "PASS Codex workflow static invariants passed." "baseline proves counterpart relocation only" @() $counterpartBaseline
-  Invoke-Fixture 1 "protected Fable path changed: $counterpart" "counterpart exception requires baseline" @($counterpart)
-  Set-Content -LiteralPath $counterpartPath -Value ($newCounterpart + "Changed Fable authority.`n") -NoNewline
-  Invoke-Fixture 1 "protected Fable path changed: $counterpart" "baseline refuses relocation plus Fable policy change" @() $counterpartBaseline
+  Invoke-MutationFixture '.claude/skills/go-code-walk/SKILL.md' { Replace-Once '.claude/skills/go-code-walk/SKILL.md' '.agents/skills/go-code-walk/SKILL.md' 'missing' } { Invoke-Fixture 1 'Claude skill canonical route missing: go-code-walk' 'Claude canonical route enforced' }
+  Invoke-MutationFixture '.claude/agents/fable-scientific-oracle.md' { Replace-Once '.claude/agents/fable-scientific-oracle.md' 'tools: Read, Grep, Glob, Bash' 'tools: Read, Write' } { Invoke-Fixture 1 'Claude reviewer read-only boundary missing: fable-scientific-oracle.md' 'Claude reviewer boundary enforced' }
+  Invoke-MutationFixture '.claude/agents/fable-scientific-oracle.md' { Replace-Once '.claude/agents/fable-scientific-oracle.md' '.agents/skills/scientific-model-oracle/SKILL.md' 'missing' } { Invoke-Fixture 1 'Claude reviewer method missing: fable-scientific-oracle.md' 'Claude reviewer method enforced' }
+  $shadow = Join-Path $fixtureRoot 'CLAUDE.md'
+  try {
+    Set-Content -LiteralPath $shadow -Value 'obsolete instruction'
+    Invoke-Fixture 1 'root CLAUDE.md shadows the shared contract' 'shadow instruction rejected' @('CLAUDE.md')
+  } finally { Remove-Item -LiteralPath $shadow -Force }
 
   & $engine -NoProfile -File $checker -RepoRoot $repoRoot
   if ($LASTEXITCODE -ne 0) { throw "current repository contract failed checker" }

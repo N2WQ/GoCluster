@@ -20,7 +20,7 @@ evidence for current behavior.
 
 ## Codex Application
 
-Every Non-trivial Codex closeout considers and states the decision disposition.
+Every Non-trivial agent closeout considers and states the decision disposition.
 Create or update an ADR only when a durable decision changes. Create or update a
 TSR when troubleshooting produces durable evidence, root cause, or operational
 learning. When neither applies, record the disposition in the closeout without
@@ -50,14 +50,7 @@ record creation merely because work is Non-trivial.
    do not create a file solely to say so. Link records to approved items only
    when applicable, without requiring a fixed heading or empty field.
 
-This method owns Codex handling; the Fable requirements below remain separate.
-
-## Fable Application
-
-Fable continues to follow `CLAUDE.md`: every Non-trivial Fable task uses a new
-ADR, updated ADR, or lightweight ADR stub. This Codex workflow change does not
-alter that requirement. Fable retains its existing templates, indexes, review,
-validation, and reporting semantics until separately approved.
+This method applies to all repository agents.
 
 ## Durable ADR Triggers
 
@@ -93,6 +86,6 @@ index changes.
 Add new records to the applicable index using its existing newest-first
 convention. Keep status, date, area, links, and supersession current.
 
-Codex closeout links applicable ADRs and TSRs to the approved item they govern.
-No fixed `Decision refs` label or empty decision field is required. Fable keeps
-the exact reporting required by its own contract.
+Agent closeout links applicable ADRs and TSRs to the approved item they govern.
+No fixed `Decision refs` label or empty decision field is required. All agents
+follow the shared closeout contract.

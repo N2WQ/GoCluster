@@ -10,5 +10,5 @@ After implementation and before final closeout, read
 and apply it completely. That checklist owns the method and its trigger;
 `docs/dev-runbook.md` owns validation commands.
 
-This is the Codex skill-discovery entry point. A separate reviewer remains
+This is the skill-discovery entry point. A separate reviewer remains
 read-only and findings-only; the lead retains fixes, validation and final claims.

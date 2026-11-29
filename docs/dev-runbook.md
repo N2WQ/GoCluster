@@ -3,10 +3,8 @@ title: Development Validation Runbook
 description: Shared validation lanes, native Windows execution, and evidence boundaries.
 ---
 
-This shared runbook owns validation lane selection and commands. Codex and
-Fable keep separate approval, planning, review, and reporting contracts.
-Changing a workflow's reporting requirements does not change the other
-executor's contract.
+This runbook owns validation lane selection and commands for all repository
+agents under the shared workflow.
 
 For production browser console changes, the [site update runbook](../cloudflare/gocluster-pilot/PRODUCTION.md) explains asset preparation, Worker tests, manual publication, release evidence and rollback.
 
@@ -27,8 +25,7 @@ For production browser console changes, the [site update runbook](../cloudflare/
 
 Triggered race, fuzz, benchmark, profile, semantic-navigation, dependency, and
 leak-investigation recipes live in
-`docs/runbooks/codex-triggered-validation-tools.md` for Codex. Fable continues
-to use the routes defined by `CLAUDE.md` and `docs/fable-workflow.md`.
+`docs/runbooks/codex-triggered-validation-tools.md` for all agents.
 
 ## Local Analyzer Toolchain Compatibility
 
@@ -124,8 +121,7 @@ CI path filters and filenames cannot determine semantic engineering risk. They
 do not replace targeted tests during implementation or the Scope Ledger's
 selection of fuzzing, benchmarks, pprof, runtime-config checks,
 provenance-independent scientific or model vectors, evaluations, and other
-validation required by the touched behavior. These backstops do not change
-Fable's separate approval, validation, or workflow contract.
+validation required by the touched behavior. These backstops do not change the shared approval, validation, or workflow contract.
 
 ## Documentation-only Markdown
 
@@ -153,25 +149,8 @@ structured metadata.
 4. Review shared-document changes for cross-executor semantic drift.
 5. Review the final diff and run `git diff --check`.
 
-Codex uses `docs/runbooks/codex-workflow-checks.md`. Fable's existing contract
-remains owned by `CLAUDE.md`, `docs/fable-workflow.md`,
-`docs/fable-review-checklist.md`, `docs/fable-validation.md`,
-`docs/templates/fable-non-trivial-change-template.md`, `.claude/agents/`, and
-`.claude/skills/`. Fable frontmatter, tool grants, metadata, and validation
-requirements remain unchanged unless a separate Fable scope approves them.
-
-Preserved Fable-specific checks:
-
-- Fable agent frontmatter/tool-grant review when `.claude/agents/*.md` changes,
-  confirming names, descriptions, models, and tool grants match the read-only or
-  worker boundaries in `CLAUDE.md` and `docs/fable-workflow.md`
-- Fable skill frontmatter/body review when `.claude/skills/**/SKILL.md` changes,
-  confirming trigger descriptions, skill names, and referenced workflow docs
-  stay coherent
-- explicit YAML comment/header audit disposition when Fable workflow
-  frontmatter changes: the `data/config/README.md` five-line runtime-config
-  header standard is `N/A` unless a stricter local metadata standard applies;
-  replace it with frontmatter, tool-grant, and Fable workflow consistency review
+All agents use `docs/runbooks/codex-workflow-checks.md`. Review Claude
+entry points, agent tool grants, and canonical skill references when changed.
 
 Do not run Go validation solely because workflow Markdown, skill Markdown, or
 skill metadata changed. If the diff changes scripts, add the script lane. If it
@@ -201,10 +180,9 @@ cross-package behavior can be affected.
 
 ## Non-trivial Code, Config, Or Mixed Change
 
-For Codex, every Non-trivial change that touches production Go runs targeted
+Every Non-trivial change that touches production Go runs targeted
 package tests during implementation and this complete baseline once on the
-final relevant state. Fable's code/mixed/runtime-contract lane remains defined
-by `docs/fable-workflow.md` and uses the same complete baseline:
+final relevant state:
 
 1. `go test ./...`;
 2. `go vet ./...`;
@@ -219,9 +197,9 @@ Add as applicable:
 - fuzzing for parser or protocol changes;
 - benchmarks and pprof for performance claims.
 
-For Codex Non-trivial config or mixed changes with no production Go diff,
+For Non-trivial config or mixed changes with no production Go diff,
 select the commands required by the actual non-Go surface rather than inferring
-Go tests. Fable continues to follow its own lane definition.
+Go tests.
 
 Run only commands relevant to the changed behavior. Report unavailable required
 tools and failed or skipped checks rather than substituting a pass.

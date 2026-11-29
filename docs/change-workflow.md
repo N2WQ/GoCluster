@@ -1,6 +1,6 @@
-# Codex Change Workflow
+# Shared Agent Change Workflow
 
-This document owns detailed Codex execution semantics. `AGENTS.md` owns change
+This document owns detailed agent execution semantics. `AGENTS.md` owns change
 authority, `docs/dev-runbook.md` owns validation commands, and specialist skills
 own their unique engineering methods. Read only the sections triggered by the
 task.
@@ -330,7 +330,7 @@ troubleshooting, startup, service, deployment, source, ingest, peer, or
 connection behavior. When required, inspect and update the relevant `customgpt/`
 routing and support files without duplicating authoritative documentation.
 
-Every Non-trivial closeout considers decision memory. For Codex, create or
+Every Non-trivial closeout considers decision memory. Create or
 update an ADR only when a durable architecture, operations, scientific, or
 workflow decision changes. Create or update a TSR when durable troubleshooting
 learning exists. Otherwise state the decision disposition in the closeout; do

@@ -1,13 +1,12 @@
-# Codex Non-trivial Closeout Compliance
+# Agent Non-trivial Closeout Compliance
 
-This file applies to Codex Non-trivial changes. It evaluates outcomes, not
+This file applies to all agent Non-trivial changes. It evaluates outcomes, not
 response formatting. Read-only work and Small changes use their applicable
-evidence and validation without this closeout review. Fable uses its own
-validation contract.
+evidence and validation without this closeout review.
 
 ## Pass Conditions
 
-A Codex Non-trivial change passes only when current evidence establishes that:
+A Non-trivial change passes only when current evidence establishes that:
 
 - exact approval preceded mutation and the final work stayed within the
   approved scope;

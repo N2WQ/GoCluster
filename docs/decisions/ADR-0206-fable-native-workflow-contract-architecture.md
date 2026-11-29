@@ -4,6 +4,8 @@
 - Date: 2026-07-09
 - Decision Origin: Design
 
+> Historical policy note: conflicting Fable-specific workflow provisions are superseded by [ADR-0387](ADR-0387-shared-agent-workflow.md).
+
 ## Context
 
 gocluster has a mature Codex-executor workflow contract rooted in

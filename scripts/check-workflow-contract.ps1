@@ -393,11 +393,11 @@ Forbid-Pattern "docs/change-workflow.md#Required Independence" $workflowFallback
 
 Require-Text "docs/dev-runbook.md" $runbook "Task classification controls approval; touched surface and engineering risk`n  control validation." "runbook lane authority missing"
 Require-Text "docs/dev-runbook.md" $runbook "Do not run Go validation solely because workflow Markdown" "workflow lane incorrectly permits inferred Go validation"
-Require-Text "docs/dev-runbook.md" $runbook "Fable's existing contract`nremains owned by" "shared runbook Fable preservation missing"
+Require-Text "docs/dev-runbook.md" $runbook "All agents use" "shared workflow validation route missing"
 
 $productionGo = Get-MarkdownSection $runbook "## Non-trivial Code, Config, Or Mixed Change"
 Require-Pattern "docs/dev-runbook.md#Non-trivial production Go" $productionGo 'every Non-trivial change that touches production Go' "production-Go final lane trigger missing"
-Require-Pattern "docs/dev-runbook.md#Non-trivial production Go" $productionGo '(?s)Fable''s code/mixed/runtime-contract lane remains defined.*uses the same complete baseline' "shared Fable validation lane changed"
+Require-Pattern "docs/dev-runbook.md#Non-trivial production Go" $productionGo 'Every Non-trivial change that touches production Go' "shared production-Go validation lane changed"
 foreach ($command in @('go test ./...','go vet ./...','staticcheck ./...','golangci-lint run ./... --config=.golangci.yaml')) {
   Require-Text "docs/dev-runbook.md#Non-trivial production Go" $productionGo $command "production-Go final lane command missing: $command"
 }
@@ -411,7 +411,7 @@ Require-Pattern "docs/dev-runbook.md#CI Backstops" $ciBackstops '(?s)path filter
 foreach ($concept in @('fuzzing','benchmarks','pprof','runtime-config','provenance-independent scientific or model vectors','evaluations')) {
   Require-Pattern "docs/dev-runbook.md#CI Backstops" $ciBackstops $concept "CI triggered-validation boundary missing: $concept"
 }
-Require-Pattern "docs/dev-runbook.md#CI Backstops" $ciBackstops '(?s)do not change\s+Fable''s separate approval, validation, or workflow contract' "CI backstop Fable boundary missing"
+Require-Pattern "docs/dev-runbook.md#CI Backstops" $ciBackstops 'do not change the shared approval, validation, or workflow contract' "CI shared workflow boundary missing"
 
 Require-Pattern ".github/workflows/ci.yml" $ciWorkflow '(?ms)^on:\s*\n\s+push:\s*\n\s+branches:\s*\n\s+- main\s*\n\s+workflow_dispatch:' "CI push/manual triggers missing"
 Forbid-Pattern ".github/workflows/ci.yml" $ciWorkflow '(?m)^\s*pull_request:' "CI pull-request trigger remains"
@@ -548,10 +548,6 @@ if ($codexDecision -ne "") {
   Require-Text "docs/decision-memory.md#Codex" $codexDecision "Create or update an ADR only when a durable decision changes." "Codex durable-decision rule missing"
   Forbid-Pattern "docs/decision-memory.md#Codex" $codexDecision '(?i)(lightweight ADR stub|No durable decision change.{0,40}(file|ADR)|every Non-trivial.{0,60}(new|updated|stub))' "Codex no-change ADR requirement remains active"
 }
-$fableDecision = Get-MarkdownSection $decisionMemory "## Fable Application"
-if ($fableDecision -eq "") { Add-Failure "Fable decision-memory preservation section missing" }
-Require-Pattern "docs/decision-memory.md#Fable" $fableDecision 'new\s+ADR, updated ADR, or lightweight ADR stub' "Fable decision-memory behavior changed"
-
 $activeCodexPaths = @(
   "AGENTS.md",
   "VALIDATION.md",
@@ -613,30 +609,55 @@ if ($BaselineRevision -ne "") {
   $ChangedPaths += @(& git -C $root diff --name-only $BaselineRevision --)
   if ($LASTEXITCODE -ne 0) { Add-Failure "unable to derive changed paths from baseline $BaselineRevision" }
 }
-$protectedPatterns = @(
-  '^CLAUDE\.md$',
-  '^\.claude/',
-  '^docs/fable-',
-  '^docs/templates/fable-',
-  '^scripts/.*fable',
-  '^docs/decisions/ADR-(0206|0208|0215|0217)-'
-)
-foreach ($changed in $ChangedPaths | Sort-Object -Unique) {
-  $normalized = $changed.Replace('\','/')
-  if ($protectedPatterns | Where-Object { $normalized -match $_ }) {
-    # ADR-0250 relocates counterpart references only. Compare against Git's
-    # supplied baseline; no explicit path list can waive Fable policy changes.
-    $referenceOnly = $false
-    if ($BaselineRevision -ne '' -and $normalized -match '^\.claude/(agents/[^/]+\.md|skills/[^/]+/SKILL\.md)$') {
-      $previousLines = @(& git -C $root show "${BaselineRevision}:$normalized" 2>$null)
-      if ($LASTEXITCODE -eq 0) {
-        $previous = $previousLines -join "`n"
-        $current = (Get-RepoText $normalized).TrimEnd("`n")
-        $referenceOnly = $previous.Contains('codex-skills/') -and
-          $current -ceq $previous.Replace('codex-skills/', '.agents/skills/')
-      }
-    }
-    if (-not $referenceOnly) { Add-Failure "protected Fable path changed: $normalized" }
+# Verify shared Claude discovery routes and read-only reviewer tool boundaries.
+if (Test-Path -LiteralPath (Join-Path $root 'CLAUDE.md')) {
+  Add-Failure "root CLAUDE.md shadows the shared contract"
+}
+$canonicalSkills = Join-Path $root '.agents/skills'
+$claudeSkills = Join-Path $root '.claude/skills'
+foreach ($skill in Get-ChildItem -LiteralPath $canonicalSkills -Directory) {
+  $canonical = Join-Path $skill.FullName 'SKILL.md'
+  if (-not (Test-Path -LiteralPath $canonical)) { continue }
+  $entry = Join-Path $claudeSkills "$($skill.Name)/SKILL.md"
+  if (-not (Test-Path -LiteralPath $entry)) {
+    Add-Failure "Claude skill route missing: $($skill.Name)"
+    continue
+  }
+  $entryText = Get-Content -LiteralPath $entry -Raw
+  $canonicalText = Get-Content -LiteralPath $canonical -Raw
+  $desc = [regex]::Match($canonicalText, '(?m)^description: .+$').Value.Trim()
+  if (-not $desc -or -not $entryText.Contains($desc)) {
+    Add-Failure "Claude skill trigger differs: $($skill.Name)"
+  }
+  if (-not $entryText.Contains(".agents/skills/$($skill.Name)/SKILL.md")) {
+    Add-Failure "Claude skill canonical route missing: $($skill.Name)"
+  }
+}
+foreach ($skill in Get-ChildItem -LiteralPath $claudeSkills -Directory) {
+  if (-not (Test-Path -LiteralPath (Join-Path $canonicalSkills "$($skill.Name)/SKILL.md"))) {
+    Add-Failure "Claude skill has no canonical method: $($skill.Name)"
+  }
+}
+$reviewers = @{
+  'fable-scientific-oracle.md' = '.agents/skills/scientific-model-oracle/SKILL.md'
+  'fable-requirements-adversary.md' = '.agents/skills/requirements-ambiguity-review/SKILL.md'
+  'fable-design-challenger.md' = '.agents/skills/design-challenger/SKILL.md'
+  'fable-test-strategy-adversary.md' = '.agents/skills/test-strategy-adversary/SKILL.md'
+  'fable-code-reviewer.md' = '.agents/skills/go-code-quality-review/SKILL.md'
+  'fable-scope-adversary.md' = 'docs/change-workflow.md'
+  'fable-fresh-verifier.md' = 'docs/review-checklist.md'
+}
+foreach ($name in $reviewers.Keys) {
+  $path = Join-Path $root ".claude/agents/$name"
+  if (-not (Test-Path -LiteralPath $path)) { Add-Failure "Claude reviewer missing: $name"; continue }
+  $body = Get-Content -LiteralPath $path -Raw
+  if (-not $body.Contains($reviewers[$name])) { Add-Failure "Claude reviewer method missing: $name" }
+}
+foreach ($agent in Get-ChildItem -LiteralPath (Join-Path $root '.claude/agents') -Filter '*.md') {
+  $body = Get-Content -LiteralPath $agent.FullName -Raw
+  if ($body -notmatch '(?m)^tools: Read, Grep, Glob, Bash\s*$' -or
+      $body -notmatch 'do not use Edit, Write, or mutating Bash') {
+    Add-Failure "Claude reviewer read-only boundary missing: $($agent.Name)"
   }
 }
 

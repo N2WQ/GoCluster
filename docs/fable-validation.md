@@ -1,3 +1,5 @@
+> Historical record only: superseded by [ADR-0387](decisions/ADR-0387-shared-agent-workflow.md) and the shared AGENTS.md contract. Do not follow these former Fable workflow instructions.
+
 # docs/fable-validation.md - Non-Trivial Task Compliance Rubric (Fable)
 
 Use this scorecard after any Non-trivial Fable task to verify that Fable

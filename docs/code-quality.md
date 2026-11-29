@@ -3,10 +3,8 @@ title: Code Quality
 description: Shared GoCluster engineering standards and proportionate permanent testing.
 ---
 
-This is the canonical codebase-level engineering standard shared by Codex and
-Fable. Read the universal kernel for code changes, then only the risk sections
-that match the touched surface. Executor-specific methods and reporting remain
-in each executor's workflow and skills.
+This is the canonical engineering standard for all repository agents. Read
+the universal kernel and only the risk sections matching the touched surface.
 
 ## Universal Code-quality Kernel
 
