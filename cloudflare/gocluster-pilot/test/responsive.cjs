@@ -645,6 +645,113 @@ test("the desktop icon toolbar fits one row and keeps navigation and spot contro
   assert.deepEqual(await page.evaluate(() => window.commands.filter(c => /^(PAUSE|RESUME)/.test(c))), ["PAUSE 60", "RESUME"]);
 });
 
+test("Tight fits an extra spot row and keeps the desktop header controls usable", async t => {
+  const page = await openPage(t, { width: 1065, height: 900 }, false);
+  await simulatedNode(page);
+  await page.evaluate(() => setPrefs({ showFilterSummary: false, density: "compact" }));
+  const spot = page.locator(".stream .row").first();
+  const all = page.locator(".bandstrip .bt.all");
+  const band = page.locator(".bandstrip .bt").filter({ has: page.getByText("20m", { exact: true }) });
+  const chart = band.locator(".bt-bars");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  const spacing = settings.getByRole("radiogroup", { name: "Spots header spacing", exact: true });
+  const standard = spacing.getByRole("radio", { name: "Standard", exact: true });
+  const tight = spacing.getByRole("radio", { name: "Tight", exact: true });
+
+  await page.locator(".status-line").waitFor({ state: "detached" });
+  await chart.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const standardTop = (await spot.boundingBox()).y;
+  const standardRow = (await spot.boundingBox()).height;
+  const heading = page.locator(".stream .thead");
+  const standardHeading = (await heading.boundingBox()).height;
+  const count = await all.locator(".bc").textContent();
+  assert.equal(count, "70");
+
+  await button(page, "Settings").click();
+  assert.equal(await standard.getAttribute("aria-checked"), "true");
+  await tight.click();
+  await button(settings, "Close settings").click();
+  await chart.waitFor({ state: "hidden" });
+  assert(standardTop - (await spot.boundingBox()).y >= 32);
+  assert.equal((await spot.boundingBox()).height, standardRow);
+  assert.equal((await heading.boundingBox()).height, standardHeading);
+  assert.equal(await page.locator(".tool-btn").first().evaluate(el => el.offsetHeight), 38);
+  assert.equal(await all.locator(".bc").textContent(), count);
+  assert.equal(await all.locator(".bt-sub").textContent(), "15m");
+  assert.match(await all.locator(".bt-rate").textContent(), /^\d+\/m$/);
+
+  await band.click();
+  await band.and(page.locator('[aria-selected="true"]')).waitFor();
+  await page.keyboard.press("Tab");
+  await all.focus();
+  await all.press("Enter");
+  await all.and(page.locator('[aria-selected="true"]')).waitFor();
+  assert.deepEqual(await all.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [el.matches(":focus-visible"), style.outlineStyle, style.outlineOffset];
+  }), [true, "solid", "-4px"]);
+  await button(page, "Pause live spots").click();
+  await all.getByText("paused", { exact: true }).waitFor();
+  await button(page, "Resume live spots").click();
+  await button(page, "Hidden").click();
+  await page.getByText("Showing hidden spots, dimmed", { exact: true }).waitFor();
+  await button(page, "Hidden").click();
+  await page.locator(".status-line").waitFor({ state: "detached" });
+
+  const frequency = heading.locator('[data-column="freq"]');
+  const grip = frequency.getByRole("separator");
+  const { x, y, width, height } = await grip.boundingBox();
+  const frequencyWidth = (await frequency.boundingBox()).width;
+  await page.mouse.move(x + width - 1, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width + 23, y + height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForFunction(expected => Math.round(document.querySelector('.stream .thead [data-column="freq"]').getBoundingClientRect().width) === expected,
+    Math.round(frequencyWidth) + 24);
+
+  for (const name of ["History", "Band map", "Openings"]) {
+    await view(page, name).click();
+    await chart.waitFor();
+  }
+  await view(page, "Spots").click();
+  await chart.waitFor({ state: "hidden" });
+  await page.reload();
+  await simulatedNode(page);
+  await chart.waitFor({ state: "hidden" });
+  await button(page, "Settings").click();
+  assert.equal(await tight.getAttribute("aria-checked"), "true");
+  await button(settings, "Close settings").click();
+
+  for (const width of [761, 760, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.equal((await all.boundingBox()).height, width > 760 ? 32 : 48);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  await page.setViewportSize({ width: 1065, height: 900 });
+  await page.evaluate(() => setPrefs({ textSize: "xl" }));
+  await page.locator('html[data-text="xl"]').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1065);
+  await inViewport(all.locator(".bt-rate"));
+  await button(page, "Settings").click();
+  await standard.click();
+  await button(settings, "Close settings").click();
+  await chart.waitFor();
+});
+
+test("Tight keeps the standard band strip on a wide touch screen", async t => {
+  const page = await openPage(t, { width: 1065, height: 900 });
+  await simulatedNode(page);
+  const all = page.locator(".bandstrip .bt.all");
+  const band = page.locator(".bandstrip .bt").filter({ has: page.getByText("20m", { exact: true }) });
+  const standardHeight = (await all.boundingBox()).height;
+  await page.evaluate(() => setPrefs({ tightSpotsHeader: true }));
+  await page.locator(".app.tight-spots-header").waitFor();
+  assert.equal(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), true);
+  assert.equal((await all.boundingBox()).height, standardHeight);
+  assert.equal(await band.locator(".bt-bars").isVisible(), true);
+});
+
 test("short landscape scrolls the page and keeps the four views operable", async t => {
   const page = await openPage(t, short);
   await simulatedNode(page);

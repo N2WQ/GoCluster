@@ -2770,7 +2770,7 @@ const LS = {
 };
 const DEFAULT_PREFS = {
   theme: "system", contrast: "system", textSize: "normal", density: "comfortable", timeMode: "utc", rowCap: 250, watch: ["VP8", "ZD7", "T32"],
-  groupRepeats: true,
+  groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false,
   distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {},
 };
 
@@ -3917,18 +3917,25 @@ function FilterSummary({ profile }) {
   const hides = cards.filter(card => card.action === "reject");
   const rules = shows.length && hides.length ? [shows[0], hides[0]] : cards.slice(0, 2);
   const more = cards.length - rules.length;
+  return html`<button type="button" class="summary" onClick=${() => set({ drawer: "filters", filterTab: "rules" })} title="Open filters">
+    ${rules.length ? rules.map(card => {
+      const description = card.expert ? RULES.cardExpr(card) : RULES.cardSentence(card);
+      return html`<span class="summary-rule" key=${card.id} title=${description}><b>${card.action === "pass" ? "Show" : "Hide"}</b> <span>${description}</span></span>`;
+    }) : html`<span>${profile.label || "No Show/Hide rules"}</span>`}
+    ${more > 0 ? html`<span class="summary-more" title=${plural(more, "more rule")}>+${more}</span>` : null}
+  </button>`;
+}
+
+function FilterStatusLine({ profile }) {
+  const showSummary = S.prefs.showFilterSummary;
+  const previewing = profile.kind === "preview";
+  if (!showSummary && !previewing && !profile.pendingDraft && !S.showHidden && !S.focusCont) return null;
   return html`<div class="status-line">
-    ${profile.kind === "preview" ? html`<span class="pill draft" role="status"><${Icon} name="eye" size=${14} /> ${S.snap.conn.activeDialect === "go" ? "Previewing unapplied rules" : "Previewing unapplied GO rules"}</span>`
+    ${previewing ? html`<span class="pill draft" role="status"><${Icon} name="eye" size=${14} /> ${S.snap.conn.activeDialect === "go" ? "Previewing unapplied rules" : "Previewing unapplied GO rules"}</span>`
       : profile.pendingDraft ? html`<span class="pill draft" role="status">Showing applied rules</span>` : null}
     ${S.showHidden ? html`<span class="pill hid"><${Icon} name="eyeOff" size=${14} /> Showing hidden spots, dimmed</span>` : null}
     ${S.focusCont ? html`<button type="button" class="pill focus" onClick=${() => set({ focusCont: "" })}>DX in ${DATA.CONT_NAME[S.focusCont]} <${Icon} name="close" size=${12} /></button>` : null}
-    <button type="button" class="summary" onClick=${() => set({ drawer: "filters", filterTab: "rules" })} title="Open filters">
-      ${rules.length ? rules.map(card => {
-        const description = card.expert ? RULES.cardExpr(card) : RULES.cardSentence(card);
-        return html`<span class="summary-rule" key=${card.id} title=${description}><b>${card.action === "pass" ? "Show" : "Hide"}</b> <span>${description}</span></span>`;
-      }) : html`<span>${profile.label || "No Show/Hide rules"}</span>`}
-      ${more > 0 ? html`<span class="summary-more" title=${plural(more, "more rule")}>+${more}</span>` : null}
-    </button>
+    ${showSummary ? html`<${FilterSummary} profile=${profile} />` : null}
   </div>`;
 }
 
@@ -3942,7 +3949,7 @@ function SubBar({ profile, bands, focusBand }) {
     live ? (paused ? "live delivery paused" : `${rate} spots/min arriving`) : null,
   ].filter(Boolean).join(" · ");
   return html`<div class="subbar">
-    <${FilterSummary} profile=${profile} />
+    <${FilterStatusLine} profile=${profile} />
     <div class="bandstrip" role="tablist" aria-label="Focus on a band (display only)">
       <button type="button" role="tab" aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => set({ focusBand: "ALL" })}>
         <span class="bt-top"><span class="bl">All</span><span class="bc mono">${activity?.total ?? ""}</span></span>
@@ -4503,6 +4510,14 @@ function SettingsDrawer() {
           <p class="hint">Maximum uses black and white text, heavier borders and no faded items. System follows your device's “increase contrast” setting.</p></div>
         <div class="field"><span class="flabel">Text size</span><${Seg} label="Text size" value=${S.prefs.textSize} onChange=${v => setPrefs({ textSize: v })} options=${[["normal", "Normal"], ["large", "Large"], ["xl", "Extra large"]]} /></div>
         <div class="field"><span class="flabel">Row density</span><${Seg} label="Density" value=${S.prefs.density} onChange=${v => setPrefs({ density: v })} options=${[["comfortable", "Comfortable"], ["compact", "Compact"]]} /></div>
+        <div class="field">
+          <span class="flabel">Show filter summary</span>
+          <${Seg} label="Show filter summary" value=${S.prefs.showFilterSummary} onChange=${v => setPrefs({ showFilterSummary: v })} options=${[[true, "On"], [false, "Off"]]} />
+        </div>
+        <div class="field">
+          <span class="flabel">Spots header spacing</span>
+          <${Seg} label="Spots header spacing" value=${S.prefs.tightSpotsHeader === true} onChange=${v => setPrefs({ tightSpotsHeader: v })} options=${[[false, "Standard"], [true, "Tight"]]} />
+        </div>
       </section>
       <section class="sgroup">
         <h3>Your station</h3>
@@ -4987,7 +5002,8 @@ function App() {
   }, [focusBand, selectedBand]);
   const left = S.drawer === "filters";
   const right = ["settings", "activity", "spot"].includes(S.drawer);
-  return html`<div class=${cls("app", left && "has-left", right && "has-right", S.consoleOpen && "con-open")}>
+  const tightHeader = S.view === "stream" && S.prefs.tightSpotsHeader === true;
+  return html`<div class=${cls("app", left && "has-left", right && "has-right", S.consoleOpen && "con-open", tightHeader && "tight-spots-header")}>
     <${TopBar} />
     <${SubBar} profile=${profile} bands=${bands} focusBand=${focusBand} />
     <div class="workspace">

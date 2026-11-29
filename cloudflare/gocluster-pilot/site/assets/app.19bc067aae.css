@@ -761,6 +761,20 @@ select.txt { appearance: auto; }
 .topbar { flex-wrap: wrap; }
 .actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 
+@media (width > 760px) and (pointer: fine) {
+  .tight-spots-header .topbar { min-height: 54px; padding-block: 4px; }
+  .tight-spots-header .subbar { padding-block: 5px; }
+  .tight-spots-header .bandstrip { padding-block: 2px; }
+  .tight-spots-header .bt {
+    height: 32px; max-width: none; flex: 0 0 auto; flex-direction: row;
+    align-items: center; gap: 6px; padding-block: 0; white-space: nowrap;
+  }
+  .tight-spots-header .bt-bars { display: none; }
+  /* An inset outline stays visible inside the horizontally scrolling strip. */
+  .tight-spots-header .bt:focus-visible { outline-offset: -4px; }
+  .tight-spots-header .bt.all.on:focus-visible { outline-color: var(--surface); }
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1700px) { .preset-pill, .deck-sep { display: none; } }
 @media (761px <= width <= 1450px) { .search > .ic, .search > kbd { display: none; } }

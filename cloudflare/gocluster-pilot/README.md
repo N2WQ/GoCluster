@@ -23,9 +23,22 @@ or tab to it to read its label. The Pause icon changes to Resume while delivery
 is paused, and its label shows the remaining time.
 
 The row below the toolbar summarizes up to two Show or Hide rules. Selecting
-the summary opens Filters. A valid draft updates the summary and the band strip
-under **Previewing unapplied rules**. An invalid, stale, or conflicting draft
-leaves both on the last confirmed rules.
+the summary opens Filters. In **Settings → Readability → Show filter summary**,
+select **Off** to free space above the band strip. The browser remembers your
+choice. The toolbar funnel and **F** still open Filters. The row appears when
+needed for a draft notice, hidden-spot status, or a continent selection you can
+clear.
+
+In **Settings → Readability → Spots header spacing**, choose **Tight** for a
+shorter toolbar and one-line band buttons in the desktop Spots view. Counts,
+the live rate and the pause indicator fit on the same line. **Standard** shows
+the band activity charts. Touch and narrow layouts use the standard band strip.
+The browser remembers this preference alongside the separate **Row density**
+setting for the spot list.
+
+A valid draft updates the summary and the band strip under **Previewing unapplied
+rules**. An invalid, stale, or conflicting draft leaves both on the last confirmed
+rules.
 
 The band strip hides a band when the Show/Hide rules rule out the entire band.
 Quiet bands and bands whose eligibility depends on an actual spot stay in the
@@ -41,7 +54,7 @@ the display returns to **All**.
 
 When the current filter profile is unavailable, the console keeps the band
 buttons available and labels the counts unavailable. A native CC session shows
-counts only when you preview a valid GO draft, which the summary labels as GO.
+counts only when you preview a valid GO draft, which the preview notice labels as GO.
 Replay shows activity from the capture and ages recorded timestamps against the
 current clock.
 

@@ -389,6 +389,82 @@ test("the summary displays one Show and one Hide with a count of remaining rules
   await page.getByRole("dialog", { name: "Filters", exact: true }).waitFor();
 });
 
+const filterSummarySetting = page => page.getByRole("radiogroup", { name: "Show filter summary", exact: true });
+
+for (const width of [1400, 320]) {
+  test(`the filter summary setting reclaims space and survives reload at ${width}px`, async t => {
+    const page = await editor(t);
+    await button(page, "Close filters").click();
+    await page.setViewportSize({ width, height: 800 });
+    const summary = page.locator(".summary");
+    const statusLine = page.locator(".status-line");
+    const subbar = page.locator(".subbar");
+    const setting = filterSummarySetting(page);
+    const on = setting.getByRole("radio", { name: "On", exact: true });
+    const off = setting.getByRole("radio", { name: "Off", exact: true });
+    await summary.waitFor();
+    const expandedHeight = (await subbar.boundingBox()).height;
+
+    await button(page, "Settings").click();
+    assert.equal(await on.getAttribute("aria-checked"), "true");
+    assert.deepEqual(await setting.evaluate(el => {
+      const field = el.closest(".field");
+      const group = field.closest(".sgroup");
+      return [group.querySelector("h3").firstChild.textContent.trim(),
+        field.previousElementSibling.querySelector(".flabel").textContent,
+        group.nextElementSibling.querySelector("h3").textContent];
+    }), ["Readability", "Row density", "Your station"]);
+    await off.click();
+    await button(page, "Close settings").click();
+    await statusLine.waitFor({ state: "detached" });
+    assert((await subbar.boundingBox()).height < expandedHeight);
+    await bandTile(page, "20m").click();
+    await bandTile(page, "20m").and(page.locator('[aria-selected="true"]')).waitFor();
+    await page.keyboard.press("F");
+    await page.getByRole("dialog", { name: "Filters", exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => peer.patches), []);
+
+    await page.reload();
+    await button(page.getByRole("dialog", { name: "Connect to GoCluster" }), "Close").click();
+    await statusLine.waitFor({ state: "detached" });
+    await button(page, "Settings").click();
+    assert.equal(await off.getAttribute("aria-checked"), "true");
+    await on.click();
+    await button(page, "Close settings").click();
+    await summary.waitFor();
+  });
+}
+
+test("hiding the filter summary preserves temporary notices and the continent clear button", async t => {
+  const page = await editor(t);
+  await feedReports(page, [["DL1AA", "20m", "CW", 1000, false, [230, "Fed. Rep. of Germany", "EU"]]]);
+  await button(page, "Close filters").click();
+  await button(page, "Settings").click();
+  await filterSummarySetting(page).getByRole("radio", { name: "Off", exact: true }).click();
+  await button(page, "Close settings").click();
+  const statusLine = page.locator(".status-line");
+  await statusLine.waitFor({ state: "detached" });
+
+  await openOpenings(page);
+  await openingsCell(page, "20m to Europe: 1 station. Top DX countries: DL").click();
+  const continent = button(statusLine, "DX in Europe");
+  await continent.click();
+  await statusLine.waitFor({ state: "detached" });
+
+  await button(page, "Hidden").click();
+  await statusLine.getByText("Showing hidden spots, dimmed", { exact: true }).waitFor();
+  await button(page, "Hidden").click();
+  await statusLine.waitFor({ state: "detached" });
+
+  await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+  await editRule(page, 1, "BAND=20m AND MODE=CW");
+  await statusLine.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  assert.equal(await statusLine.locator(".summary").count(), 0);
+  await card(page, 1).getByLabel("Expression", { exact: true }).fill("BAND=");
+  await statusLine.getByText("Showing applied rules", { exact: true }).waitFor();
+  assert.equal(await statusLine.locator(".summary").count(), 0);
+});
+
 test("review, PATCH and reload preserve unrelated rule and beacon changes", async t => {
   const page = await editor(t);
   await editRule(page, 1, rtty.expr);

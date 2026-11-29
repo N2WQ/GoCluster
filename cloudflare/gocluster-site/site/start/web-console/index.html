@@ -82,7 +82,7 @@
 <li><b>Activity.</b> Solar flux, A and K index, who hears you, and bulletins.</li>
 <li><b>Settings.</b> Text size, contrast, your grid locator and more.</li>
 <li><b>Your login.</b> Shows your callsign. Select it to change login or disconnect.</li>
-<li><b>Filter summary.</b> Your Show and Hide rules in plain words. Select it to open Filters.</li>
+<li><b>Filter summary.</b> Your Show and Hide rules in plain words. Select it to open Filters. For more room above the spots list, turn off <b>Settings → Readability → Show filter summary</b>. Preview notices, hidden-spot status and the button to clear a continent selection still appear when needed.</li>
 <li><b>Band strip.</b> How many spots each band had in the last 15 minutes, with a small activity graph. While you're connected, <b>All</b> also shows how many spots per minute are arriving, or <i>paused</i>. Select a band to list only that band. Select it again, or select <b>All</b>, to go back. This only changes the screen, not your filters.</li>
 <li><b>Spot list.</b> Newest spots at the top. Select a callsign for details.</li>
 <li><b>Command line.</b> Type any cluster command here, just like telnet.</li>
@@ -96,8 +96,10 @@
 <li><b>Contrast:</b> <b>Maximum</b> uses black and white text, heavier borders and no faded items. <b>System</b> follows your computer's own contrast setting.</li>
 <li><b>Text size:</b> Normal, Large or Extra large.</li>
 <li><b>Row density:</b> Comfortable or Compact. Compact fits more spots in the desktop list.</li>
+<li><b>Show filter summary:</b> Select <b>Off</b> to free space above the band strip.</li>
+<li><b>Spots header spacing:</b> Choose <b>Tight</b> for one-line band buttons and a shorter toolbar on desktop. <b>Standard</b> shows the activity charts. Touch and narrow layouts use the standard band strip.</li>
 </ul>
-<figure class="shot narrow"><img src="../../assets/guide/console-settings-top.webp" width="840" height="1508" alt="The Settings panel showing Theme, Contrast, Text size and Row density under Readability, followed by Your station." loading="lazy" decoding="async"><figcaption>Settings: Readability at the top, then Your station.</figcaption></figure>
+<figure class="shot narrow"><img src="../../assets/guide/console-settings-top.webp" width="840" height="1700" alt="The Settings panel showing Row density, Show filter summary and Spots header spacing under Readability, followed by Your station." loading="lazy" decoding="async"><figcaption>Settings: Readability at the top, then Your station.</figcaption></figure>
 <p>Further down, under <b>Display</b>, you can choose UTC or local time, which columns to show and in what order, kilometers or miles, and a <b>Watch list</b> of calls or prefixes to highlight. These also stay in this browser only. <b>Forget this browser's display settings</b> at the very bottom clears them.</p>
 <h2 class="g" id="station"><span class="n" aria-hidden="true">5</span><span>Tell the cluster where you are</span></h2>
 <p>Two settings make the path ratings and the <i>Near me</i> filter fit your station. Both are under <b>Settings → Your station</b>, and both are saved on the cluster for your login, so a logger using the same login gets them too.</p>
@@ -140,7 +142,7 @@
 <li>Other reports of the same station you received, and a button to search the cluster's history for it.</li>
 </ul>
 <h2 class="g" id="filters"><span class="n" aria-hidden="true">7</span><span>Choose which spots you see</span></h2>
-<p>Filters decide which spots the cluster sends you. Select the funnel button (<b>Filters</b>), select the filter summary under the toolbar, or press <kbd>F</kbd>. The panel has three tabs: <b>Rules</b>, <b>Presets</b> and <b>Switches</b>.</p>
+<p>Filters decide which spots the cluster sends you. Select the funnel button (<b>Filters</b>), press <kbd>F</kbd>, or select the filter summary under the toolbar when it’s visible. The panel has three tabs: <b>Rules</b>, <b>Presets</b> and <b>Switches</b>.</p>
 <p><b>What you get at first:</b> a new login starts with one Show rule. It shows CW, phone (LSB and USB), RTTY, PSK, MSK144 and SSTV spots, and spots with no known mode, reported by people or by skimmers. FT8, FT4, FT2 and JS8 spots are <b>not</b> shown until you add them. Example A below shows how.</p>
 <figure class="shot narrow"><img src="../../assets/guide/console-filters.webp" width="1120" height="1508" alt="The Filters panel on the Rules tab: a preview of how many recent spots would reach you, an explanation of how Show and Hide rules combine, and the starting Show rule." loading="lazy" decoding="async"><figcaption>The Rules tab. The box at the top counts how many recent spots your rules would let through.</figcaption></figure>
 <h3 id="how-rules-work">How Show and Hide rules work</h3>
