@@ -84,6 +84,8 @@ cost measurements; production load and RF accuracy remain unverified.
 
 ## Links
 
+- [ADR-0385](ADR-0385-cw-retention-telnet-visibility.md) adds an exact-rival
+  exception for the current CW retention offer.
 - [ADR-0297](ADR-0297-core-accepted-observation-learning.md) governs learned
   call/FT history and WhoSpotsMe before output eligibility. Successful family
   lane witnesses and saved-output gates in this record remain accepted.

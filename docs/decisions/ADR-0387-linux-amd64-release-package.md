@@ -1,4 +1,4 @@
-# ADR-0385: Linux amd64 release package and installer
+# ADR-0387: Linux amd64 release package and installer
 
 - Status: Accepted
 - Date: 2026-11-28

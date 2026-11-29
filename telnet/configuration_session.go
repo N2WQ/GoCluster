@@ -594,6 +594,11 @@ func (s *Server) registerClientOwned(c *Client, reserved loginReservation, deadl
 	s.peerSessionID++
 	c.peerSessionID = s.peerSessionID
 	c.ipSessionKey = ip
+	if evicted == nil && s.maxConnections > 0 {
+		// Protect before publication. Replacements already own this slot's
+		// reference and their displaced readers never release it.
+		s.reputationGate.RegisterStationSlot(base)
+	}
 	s.installConnectionLocked(c)
 	if evicted != nil && evicted != c && evicted.retired != nil {
 		// Retirement and registry ownership change share this lock. The writer
@@ -729,6 +734,9 @@ func (s *Server) unregisterClient(c *Client) {
 	representative := s.clients[c.callsign] == c
 	if removed {
 		s.removeConnectionLocked(c)
+		if s.maxConnections > 0 {
+			s.reputationGate.UnregisterStationSlot(base)
+		}
 		if s.maxSessionsPerBaseCall > 0 {
 			count := s.baseSessionCounts[base]
 			count.registered--

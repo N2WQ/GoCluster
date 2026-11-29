@@ -288,7 +288,7 @@ explicit. The isolated test flags are `--prefix`, `--unit-dir`,
 `.github/workflows/linux-package.yml` is a manual, `contents: read` workflow
 that builds and smoke-tests the package and uploads the three assets. It does
 not publish a release. The owner attaches the workflow artifact to the
-matching GitHub Release. See [ADR-0385](../docs/decisions/ADR-0385-linux-amd64-release-package.md).
+matching GitHub Release. See [ADR-0387](../docs/decisions/ADR-0387-linux-amd64-release-package.md).
 
 ## Operational Helpers
 

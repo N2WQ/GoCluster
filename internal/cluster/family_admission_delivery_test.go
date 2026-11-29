@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -209,6 +210,75 @@ func TestTelnetFamilyRefusedAttemptAccounting(t *testing.T) {
 	}
 	if p.familySuppressor.totalEntries != 0 {
 		t.Error("refused attempts must create no family witnesses")
+	}
+}
+
+func TestTelnetFamilyCWRecoveryCountsActualQueueAdmission(t *testing.T) {
+	const veto, original = "K1ABD", "K1ABC"
+	for _, tc := range []struct {
+		name      string
+		attempts  int
+		refuse    bool
+		wantCount uint64
+	}{
+		{"multiple_lanes_per_admitted_spot", 8, false, 8},
+		{"queue_refusal", 1, true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			at := time.Now().UTC().Add(-time.Second)
+			cfg := telnetFamilyTestConfig()
+			cfg.Enabled, cfg.RecencySeconds = true, 120
+			cfg.FamilyPolicy.TelnetSuppression.EditNeighborEnabled = true
+			r := familyAdmissionResolver(t, cfg.FrequencyToleranceHz, at, veto, original)
+			t.Cleanup(r.Stop)
+			key := spot.NewResolverSignalKey(14030, "20m", "CW", cfg.FrequencyToleranceHz)
+			srv := telnet.NewServer(telnet.ServerOptions{BroadcastQueue: tc.attempts}, nil)
+			s := newTestTelnetFamilySuppressor()
+			p := outputPipeline{telnet: srv, tracker: stats.NewTracker(), signalResolver: r, correctionCfg: cfg, familySuppressor: s}
+			// Seed a real offer before the worker starts. Draining it here
+			// leaves only the witness and makes refusal deterministic.
+			witness := spot.NewSpot(veto, "N0AAA", 14030, "CW").SealForAsync()
+			if _, recovered := s.handoff(witness, cfg, at, familyLanes{fast: true, med: true}, "", nil,
+				func(lanes familyLanes) bool {
+					return srv.TryBroadcastSpotOwned(witness, lanes.fast, lanes.med, lanes.slow)
+				}); recovered {
+				t.Fatal("seed should have no recovery")
+			}
+			if got, ok := tryReadTelnetBroadcastSpot(srv); !ok || got != witness {
+				t.Fatal("fixture did not admit both blocking lanes")
+			}
+			if tc.refuse && !srv.TryBroadcastSpotOwned(witness, true, true, true) {
+				t.Fatal("failed to fill broadcast queue before refusal")
+			}
+			var wg sync.WaitGroup
+			for range tc.attempts {
+				wg.Go(func() {
+					ctx := outputSpotContext{spot: spot.NewSpot(original, "N0DDD", 14030, "CW"), vetoedCWCall: veto,
+						stabilizerResolverKey: key, hasStabilizerResolverKey: true}
+					p.emitSpot(&ctx, outputDeliveryPlan{allowFast: true, allowMed: true, allowSlow: true, telnetDeliverNow: true})
+				})
+			}
+			wg.Wait()
+			if got := p.tracker.CWRetentionRecoveredOffers(); got != tc.wantCount {
+				t.Fatalf("recovered offers=%d, want %d", got, tc.wantCount)
+			}
+			if tc.refuse {
+				if drops, _, _ := srv.BroadcastMetricSnapshot(); drops != 1 {
+					t.Fatalf("expected one real admission refusal, got %d", drops)
+				}
+				telnetFamilyState(t, s, 1)
+				return
+			}
+			for range tc.attempts {
+				if got, ok := tryReadTelnetBroadcastSpot(srv); !ok || got.DXCallNorm != original {
+					t.Fatalf("ordinary admission unavailable or wrong: %+v", got)
+				}
+			}
+			telnetFamilyState(t, s, 2)
+			if lanes := s.tail.lanes; lanes[0].call != original || lanes[1].call != original {
+				t.Fatalf("ordinary offer did not actually gain FAST and MED: %+v", lanes)
+			}
+		})
 	}
 }
 

@@ -981,6 +981,8 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		prevSourceModeCounts = sourceModeTotals
 
 		shadowReporter.report(now, secondaryPolicyEngines{secondaryFast, secondaryMed, secondarySlow}, func(line string) { log.Print(line) })
+		// Use the shared system logger in both headless and console UI modes.
+		log.Printf("Telnet CW retention recovered offers: %d cumulative", tracker.CWRetentionRecoveredOffers())
 		if dash != nil {
 			dash.SetStats(lines)
 			overviewLines := buildOverviewLines(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, voacapSSN, voacapFallback, modeAssigner, telnetSrv, clusterCall,

@@ -79,10 +79,11 @@ func newTelnetFamilySuppressor(window time.Duration, maxEntries int, familyPolic
 // across main and stabilizer consumers. publish must not block in production.
 // Its returned mask records attempts even on queue refusal, preventing a SELF
 // fallback; only a successful admission teaches ordinary offer history.
-func (s *telnetFamilySuppressor) handoff(sp *spot.Spot, cfg config.CallCorrectionConfig, now time.Time, allowed familyLanes,
-	selectEvidence func(time.Time) correctionflow.ResolverPrimarySelection, publish func(familyLanes) bool) familyLanes {
+// The second result reports an admitted offer that gained an ordinary lane.
+func (s *telnetFamilySuppressor) handoff(sp *spot.Spot, cfg config.CallCorrectionConfig, now time.Time, allowed familyLanes, vetoedCall string,
+	selectEvidence func(time.Time) correctionflow.ResolverPrimarySelection, publish func(familyLanes) bool) (familyLanes, bool) {
 	if sp == nil || !allowed.any() {
-		return allowed
+		return allowed, false
 	}
 	bucket, key, toleranceKHz, ok := telnetFamilyBucketForSpot(sp, cfg, s.fallbackHz)
 	literal := normalizedDXCall(sp)
@@ -92,7 +93,7 @@ func (s *telnetFamilySuppressor) handoff(sp *spot.Spot, cfg config.CallCorrectio
 		if publish != nil {
 			publish(allowed)
 		}
-		return allowed
+		return allowed, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -105,24 +106,27 @@ func (s *telnetFamilySuppressor) handoff(sp *spot.Spot, cfg config.CallCorrectio
 		selection = selectEvidence(now)
 	}
 	offered := allowed
+	recovered := false
 	if selection.SnapshotOK && !selection.NeighborhoodSplit && !selection.Snapshot.EvidenceLoss &&
 		(selection.Snapshot.State == spot.ResolverStateConfident || selection.Snapshot.State == spot.ResolverStateProbable) {
 		if percent, usable := familyPercent(selection.Snapshot, literal); usable {
-			offered = s.compareLanesLocked(sp, cfg, bucket, key, toleranceKHz, now, offered, selection.Snapshot, percent)
+			offered, recovered = s.compareLanesLocked(sp, cfg, bucket, key, toleranceKHz, now, offered, selection.Snapshot, percent, vetoedCall)
 		}
 	}
 	if offered.any() && publish != nil && publish(offered) {
 		s.recordOfferLocked(bucket, key, literal, sp.Frequency, now, offered)
+		return offered, recovered
 	}
-	return offered
+	return offered, false
 }
 
 // compareLanesLocked changes only the request-local mask. A stronger independent
 // rival can protect a lane even if another comparison is tied/unavailable;
 // dominance never deletes an earlier admitted witness.
 func (s *telnetFamilySuppressor) compareLanesLocked(sp *spot.Spot, cfg config.CallCorrectionConfig, bucket telnetFamilyBucket,
-	key string, toleranceKHz float64, now time.Time, offered familyLanes, snapshot spot.ResolverSnapshot, incomingPercent int) familyLanes {
+	key string, toleranceKHz float64, now time.Time, offered familyLanes, snapshot spot.ResolverSnapshot, incomingPercent int, vetoedCall string) (familyLanes, bool) {
 	lanes := [3]bool{offered.fast, offered.med, offered.slow}
+	var blockedByVetoedCall [3]bool
 	cutoff := now.Add(-s.window)
 	// Only identities represented in this bounded fresh publication can hide.
 	// Lookup their canonical entries directly rather than scanning up to 20,000
@@ -169,12 +173,20 @@ func (s *telnetFamilySuppressor) compareLanesLocked(sp *spot.Spot, cfg config.Ca
 				}
 				if related && (percent > incomingPercent ||
 					(relation.Kind == spot.CorrectionFamilySlash && relation.MoreSpecific == existingKey)) {
+					// For this attempt, save ordinary hiding authority only for
+					// the exact admitted literal. Aliases and other rivals still hide.
+					if witness.call == vetoedCall {
+						blockedByVetoedCall[lane] = true
+						continue
+					}
 					lanes[lane] = false
 				}
 			}
 		}
 	}
-	return familyLanes{lanes[0], lanes[1], lanes[2]}
+	// A skipped blocker restores a lane only if every other comparison left it open.
+	return familyLanes{lanes[0], lanes[1], lanes[2]}, vetoedCall != "" &&
+		(lanes[0] && blockedByVetoedCall[0] || lanes[1] && blockedByVetoedCall[1] || lanes[2] && blockedByVetoedCall[2])
 }
 
 // familyPercent requires positive usable support before comparing displayed

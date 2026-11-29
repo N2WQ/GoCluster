@@ -659,28 +659,28 @@ func TestHelpPathGlyphLegendUsesConfiguredSymbols(t *testing.T) {
 		Closed:       "!",
 	}))
 
-	resp := p.ProcessCommandForClient("HELP SYMBOLS", "N2WQ", "", nil, "go")
-	for _, want := range []string{
-		"Path reliability glyphs:",
-		`">" - HIGH: favorable path.`,
-		`"=" - MEDIUM: workable path.`,
-		`"<" - LOW: weak or marginal path.`,
-		`"-" - UNLIKELY: poor path.`,
-		`" " - INSUFFICIENT: not enough recent evidence.`,
-		`Bucket p50 data is authoritative; VOACAP may only replace insufficient`,
-		`when closed, aligned with sparse p50, or REL-gated from cached VOACAP.`,
-		`Native 160m fallback may fill insufficient 160m data with CLOSED`,
-		`UNLIKELY from endpoint sunlight/twilight first`,
-		`then civil-dark path`,
-		`fraction.`,
-		`"!" - CLOSED: VOACAP fallback predicts closed SNR`,
-		`native 160m fallback`,
-		`marks endpoint daylight`,
-		`or a low-darkness 160m path`,
-		"PATH filters use HIGH, MEDIUM, LOW, UNLIKELY, CLOSED, INSUFFICIENT.",
-	} {
-		if !strings.Contains(resp, want) {
-			t.Fatalf("expected configured path glyph help %q in %q", want, resp)
+	for _, dialect := range []string{"go", "cc"} {
+		resp := p.ProcessCommandForClient("HELP SYMBOLS", "N2WQ", "", nil, dialect)
+		for _, want := range []string{
+			"Path reliability glyphs:",
+			`">" - HIGH: favorable path.`,
+			`"=" - MEDIUM: workable path.`,
+			`"<" - LOW: weak or marginal path.`,
+			`"-" - UNLIKELY: poor path.`,
+			`" " - INSUFFICIENT: not enough recent evidence.`,
+			`Recent reports provide the primary path rating.`,
+			`When reports are insufficient, SondaML or VOACAP may provide a rating.`,
+			`On 160m, a separate sunlight-based fallback may provide a rating.`,
+			`"!" - CLOSED: the forecast or 160m fallback indicates a closed path.`,
+			"PATH filters use HIGH, MEDIUM, LOW, UNLIKELY, CLOSED, INSUFFICIENT.",
+		} {
+			if !strings.Contains(resp, want) {
+				t.Fatalf("dialect %s: expected configured path glyph help %q in %q", dialect, want, resp)
+			}
+		}
+		prop := p.ProcessCommandForClient("HELP SHOW PROP", "N2WQ", "", nil, dialect)
+		if !strings.Contains(prop, "SondaML is the shipped default") || !strings.Contains(prop, "With VOACAP, a single-band request may wait") {
+			t.Fatalf("dialect %s: missing forecast guidance in %q", dialect, prop)
 		}
 	}
 }
@@ -942,7 +942,7 @@ func TestHelpEntriesGoDialect(t *testing.T) {
 		{"SHOW DX", []string{"SHOW DX - Alias of SHOW MYDX (stored history)", "Usage: SHOW DX [count]"}},
 		{"SHOW MYDX", []string{"SHOW MYDX - Show filtered spot history", "stored spots"}},
 		{"SHOW DXCC", []string{"SHOW DXCC - Look up DXCC/ADIF and zones", "other prefixes"}},
-		{"SHOW PROP", []string{"SHOW PROP - Show point-to-point propagation outlook", "Usage: SHOW PROP <call|prefix|grid> [band] [mode]", "The default mode is CW", "VOACAP forecasts", "EFF, RX, and TX show mode-specific glyphs", "Only rows with REL HIGH, MEDIUM, or LOW are shown"}},
+		{"SHOW PROP", []string{"SHOW PROP - Show point-to-point propagation outlook", "Usage: SHOW PROP <call|prefix|grid> [band] [mode]", "The default mode is CW", "SondaML is the shipped default", "With VOACAP, a single-band request may wait", "EFF, RX, and TX show mode-specific glyphs", "Only rows with REL HIGH, MEDIUM, or LOW are shown"}},
 		{"SHOW BUILD", []string{"SHOW BUILD - Show binary build metadata", "Usage: SHOW BUILD"}},
 		{"SHOW OWN", []string{"SHOW OWN - Show your login and baseline own call", "Usage: SHOW OWN"}},
 		{"WHOSPOTSME", []string{"WHOSPOTSME - Show recent spotter countries", "Usage: WHOSPOTSME [band]"}},

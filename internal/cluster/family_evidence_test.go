@@ -45,13 +45,13 @@ func TestTelnetFamilyFreshPublishedConsumer(t *testing.T) {
 				// current evidence. Only the later fresh population grants authority.
 				srv := telnet.NewServer(telnet.ServerOptions{BroadcastQueue: 2}, nil)
 				all := familyLanes{true, true, true}
-				p.familySuppressor.handoff(strong, cfg, tc.query, all, nil, func(l familyLanes) bool {
+				p.familySuppressor.handoff(strong, cfg, tc.query, all, "", nil, func(l familyLanes) bool {
 					return srv.TryBroadcastSpotOwned(strong, l.fast, l.med, l.slow)
 				})
 				if got, ok := tryReadTelnetBroadcastSpot(srv); !ok || got != strong {
 					t.Fatal("strong control did not actually enter the broadcast queue")
 				}
-				mask := p.familySuppressor.handoff(weak, cfg, tc.query, all,
+				mask, _ := p.familySuppressor.handoff(weak, cfg, tc.query, all, "",
 					func(now time.Time) correctionflow.ResolverPrimarySelection {
 						return p.selectFamilyEvidenceAt(&ctx, weak, now)
 					},

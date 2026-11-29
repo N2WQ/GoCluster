@@ -2,6 +2,9 @@ package cluster
 
 import (
 	"bytes"
+	"context"
+	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +13,8 @@ import (
 
 	"dxcluster/config"
 	"dxcluster/internal/peerdiag"
+	"dxcluster/stats"
+	"dxcluster/ui"
 )
 
 func TestV6RuntimeDoesNotWaitPastDeadlineForDashboard(t *testing.T) {
@@ -92,6 +97,70 @@ func TestV6RuntimeWritesSystemAndPeerFiles(t *testing.T) {
 		if err != nil || !strings.Contains(string(data), want) {
 			t.Errorf("read %s = %q, %v", path, data, err)
 		}
+	}
+}
+
+func TestCWRetentionRecoveryFromStatsTicker(t *testing.T) {
+	for _, name := range []string{"headless", "console_ui"} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "system")
+			l, err := newV6LogRuntime(io.Discard)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { l.close(time.Now().Add(3 * time.Second)) })
+			old := log.Writer()
+			log.SetOutput(&sharedProcessLogRouter)
+			t.Cleanup(func() { log.SetOutput(old) })
+			l.startFiles(config.LoggingConfig{Enabled: true, Dir: dir, RetentionDays: 7}, nil, false)
+			var surface ui.Surface
+			if name == "console_ui" {
+				surface = &captureSurface{}
+			} else {
+				l.useStdout(io.Discard)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan struct{})
+			t.Cleanup(func() {
+				cancel()
+				select {
+				case <-done:
+				case <-time.After(time.Second):
+					t.Error("stats ticker did not retire")
+				}
+			})
+			tracker := stats.NewTracker()
+			go func() {
+				defer close(done)
+				displayStatsWithFCC(ctx, 10*time.Millisecond,
+					tracker, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+					nil, nil, nil, surface, nil, nil, "", nil, nil, nil, nil,
+					nil, nil, nil, nil, nil, nil, nil, nil, "", "", dashboardIngestSourceConfig{})
+			}()
+			path := filepath.Join(dir, "system.log")
+			waitForCWRetentionSystemLog(t, path, "Telnet CW retention recovered offers: 0 cumulative", 1)
+			tracker.IncrementCWRetentionRecoveredOffer()
+			tracker.IncrementCWRetentionRecoveredOffer()
+			waitForCWRetentionSystemLog(t, path, "Telnet CW retention recovered offers: 2 cumulative", 2)
+		})
+	}
+}
+
+func waitForCWRetentionSystemLog(t *testing.T, path, line string, repeats int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		data, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if strings.Count(string(data), line) >= repeats {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("expected %d copies of %q in %s, got %d", repeats, line, path, strings.Count(string(data), line))
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

@@ -329,8 +329,9 @@ Manual DX reputation and posting allowances are shared by the baseline station:
 An ordinary reconnect preserves an active spent allowance; normal elapsed windows
 can replenish it, while configured risk penalties may tighten restrictions.
 ASN/country history uses the baseline record. Old SSID history files are preserved
-and are not merged. Posting counters are temporary runtime state, so restart or
-state eviction can discard them; history does not persist those counters.
+without merging. A station's registered Telnet or browser session keeps its
+reputation state through idle and capacity sweeps. Once the last session leaves,
+the state can expire. Posting counters are runtime-only and reset on restart.
 Gate refusals return `Spot rejected.` and queue no spot. Operators can inspect
 their configured reputation-drop diagnostics for the detailed cause.
 
@@ -1648,11 +1649,12 @@ The telnet layer asks the path predictor for a class and glyph when path display
 
 `SHOW PROP` is a command path rather than a spot-display glyph path. It resolves
 an explicit grid, gridstore callsign, or CTY-derived prefix/callsign to a target
-grid and asks the VOACAP fallback cache for the current UTC hour through the
-configured forecast horizon. Empty or partial single-band lookups enqueue a
-refresh through the existing VOACAP fallback worker and may wait briefly;
-all-band lookups show cached rows while refreshing missing or partial bands in
-the background. Cached rows show mode-specific glyphs for `EFF`, `RX`, and
+grid and asks the configured forecast provider for the current UTC hour through
+its forecast horizon. The shipped SondaML configuration computes outlooks on
+Windows and Linux. With Windows VOACAP, empty or partial single-band lookups
+may wait for a refresh; all-band lookups refresh missing bands in the background.
+If forecasting is disabled, the command reports that it is unavailable.
+Forecast rows show mode-specific glyphs for `EFF`, `RX`, and
 `TX`, plus text `REL` for the merged path class. `RX` and `TX` are per-leg
 projections on the same glyph scale, not independent live spot glyph decisions.
 Rows whose `REL` prediction is `UNLIKELY` or `CLOSED` are hidden. Bucket p50 is

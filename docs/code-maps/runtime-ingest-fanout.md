@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `f42492c6be531301`
+- Source fingerprint: `59be7d505067205a`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -14,8 +14,8 @@
 | `dxcluster/commands` | `commands` | 15 | 26 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 62 | 230 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
-| `dxcluster/spot` | `spot` | 48 | 90 |
-| `dxcluster/telnet` | `telnet` | 95 | 199 |
+| `dxcluster/spot` | `spot` | 48 | 91 |
+| `dxcluster/telnet` | `telnet` | 95 | 200 |
 
 ## In-Scope Package Edges
 
@@ -770,6 +770,7 @@ Test files:
 - `spot/recent_band_clock_test.go`
 - `spot/recent_band_test.go`
 - `spot/reliability_integrity_fuzz_test.go`
+- `spot/reliability_test.go`
 - `spot/resolver_ambiguity_population_test.go`
 - `spot/resolver_cw_decay_test.go`
 - `spot/resolver_evidence_filter_test.go`
@@ -1057,6 +1058,7 @@ Test files:
 - `telnet/readback_pause_test.go`
 - `telnet/readback_writer_test.go`
 - `telnet/readline_test.go`
+- `telnet/reputation_slots_test.go`
 - `telnet/reset_notice_v7_test.go`
 - `telnet/secondary_dedupe_diag_test.go`
 - `telnet/self_delivery_bench_test.go`
@@ -1104,6 +1106,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| ADR-0386 | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | `area:telnet` |
 | ADR-0380 | Accepted | 2026-11-27 | Telnet and browser admission, rate accounting and tracker maintenance | `area:telnet` |
 | ADR-0379 | Accepted | 2026-11-26 | Terminal browser notice, retry bounds, and inbound Telnet framing | `area:telnet` |
 | ADR-0375 | Accepted | 2026-11-23 | Worker asset hosting, private WebSocket admission and bounded cluster sessions | `area:internal/cluster` |

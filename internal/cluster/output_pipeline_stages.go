@@ -169,6 +169,7 @@ func (p *outputPipeline) applyResolverStage(ctx *outputSpotContext, temporalRele
 		if outcome.suppress {
 			return false
 		}
+		ctx.vetoedCWCall = outcome.vetoedCWCall
 	}
 	if selectionOverride != nil {
 		ctx.stabilizerEvidenceLoss = selectionOverride.SnapshotOK && selectionOverride.Snapshot.EvidenceLoss

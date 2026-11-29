@@ -97,7 +97,7 @@ inspect user-visible diagnostics:
   common resolution. `a<age>` reflects selected populations; excluded stale local
   evidence does not age a fresh selected regional population.
 - `ppcap` / `ppaln` / `ppup` / `ppop` (and beacon `bppcap` / `bppaln` / `bppup`
-  / `bppop`) diagnostics are pure-Go `prop_prior_fallback` (`internal/propprior`)
+  / `bppop`) diagnostics are SondaML, the pure-Go `prop_prior_fallback` (`internal/propprior`)
   results for closed, sparse-aligned, REL-gated one-tier sparse upgrade, and
   REL-gated no-p50 open fallbacks (omitting VOACAP's `s<SSN>` suffix; `SHOW PROP`
   headers emit `engine=propprior`). Legacy Windows VOACAP tags (`vcap` / `valn`
@@ -168,10 +168,10 @@ inspect user-visible diagnostics:
   the current solar-input/daily-window change. See the
   [execution record](../../docs/voacap-live-cache-execution.md); functional
   correctness does not imply a performance pass or deployment recommendation.
-- Runtime VOACAP execution is Windows-only. On Linux and other non-Windows
-  builds, startup logs that the VOACAP fallback is disabled; `SHOW PROP`
-  reports that VOACAP fallback is disabled, sparse/no-p50 diagnostics can show
-  `vdis`, and the Overview VOACAP fields remain `n/a`.
+- Runtime VOACAP execution is Windows-only. If VOACAP is selected on Linux or
+  another non-Windows build, startup disables that provider. The shipped
+  SondaML configuration supports `SHOW PROP` on Windows and Linux. If no
+  provider is active, `SHOW PROP` reports that propagation fallback is disabled.
 - Completed VOACAP forecast windows persist separately in the per-node Pebble
   cache at `voacap_fallback.forecast_cache_db_path`. Current restored records
   become ordinary memory cache hits and bypass `voacap_fallback.delay_seconds`;
@@ -239,11 +239,13 @@ inspect user-visible diagnostics:
   after `SET NOISE`, and user-to-target leg. `REL` is the configured class for
   the merged path. It only shows rows whose `REL` prediction is `HIGH`,
   `MEDIUM`, or `LOW`; it does not show p50.
-- Empty or partial single-band `SHOW PROP` cache results enqueue a refresh
+- SondaML is enabled in the shipped configuration; existing private configs do
+  not switch automatically. Its outlook uses `engine=propprior` in the header.
+  With Windows VOACAP, empty or partial single-band cache results enqueue a refresh
   through the existing VOACAP fallback worker and may wait briefly. All-band
   requests show cached rows while refreshing missing or partial bands in the
   background.
-- `SHOW PROP` shows the cached input SSN, including valid zero. `ssn=mixed`
+- A VOACAP `SHOW PROP` outlook shows the cached input SSN, including valid zero. `ssn=mixed`
   means returned bands use different SSNs; each band then identifies its value.
   This is expected while requested replacements progress.
 - Thresholds mix operator policy and algorithm calibration; do not retune them

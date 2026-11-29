@@ -42,6 +42,7 @@ type Gate struct {
 	lookupCymruFunc  func(netip.Addr, time.Time) (LookupResult, bool, bool)
 	lookupIPInfoFunc func(netip.Addr, time.Time) LookupResult
 	callShards       []callShard
+	stationSlots     stationSlots
 	prefixV4         *prefixLimiter
 	prefixV6         *prefixLimiter
 	sweeperEvery     time.Duration
@@ -111,9 +112,9 @@ type callShard struct {
 	calls   map[string]*callState
 }
 
-// callState is the active baseline-station probation window. Historical ASN and
-// country slices are copied from Store records so support output can explain why
-// a user was treated as new or risky.
+// callState holds the shared baseline-station allowance and drop diagnostics.
+// Login evaluates history from Store. It keeps only bounded diagnostic copies
+// here because this state may live as long as a registered session.
 type callState struct {
 	windowStart        time.Time
 	nextAllowedAt      time.Time
@@ -125,17 +126,10 @@ type callState struct {
 	totalCount         int
 	lastSeen           time.Time
 	penaltyFlags       PenaltyFlags
-	ctyCountryKey      string
-	ctyContinentKey    string
 	currentASN         string
-	currentCountryKey  string
 	currentCountryCode string
 	currentCountry     string
 	currentSource      string
-	currentPrefix      string
-	asnHistory         []string
-	countryHistory     []string
-	continentHistory   []string
 }
 
 // NewGate builds the telnet reputation gate with normalized config defaults and
@@ -280,7 +274,7 @@ func (g *Gate) RecordLogin(call, ip string, now time.Time) {
 		addr = parsed
 	}
 
-	ctyCountryKey, ctyContinentKey := g.lookupCTY(call)
+	ctyCountryKey := g.lookupCTYCountry(call)
 	ipResult, cymruResult, ipKey, ipContinent, ipKnown := g.lookupIP(addr, now)
 	primary := ipResult
 	if primary.Source == "" {
@@ -323,7 +317,11 @@ func (g *Gate) RecordLogin(call, ip string, now time.Time) {
 	if newUser {
 		initialWait = g.cfg.initialWait
 	}
-	updatedRecord := g.touchRecord(call, primary, ipKey, ipContinent)
+	g.touchRecord(call, primary, ipKey, ipContinent)
+	asn := stationDiagnostic(primary.ASN)
+	countryCode := stationDiagnostic(primary.CountryCode)
+	countryName := stationDiagnostic(primary.CountryName)
+	source := stationDiagnostic(primary.Source)
 
 	shard.mu.Lock()
 	// A sweep may have retired the old entry during enrichment/history work.
@@ -331,7 +329,7 @@ func (g *Gate) RecordLogin(call, ip string, now time.Time) {
 	state := shard.calls[call]
 	if state == nil {
 		state = &callState{perBandCounts: make(map[string]int)}
-		shard.calls[call] = state
+		shard.calls[strings.Clone(call)] = state
 		g.resetState(state, now, initialWait, extraDelay)
 	} else {
 		g.advanceState(state, now)
@@ -340,21 +338,12 @@ func (g *Gate) RecordLogin(call, ip string, now time.Time) {
 		}
 	}
 	state.penaltyFlags = flags
-	state.ctyCountryKey = ctyCountryKey
-	state.ctyContinentKey = ctyContinentKey
-	state.currentASN = primary.ASN
-	state.currentCountryKey = ipKey
-	state.currentCountryCode = primary.CountryCode
-	state.currentCountry = primary.CountryName
-	state.currentSource = primary.Source
-	state.currentPrefix = prefixKeyFromIP(addr)
+	state.currentASN = asn
+	state.currentCountryCode = countryCode
+	state.currentCountry = countryName
+	state.currentSource = source
 	if now.After(state.lastSeen) {
 		state.lastSeen = now
-	}
-	if updatedRecord != nil {
-		state.asnHistory = append([]string(nil), updatedRecord.RecentASNs...)
-		state.countryHistory = append([]string(nil), updatedRecord.RecentCountries...)
-		state.continentHistory = append([]string(nil), updatedRecord.RecentContinents...)
 	}
 	shard.mu.Unlock()
 }
@@ -395,7 +384,7 @@ func (g *Gate) Check(req Request) Decision {
 	state := shard.calls[call]
 	if state == nil {
 		state = &callState{perBandCounts: make(map[string]int)}
-		shard.calls[call] = state
+		shard.calls[strings.Clone(call)] = state
 		g.resetState(state, now, g.cfg.initialWait, 0)
 		state.penaltyFlags = PenaltyUnknown
 	}
@@ -543,21 +532,19 @@ func (g *Gate) callShard(call string) *callShard {
 	return &g.callShards[int(hash%uint32(len(g.callShards)))]
 }
 
-func (g *Gate) lookupCTY(call string) (string, string) {
+func (g *Gate) lookupCTYCountry(call string) string {
 	if g.ctyLookup == nil {
-		return "", ""
+		return ""
 	}
 	db := g.ctyLookup()
 	if db == nil {
-		return "", ""
+		return ""
 	}
 	info, ok := db.LookupCallsignPortable(call)
 	if !ok || info == nil {
-		return "", ""
+		return ""
 	}
-	countryKey := countryKeyFromName(info.Country)
-	continentKey := continentKey(info.Continent)
-	return countryKey, continentKey
+	return countryKeyFromName(info.Country)
 }
 
 func (g *Gate) lookupIP(addr netip.Addr, now time.Time) (LookupResult, LookupResult, string, string, bool) {
@@ -752,16 +739,14 @@ func (g *Gate) loadRecord(call string) (*Record, bool) {
 	return record, false
 }
 
-func (g *Gate) touchRecord(call string, ip LookupResult, ipCountryKey, ipContinentKey string) *Record {
+func (g *Gate) touchRecord(call string, ip LookupResult, ipCountryKey, ipContinentKey string) {
 	if g.store == nil {
-		return nil
+		return
 	}
-	record, _, err := g.store.Touch(call, ip.ASN, ipCountryKey, ipContinentKey)
+	_, _, err := g.store.Touch(call, ip.ASN, ipCountryKey, ipContinentKey)
 	if err != nil {
 		log.Printf("Warning: reputation store update failed for %s: %v", call, err)
-		return nil
 	}
-	return record
 }
 
 func (g *Gate) sweeper(ctx context.Context) {
@@ -792,12 +777,12 @@ func (g *Gate) sweepCalls(now time.Time) {
 		shard.mu.Lock()
 		for call, state := range shard.calls {
 			if state == nil || now.Sub(state.lastSeen) > g.cfg.stateTTL {
-				delete(shard.calls, call)
+				g.evictInactiveStation(shard, call)
 			}
 		}
 		if g.cfg.stateMaxEntries > 0 && len(shard.calls) > g.cfg.stateMaxEntries {
 			for call := range shard.calls {
-				delete(shard.calls, call)
+				g.evictInactiveStation(shard, call)
 				if len(shard.calls) <= g.cfg.stateMaxEntries {
 					break
 				}

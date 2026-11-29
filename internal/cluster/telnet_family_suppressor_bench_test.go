@@ -119,12 +119,12 @@ func benchmarkWarmFamilyHistory(b *testing.B, entries int, cfg config.CallCorrec
 	all := familyLanes{true, true, true}
 	publish := func(familyLanes) bool { return true }
 	for _, sp := range benchmarkMakeSpots(entries-2, 7010, 0) {
-		if got := s.handoff(sp, cfg, clock, all, nil, publish); got != all {
+		if got, _ := s.handoff(sp, cfg, clock, all, "", nil, publish); got != all {
 			b.Fatal("dense setup unexpectedly hidden")
 		}
 	}
 	for _, call := range []string{"W1AB", "W1ABC"} {
-		if got := s.handoff(spot.NewSpot(call, "W0BENCH", 7010, "CW"), cfg, clock, all, nil, publish); got != all {
+		if got, _ := s.handoff(spot.NewSpot(call, "W0BENCH", 7010, "CW"), cfg, clock, all, "", nil, publish); got != all {
 			b.Fatal("pair setup unexpectedly hidden")
 		}
 	}
@@ -167,7 +167,7 @@ func BenchmarkTelnetFamilySuppressorDenseHistory(b *testing.B) {
 			b.ReportMetric(entries, "history_entries")
 			b.ReportMetric(16, "candidate_ranks")
 			for i := 0; i < b.N; i++ {
-				if got := s.handoff(incoming, cfg, clock, familyLanes{true, true, true}, selectEvidence, publish); got != tc.want {
+				if got, recovered := s.handoff(incoming, cfg, clock, familyLanes{true, true, true}, "", selectEvidence, publish); got != tc.want || recovered {
 					b.Fatalf("attempt mask=%+v want %+v", got, tc.want)
 				}
 			}
@@ -193,13 +193,13 @@ func BenchmarkTelnetFamilySuppressorAtCapacityEvict(b *testing.B) {
 	all := familyLanes{true, true, true}
 	publish := func(familyLanes) bool { return true }
 	for i := 0; i < entries; i++ {
-		s.handoff(pool[i], cfg, clock, all, nil, publish)
+		s.handoff(pool[i], cfg, clock, all, "", nil, publish)
 	}
 	index := entries
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if got := s.handoff(pool[index], cfg, clock, all, nil, publish); got != all {
+		if got, _ := s.handoff(pool[index], cfg, clock, all, "", nil, publish); got != all {
 			b.Fatal("capacity churn unexpectedly hidden")
 		}
 		index++
@@ -267,7 +267,7 @@ func BenchmarkTelnetFamilySuppressorConcurrentAdmission(b *testing.B) {
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
-			if got := s.handoff(incoming, cfg, clock, all, selectEvidence, publish); got != all {
+			if got, _ := s.handoff(incoming, cfg, clock, all, "", selectEvidence, publish); got != all {
 				b.Errorf("concurrent mask=%+v", got)
 			}
 		}

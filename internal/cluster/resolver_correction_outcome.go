@@ -20,11 +20,11 @@ type resolverCorrectionOutcome struct {
 	gate                                   spot.ResolverPrimaryGateResult
 	gateEvaluated                          bool
 	applied, suppress, replacementRejected bool
-	retained                               bool
+	vetoedCWCall                           string // Normalized rejected winner for this output attempt.
 }
 
 func (r resolverCorrectionOutcome) terminal() bool {
-	return r.applied || r.suppress || r.replacementRejected || r.retained
+	return r.applied || r.suppress || r.replacementRejected || r.vetoedCWCall != ""
 }
 
 // Keep the ordinary linear guard/gate/validation order together: its rejection
@@ -220,7 +220,7 @@ func applyResolverCorrection(spotEntry *spot.Spot, resolver *spot.SignalResolver
 
 	if retention != nil {
 		if reason := retention.evaluate(evidence.Key, preCorrectionCall, winnerCall, now); reason != "" {
-			result.retained = true
+			result.vetoedCWCall = winnerCall
 			decisionReason = reason
 			observeResolverPrimaryDecision(tracker, "rejected", reason, 1)
 			return result

@@ -311,7 +311,7 @@ as `voacap_closed`, `voacap_aligned`, `voacap_sparse_upgrade`, and
 `native160_closed`, `native160_low`, and `native160_unlikely`. Beacon paths also emit additive `beacon_rx`,
 `beacon_rx_insufficient`, `beacon_rx_*` reason counters, and
 `beacon_rx_voacap_*` fallback counters when the spot is marked `IsBeacon`.
-When the fallback is active, a separate `VOACAP fallback (5m)` line reports
+When the VOACAP fallback is active, a separate `VOACAP fallback (5m)` line reports
 stage counters such as `queued`, `success`, `cache_hit`, `no_current_hour`,
 `delay_wait`, `queue_full`, `closed`, `closed_no_p50`,
 `closed_with_sparse_p50`, `closed_with_sparse_p50_class_*`, `aligned`,
@@ -388,7 +388,7 @@ uses the lower of the receive and transmit REL values. REL is reliability of
 VOACAP's configured request SNR, not a direct probability of the displayed
 class. It never overrides a sufficient bucket p50 result. In GO rules, the
 closed glyph is `PATH=CLOSED`. `PATH=UNLIKELY` does not match CLOSED; use
-`PATH=UNLIKELY,CLOSED` to select both classes. CLOSED can come from VOACAP or
+`PATH=UNLIKELY,CLOSED` to select both classes. CLOSED can come from SondaML, VOACAP, or
 the native 160m fallback.
 For beacon spots, transmit evidence is not applicable. Beacon p50 prediction
 uses the DX-to-user receive leg only, applies the user's receive-noise penalty,
@@ -508,9 +508,11 @@ publication and waiter notification still precede warning-only persistence,
 and shutdown waits for persistence before closing the database. See ADR-0304.
 
 `SHOW PROP <call|prefix|grid> [band] [mode]` exposes the active fallback's
-hourly point-to-point outlook from the user's grid to the target (`prop_prior_fallback`
-by default, or legacy Windows `voacap_fallback` when rolled back). Omitted mode
-defaults to CW. With `prop_prior_fallback`, both single-band and all-band
+hourly point-to-point outlook from the user's grid to the target (SondaML,
+`prop_prior_fallback`, in the shipped configuration, or Windows `voacap_fallback`
+when selected). Existing private configurations do not switch automatically.
+If neither forecast is enabled, `SHOW PROP` reports that the fallback is disabled.
+Omitted mode defaults to CW. With `prop_prior_fallback`, both single-band and all-band
 requests compute immediately in pure Go across Windows and Linux (`engine=propprior`
 in the header, omitting `ssn=`), using the bounded reciprocal cache and live
 `SpaceWeatherStore` (`ADR-0383`). With legacy `voacap_fallback`, empty or
@@ -643,7 +645,7 @@ The shipped glyph symbols are:
 - `<` for `LOW`
 - `-` for `UNLIKELY`
 - space for `INSUFFICIENT`
-- configured `glyph_symbols.closed` for `CLOSED` fallback when VOACAP predicts
+- configured `glyph_symbols.closed` for `CLOSED` fallback when SondaML or VOACAP predicts
   closed SNR or native 160m fallback emits the low-darkness solar proxy bucket
 
 For observed p50, any score below LOW maps to UNLIKELY. The `unlikely`
