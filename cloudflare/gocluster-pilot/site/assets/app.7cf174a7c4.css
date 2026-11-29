@@ -206,7 +206,6 @@ body { background: var(--canvas); background-attachment: fixed; }
 .summary:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--text); }
 .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; flex: none; border: 0; }
 .pill.draft { background: var(--warn-soft); color: var(--warn); }
-.pill.hid { background: var(--sunken); color: var(--muted); }
 .pill.focus { background: var(--accent-soft); color: var(--accent); }
 
 /* ---------- stream ---------- */

@@ -503,14 +503,16 @@ test("filter-hidden text retains contrast in light and dark", async t => {
   const page = await openPage(t, { width: 1440, height: 900 }, false);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await simulatedNode(page, 1);
+  await page.waitForFunction(() => S.snap.conn.configLoaded);
   await page.evaluate(sample => {
     const record = [...sample];
     record[1] = 2;
     record[2] = String(BigInt(Date.now()) * 1000000n);
+    record[6] = "CW";
     record[11] = ["POTA"];
     cluster.session.onJsonLine(JSON.stringify(record));
+    editDraft(d => { d.cards = [RULES.cardFromRule({ slot: 1, action: "pass", expr: "BAND=20m AND MODE=CW" })]; });
   }, capture.filter(record => record[0] === "s")[1]);
-  await button(page, "Hidden").click();
   await page.mouse.move(0, 0);
   const row = page.locator(".stream .row.hidden");
   await row.waitFor();
@@ -621,7 +623,7 @@ test("the desktop icon toolbar fits one row and keeps navigation and spot contro
       return { spread: Math.max(...centers) - Math.min(...centers), sizes, overflow: document.documentElement.scrollWidth - innerWidth };
     });
     assert(layout.spread < 2, `toolbar wrapped at ${width}px`);
-    assert.deepEqual(layout.sizes, Array.from({ length: 8 }, () => [38, 38]));
+    assert.deepEqual(layout.sizes, Array.from({ length: 7 }, () => [38, 38]));
     assert.equal(layout.overflow, 0);
   }
   await page.keyboard.press("Tab");
@@ -694,9 +696,12 @@ test("Tight fits an extra spot row and keeps the desktop header controls usable"
   await button(page, "Pause live spots").click();
   await all.getByText("paused", { exact: true }).waitFor();
   await button(page, "Resume live spots").click();
-  await button(page, "Hidden").click();
-  await page.getByText("Showing hidden spots, dimmed", { exact: true }).waitFor();
-  await button(page, "Hidden").click();
+  await page.evaluate(() => editDraft(d => {
+    d.cards = [RULES.cardFromRule({ slot: 1, action: "pass", expr: "BAND=40m AND MODE=CW" })];
+  }));
+  await page.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  await page.locator(".stream .row.hidden").first().waitFor();
+  await page.evaluate(() => discardDraft());
   await page.locator(".status-line").waitFor({ state: "detached" });
 
   const frequency = heading.locator('[data-column="freq"]');

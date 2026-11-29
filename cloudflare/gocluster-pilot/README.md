@@ -26,8 +26,7 @@ The row below the toolbar summarizes up to two Show or Hide rules. Selecting
 the summary opens Filters. In **Settings → Readability → Show filter summary**,
 select **Off** to free space above the band strip. The browser remembers your
 choice. The toolbar funnel and **F** still open Filters. The row appears when
-needed for a draft notice, hidden-spot status, or a continent selection you can
-clear.
+needed for a draft notice or a continent selection you can clear.
 
 In **Settings → Readability → Spots header spacing**, choose **Tight** for a
 shorter toolbar and one-line band buttons in the desktop Spots view. Counts,
@@ -40,6 +39,11 @@ A valid draft updates the summary and the band strip under **Previewing unapplie
 rules**. An invalid, stale, or conflicting draft leaves both on the last confirmed
 rules.
 
+During a valid draft preview, Spots automatically dims the received spots the
+draft would hide and labels each with the reason. Apply or discard the draft to
+return to the ordinary spots list. Replay previews work the same way using spots
+from the capture.
+
 The band strip hides a band when the Show/Hide rules rule out the entire band.
 Quiet bands and bands whose eligibility depends on an actual spot stay in the
 strip. A count represents matching reports still in the browser's recent buffer
@@ -47,10 +51,9 @@ with timestamps in the last 15 minutes. **All** adds the displayed band counts
 and, while connected live, shows the live spots-per-minute arrival rate (or
 `paused` while delivery is paused).
 A spot that gets through solely because of **SELF** can still appear in Spots.
-Band counts use ordinary matching
-with SELF bypass disabled. **Hidden** lets you inspect filtered spots while the
-counts continue to reflect the rules. When your selected band becomes excluded,
-the display returns to **All**.
+Band counts use ordinary matching with SELF bypass disabled and count only
+matches even while Spots shows dimmed preview rows. When your selected band
+becomes excluded, the display returns to **All**.
 
 When the current filter profile is unavailable, the console keeps the band
 buttons available and labels the counts unavailable. A native CC session shows

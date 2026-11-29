@@ -2779,7 +2779,7 @@ const S = {
   snap: null, spots: [], messages: [], lines: [],
   view: "stream", focusBand: "ALL", focusCont: "", openingFocus: false, search: "",
   drawer: null, consoleOpen: false, selSpot: null, postOpen: false,
-  draft: null, filterTab: "rules", editing: null, showHidden: false, connectOpen: false,
+  draft: null, filterTab: "rules", editing: null, connectOpen: false,
   freezeId: 0, prefs: { ...DEFAULT_PREFS, ...LS.get("gcui.prefs", {}) },
   toasts: [], rate: [], now: Date.now(),
 };
@@ -3459,7 +3459,6 @@ function PreviewMeter({ stats }) {
     </div>
     <div class="bar"><i class="cur" style=${`width:${(cur * 100).toFixed(1)}%`}></i><i class="new" style=${`width:${(pct * 100).toFixed(1)}%`}></i></div>
     ${stats.error ? html`<div class="lint error"><${Icon} name="error" size=${15} /><span>${stats.error}</span></div>` : null}
-    <button type="button" class=${cls("link", "sm")} onClick=${() => set({ showHidden: !S.showHidden })}>${S.showHidden ? "Stop showing hidden spots in the list" : "Show hidden spots in the list, dimmed"}</button>
   </section>`;
 }
 
@@ -3752,19 +3751,13 @@ function spotsPerMinute() {
 }
 
 // ---------------------------------------------------------------- derived lists
-function rowsForView(focusBand = S.focusBand) {
-  const dirty = isDirty();
-  const preview = dirty || S.showHidden;
+function rowsForView(focusBand, preview) {
   let base;
   if (preview) {
-    const built = workingSet();
-    const sw = workingSwitches();
-    const src = cluster.sample.slice(-1800);
-    base = src.map(s => {
-      const d = built.error ? { pass: false, by: "draft has errors" } : decideWith(built.set, sw, s);
+    base = cluster.sample.slice(-1800).map(s => {
+      const d = decideWith(preview.set, preview.switches, s);
       return { s, pass: d.pass, by: d.by };
     });
-    if (!S.showHidden) base = base.filter(r => r.pass);
   } else base = S.spots.map(s => ({ s, pass: true, by: s.by }));
   const q = S.search.trim().toUpperCase();
   return base.filter(({ s }) =>
@@ -3797,9 +3790,6 @@ function SpotControls({ filterCount, toggleFilters }) {
         aria-checked=${S.prefs.groupRepeats ? "true" : "false"} onClick=${() => setPrefs({ groupRepeats: !S.prefs.groupRepeats })}>
       <${ToolbarIcon} icon="layers" hint="Group repeats" />
     </button>` : null}
-    <button type="button" class="tool-btn" aria-label="Hidden" aria-pressed=${S.showHidden ? "true" : "false"} onClick=${() => set({ showHidden: !S.showHidden })}>
-      <${ToolbarIcon} icon=${S.showHidden ? "eyeOff" : "eye"} hint=${S.showHidden ? "Stop showing hidden spots" : "Show hidden spots"} />
-    </button>
     <button type="button" class=${cls("tool-btn", paused && "on")} aria-label=${pauseLabel}
         aria-description=${paused ? `${seconds} seconds remaining.` : "Pauses for 60 seconds. Missed spots are not replayed."}
         disabled=${S.snap.conn.phase !== "live"} onClick=${() => paused ? cluster.resume() : cluster.pause(60)}>
@@ -3850,16 +3840,22 @@ function TopBar() {
 }
 
 // ---------------------------------------------------------------- sub bar: spectrum strip + status
-function stripProfile() {
+function previewDraft(dirty) {
+  if (!dirty) return null;
+  const draft = S.draft;
+  const { conn, revision } = S.snap;
+  if ((!conn.configLoaded && conn.mode !== "replay") || draft.conflicts.size ||
+      draft.base.revision !== revision || conn.cfgError || conn.needsReview) return null;
+  const built = workingSet();
+  return built.error ? null : { set: built.set, cards: draft.cards, switches: draft.switches };
+}
+
+function stripProfile(preview, dirty) {
   const conn = S.snap.conn;
   if (conn.mode === "replay") return { kind: "replay", label: "Replay · no filter profile" };
   if (!conn.configLoaded) return { kind: "unknown", label: "Band counts awaiting filter profile" };
 
-  const dirty = isDirty(), draft = S.draft;
-  if (dirty && !draft.conflicts.size && draft.base.revision === S.snap.revision && !conn.cfgError && !conn.needsReview) {
-    const built = workingSet();
-    if (!built.error) return { kind: "preview", set: built.set, cards: draft.cards, switches: draft.switches };
-  }
+  if (preview) return { kind: "preview", ...preview };
   if (conn.activeDialect !== "go") return { kind: "unknown", label: "GO rules inactive · band counts unavailable" };
   const cards = currentCards();
   const built = preparedCards(cards, _appliedSetMemo);
@@ -3926,20 +3922,18 @@ function FilterSummary({ profile }) {
   </button>`;
 }
 
-function FilterStatusLine({ profile }) {
+function FilterStatusLine({ profile, preview }) {
   const showSummary = S.prefs.showFilterSummary;
-  const previewing = profile.kind === "preview";
-  if (!showSummary && !previewing && !profile.pendingDraft && !S.showHidden && !S.focusCont) return null;
+  if (!showSummary && !preview && !profile.pendingDraft && !S.focusCont) return null;
   return html`<div class="status-line">
-    ${previewing ? html`<span class="pill draft" role="status"><${Icon} name="eye" size=${14} /> ${S.snap.conn.activeDialect === "go" ? "Previewing unapplied rules" : "Previewing unapplied GO rules"}</span>`
+    ${preview ? html`<span class="pill draft" role="status"><${Icon} name="eye" size=${14} /> ${profile.kind === "replay" ? "Previewing replay rules" : S.snap.conn.activeDialect === "go" ? "Previewing unapplied rules" : "Previewing unapplied GO rules"}</span>`
       : profile.pendingDraft ? html`<span class="pill draft" role="status">Showing applied rules</span>` : null}
-    ${S.showHidden ? html`<span class="pill hid"><${Icon} name="eyeOff" size=${14} /> Showing hidden spots, dimmed</span>` : null}
     ${S.focusCont ? html`<button type="button" class="pill focus" onClick=${() => set({ focusCont: "" })}>DX in ${DATA.CONT_NAME[S.focusCont]} <${Icon} name="close" size=${12} /></button>` : null}
     ${showSummary ? html`<${FilterSummary} profile=${profile} />` : null}
   </div>`;
 }
 
-function SubBar({ profile, bands, focusBand }) {
+function SubBar({ profile, preview, bands, focusBand }) {
   const activity = stripActivity(profile, bands, Date.now());
   const rate = spotsPerMinute();
   const live = S.snap.conn.phase === "live";
@@ -3949,7 +3943,7 @@ function SubBar({ profile, bands, focusBand }) {
     live ? (paused ? "live delivery paused" : `${rate} spots/min arriving`) : null,
   ].filter(Boolean).join(" · ");
   return html`<div class="subbar">
-    <${FilterStatusLine} profile=${profile} />
+    <${FilterStatusLine} profile=${profile} preview=${preview} />
     <div class="bandstrip" role="tablist" aria-label="Focus on a band (display only)">
       <button type="button" role="tab" aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => set({ focusBand: "ALL" })}>
         <span class="bt-top"><span class="bl">All</span><span class="bc mono">${activity?.total ?? ""}</span></span>
@@ -4226,7 +4220,7 @@ function ColumnHead({ k, drag, setDrag }) {
     onDragEnd=${() => setDrag(null)}><span class="col-label" draggable="true" onDragStart=${e => { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", k); } catch (x) { /* ignore */ } setDrag({ from: k }); }}><span class="grip" aria-hidden="true">⋮⋮</span>${c.label}</span><span class="resize-grip" role="separator" aria-orientation="vertical" aria-label=${"Resize " + c.label} title=${"Drag to resize " + c.label}
       onPointerDown=${start} onPointerMove=${move} onPointerUp=${e => finish(e, true)} onLostPointerCapture=${e => finish(e, false)} /></span>`;
 }
-function StreamView({ focusBand }) {
+function StreamView({ focusBand, preview }) {
   const ref = useRef(null);
   const secRef = useRef(null);
   const lastScrollSize = useRef(null);
@@ -4239,7 +4233,7 @@ function StreamView({ focusBand }) {
     ro.observe(secRef.current);
     return () => ro.disconnect();
   }, []);
-  let rows = rowsForView(focusBand);
+  let rows = rowsForView(focusBand, preview);
   const total = rows.length;
   let newer = 0;
   if (scrolled && S.freezeId) { const before = rows.length; rows = rows.filter(r => r.s.id <= S.freezeId); newer = before - rows.length; }
@@ -4268,8 +4262,7 @@ function StreamView({ focusBand }) {
     if (ref.current.scrollTop <= 60) updatePause(false);
     ref.current.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const preview = isDirty() || S.showHidden;
-  const hiddenN = S.showHidden ? rows.filter(r => !r.pass).length : 0;
+  const hiddenN = preview ? rows.filter(r => !r.pass).length : 0;
   const auto = mobile ? [] : colOrder().filter(k => colVisible(k) && COLUMNS[k].minW && w < COLUMNS[k].minW);
   return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, drag && "is-dragging")} style=${layout} aria-label="Spots">
     ${newer > 0 ? html`<button type="button" class="newer" onClick=${resume}><${Icon} name="chevronDown" size=${14} /> ${plural(newer, "newer spot")}</button>` : null}
@@ -4285,7 +4278,7 @@ function StreamView({ focusBand }) {
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "" } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
-    <footer class="tfoot muted small"><span>${preview ? `Preview over the ${plural(Math.min(cluster.sample.length, 1800), "spot")} you have received; spots your current rules already hide are not here${S.showHidden ? ` · ${hiddenN} hidden shown dimmed` : ""}` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · newest first</span>
+    <footer class="tfoot muted small"><span>${preview ? `Preview of ${plural(Math.min(cluster.sample.length, 1800), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · newest first</span>
       <span class="grow"></span><span>${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
   </section>`;
 }
@@ -4993,7 +4986,9 @@ function App() {
   useStore();
   useVisibleViewport();
   useDrawerOverlay(S.drawer);
-  const profile = stripProfile();
+  const dirty = isDirty();
+  const preview = previewDraft(dirty);
+  const profile = stripProfile(preview, dirty);
   const bands = stripBands(profile.set);
   const selectedBand = S.focusBand;
   const focusBand = bands.includes(selectedBand) ? selectedBand : "ALL";
@@ -5005,12 +5000,12 @@ function App() {
   const tightHeader = S.view === "stream" && S.prefs.tightSpotsHeader === true;
   return html`<div class=${cls("app", left && "has-left", right && "has-right", S.consoleOpen && "con-open", tightHeader && "tight-spots-header")}>
     <${TopBar} />
-    <${SubBar} profile=${profile} bands=${bands} focusBand=${focusBand} />
+    <${SubBar} profile=${profile} preview=${preview} bands=${bands} focusBand=${focusBand} />
     <div class="workspace">
       ${left ? html`<${FiltersDrawer} />` : null}
       <main class="main" id="main">
         <${ConnectionBanner} />
-        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : html`<${StreamView} focusBand=${focusBand} />`}
+        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
       </main>
       ${S.drawer === "settings" ? html`<${SettingsDrawer} />` : S.drawer === "activity" ? html`<${ActivityDrawer} />` : S.drawer === "spot" ? html`<${SpotDrawer} key=${S.selSpot && S.selSpot.id} />` : null}
       ${(left || right) ? html`<button type="button" class="scrim" tabindex="-1" aria-hidden="true" onClick=${() => set({ drawer: null })}></button>` : null}

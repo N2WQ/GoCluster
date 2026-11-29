@@ -77,12 +77,12 @@
 <li><b>Connection icon.</b> The GoCluster antenna at the top left shows the connection: white means not connected (including Replay), yellow means connecting, green means connected. Select it to open the login box, where you can change your login or disconnect. A blue globe beside the version means only this browser is logged in; blue arrows mean your logger is connected with the same callsign and SSID and shares its filters.</li>
 <li><b>Views.</b> Four buttons: <b>Spots</b> (the live list), <b>History</b> (search older spots), <b>Band map</b> and <b>Openings</b>. Hover over a button to see its name.</li>
 <li><b>Find.</b> Type part of a callsign, a prefix or a country, such as <code>VP8</code> or <code>Japan</code>, to narrow the list on screen. It matches the DX station, the spotter and the country. It does not change your filters. Press <kbd>/</kbd> to jump here.</li>
-<li><b>Spot controls.</b> <b>Filters</b> (funnel), <b>Group repeats</b> (stack, Spots view only), <b>Show hidden spots</b> (eye) and <b>Pause</b>. Pause stops new spots for 60 seconds so you can read; spots that arrive meanwhile are not shown later.</li>
+<li><b>Spot controls.</b> <b>Filters</b> (funnel), <b>Group repeats</b> (stack, Spots view only) and <b>Pause</b>. Pause stops new spots for 60 seconds so you can read; spots that arrive meanwhile are not shown later.</li>
 <li><b>Spot.</b> Post a spot of a station you heard.</li>
 <li><b>Activity.</b> Solar flux, A and K index, who hears you, and bulletins.</li>
 <li><b>Settings.</b> Text size, contrast, your grid locator and more.</li>
 <li><b>Your login.</b> Shows your callsign. Select it to change login or disconnect.</li>
-<li><b>Filter summary.</b> Your Show and Hide rules in plain words. Select it to open Filters. For more room above the spots list, turn off <b>Settings → Readability → Show filter summary</b>. Preview notices, hidden-spot status and the button to clear a continent selection still appear when needed.</li>
+<li><b>Filter summary.</b> Your Show and Hide rules in plain words. Select it to open Filters. For more room above the spots list, turn off <b>Settings → Readability → Show filter summary</b>. Preview notices and the button to clear a continent selection still appear when needed.</li>
 <li><b>Band strip.</b> How many spots each band had in the last 15 minutes, with a small activity graph. While you're connected, <b>All</b> also shows how many spots per minute are arriving, or <i>paused</i>. Select a band to list only that band. Select it again, or select <b>All</b>, to go back. This only changes the screen, not your filters.</li>
 <li><b>Spot list.</b> Newest spots at the top. Select a callsign for details.</li>
 <li><b>Command line.</b> Type any cluster command here, just like telnet.</li>
@@ -144,7 +144,7 @@
 <h2 class="g" id="filters"><span class="n" aria-hidden="true">7</span><span>Choose which spots you see</span></h2>
 <p>Filters decide which spots the cluster sends you. Select the funnel button (<b>Filters</b>), press <kbd>F</kbd>, or select the filter summary under the toolbar when it’s visible. The panel has three tabs: <b>Rules</b>, <b>Presets</b> and <b>Switches</b>.</p>
 <p><b>What you get at first:</b> a new login starts with one Show rule. It shows CW, phone (LSB and USB), RTTY, PSK, MSK144 and SSTV spots, and spots with no known mode, reported by people or by skimmers. FT8, FT4, FT2 and JS8 spots are <b>not</b> shown until you add them. Example A below shows how.</p>
-<figure class="shot narrow"><img src="../../assets/guide/console-filters.webp" width="1120" height="1508" alt="The Filters panel on the Rules tab: a preview of how many recent spots would reach you, an explanation of how Show and Hide rules combine, and the starting Show rule." loading="lazy" decoding="async"><figcaption>The Rules tab. The box at the top counts how many recent spots your rules would let through.</figcaption></figure>
+<figure class="shot narrow"><img src="../../assets/guide/console-filters.webp" width="1120" height="1468" alt="The Filters panel on the Rules tab: a preview of how many recent spots would reach you, an explanation of how Show and Hide rules combine, and the starting Show rule." loading="lazy" decoding="async"><figcaption>The Rules tab. The box at the top counts how many recent spots your rules would let through.</figcaption></figure>
 <h3 id="how-rules-work">How Show and Hide rules work</h3>
 <ul>
 <li><b>Hide rules always win.</b> If any Hide rule matches a spot, it is hidden.</li>
@@ -186,8 +186,8 @@
 <div class="table-wrap"><table><thead><tr><th>Type</th><th>Recipe</th><th>What it does</th></tr></thead><tbody><tr><td>Show</td><td><b>CW on the contest bands</b></td><td>160 through 10m, no WARC.</td></tr><tr><td>Show</td><td><b>FT8 and FT4 with a good path</b></td><td>Only stations the path model rates workable or better.</td></tr><tr><td>Show</td><td><b>Parks and summits</b></td><td>POTA and SOTA activators, posted by people.</td></tr><tr><td>Show</td><td><b>DX outside my continent</b></td><td>Skip stations on your own continent.</td></tr><tr><td>Show</td><td><b>Heard near me</b></td><td>Skimmers in your continent hearing CW DX.</td></tr><tr><td>Show</td><td><b>Europe, or anything near me</b></td><td>CW from Europe, or with an endpoint in your area.</td></tr><tr><td>Show</td><td><b>WARC bands</b></td><td>30, 17 and 12 meters, any mode.</td></tr><tr><td>Hide</td><td><b>Hide weak skimmer CW and RTTY</b></td><td>Automated reports below 10 dB.</td></tr><tr><td>Hide</td><td><b>Hide FT8 and FT4</b></td><td>Keeps everything else your Show rules allow.</td></tr><tr><td>Hide</td><td><b>Hide doubtful calls</b></td><td>Unconfirmed or busted calls from skimmers.</td></tr><tr><td>Hide</td><td><b>Hide closed paths</b></td><td>Paths rated poor or closed from your grid.</td></tr></tbody></table></div>
 <p>A Show recipe adds a new Show rule. Because any Show rule can let a spot through, your starting rule still applies too. To show <i>only</i> what the recipe describes, delete the starting rule: select the <b>⋯</b> button on that rule, then <b>Delete rule</b>, then <b>Apply</b>.</p>
 
-<h3 id="check">Check what your filters hide</h3>
-<p>Select the eye button (<b>Show hidden spots</b>) or <i>Show hidden spots in the list, dimmed</i> in the Filters panel. Hidden spots then appear faded in the list, so you can see what your rules are removing. Select the eye again to stop.</p>
+<h3 id="check">Check what your draft would hide</h3>
+<p>While you preview a valid draft, Spots automatically dims any spot the browser has received that the draft would hide. Each dimmed row shows why, such as <b>Hide #3</b> or <b>no Show</b>. Select <b>Apply</b> or <b>Discard</b> to return to the ordinary list. In Replay, you can try the same preview on spots from the capture and select <b>Discard</b> when finished.</p>
 
 <h3 id="more-rules">Good to know</h3>
 <ul>

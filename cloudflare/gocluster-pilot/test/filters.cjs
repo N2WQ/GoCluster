@@ -154,19 +154,24 @@ test("band badges follow a valid draft and count ordinary matches, including on 
   await page.locator(".summary").getByText("BAND=20m AND MODE=CW", { exact: true }).waitFor();
   await page.locator(".stream .row .c-dx b").getByText("TEST", { exact: true }).waitFor();
 
-  await button(page, "Hidden").click();
-  await page.locator(".stream .row.hidden .c-dx b").getByText("K2CW", { exact: true }).waitFor();
+  const dimmed = page.locator(".stream .row.hidden");
+  const rejected = dimmed.filter({ has: page.getByText("K2CW", { exact: true }) });
+  await rejected.getByText("no Show", { exact: true }).waitFor();
   await waitForAllCount(page, 1);
   assert.deepEqual(await bandNames(page), ["All", "20m"]);
 
   await card(page, 1).getByLabel("Expression", { exact: true }).fill("BAND=");
   await page.getByText("Showing applied rules", { exact: true }).waitFor();
+  await dimmed.first().waitFor({ state: "detached" });
+  await page.locator(".stream .row").getByText("K2CW", { exact: true }).waitFor();
   await waitForAllCount(page, 2);
   assert(await bandTile(page, "40m").isVisible());
   await page.locator(".summary").getByText("CW", { exact: true }).waitFor();
 
   await card(page, 1).getByLabel("Expression", { exact: true }).fill("BAND=20m");
+  await dimmed.first().waitFor();
   await revise(page, { rules: [rule(1, "BAND=40m AND MODE=CW")] });
+  await dimmed.first().waitFor({ state: "detached" });
   await keep(page);
   await page.getByText("Showing applied rules", { exact: true }).waitFor();
   assert.deepEqual(await bandNames(page), ["All", "40m"]);
@@ -217,11 +222,13 @@ test("native CC leaves band counts unavailable and labels a valid GO draft as a 
   await waitForAllCount(page, 1);
   await page.evaluate(async () => { peer.dialect = "cc"; peer.revision++; await cluster.refreshConfig(); });
   await page.getByText("GO rules inactive · band counts unavailable", { exact: true }).waitFor();
+  assert.equal(await page.locator(".stream .row.hidden").count(), 0);
   assert(await bandTile(page, "40m").isVisible());
   assert.equal(await bandTile(page, "All").locator(".bc").textContent(), "");
   assert.equal(await bandTile(page, "20m").locator(".bc").textContent(), "");
   await editRule(page, 1, "BAND=40m");
   await page.getByText("Previewing unapplied GO rules", { exact: true }).waitFor();
+  await page.locator(".stream .row.hidden").getByText("K1CW", { exact: true }).waitFor();
   await waitForAllCount(page, 0);
   assert.deepEqual(await bandNames(page), ["All", "40m"]);
 });
@@ -435,7 +442,7 @@ for (const width of [1400, 320]) {
   });
 }
 
-test("hiding the filter summary preserves temporary notices and the continent clear button", async t => {
+test("hiding the filter summary preserves draft notices and the continent clear button", async t => {
   const page = await editor(t);
   await feedReports(page, [["DL1AA", "20m", "CW", 1000, false, [230, "Fed. Rep. of Germany", "EU"]]]);
   await button(page, "Close filters").click();
@@ -451,19 +458,47 @@ test("hiding the filter summary preserves temporary notices and the continent cl
   await continent.click();
   await statusLine.waitFor({ state: "detached" });
 
-  await button(page, "Hidden").click();
-  await statusLine.getByText("Showing hidden spots, dimmed", { exact: true }).waitFor();
-  await button(page, "Hidden").click();
-  await statusLine.waitFor({ state: "detached" });
-
   await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
-  await editRule(page, 1, "BAND=20m AND MODE=CW");
+  await editRule(page, 1, "BAND=40m AND MODE=CW");
   await statusLine.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  const rejected = page.locator(".stream .row.hidden").getByText("DL1AA", { exact: true });
+  await rejected.waitFor();
   assert.equal(await statusLine.locator(".summary").count(), 0);
-  await card(page, 1).getByLabel("Expression", { exact: true }).fill("BAND=");
-  await statusLine.getByText("Showing applied rules", { exact: true }).waitFor();
-  assert.equal(await statusLine.locator(".summary").count(), 0);
+  await apply(page);
+  await statusLine.waitFor({ state: "detached" });
+  await rejected.waitFor({ state: "detached" });
+  await page.locator(".stream .row").getByText("DL1AA", { exact: true }).waitFor();
 });
+
+for (const width of [1440, 320]) {
+  test(`Replay automatically dims draft rejections and restores the list on Discard at ${width}px`, async t => {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    t.after(() => page.close());
+    page.setDefaultTimeout(7000);
+    await page.goto(site);
+    await page.evaluate(records => {
+      cluster.startReplay(records.map(record => JSON.stringify(record)).join("\n"), "Local fixture");
+      showView("stream", { connectOpen: false });
+    }, capture);
+    await page.locator(".stream .row").getByText("VE3XYZ", { exact: true }).waitFor();
+    assert.equal(await button(page, "Hidden").count(), 0);
+    await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+    await page.getByRole("dialog", { name: "Filters", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /Show hidden spots/ }).count(), 0);
+    await button(page, "Start from a recipe").click();
+    await page.getByRole("button", { name: /CW on the contest bands/ }).click();
+    await button(page, "Close filters").click();
+    await page.getByText("Previewing replay rules", { exact: true }).waitFor();
+    const rejected = page.locator(".stream .row.hidden").getByText("VE3XYZ", { exact: true });
+    await rejected.waitFor();
+    await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+    assert.equal(await button(page, "Apply").isDisabled(), true);
+    await button(page, "Discard").click();
+    await button(page, "Close filters").click();
+    await rejected.waitFor({ state: "detached" });
+    await page.locator(".stream .row").getByText("VE3XYZ", { exact: true }).waitFor();
+  });
+}
 
 test("review, PATCH and reload preserve unrelated rule and beacon changes", async t => {
   const page = await editor(t);
@@ -675,13 +710,11 @@ test("logger notices refresh all four delivery switches in one read", async t =>
   assert.equal(await page.evaluate(() => S.snap.revision), "2");
   await page.locator(".sw-row").filter({ has: page.locator("#sw-beacon") }).getByText("Node default (on)", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => peer.reads), 2);
-  await page.evaluate(() => {
-    // The sample contains a real server-delivered beacon. Hidden mode applies
-    // the preview to that sample, including the inherited switch.
-    cluster.sample = [{ dxCall: "4U1UN", deCall: "W1AW", mode: "CW", beacon: true }];
-    S.showHidden = true;
-  });
-  assert.equal(await page.evaluate(() => rowsForView()[0].pass), true);
+  await feedReports(page, [["4U1UN", "20m", "CW", 1000, true]]);
+  await page.getByRole("tab", { name: "Rules", exact: true }).click();
+  await editRule(page, 1, "BAND=20m AND MODE=CW");
+  await page.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  await page.locator(".stream .row:not(.hidden)").getByText("4U1UN", { exact: true }).waitFor();
 });
 
 test("a notice during a pending read gets a follow-up and preserves the draft", async t => {
