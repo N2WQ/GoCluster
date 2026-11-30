@@ -1,0 +1,109 @@
+.sondaml-training {
+  --training-blue-rule: #9dc6e4;
+  --training-blue-bg: #f2f8fd;
+  --training-amber: #884300;
+  --training-amber-rule: #e6c8a6;
+  --training-amber-bg: #fff6ec;
+  --training-arrow-width: 26px;
+  --training-gap: 11px;
+  max-width: 1088px;
+  margin: 1.5rem 0;
+  padding: 1.75rem 2rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 1rem;
+  line-height: 1.46;
+}
+
+.sondaml-training section { padding: 0; }
+.sondaml-training :is(h3, h4, h5, p, dl, dd) { margin: 0; }
+.sondaml-training :is(h3, h4, h5) { line-height: 1.15; }
+.sondaml-training h3 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 800; }
+.sondaml-training h4 { font-size: 1.25rem; }
+.sondaml-training h5 { font-size: 1.0625rem; }
+.sondaml-training .subtitle { margin-top: .3125rem; color: var(--muted); font-size: 1.0625rem; }
+
+.sondaml-training :is(.archive, .ship) {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--training-blue-rule);
+  border-radius: var(--radius-sm);
+  background: var(--training-blue-bg);
+}
+
+.sondaml-training :is(.archive h4, .fit h4, .ship h4) { color: var(--blue-d); }
+.sondaml-training .archive > p { margin-top: .375rem; }
+.sondaml-training .timeline { display: grid; grid-template-columns: 144fr 10fr; gap: 3px; height: 12px; margin: 1rem 0 .625rem; }
+.sondaml-training .timeline .earlier {
+  border-radius: 3px 0 0 3px;
+  background: repeating-linear-gradient(to right, var(--blue) 0, var(--blue) calc(100% / 12 - 1px), var(--training-blue-bg) calc(100% / 12 - 1px), var(--training-blue-bg) calc(100% / 12));
+}
+.sondaml-training .timeline .later { border-radius: 0 3px 3px 0; background: #a8591e; }
+.sondaml-training .periods { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
+.sondaml-training .periods > div { padding-inline-start: .625rem; border-inline-start: 3px solid var(--training-blue-rule); }
+.sondaml-training .periods .test-period { border-color: var(--training-amber-rule); }
+.sondaml-training .periods dt { font-weight: 800; }
+.sondaml-training .periods dd { margin-top: .125rem; color: var(--muted); font-size: .9375rem; }
+.sondaml-training :is(.test-period dt, .check h4) { color: var(--training-amber); }
+
+.sondaml-training .stem {
+  width: 1px;
+  height: 1.5rem;
+  margin-inline-start: calc((100% - 2 * var(--training-arrow-width) - 4 * var(--training-gap)) / 6);
+  background: #a9b8cc;
+}
+.sondaml-training .method {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--training-arrow-width) minmax(0, 1fr) var(--training-arrow-width) minmax(0, 1fr);
+  gap: var(--training-gap);
+}
+.sondaml-training .training-stage {
+  min-width: 0;
+  padding-block: .75rem .25rem;
+  border-top: 2px solid var(--training-blue-rule);
+}
+.sondaml-training .training-stage.check { border-color: var(--training-amber-rule); }
+.sondaml-training .training-stage > p { margin-top: .5rem; font-size: .9375rem; }
+.sondaml-training .flow-arrow { margin-top: .75rem; text-align: center; color: var(--muted); font-size: 1.375rem; line-height: 1; }
+
+.sondaml-training .example { margin: .625rem 0 0; }
+.sondaml-training .example figcaption { margin-bottom: .3125rem; color: var(--muted); font-size: .875rem; }
+.sondaml-training :is(.example dl, .fit-stages, .comparison) { border-top: 1px solid var(--line-2); }
+.sondaml-training .example dl > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: .3125rem .5rem;
+  padding: .375rem .5rem;
+  border-bottom: 1px solid var(--line-2);
+  font-size: .875rem;
+}
+.sondaml-training .example dl > div:first-child { background: var(--training-blue-bg); }
+.sondaml-training .example dt { font-weight: 700; white-space: nowrap; }
+.sondaml-training .example dd { color: var(--muted); }
+
+.sondaml-training :is(.fit-stages, .comparison) { margin-top: .625rem; }
+.sondaml-training :is(.fit-stages > div, .comparison) { padding: .4375rem .5rem; border-bottom: 1px solid var(--line-2); }
+.sondaml-training .fit-stages > div { background: var(--training-blue-bg); }
+.sondaml-training .fit-stages > div + div { background: var(--bg); }
+.sondaml-training .comparison { background: var(--training-amber-bg); }
+.sondaml-training :is(.fit-stages p, .comparison p) { margin-top: .1875rem; color: var(--muted); font-size: .875rem; }
+
+.sondaml-training .ship { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: .875rem 1.375rem; }
+.sondaml-training .ship p { margin-top: .25rem; font-size: .9375rem; }
+.sondaml-training .runtime { padding-inline-start: 1.125rem; border-inline-start: 1px solid var(--training-blue-rule); }
+.sondaml-training > figcaption { margin-top: 1rem; text-align: center; font-size: .9375rem; }
+
+@media (max-width: 900px) {
+  .sondaml-training { padding: 0; border: 0; }
+  .sondaml-training .stem { margin-inline: auto; }
+  .sondaml-training .method { display: block; }
+  .sondaml-training .flow-arrow { display: block; width: fit-content; margin: .5rem auto; rotate: 90deg; }
+}
+
+@media (max-width: 520px) {
+  .sondaml-training :is(.archive, .ship) { padding-inline: .75rem; }
+  .sondaml-training :is(.periods, .ship) { grid-template-columns: 1fr; gap: .625rem; }
+  .sondaml-training .runtime { padding: .625rem 0 0; border: 0; border-top: 1px solid var(--training-blue-rule); }
+}

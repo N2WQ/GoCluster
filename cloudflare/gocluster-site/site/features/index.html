@@ -32,6 +32,7 @@
 <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/path-reliability.css">
 <link rel="stylesheet" href="../assets/callsign-correction.css">
+<link rel="stylesheet" href="../assets/sondaml-training.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"SoftwareApplication","@id":"https://www.n2wq.com/#software","name":"GoCluster","description":"Free amateur radio DX cluster server software written in Go, with a web console. Merges spots from peer clusters, the Reverse Beacon Network (RBN), PSKReporter and DXSummit into one feed for web browsers, loggers and telnet, with busted-call correction, confidence tags, path-reliability hints and numbered Boolean filters. Peers with DX Spider and CC Cluster nodes.","applicationCategory":"CommunicationApplication","applicationSubCategory":"Amateur radio DX cluster","operatingSystem":"Web browser or telnet client; server runs on Windows (prebuilt) and Linux (from source)","url":"https://www.n2wq.com/","downloadUrl":"https://github.com/N2WQ/GoCluster/releases","softwareVersion":"261122r949b","datePublished":"2026-11-22","releaseNotes":"https://www.n2wq.com/whats-new/","softwareHelp":{"@type":"CreativeWork","url":"https://www.n2wq.com/commands/"},"screenshot":"https://www.n2wq.com/assets/og.png","sameAs":["https://github.com/N2WQ/GoCluster"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"featureList":["RBN, PSKReporter and human spot aggregation","Busted callsign correction with confidence tags","Station-aware path reliability hints","Numbered PASS/REJECT Boolean filters and meta bands","DXSpider-family and CC Cluster peering","Native CC11 spot output (SET/VE7CC)"],"installUrl":"https://ui.n2wq.com/","isAccessibleForFree":true},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://www.n2wq.com/features/"}]},{"@type":"TechArticle","headline":"More QSOs. Less bandmap noise.","description":"What sets GoCluster apart: one feed from peer clusters, RBN, PSKReporter and DXSummit, busted-call repair, path hints, numbered filters and a web console.","url":"https://www.n2wq.com/features/","dateModified":"2026-11-30","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"mainEntityOfPage":"https://www.n2wq.com/features/"},{"@type":"WebApplication","@id":"https://ui.n2wq.com/#console","name":"GoCluster web console","url":"https://ui.n2wq.com/","applicationCategory":"CommunicationApplication","operatingSystem":"Web, Telnet","browserRequirements":"Requires a modern web browser with JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://www.n2wq.com/about/#n2wq"},"isPartOf":{"@id":"https://www.n2wq.com/#software"}}]}</script>
 </head>
 <body>
@@ -343,7 +344,75 @@ RESUME</pre>
 <section class="bg-white" id="sondaml"><div class="wrap">
  <div class="section-head reveal"><span class="eyebrow">Propagation</span><h2>What is SondaML?</h2></div>
  <div class="prose reveal">
-  <p>SondaML is a machine learning model built to answer one critical question for contesters and DXers: is this path open for me right now? It focuses on near-term band conditions. Trained on 154 months of real-world on-air reception data—spanning more than a full 11-year solar cycle—paired with solar and geomagnetic inputs, SondaML learns how HF signals actually behave across bands, paths, and day, night, or greyline transitions. Instead of relying on textbook ionospheric formulas, it uses over a decade of empirical propagation history to estimate signal conditions along the path.</p>
+  <p>SondaML is a machine learning model built to answer one critical question for contesters and DXers: is this path open for me right now? It focuses on near-term band conditions. We paired a 154-month WSPR archive with historical solar and geomagnetic conditions. We fitted the model on selected time blocks from 2014–2025 and reserved January–October 2026 for testing.</p>
+ </div>
+ <figure class="sondaml-training" aria-labelledby="sondaml-training-heading">
+  <header>
+    <h3 id="sondaml-training-heading">How we trained SondaML</h3>
+    <p class="subtitle">From WSPR reception reports to an HF path estimate</p>
+  </header>
+
+  <section class="archive" aria-labelledby="sondaml-training-archive">
+    <h4 id="sondaml-training-archive">154 months in the WSPR archive</h4>
+    <p>We paired weak-signal beacon reports with the solar and geomagnetic conditions at the time.</p>
+    <div class="timeline" aria-hidden="true"><span class="earlier"></span><span class="later"></span></div>
+    <dl class="periods">
+      <div><dt>2014–2025</dt><dd>Fit, validate, and test on separate time blocks.</dd></div>
+      <div class="test-period"><dt>January–October 2026</dt><dd>Reserve the later months for testing.</dd></div>
+    </dl>
+  </section>
+
+  <div class="stem" aria-hidden="true"></div>
+  <div class="method">
+    <section class="training-stage examples" aria-labelledby="sondaml-training-examples">
+      <h4 id="sondaml-training-examples">Build path examples</h4>
+      <p>Match each path and band with the time, daylight along the route, and space weather.</p>
+      <figure class="example">
+        <figcaption>Illustration · one WSPR time slot on 20 m</figcaption>
+        <dl>
+          <div><dt class="mono">TX → RX A</dt><dd>Decoded signal with a measured signal-to-noise ratio</dd></div>
+          <div><dt class="mono">TX ⇢ RX B</dt><dd>Active receiver, no decode from this transmitter</dd></div>
+        </dl>
+      </figure>
+      <p>A missed decode from an active pair is indirect evidence about the path. The training set contains about <strong>20 million examples</strong>, including both kinds.</p>
+    </section>
+
+    <span class="flow-arrow" aria-hidden="true">→</span>
+
+    <section class="training-stage fit" aria-labelledby="sondaml-training-fit">
+      <h4 id="sondaml-training-fit">Fit the neural network</h4>
+      <p>Use the recorded signal levels and the missed receptions to learn how paths behave.</p>
+      <div class="fit-stages">
+        <div><h5>Learn the signal level</h5><p>Account for persistent differences between stations during fitting.</p></div>
+        <div><h5>Refine the uncertainty</h5><p>Adjust the predicted spread while keeping the learned signal level fixed.</p></div>
+      </div>
+    </section>
+
+    <span class="flow-arrow" aria-hidden="true">→</span>
+
+    <section class="training-stage check" aria-labelledby="sondaml-training-check">
+      <h4 id="sondaml-training-check">Test on separate dates</h4>
+      <p>Check the fitted model on earlier test blocks and on the January–October 2026 data.</p>
+      <div class="comparison">
+        <h5>What we compared</h5><p>Predicted signal levels and reception chances against measured signals and decode outcomes.</p>
+      </div>
+      <p>We also looked at performance by band, path length, and geomagnetic activity.</p>
+    </section>
+  </div>
+
+  <section class="ship" aria-labelledby="sondaml-training-ship">
+    <div>
+      <h4 id="sondaml-training-ship">Export the trained model</h4>
+      <p>GoCluster ships the fitted model weights.</p>
+    </div>
+    <div class="runtime">
+      <h4>In GoCluster</h4>
+      <p>GoCluster uses the path, band, time, and current space weather for <code>SHOW PROP</code> and for spot estimates when recent reception reports are sparse.</p>
+    </div>
+  </section>
+  <figcaption><a href="../assets/guide/gocluster-sondaml-training.png" aria-label="View full-size diagram (PNG) for SondaML training">View full-size diagram (PNG)</a></figcaption>
+ </figure>
+ <div class="prose reveal">
   <p>For active operating, this solves the biggest limitations of both VOACAP and live spotting networks. Originally designed for shortwave broadcast planning, VOACAP relies on smoothed sunspot numbers and 30-day monthly medians—telling you what a band should do on an average day, not what is happening on the air at this moment, so it routinely misses sudden geomagnetic disturbances and rapid band swings. Meanwhile, live spotting networks like the RBN only show where stations are actively transmitting—an empty band map doesn’t tell you whether a path is dead or just quiet—and they only show paths between other skimmers and the DX. SondaML bridges both gaps: it predicts the specific path between your QTH and the DX right now, giving you an informed estimate even on quiet or unspotted paths like a rare multiplier.</p>
   <p>When recent reception reports are insufficient to rate a spot, GoCluster checks for a SondaML forecast for that band when configured.</p>
   <p>SondaML also powers the hourly <code>SHOW PROP</code> outlook on Windows and Linux nodes. GoCluster is moving from VOACAP to SondaML.</p>
