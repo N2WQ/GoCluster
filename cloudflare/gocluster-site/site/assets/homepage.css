@@ -1,0 +1,145 @@
+/* Presentation rules loaded by the public homepage only. */
+.hero {
+  background: var(--ink);
+}
+
+.hero::before,
+.cta-band::after {
+  content: none;
+}
+
+.hero-points li {
+  display: block;
+}
+
+.btn.btn-primary {
+  background: #0b6bb8;
+  color: #fff;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.btn.btn-primary:hover {
+  background: #095891;
+}
+
+.console-figure {
+  container: homepage-console / inline-size;
+  margin: 0;
+  min-width: 0;
+}
+
+.console-image {
+  display: block;
+  border: 1px solid #3a4866;
+}
+
+.console-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.console-notes {
+  display: grid;
+  gap: .5em;
+  margin: .8em 0 0;
+  padding: 0;
+  list-style: none;
+  color: #f2f5fc;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.console-note-target {
+  font-weight: 700;
+}
+
+.console-figure figcaption {
+  margin-top: .8em;
+  color: #9aa8c0;
+  font-size: .9rem;
+}
+
+@media (min-width: 641px) {
+  @container homepage-console (min-width: 32rem) {
+    /* Anchors are measured from the left edge of the desktop capture. */
+    .console-annotations {
+      --band-anchor: 21%;
+      --path-anchor: 85%;
+      --conf-anchor: 93.8%;
+      --upper-gutter: 2em;
+      --lower-gutter: 4.25em;
+      position: relative;
+      padding-block: var(--upper-gutter) var(--lower-gutter);
+      font-size: 1rem;
+    }
+
+    .console-notes {
+      margin: 0;
+    }
+
+    .console-notes li {
+      position: absolute;
+    }
+
+    .console-note-target {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .console-note-bands {
+      left: calc(var(--band-anchor) + 10px);
+      top: 0;
+    }
+
+    .console-note-path {
+      --note-bottom: 2.3em;
+      right: calc(100% - var(--path-anchor) + 10px);
+    }
+
+    .console-note-conf {
+      --note-bottom: .35em;
+      right: calc(100% - var(--conf-anchor) + 10px);
+    }
+
+    .console-note-path,
+    .console-note-conf {
+      bottom: var(--note-bottom);
+    }
+
+    .console-notes li::before {
+      content: "";
+      position: absolute;
+      width: 7px;
+      border-color: #ffb020;
+      border-style: solid;
+      pointer-events: none;
+    }
+
+    .console-note-bands::before {
+      left: -10px;
+      top: .7em;
+      height: calc(var(--upper-gutter) - .7em);
+      border-width: 2px 0 0 2px;
+    }
+
+    .console-note-path::before,
+    .console-note-conf::before {
+      right: -10px;
+      bottom: .7em;
+      height: calc(var(--lower-gutter) - var(--note-bottom) - .7em);
+      border-width: 0 2px 2px 0;
+    }
+  }
+}
+
+.homepage-updated {
+  margin: 1rem 0 0;
+  color: var(--soft);
+  font-size: .9rem;
+}
