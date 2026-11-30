@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0152 | Complex rules in the browser and Telnet | Monitoring | 2026-11-29 | Visual rule editing and GO Telnet input | ADR-0388, ADR-0389 | `docs/troubleshooting/TSR-0152-single-slot-browser-and-telnet-rules.md` |
 | TSR-0151 | Propagation capture CPU spikes at hour rollover | Monitoring | 2026-11-29 | Propagation capture, gzip, runtime profiling | none | `docs/troubleshooting/TSR-0151-propagation-capture-hour-rollover.md` |
 | TSR-0150 | Connected station returned to probation after idle | Monitoring | 2026-11-28 | Manual DX, session ownership, reputation sweep | ADR-0386 | `docs/troubleshooting/TSR-0150-connected-station-reputation-expiry.md` |
 | TSR-0149 | Tagged receiver misses reliability and frequency correction | Monitoring | 2026-11-28 | Receiver lookup, resolver evidence, CW/RTTY confidence | none | `docs/troubleshooting/TSR-0149-receiver-reference-lookups.md` |

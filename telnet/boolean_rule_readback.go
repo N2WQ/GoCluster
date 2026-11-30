@@ -31,7 +31,7 @@ func writeBooleanSavedRule(h *humanResponse, rule filter.RuleDefinition) error {
 	if err := h.quoted(humanPrefix(label), rule.Expr, ""); err != nil {
 		return err
 	}
-	return h.row("", "Long rule: display quotes/escapes and + are not command syntax. Use YAML for long rules.")
+	return h.row("", "Long rule: display quotes/escapes and + are not command syntax. Use YAML for exact export.")
 }
 
 // formatBooleanFilterSnapshot borrows a coherent, caller-owned snapshot. It

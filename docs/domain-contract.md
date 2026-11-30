@@ -159,8 +159,9 @@ The [native output guide](../telnet/README.md#ve7cc-native-spot-output) and
 - Existing stored profiles for rejected logins are not migrated or deleted.
   Spot, peer and shared callsign validation contracts are unchanged.
 - Use streaming parse with bounded per-connection buffers.
-- Default human bounds are 32 bytes for login and 128 bytes for commands;
-  configured line limits apply before dispatch.
+- Default human bounds are 32 bytes for login and 128 bytes for ordinary
+  commands. Apply configured line limits and the GO Telnet rule allowance before
+  dispatch.
 - Handle partial reads correctly.
 - Reject unexpected control characters per policy.
 - Reject an invalid or overlong human physical line with zero command effects.
@@ -770,6 +771,13 @@ Boolean personal-rule engine; the old category model has been removed.
   to the explicit `PASS RULE 0 <expression>` form. Other slots still apply.
   A missing or malformed slot never becomes an accepted numbered edit. A
   complete, validated expression is required in both PASS forms.
+- Logged-in GO Telnet clients can exceed the ordinary line limit after a complete
+  valid rule header that fits within it. The allowance covers up to 1,024
+  edited raw expression bytes and retains the canonical limit. The current GO
+  selection is checked when the allowance is needed. Editing back to or
+  below the ordinary limit revokes that allowance. Keep the transaction-time
+  dialect check and existing whole-line recovery. Browser command headers,
+  machine headers, native CC and other commands use the ordinary limit.
 - Any matching active REJECT vetoes delivery. Otherwise active PASS rules are
   ORed. With no active PASS, personal selection is unrestricted except for
   REJECTs; with no rules there is no personal restriction. Slots are not
@@ -1040,9 +1048,8 @@ projected expressions, suspended rules or global NEARBY fields.
 Human output uses at most 78 printable ASCII columns plus CRLF. Short rules
 use directly reusable command syntax. Long exact values use Go-style
 quoted/escaped complete `+` chunks concatenate losslessly; that display encoding
-is not expression quoting or necessarily copyable command syntax. Human input
-still has its configured limit, 128 bytes by default; use schema 6 YAML for
-longer expressions. Preserve the unconditional human reading hold through
+is not expression quoting or necessarily copyable command syntax. Use schema 7
+YAML for exact export. Preserve the unconditional human reading hold through
 preparation, delivery and successful write/flush plus its reading interval,
 RESUME supersession, bounded queues and 65,536-byte complete-response limit.
 Machine operations remain pause-neutral.

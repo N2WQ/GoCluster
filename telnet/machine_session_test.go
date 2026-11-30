@@ -133,8 +133,12 @@ func TestMachineFullSessionNativeAndZiutek(t *testing.T) {
 
 func TestMachineRejectedHeaderNeverDispatchesPayload(t *testing.T) {
 	for _, transport := range []string{"native", "ziutek"} {
-		for _, header := range []string{"PUT YAML CONFIG EXTRA", "PUT YAML CONFIG _"} {
-			t.Run(transport+header, func(t *testing.T) {
+		for _, tc := range []struct{ name, header, message string }{
+			{"malformed", "PUT YAML CONFIG EXTRA", ""},
+			{"illegal_byte", "PUT YAML CONFIG _", ""},
+			{"overlength", "PUT YAML CONFIG" + strings.Repeat(" ", 114), "exceeds 128-byte limit"},
+		} {
+			t.Run(transport+"/"+tc.name, func(t *testing.T) {
 				s, conn, reader, done := startMachineTestSession(t, transport)
 				defer closeHandshakeTranscriptSession(t, conn, done)
 				if _, err := io.WriteString(conn, "PAUSE 120\r\n"); err != nil {
@@ -150,9 +154,9 @@ func TestMachineRejectedHeaderNeverDispatchesPayload(t *testing.T) {
 				s.clientsMutex.RUnlock()
 				before := client.readPauseUntilUnixNano.Load()
 				writeDone := make(chan struct{})
-				go func() { _, _ = io.WriteString(conn, header+"\r\n---\r\nRESUME\r\n...\r\n"); close(writeDone) }()
+				go func() { _, _ = io.WriteString(conn, tc.header+"\r\n---\r\nRESUME\r\n...\r\n"); close(writeDone) }()
 				response := readMachineTestFrame(t, reader)
-				if !strings.Contains(response, "code: invalid_header\r\n") {
+				if !strings.Contains(response, "code: invalid_header\r\n") || !strings.Contains(response, tc.message) {
 					t.Fatalf("header rejection=%q", response)
 				}
 				if _, err := reader.ReadByte(); err == nil {

@@ -311,6 +311,7 @@ func TestWebSessionRejectsUnframedCommands(t *testing.T) {
 		{"carriage return", websocket.TextMessage, "SET JSON OFF\r"},
 		{"input editing", websocket.TextMessage, "SET JSON OX\bFF"},
 		{"extra login", websocket.TextMessage, "N0CALL-1\nN0CALL-2"},
+		{"overlong GO rule header", websocket.TextMessage, "PASS RULE 0 MODE=CW" + strings.Repeat(" ", 110)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result := make(chan error, 1)

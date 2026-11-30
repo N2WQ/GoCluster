@@ -488,7 +488,7 @@ func TestBooleanPASSShortcutTCP(t *testing.T) {
 				{"REJECT SNR>10", "Use REJECT RULE <0..9> <expression>."},
 				{"PASS FREQ>14000", "Usage: PASS RULE <expression>"},
 				{"REJECT RULE 9 COMMENT=\"caf\u00e9\"", "Use REJECT RULE <0..9> <expression>."},
-				{"REJECT RULE 9 COMMENT=\"" + strings.Repeat("A", defaultCommandLineLimit) + "\"", "Use REJECT RULE <0..9> <expression>."},
+				{"REJECT RULE 9 " + booleanLongCanonicalExpression(t) + " ", "Use REJECT RULE <0..9> <expression>."},
 			} {
 				got, reply := get(test.command)
 				if !got.Equal(blocked) || !strings.Contains(reply, "\r\nrevision: "+revision+"\r\n") {

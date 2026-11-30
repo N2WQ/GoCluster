@@ -611,7 +611,9 @@ PASS RULE 1 MODE=FT8 AND BAND=40M AND SOURCE=SKIMMER
 
 Long values use exact quoted ASCII pieces joined by `+`. Decode and concatenate
 the pieces without adding spaces; display quotes and the `+` are not command
-syntax. Use schema 6 YAML for rules beyond the command-line limit.
+syntax. In GO Telnet, enter the expression after a valid rule header that fits
+the configured command-line limit. The expression can use up to 1,024 bytes.
+Use schema 7 YAML for an exact export.
 GO filter readbacks show the whole rule set. `SHOW FILTER FULL` adds preparation
 counts and separate-control detail. `GET YAML FILTER SCHEMA 6` exposes exact saved
 rules, individual controls and canonical expressions.

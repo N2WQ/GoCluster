@@ -27,6 +27,8 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0389 | GO Telnet Rule Input Limit | Accepted | 2026-11-29 | GO Telnet rule ingress and ordinary command limits | none | none | [ADR-0389](decisions/ADR-0389-go-telnet-rule-input-limit.md) |
+| ADR-0388 | Grouped Visual Rule Alternatives | Accepted | 2026-11-29 | Console and Filter Lab rule editing | none | none | [ADR-0388](decisions/ADR-0388-grouped-visual-rule-alternatives.md) |
 | ADR-0387 | Shared Agent Workflow | Accepted | 2026-11-29 | agent workflow, Claude, skills, approval | supersedes conflicting Fable policy | none | [ADR-0387](decisions/ADR-0387-shared-agent-workflow.md) |
 | ADR-0386 | Registered Session Ownership of Station Reputation | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | refines ADR-0271 | none | [ADR-0386](decisions/ADR-0386-registered-station-reputation-retention.md) |
 | ADR-0385 | CW Retention Visibility on Telnet | Accepted | 2026-11-28 | exact-rival, per-attempt family display and queue admission counting | refines ADR-0295 | none | [ADR-0385](decisions/ADR-0385-cw-retention-telnet-visibility.md) |

@@ -547,6 +547,14 @@ keep. Use `PASS RULE 0 <expression>` to replace a REJECT in rule 0. Every
 `REJECT RULE` command requires a number. Use a free number to preserve your PASS
 rules when you add a separate exclusion.
 
+In a GO Telnet session, the header up to the first expression byte must fit the
+node's configured command-line limit. The expression can use up to 1,024
+printable ASCII bytes, subject to the canonical and rule budgets below. With
+single spaces, the shortcut, numbered PASS, and numbered REJECT headers use 10,
+12, and 14 bytes respectively. Those lengths include the space before the
+expression. The configured limit still governs ordinary commands and machine
+headers.
+
 For AR-Cluster users, `SET DX FILTER BAND=20 AND NOT SKIMMER` and GoCluster's
 `PASS RULE BAND=20M AND SOURCE=HUMAN` express the same 20m human-report choice.
 AR-Cluster replaces its whole DX filter. GoCluster sets rule 0, and other
@@ -718,9 +726,8 @@ New human comments retain meaningful times and `CWT`; legacy skimmer time
 cleanup remains unchanged. Existing archive rows are not repaired or re-parsed.
 
 The human RULE reader preserves expression bytes, including literal case and
-spaces; compilation normalizes syntax and non-COMMENT operands. The configured
-whole-command ceiling still applies (128 bytes by default). Use schema 6 YAML
-for longer expressions. The [rule budgets](#filters) replace old per-list limits.
+spaces. Compilation normalizes syntax and non-COMMENT operands. The
+[GO Telnet header and expression limits](#filters) apply to hand-written rules.
 There are no COMMENT move/remove/list-reset commands.
 
 Manual DX comments accept ASCII letters, digits, spaces, and `/ # @ - . , * ? _ +`.
@@ -1082,9 +1089,9 @@ Decode the Go-quoted pieces and concatenate them to recover
 Leading/trailing spaces inside display quotes belong to the value; escapes
 are never split or trimmed. This display encoding is not expression syntax,
 and a long displayed row is not a copyable command. Expression quotes
-use doubled quotes and literal backslashes, not Go escapes. Human commands
-still have the configured line limit (128 bytes by default); use schema-seven
-GO FILTER YAML, or the retained schema-six GO interface, for longer rules.
+use doubled quotes and literal backslashes, not Go escapes. Use schema-seven
+GO FILTER YAML for an exact export, or enter an expression within the
+[GO Telnet rule limits](#filters).
 
 `SHOW SETTINGS` uses readable labels such as Dialect, Grid, Noise, Dedupe and
 Path samples. An empty configured preference is `DEFAULT`, with the effective
@@ -1375,7 +1382,8 @@ All machine operations, including success, validation and errors, have no
 pause-state effects and no human pause footer. An existing pause continues
 normally; suppressed-spot counts may increase as live traffic arrives.
 Ordinary commands and machine headers keep the configured command-line limit
-(128 bytes in the shipped config); only the framed body uses the larger limit.
+(128 bytes in the shipped config). The framed body uses the machine upload
+limit. Hand-written GO Telnet rules have their own [expression limit](#filters).
 
 ## Named Presets
 

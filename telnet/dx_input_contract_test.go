@@ -72,6 +72,7 @@ func TestDXInputWholeEditedCommandLimit(t *testing.T) {
 					// length without attempting an already oversized prefix.
 					input := prefix + "Z\b" + command[len(prefix):] + "\r\nSHOW OWN\r\n"
 					c, _ := newHumanRecoveryClient(t, []byte(input), ziutek)
+					c.dialect = DialectGo
 					got, err := c.readCommandLine(limit)
 					if extra == 0 {
 						if err != nil || got != command || len(got) != bound {

@@ -289,9 +289,10 @@ Human lines contain at most 78 printable ASCII characters followed by CRLF.
 Exact strings use Go-style quoted ASCII escapes; complete quoted pieces joined
 by `+` preserve long values without trimming spaces or splitting escapes.
 This is display encoding, not expression quoting or necessarily a copyable
-command. Slots display in numeric order, not priority order. Human input
-retains the configured limit (128 bytes by default); use YAML for longer
-expressions or native lists. Rendering reads retained immutable prepared plans.
+command. Slots display in numeric order. In GO Telnet the complete rule header
+fits the configured limit and the expression can use up to 1,024 bytes.
+Use YAML for exact export or for native CC lists beyond the ordinary limit.
+Rendering reads retained immutable prepared plans.
 
 CC mode and source selections both apply; an empty list admits no spots.
 DOC/DOS select the spotter country/state and DXCTY/DXSTATE select the DX.

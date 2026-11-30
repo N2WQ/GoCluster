@@ -313,8 +313,8 @@ type TelnetConfig struct {
 	// LoginLineLimit bounds how many bytes are accepted for the initial callsign
 	// prompt. Keep this tight to prevent DoS via huge login banners.
 	LoginLineLimit int `yaml:"login_line_limit"`
-	// CommandLineLimit bounds how many bytes post-login commands may include.
-	// Raising this can help workflows that need larger filter strings.
+	// CommandLineLimit bounds ordinary post-login lines and command headers.
+	// GO Telnet rules have a separate allowance after a valid header.
 	CommandLineLimit int `yaml:"command_line_limit"`
 	// OutputLineLength controls the DX-cluster output line length (no CRLF).
 	// Length uses 1-based columns and must be >= 65.

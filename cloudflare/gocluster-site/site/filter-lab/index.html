@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/app.da85a13db2.css">
+<link rel="stylesheet" href="assets/app.c8df36f8bf.css">
 <style>
 .lab-banner a{color:inherit;text-decoration:underline}
 .lab-banner{flex-wrap:wrap;gap:8px 14px}
@@ -51,6 +51,7 @@
   <p>The Filter Lab is the <a href="https://ui.n2wq.com/">GoCluster web console</a> running on generated sample spots instead of a live connection. The Filters panel is the same visual builder: <b>Show</b> rules (PASS) and <b>Hide</b> rules (REJECT), the same recipes, the same rule checks and the same preview counts. Nothing you do here reaches a cluster or your saved profile, and everything resets when you close the tab.</p>
   <h2>How do I use it?</h2>
   <p>Open <b>Filters</b>, edit the starting Show rule or add a rule, and choose <b>Apply</b>. The spot list then shows only what passes. Turn on <b>Hidden</b> to see filtered spots and the rule that decided each one. Before you apply, the review step lists the equivalent telnet commands, such as <code>PASS RULE 0 MODE=CW AND BAND=HFCONTEST</code>, which you can copy into your logger's telnet window.</p>
+  <p>To keep multiple alternatives in one rule slot, start with <b>Either/or group</b>. Add each alternative, then use <b>Add AND condition</b> inside it to pair conditions such as band and DX country.</p>
   <h2>How close is it to the real cluster?</h2>
   <p>The rule checks and spot matching are the console's port of GoCluster's filter engine, the same code the live console uses for its preview. The sample login is <code>K1LAB</code> in grid <code>FN31</code> (United States, North America), so <code>MYCONT</code> means NA and <code>MYDXCC</code> means the United States. NEARBY uses the console's in-browser approximation; on the live cluster the node decides NEARBY from your grid's map cell. Path symbols and confidence letters on sample spots are simulated, not predictions. History search, posting spots and telnet commands need a live connection.</p>
   <h2>Where do the filters go when I'm done?</h2>
@@ -61,6 +62,6 @@
 <script src="assets/vendor/preact-htm-3.1.1.62c4ffea40.js"></script>
 <script src="assets/vendor/js-yaml-4.1.0.45dc3dd03d.js"></script>
 <script src="assets/lab-boot.5484c9e728.js"></script>
-<script src="assets/app.lab.799dc7b3c0.js"></script>
+<script src="assets/app.lab.c4a3bf2b01.js"></script>
 </body>
 </html>

@@ -4225,9 +4225,8 @@ func (s *Server) handleAcceptedClient(conn net.Conn, ticket *preloginTicket, acc
 			log.Printf("Failed to set read deadline for %s: %v", client.callsign, err)
 			return
 		}
-		// Commands use the more relaxed limit because filter manipulation can
-		// legitimately include several tokens. The limit is still kept small
-		// (default 128 bytes) to keep parsing cheap and predictable.
+		// The ordinary command limit also bounds GO rule headers. The reader
+		// controls when a rule gets its separate expression allowance.
 		line, err := client.readCommandLine(s.commandLineLimit)
 		if err != nil {
 			// Recognized machine intent must be handled before the ordinary timeout

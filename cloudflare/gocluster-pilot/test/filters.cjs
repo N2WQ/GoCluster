@@ -6,6 +6,7 @@ const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright-core");
 
 const site = pathToFileURL(path.resolve(__dirname, "../site/index.html")).href;
+const lab = pathToFileURL(path.resolve(__dirname, "../../gocluster-site/site/filter-lab/index.html")).href;
 const capture = readFileSync(path.join(__dirname, "../site/replay/session.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
 const rule = (slot, expr, action = "pass") => ({ slot, action, expr });
 const cw = rule(1, "MODE=CW");
@@ -89,6 +90,34 @@ async function editRule(page, slot, expression) {
   await row.getByRole("menuitem", { name: "Edit as expression" }).click();
   await row.getByLabel("Expression", { exact: true }).fill(expression);
 }
+async function openRule(page, slot) {
+  const row = card(page, slot);
+  await row.locator('.rc-title[aria-expanded="false"]').click();
+  await row.locator('.rc-title[aria-expanded="true"]').waitFor();
+  return row;
+}
+async function pickField(row, control, label, scope = row) {
+  await button(scope, control).click();
+  await row.getByRole("menuitem", { name: label, exact: true }).click();
+}
+async function addBandCountryGroup(row) {
+  await button(row, "Either/or group").click();
+  const group = row.locator(".anygroup");
+  for (const [index, band, prefixes] of [[0, "160m", ["P5"]], [1, "80m", ["VK", "ZL", "LZ"]]]) {
+    await pickField(row, "Add an alternative", "Band", group);
+    const branch = group.locator(".rule-alternative").nth(index);
+    await button(branch, band).click();
+    await pickField(row, "Add AND condition", "DX country", branch);
+    const search = branch.getByRole("textbox", { name: "Search countries" });
+    for (const prefix of prefixes) {
+      await search.fill(prefix);
+      await branch.getByRole("option", { name: new RegExp(`^${prefix}\\b`) }).waitFor();
+      await search.press("Enter");
+      await branch.locator(".tag").getByText(prefix, { exact: true }).waitFor();
+    }
+  }
+  return group;
+}
 async function revise(page, fields, refresh = true) {
   await page.evaluate(async ({ fields, refresh }) => {
     Object.assign(peer.filters, fields);
@@ -120,7 +149,7 @@ async function feedReports(page, reports) {
       const record = [...sample];
       record[1] = index + 1;
       record[2] = String(BigInt(Date.now() - age) * 1_000_000n);
-      record[3] = band === "20m" ? 14025 : 7025;
+      record[3] = { "160m": 1825, "80m": 3525, "20m": 14025 }[band] ?? 7025;
       record[5] = band;
       record[6] = mode;
       record[15] = beacon;
@@ -134,9 +163,297 @@ async function feedReports(page, reports) {
 const bandNames = page => page.locator(".bandstrip .bl").allTextContents();
 const bandTile = (page, band) => page.locator(".bandstrip .bt").filter({ has: page.getByText(band, { exact: true }) });
 
+const groupedExpr = "BAND=160M AND DXDXCC=344 OR BAND=80M AND DXDXCC=150,170,212";
+const northKorea = [344, "DPR of Korea", "AS"];
+const australia = [150, "Australia", "OC"];
+const groupedHits = ["P5ONE", "VK2ONE", "ZL1ONE", "LZ1ONE"];
+const groupedMisses = ["VK2TWO", "P5TWO", "P5OFF", "P5UNK"];
+
+function groupedReports(mode = "CW") {
+  return [
+    ["P5ONE", "160m", mode, 1000, false, northKorea],
+    ["VK2ONE", "80m", mode, 1000, false, australia],
+    ["ZL1ONE", "80m", mode, 1000, false, [170, "New Zealand", "OC"]],
+    ["LZ1ONE", "80m", mode, 1000, false, [212, "Bulgaria", "EU"]],
+    ["VK2TWO", "160m", mode, 1000, false, australia],
+    ["P5TWO", "80m", mode, 1000, false, northKorea],
+    ["P5OFF", "40m", mode, 1000, false, northKorea],
+    ["P5UNK", "160m", mode, 1000, false, [null, null, null]],
+  ];
+}
+
+async function expectDecisions(page, shown, hidden) {
+  for (const [calls, selector] of [[shown, ".row:not(.hidden)"], [hidden, ".row.hidden"]]) {
+    const spots = page.locator(`.stream ${selector} .c-dx b`);
+    for (const call of calls) await spots.getByText(call, { exact: true }).waitFor();
+  }
+}
+
 async function waitForAllCount(page, count) {
   await bandTile(page, "All").locator(".bc").getByText(String(count), { exact: true }).waitFor();
 }
+
+test("grouped rule controls work with the keyboard in the 320px drawer", async t => {
+  const page = await editor(t, { rules: [] });
+  await page.setViewportSize({ width: 320, height: 640 });
+  const enter = async control => {
+    assert(await control.evaluate(el => el.tabIndex >= 0), "control must participate in keyboard navigation");
+    await control.focus();
+    await page.keyboard.press("Enter");
+  };
+  await enter(button(page, "Add a Show rule"));
+  const row = card(page, 0);
+  await enter(button(row, "Either/or group"));
+  const group = row.locator(".anygroup");
+  await enter(button(group, "Add an alternative"));
+  await enter(group.getByRole("menuitem", { name: "Near me", exact: true }));
+  const first = group.locator(".rule-alternative").first();
+  await enter(button(first, "Add AND condition"));
+  await enter(first.getByRole("menuitem", { name: "Mode", exact: true }));
+  await enter(button(first, "CW"));
+  await enter(button(group, "Add an alternative"));
+  await enter(group.getByRole("menuitem", { name: "Band", exact: true }));
+  await enter(button(group.locator(".rule-alternative").last(), "80m"));
+  await row.getByText("PASS RULE 0 NEARBY AND MODE=CW OR BAND=80M", { exact: true }).waitFor();
+  const fits = await group.evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+  assert(fits, "the group must fit inside the narrow drawer");
+});
+
+test("grouped Show uses one free slot and confirms canonical readback for the exact band-country pairs", async t => {
+  const untouched = Array.from({ length: 9 }, (_, slot) => rule(slot, "MODE=FT4", "reject"));
+  untouched[1] = rule(1, "NOT (BAND=160M OR MODE=CW)", "reject");
+  untouched[2] = rule(2, 'BAND=ALL AND COMMENT="maintain  spacing"', "reject");
+  const expected = [...untouched, rule(9, groupedExpr)];
+  const page = await editor(t, { rules: untouched, include_beacons: true, allow_self: false });
+  await feedReports(page, groupedReports());
+  await button(page, "Add a Show rule").click();
+  const row = card(page, 9);
+  await addBandCountryGroup(row);
+  assert.equal(await row.locator(".cmdline code").textContent(), `PASS RULE 9 ${groupedExpr}`);
+  assert.equal(await button(row, "Merge them").count(), 0);
+  await page.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  await waitForAllCount(page, 4);
+  await expectDecisions(page, groupedHits, groupedMisses);
+
+  await page.getByRole("button", { name: "1 unapplied change" }).click();
+  assert.equal(await page.locator(".review .chlist li").count(), 1);
+  assert.equal(await page.locator(".review .sends").textContent(), `PASS RULE 9 ${groupedExpr}`);
+  await page.evaluate(rules => { peer.afterPatch = { rules }; }, expected);
+  const { patches, filters, loaded } = await apply(page);
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].if_revision, "1");
+  assert.deepEqual(patches[0].configuration, { dialect: "go", filters: { rules: expected } });
+  assert.deepEqual(loaded, expected);
+  assert.equal(filters.include_beacons, true);
+  assert.equal(filters.allow_self, false);
+
+  await openRule(page, 9);
+  const branches = row.locator(".rule-alternative");
+  assert.equal(await branches.count(), 2);
+  const firstBand = button(branches.nth(0), "160m");
+  assert.equal(await firstBand.getAttribute("aria-pressed"), "true");
+  assert.equal(await button(branches.nth(1), "80m").getAttribute("aria-pressed"), "true");
+  await branches.nth(0).getByText("DPR of Korea", { exact: false }).waitFor();
+  for (const country of ["Australia", "New Zealand", "Bulgaria"]) {
+    await branches.nth(1).getByText(country, { exact: false }).waitFor();
+  }
+  await firstBand.click();
+  await branches.nth(0).getByRole("button", { name: "160m", pressed: false }).waitFor();
+  assert.equal(await button(page, "Apply").isDisabled(), true);
+});
+
+test("grouped Hide vetoes only matching alternatives and an outer condition applies to both", async t => {
+  const baseline = rule(0, "MODE=CW,FT8");
+  const page = await editor(t, { rules: [baseline], allow_self: false });
+  const ft8Reports = groupedReports("FT8").map(([call, ...fields]) => [`${call}FT`, ...fields]);
+  const ft8Hits = groupedHits.map(call => `${call}FT`);
+  const ft8Misses = groupedMisses.map(call => `${call}FT`);
+  await feedReports(page, [...groupedReports(), ...ft8Reports]);
+  await button(page, "Add a Hide rule").click();
+  const row = card(page, 9);
+  await addBandCountryGroup(row);
+  assert.equal(await row.locator(".cmdline code").textContent(), `REJECT RULE 9 ${groupedExpr}`);
+  await expectDecisions(page, [...groupedMisses, ...ft8Misses], [...groupedHits, ...ft8Hits]);
+
+  await pickField(row, "And also…", "Mode");
+  await button(row, "CW").click();
+  await expectDecisions(page, [...groupedMisses, ...ft8Hits, ...ft8Misses], groupedHits);
+  const grouped = rule(9, `(${groupedExpr}) AND MODE=CW`, "reject");
+  const { loaded } = await apply(page);
+  assert.deepEqual(loaded, [baseline, grouped]);
+
+  await button(page, "Close filters").click();
+  await page.getByRole("row").filter({ has: page.getByText("VK2TWO", { exact: true }) }).click();
+  const details = page.getByRole("dialog", { name: "Spot details for VK2TWO" });
+  await button(details, "Hide Australia").click();
+  const withShortcut = await apply(page);
+  assert.deepEqual(withShortcut.loaded, [baseline, rule(8, "DXDXCC=150", "reject"), grouped]);
+});
+
+test("grouped draft preview and mode switch preserve incomplete edits within one clock tick", async t => {
+  const page = await editor(t, { rules: [rule(1, groupedExpr)] });
+  await page.clock.setFixedTime(new Date("2026-11-29T12:00:00Z"));
+  await feedReports(page, groupedReports());
+  const row = await openRule(page, 1);
+  const firstGroup = row.locator(".anygroup").first();
+  await button(firstGroup.locator(".rule-alternative").nth(1), "40m").click();
+  const status = page.getByText("Previewing unapplied rules", { exact: true });
+  const meter = page.getByLabel("Rule preview", { exact: true });
+  await status.waitFor();
+  assert.match(await meter.locator(".big").textContent(), /^4 of 8$/);
+  await button(row, "Either/or group").click();
+  await status.waitFor({ state: "hidden" });
+  await meter.locator(".lint.error").waitFor();
+  assert.equal(await button(page, "Apply").isDisabled(), true);
+
+  await row.getByRole("button", { name: "Rule actions" }).click();
+  const convert = row.getByRole("menuitem", { name: "Edit as expression" });
+  assert.equal(await convert.count() > 0 && await convert.isEnabled(), false);
+  assert.equal(await row.locator(".anygroup").count(), 2);
+  await button(row.locator(".anygroup").nth(1), "Remove group").click();
+  await status.waitFor();
+  await meter.locator(".lint.error").waitFor({ state: "hidden" });
+  assert.match(await meter.locator(".big").textContent(), /^4 of 8$/);
+  assert.equal(await page.evaluate(() => peer.patches.length), 0);
+});
+
+test("grouped branch deletion keeps the other branch's country input and subsequent edits", async t => {
+  const page = await editor(t, { rules: [rule(3, groupedExpr)] });
+  const row = await openRule(page, 3);
+  const branches = row.locator(".rule-alternative");
+  const countrySearch = branch => branch.getByRole("textbox", { name: "Search countries" });
+  await countrySearch(branches.nth(0)).fill("DL");
+  await countrySearch(branches.nth(1)).fill("JA");
+  await button(branches.nth(0), "Remove alternative").click();
+  await branches.nth(1).waitFor({ state: "detached" });
+  const search = countrySearch(branches.first());
+  assert.equal(await search.inputValue(), "JA");
+  await search.press("Enter");
+  const { loaded } = await apply(page);
+  assert.deepEqual(loaded, [rule(3, "BAND=80M AND DXDXCC=150,170,212,339")]);
+});
+
+test("grouped projection keeps literals and leaves unrepresentable rules in expression mode", async t => {
+  const simple = rule(0, "MODE=CW AND (DXCONT=EU OR NEARBY)");
+  const textOnly = [
+    rule(1, "NOT (BAND=160M OR MODE=CW)"),
+    rule(2, "BAND=ALL AND DXDXCC=344 OR BAND=80M AND DXDXCC=150"),
+    rule(3, "DXZONE=ALL OR DEZONE=ALL AND MODE=CW"),
+  ];
+  const literal = 'COMMENT="CQ ""DX""  !;=()[]" AND NEARBY OR BAND=80M AND NOT NEARBY';
+  const page = await editor(t, { rules: [simple, ...textOnly, rule(4, literal)] });
+  const old = await openRule(page, 0);
+  assert.equal(await old.locator(".rule-alternative").count(), 2);
+  for (const { slot, expr } of textOnly) {
+    const expert = await openRule(page, slot);
+    assert.equal(await expert.getByLabel("Expression", { exact: true }).inputValue(), expr);
+    assert.equal(await expert.locator(".rule-alternative").count(), 0);
+  }
+
+  const row = card(page, 4);
+  const actions = row.getByRole("button", { name: "Rule actions" });
+  await actions.click();
+  await row.getByRole("menuitem", { name: "Edit as expression" }).click();
+  const expr = row.getByLabel("Expression", { exact: true });
+  assert.equal(await expr.inputValue(), literal);
+  await expr.fill('BAND="ALL" AND DXDXCC=344 OR BAND=80M AND DXDXCC=150');
+  await row.locator(".rc-foot .lint.error").waitFor();
+  await actions.click();
+  await row.getByRole("button", { name: "Rule actions", expanded: true }).waitFor();
+  const visually = row.getByRole("menuitem", { name: "Edit visually" });
+  assert.equal(await visually.count() > 0 && await visually.isEnabled(), false);
+  await actions.click();
+  await row.getByRole("button", { name: "Rule actions", expanded: false }).waitFor();
+  await expr.fill(literal);
+  await row.locator(".rc-foot .lint.error").waitFor({ state: "hidden" });
+  await actions.click();
+  await visually.click();
+
+  await pickField(row, "And also…", "Mode");
+  await button(row, "CW").click();
+  const expected = [simple, ...textOnly, rule(4, `(${literal}) AND MODE=CW`)];
+  const { patches, loaded } = await apply(page);
+  assert.deepEqual(patches[0].configuration.filters.rules, expected);
+  assert.deepEqual(loaded, expected);
+});
+
+test("grouped projection admits exactly 1,024 bytes and refuses an overlong draft", async t => {
+  const comments = Array.from({ length: 12 }, (_, i) => `COMMENT="${i % 10}${"x".repeat(63)}"`);
+  comments.push(`COMMENT="${"z".repeat(39)}"`);
+  const exact = `${comments.join(" AND ")} OR BAND=80M AND DXDXCC=150`;
+  assert.equal(Buffer.byteLength(exact), 1024);
+  const page = await editor(t, { rules: [rule(1, exact)] });
+  const row = await openRule(page, 1);
+  assert.equal(await row.locator(".rule-alternative").count(), 2);
+  const command = row.locator(".cmdline code");
+  assert.equal(await command.textContent(), `PASS RULE 1 ${exact}`);
+  const text = row.getByRole("textbox", { name: "Add text" }).first();
+  await text.fill("x");
+  await text.press("Enter");
+  await row.getByText("expression exceeds byte limit", { exact: true }).waitFor();
+  assert.equal(await button(page, "Apply").isDisabled(), true);
+  await button(row, "Remove x").click();
+  await button(page, "Close draft").waitFor();
+  assert.equal(await command.textContent(), `PASS RULE 1 ${exact}`);
+  assert.equal(await page.evaluate(() => peer.patches.length), 0);
+});
+
+test("grouped rules respect the entire bank's atom budget", async t => {
+  const full = Array.from({ length: 31 }, () => "SNR>=0").join(" AND ");
+  const untouched = Array.from({ length: 4 }, (_, index) => rule(index + 1, full, "reject"));
+  const page = await editor(t, { rules: untouched });
+  await button(page, "Add a Show rule").click();
+  const row = card(page, 0);
+  await addBandCountryGroup(row);
+  await page.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  await pickField(row, "And also…", "Mode");
+  await button(row, "CW").click();
+  await page.getByLabel("Rule preview", { exact: true }).getByText("rules exceed total atom limit 128", { exact: true }).waitFor();
+  const applyButton = button(page, "Apply");
+  if (await applyButton.isEnabled()) await applyButton.click();
+  assert.equal(await page.evaluate(() => peer.patches.length), 0);
+  await button(row.locator(".cond").filter({ hasText: "Mode" }), "Remove condition").click();
+  const { patches, loaded } = await apply(page);
+  assert.equal(patches.length, 1);
+  assert.deepEqual(loaded, [rule(0, groupedExpr), ...untouched]);
+});
+
+test("grouped readback with a different alternative retains the draft and needs re-entry", async t => {
+  const page = await editor(t, { rules: [rule(1, groupedExpr)] });
+  const row = await openRule(page, 1);
+  const secondBranch = row.locator(".rule-alternative").nth(1);
+  await button(secondBranch, "40m").click();
+  await secondBranch.getByRole("button", { name: "40m", pressed: true }).waitFor();
+  const intended = "BAND=160M AND DXDXCC=344 OR BAND=80M,40M AND DXDXCC=150,170,212";
+  const other = "BAND=160M AND DXDXCC=344 OR BAND=80M AND DXDXCC=170,212";
+  await page.evaluate(rules => { peer.afterPatch = { rules }; }, [rule(1, other)]);
+  await button(page, "Apply").click();
+  await page.getByText("The node accepted the change, but the readback differs.", { exact: false }).waitFor();
+  await keep(page);
+  await page.getByLabel("Re-enter rule 1", { exact: true }).waitFor();
+  assert.equal(await button(page, "Apply").isDisabled(), true);
+  assert.deepEqual(await page.evaluate(() => peer.patches.map(patch => patch.configuration.filters.rules)), [[rule(1, intended)]]);
+});
+
+test("grouped Filter Lab uses the same controls and local save with no WebSocket", async t => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(7000);
+  const sockets = [];
+  page.on("websocket", socket => sockets.push(socket.url()));
+  await page.goto(lab);
+  await page.getByRole("dialog", { name: "Filters" }).waitFor();
+  await button(page, "Add a Show rule").click();
+  await addBandCountryGroup(card(page, 1));
+  await page.getByRole("button", { name: "1 unapplied change" }).click();
+  assert.equal(await page.locator(".review .sends").textContent(), `PASS RULE 1 ${groupedExpr}`);
+  await button(page, "Apply").click();
+  await page.waitForFunction(() => !S.draft);
+  const reopened = await openRule(page, 1);
+  assert.equal(await reopened.locator(".rule-alternative").count(), 2);
+  assert.deepEqual(await page.evaluate(() => S.snap.rules.find(rule => rule.slot === 1)), rule(1, groupedExpr));
+  assert.deepEqual(sockets, []);
+});
 
 test("band badges follow a valid draft and count ordinary matches, including on a quiet feed", async t => {
   const page = await editor(t);

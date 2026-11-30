@@ -5,6 +5,8 @@ package telnet
 import (
 	"errors"
 	"fmt"
+
+	"dxcluster/filter/expr"
 )
 
 // machineCommand is a bounded header, separate from the case-sensitive YAML body.
@@ -48,6 +50,9 @@ func (c *Client) readInputLineWithRuleSyntax(maxLen int, context string, allowCo
 		context = "command"
 	}
 	var line []byte
+	// A grant applies only while the edited line remains over the ordinary
+	// limit. Edits below that boundary may change the header or remove it.
+	var longRuleStart int
 	progress := false
 	var wireStart uint64
 	if c.inputWire != nil {
@@ -117,23 +122,32 @@ func (c *Client) readInputLineWithRuleSyntax(maxLen int, context string, allowCo
 			if err != nil {
 				return fail(err)
 			}
+			if len(line) <= maxLen {
+				longRuleStart = 0
+			}
 			continue
 		}
 		allowed := ""
 		commentByte := machineAware && b >= 32 && b <= 126 && commentArgumentsStarted(line)
-		ruleArguments := false
-		atShortExpressionStart := false
+		var ruleStart int
+		var omittedSlot, ruleArguments bool
 		if machineAware && ruleSyntax {
-			start, omittedSlot, ok := booleanRuleExpressionStart(line)
-			ruleArguments = ok
-			atShortExpressionStart = omittedSlot && start == len(line)
+			ruleStart, omittedSlot, ruleArguments = booleanRuleExpressionStart(line)
 		}
 		// A left parenthesis can start a rule. Other expression punctuation
 		// still needs a term to follow, including after erasing a slot number.
-		ruleByte := ruleArguments && b >= 32 && b <= 126 && (!atShortExpressionStart || b == '(')
+		ruleByte := ruleArguments && b >= 32 && b <= 126 && (!omittedSlot || ruleStart != len(line) || b == '(')
 		humanUnderscore := machineAware && b == '_' && machineIntent(line) == ""
 		dxCommentPlus := machineAware && b == '+' && dxCommentArgumentsStarted(line)
 		tooLong := len(line) >= maxLen
+		if tooLong {
+			if longRuleStart == 0 && ruleArguments && len(line)-ruleStart < expr.MaxBytes && c.allowsLongBooleanRule(line, b, ruleStart, omittedSlot) {
+				longRuleStart = ruleStart
+			}
+			if longRuleStart != 0 {
+				tooLong = len(line)-longRuleStart >= expr.MaxBytes
+			}
+		}
 		if tooLong || (!commentByte && !ruleByte && !humanUnderscore && !dxCommentPlus && !isAllowedInputByte(b, allowComma, allowWildcard, allowConfidence, allowDot)) {
 			allowed = allowedCharacterList(allowComma, allowWildcard, allowConfidence, allowDot)
 			if machineAware && machineIntent(line) == "" {
@@ -148,12 +162,16 @@ func (c *Client) readInputLineWithRuleSyntax(maxLen int, context string, allowCo
 		}
 		if tooLong || allowed != "" {
 			var inputErr *InputValidationError
+			limit := maxLen
+			if longRuleStart != 0 {
+				limit = longRuleStart + expr.MaxBytes
+			}
 			if tooLong {
-				c.logRejectedInput(context, fmt.Sprintf("exceeded %d-byte limit", maxLen))
-				inputErr = newInputTooLongError(context, maxLen, allowed)
+				c.logRejectedInput(context, fmt.Sprintf("exceeded %d-byte limit", limit))
+				inputErr = newInputTooLongError(context, limit, allowed)
 			} else {
 				c.logRejectedInput(context, fmt.Sprintf("forbidden byte 0x%02X", b))
-				inputErr = newInputInvalidCharError(context, maxLen, allowed, b)
+				inputErr = newInputInvalidCharError(context, limit, allowed, b)
 			}
 			if ruleArguments {
 				inputErr.guidance = "No changes applied."

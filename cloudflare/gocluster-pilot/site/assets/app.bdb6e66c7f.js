@@ -1239,27 +1239,34 @@ const RULES = (() => {
     if (c.type === "pred") return c.negate ? "NOT NEARBY" : "NEARBY";
     return c.field + c.op + c.values.map(v => quoteValue(c.field, v)).join(",");
   }
-  function itemExpr(it) {
-    if (it.type === "any") {
-      const parts = it.items.map(condExpr);
-      return parts.length > 1 ? "(" + parts.join(" OR ") + ")" : parts[0] || "";
-    }
-    return condExpr(it);
-  }
   function cardExpr(card) {
     if (card.expert) return card.expr.trim();
-    return card.items.map(itemExpr).filter(Boolean).join(" AND ");
+    return card.items.map(it => {
+      if (it.type !== "any") return condExpr(it);
+      const alternatives = it.branches.map(b => b.conditions.map(condExpr).join(" AND "));
+      const text = alternatives.join(" OR ");
+      // AND already binds inside each alternative. Parenthesize the OR only
+      // when it is one of several outer items, keeping the raw byte budget.
+      return alternatives.length > 1 && card.items.length > 1 ? "(" + text + ")" : text;
+    }).filter(Boolean).join(" AND ");
   }
 
   function atomToCond(n) {
     if (n.kind === 4) return { type: "pred", negate: false };
     const a = n.atom;
+    // The BAND and zone controls cannot expose or remove this wildcard.
+    if ((a.field === "BAND" || F[a.field].kind === "zone") && a.values.some(v => v.text === "ALL")) return null;
     return { type: "cond", field: a.field, op: a.op, values: a.values.map(v => v.text) };
   }
-  // Parse canonical expression into card items, or null when not representable.
+  // A visual projection must be valid, editable and preserve the expression.
   function exprToItems(expr) {
-    let ex;
-    try { ex = G.parseExpr(expr); } catch (e) { return null; }
+    let program, ex;
+    try {
+      program = G.compileRule(expr, resolve);
+      // The controls use the canonical spelling (for example, BAND=80M),
+      // while the compiler may normalize operand text for evaluation.
+      ex = G.parseExpr(program.canonical);
+    } catch { return null; }
     const N = ex.nodes;
     const flat = (i, kind, out) => { if (N[i].kind === kind) { flat(N[i].left, kind, out); flat(N[i].right, kind, out); } else out.push(i); return out; };
     const leaf = i => {
@@ -1272,20 +1279,23 @@ const RULES = (() => {
     for (const i of flat(ex.root, 2, [])) {
       const n = N[i];
       if (n.kind === 3) {
-        const subs = flat(i, 3, []).map(leaf);
-        if (subs.some(s => !s)) return null;
-        items.push({ type: "any", items: subs });
+        const branches = flat(i, 3, []).map(j => flat(j, 2, []).map(leaf));
+        if (branches.some(conditions => conditions.some(c => !c))) return null;
+        items.push(newGroup(branches.map(newBranch)));
       } else {
         const l = leaf(i);
         if (!l) return null;
         items.push(l);
       }
     }
-    return items;
+    const roundTrip = checkCard({ action: "pass", items });
+    return roundTrip.ok && roundTrip.canonical === program.canonical ? items : null;
   }
 
   let uid = 0;
   const newId = () => "c" + (++uid).toString(36) + Date.now().toString(36).slice(-3);
+  const newBranch = conditions => ({ id: newId(), conditions: conditions.map(c => ({ ...c, id: newId() })) });
+  const newGroup = (branches = []) => ({ type: "any", id: newId(), branches });
   function cardFromRule(rule) {
     const items = exprToItems(rule.expr);
     const card = { id: newId(), slot: rule.slot, action: rule.action, expr: rule.expr, expert: !items, items: items || [] };
@@ -1295,18 +1305,24 @@ const RULES = (() => {
     card.originalEditorExpr = cardExpr(card);
     return card;
   }
-  const rulesFromCards = cards => cards.map(c => ({ slot: c.slot, action: c.action, expr: cardExpr(c) }));
-
   // ---------------------------------------------------------------- validation
+  function visualIssue(items) {
+    for (const it of items) {
+      if (it.type === "any" && it.branches.length === 0) return "An “any of” group needs at least one condition.";
+      const conds = it.type === "any" ? it.branches.flatMap(b => b.conditions) : [it];
+      for (const c of conds) {
+        if (c.type === "cond" && c.values.length === 0) return `Pick at least one ${F[c.field].noun} for “${F[c.field].label}”.`;
+      }
+    }
+    return null;
+  }
+
   // Returns { ok, canonical, error, col } for one card.
   function checkCard(card) {
+    const issue = card.expert ? null : visualIssue(card.items);
+    if (issue) return { ok: false, error: issue };
     const expr = cardExpr(card);
     if (!expr) return { ok: false, error: card.action === "pass" ? "Add at least one condition." : "Add at least one condition. An empty Hide rule is not allowed." };
-    for (const it of card.expert ? [] : card.items) {
-      const conds = it.type === "any" ? it.items : [it];
-      for (const c of conds) if (c.type === "cond" && c.values.length === 0) return { ok: false, error: `Pick at least one ${F[c.field].noun} for “${F[c.field].label}”.` };
-      if (it.type === "any" && it.items.length === 0) return { ok: false, error: "An “any of” group needs at least one condition." };
-    }
     try {
       const prog = G.compileRule(expr, resolve);
       return { ok: true, canonical: prog.canonical, prog };
@@ -1417,8 +1433,15 @@ const RULES = (() => {
   function cardSentence(card) {
     if (card.expert) return card.action === "pass" ? "Custom expression" : "Custom expression";
     if (!card.items.length) return "No conditions yet";
-    const parts = card.items.map(it => it.type === "any" ? "(" + listWords(it.items.map(condWords)) + ")" : condWords(it));
-    const s = parts.join(", ");
+    const parts = card.items.map(it => {
+      if (it.type !== "any") return condWords(it);
+      const alternatives = it.branches.map(b => {
+        const text = b.conditions.map(condWords).join(" and ");
+        return b.conditions.length > 1 ? "(" + text + ")" : text;
+      });
+      return alternatives.length ? "(" + listWords(alternatives) + ")" : "(empty either/or group)";
+    });
+    const s = parts.join(card.items.some(it => it.type === "any") ? " and " : ", ");
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
   // ---------------------------------------------------------------- slots
@@ -1452,7 +1475,7 @@ const RULES = (() => {
 
   return {
     F, GROUPS, ENUM, OPS, opsFor, valueLabel, metaFor, searchEntities, ADIF_NAME, ADIF_LABEL, resolve,
-    cardExpr, condExpr, exprToItems, cardFromRule, rulesFromCards, checkCard, buildSet, lintCard, lintSet, mergeField,
+    cardExpr, condExpr, exprToItems, cardFromRule, visualIssue, checkCard, buildSet, lintCard, lintSet, mergeField, newBranch, newGroup,
     condWords, cardSentence, listWords, nextSlot, sortCards, RECIPES, blankCond, newId, quoteValue, LIM,
   };
 })();
@@ -2770,7 +2793,7 @@ const LS = {
 };
 const DEFAULT_PREFS = {
   theme: "system", contrast: "system", textSize: "normal", density: "comfortable", timeMode: "utc", rowCap: 250, watch: ["VP8", "ZD7", "T32"],
-  groupRepeats: true,
+  groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false,
   distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {},
 };
 
@@ -2779,7 +2802,7 @@ const S = {
   snap: null, spots: [], messages: [], lines: [],
   view: "stream", focusBand: "ALL", focusCont: "", openingFocus: false, search: "",
   drawer: null, consoleOpen: false, selSpot: null, postOpen: false,
-  draft: null, filterTab: "rules", editing: null, showHidden: false, connectOpen: false,
+  draft: null, filterTab: "rules", editing: null, connectOpen: false,
   freezeId: 0, prefs: { ...DEFAULT_PREFS, ...LS.get("gcui.prefs", {}) },
   toasts: [], rate: [], now: Date.now(),
 };
@@ -2930,7 +2953,6 @@ const ICONS = {
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15M15 6v15",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
-  back: "M15 6l-6 6 6 6",
   code: "M8 8l-5 4 5 4M16 8l5 4-5 4",
   dots: "M5 12h.01M12 12h.01M19 12h.01",
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
@@ -3061,7 +3083,7 @@ async function applyDraft() {
       // later edits with what was sent, rather than with the pre-save profile.
       mergeFilterDraft(S.draft, submitted, r.cfg);
     }
-    toast(cluster.lab ? `Filters applied to the sample feed. ${plural(changes.count, "change")} saved in this tab.` : `Filters applied on the node and confirmed by readback. ${plural(changes.count, "change")} saved.`);
+    toast(`Filters applied on the node and confirmed by readback. ${plural(changes.count, "change")} saved.`);
     notify(true);
   } catch (e) {
     if (S.draft && S.draft !== draft && S.draft.base === draft.base) {
@@ -3126,7 +3148,9 @@ function recentSample(minutes = 15) {
 const _setMemo = { key: null, val: null };
 const _appliedSetMemo = { key: null, val: null };
 function preparedCards(cards, memo) {
-  const key = JSON.stringify(RULES.rulesFromCards(cards));
+  // An unfinished group can serialize to the same text as a complete rule.
+  // The cache must distinguish their editable structures and validity.
+  const key = JSON.stringify(cards.map(c => [c.slot, c.action, c.expert ? c.expr : c.items]));
   if (memo.key !== key) { memo.key = key; memo.val = RULES.buildSet(cards); }
   return memo.val;
 }
@@ -3136,10 +3160,10 @@ function workingSet() {
 const _prevMemo = { key: "", val: null };
 function previewStats() {
   const cards = workingCards(), sw = workingSwitches();
-  const key = cards.map(c => c.slot + c.action + RULES.cardExpr(c)).join("|") + JSON.stringify(sw) + "|" + Math.floor(Date.now() / 5000) + "|" + (S.snap && S.snap.revision);
+  const built = workingSet();
+  const key = JSON.stringify([_setMemo.key, cards.map(c => c.id), sw, Math.floor(Date.now() / 5000), S.snap?.revision]);
   if (_prevMemo.key === key) return _prevMemo.val;
   const sample = recentSample();
-  const built = workingSet();
   const res = { total: sample.length, pass: 0, current: 0, per: {}, error: built.error };
   // current applied rules
   let curSet = null;
@@ -3353,17 +3377,61 @@ function FieldPicker({ onPick, onClose, allowPred = true }) {
 }
 
 // ---------------------------------------------------------------- rule card
+function GroupEditor({ group, changeGroup, removeGroup, picker, setPicker }) {
+  const editBranch = (id, edit) => changeGroup(g => ({
+    ...g, branches: g.branches.map(b => b.id === id ? edit(b) : b).filter(b => b.conditions.length),
+  }));
+  const closePicker = () => setPicker(null);
+  return html`<div class="anygroup">
+    <div class="ag-head"><span>Match any alternative</span><button type="button" class="link sm" onClick=${removeGroup}>Remove group</button></div>
+    ${group.branches.map((branch, i) => html`<div key=${branch.id}>
+      ${i > 0 ? html`<div class="or-sep"><span>or</span></div>` : null}
+      <section class="rule-alternative" aria-label=${"Alternative " + (i + 1)}>
+        <div class="ag-head"><span>Match all conditions</span><button type="button" class="link sm" onClick=${() => {
+          if (picker === branch.id) closePicker();
+          editBranch(branch.id, b => ({ ...b, conditions: [] }));
+        }}>Remove alternative</button></div>
+        ${branch.conditions.map((cond, j) => html`<div key=${cond.id}>
+          ${j > 0 ? html`<div class="and-sep"><span>and</span></div>` : null}
+          <${CondRow} inGroup cond=${cond}
+            onChange=${value => editBranch(branch.id, b => ({ ...b, conditions: b.conditions.map(c => c.id === cond.id ? value : c) }))}
+            onRemove=${() => {
+              if (picker === branch.id && branch.conditions.length === 1) closePicker();
+              editBranch(branch.id, b => ({ ...b, conditions: b.conditions.filter(c => c.id !== cond.id) }));
+            }} />
+        </div>`)}
+        ${picker === branch.id ? html`<${FieldPicker} onClose=${closePicker} onPick=${field => {
+          const condition = { ...RULES.blankCond(field), id: RULES.newId() };
+          editBranch(branch.id, b => ({ ...b, conditions: [...b.conditions, condition] }));
+          closePicker();
+        }} />` : html`<button type="button" class="add-cond" onClick=${() => setPicker(branch.id)}>
+          <${Icon} name="plus" size=${14} /> Add AND condition</button>`}
+      </section>
+    </div>`)}
+    ${picker === group.id ? html`<${FieldPicker} onClose=${closePicker} onPick=${field => {
+      const branch = RULES.newBranch([RULES.blankCond(field)]);
+      changeGroup(g => ({ ...g, branches: [...g.branches, branch] }));
+      closePicker();
+    }} />` : html`<button type="button" class="add-cond" onClick=${() => setPicker(group.id)}>
+      <${Icon} name="plus" size=${14} /> Add an alternative</button>`}
+  </div>`;
+}
+
 function RuleCard({ card, stats, snapCards }) {
   const editing = S.editing === card.id;
   const check = RULES.checkCard(card);
   const lints = check.ok ? RULES.lintCard(card, { grid: S.snap.settings.grid }) : [];
-  const [picker, setPicker] = useState(null); // null | "and" | groupIndex
+  const [picker, setPicker] = useState(null); // null | "and" | group or alternative ID
   const [menu, setMenu] = useState(false);
+  const visualItems = useMemo(() => card.expert ? RULES.exprToItems(card.expr) : null, [card.expert, card.expr]);
   const orig = snapCards.find(c => c.slot === card.slot);
   const changed = !orig ? "new" : (orig.action !== card.action || RULES.cardExpr(orig) !== RULES.cardExpr(card)) ? "edited" : "";
   const upd = fn => updateCard(card.id, fn);
   const setItem = (i, v) => upd(c => ({ ...c, items: c.items.map((x, j) => (j === i ? v : x)) }));
-  const delItem = i => upd(c => ({ ...c, items: c.items.filter((_, j) => j !== i) }));
+  const delItem = i => {
+    setPicker(null);
+    upd(c => ({ ...c, items: c.items.filter((_, j) => j !== i) }));
+  };
   const pass = card.action === "pass";
   const count = stats && stats.per[card.id];
   const cmd = `${pass ? "PASS" : "REJECT"} RULE ${card.slot} ${check.ok ? check.canonical : RULES.cardExpr(card)}`;
@@ -3382,8 +3450,10 @@ function RuleCard({ card, stats, snapCards }) {
         ${menu ? html`<div class="menu" role="menu" onMouseLeave=${() => setMenu(false)}>
           <button role="menuitem" type="button" onClick=${() => { setMenu(false); set({ editing: editing ? null : card.id }); }}><${Icon} name="sliders" size=${15} /> ${editing ? "Done editing" : "Edit"}</button>
           ${card.expert
-            ? (RULES.exprToItems(card.expr) ? html`<button role="menuitem" type="button" onClick=${() => { setMenu(false); upd(c => ({ ...c, expert: false, items: RULES.exprToItems(c.expr) })); }}><${Icon} name="wand" size=${15} /> Edit visually</button>` : null)
-            : html`<button role="menuitem" type="button" onClick=${() => { setMenu(false); upd(c => ({ ...c, expert: true, expr: RULES.cardExpr(c) })); set({ editing: card.id }); }}><${Icon} name="code" size=${15} /> Edit as expression</button>`}
+            ? (visualItems ? html`<button role="menuitem" type="button" onClick=${() => { setMenu(false); upd(c => ({ ...c, expert: false, items: visualItems })); }}><${Icon} name="wand" size=${15} /> Edit visually</button>` : null)
+            : html`<button role="menuitem" type="button" disabled=${!!RULES.visualIssue(card.items)}
+                onClick=${() => { setMenu(false); setPicker(null); upd(c => ({ ...c, expert: true, expr: RULES.cardExpr(c) })); set({ editing: card.id }); }}>
+                <${Icon} name="code" size=${15} /> Edit as expression</button>`}
           <button role="menuitem" type="button" onClick=${() => { setMenu(false); editDraft(d => { const slot = nextDraftSlot(d, card.action); if (slot < 0) return toast("All 10 rule numbers are in use.", "error"); const copy = { ...JSON.parse(JSON.stringify(card)), id: RULES.newId(), slot }; d.cards.push(copy); S.editing = copy.id; }); }}><${Icon} name="copy" size=${15} /> Duplicate</button>
           <button role="menuitem" type="button" class="danger" onClick=${() => { setMenu(false); editDraft(d => { d.cards = d.cards.filter(c => c.id !== card.id); }); }}><${Icon} name="trash" size=${15} /> Delete rule</button>
         </div>` : null}
@@ -3392,27 +3462,25 @@ function RuleCard({ card, stats, snapCards }) {
 
     ${!editing && !card.expert ? html`<div class="rc-summary" onClick=${() => set({ editing: card.id })}>
       ${card.items.map((it, i) => html`${i > 0 ? html`<span class="joiner">and</span>` : null}${it.type === "any"
-        ? html`<span class="sumgroup">${it.items.map((c, j) => html`${j > 0 ? html`<span class="joiner or">or</span>` : null}<${SumChip} c=${c} />`)}</span>`
+        ? html`<span class="sumgroup">${it.branches.map((branch, j) => html`
+            ${j > 0 ? html`<span class="joiner or">or</span>` : null}
+            <span class=${cls("sumbranch", branch.conditions.length > 1 && "compound")}>${branch.conditions.map((c, k) => html`
+              ${k > 0 ? html`<span class="joiner">and</span>` : null}<${SumChip} c=${c} />`)}</span>`)}</span>`
         : html`<${SumChip} c=${it} />`}`)}
       ${!card.items.length ? html`<span class="muted">No conditions. Select to add one.</span>` : null}
     </div>` : null}
 
     ${editing && !card.expert ? html`<div class="rc-body">
-      ${card.items.map((it, i) => html`
+      ${card.items.map((it, i) => html`<div key=${it.id || i}>
         ${i > 0 ? html`<div class="and-sep"><span>and</span></div>` : null}
-        ${it.type === "any" ? html`<div class="anygroup">
-          <div class="ag-head"><span>At least one of these</span><button type="button" class="link sm" onClick=${() => delItem(i)}>Remove group</button></div>
-          ${it.items.map((c, j) => html`${j > 0 ? html`<div class="or-sep"><span>or</span></div>` : null}<${CondRow} inGroup cond=${c}
-              onChange=${v => setItem(i, { ...it, items: it.items.map((x, k) => (k === j ? v : x)) })}
-              onRemove=${() => setItem(i, { ...it, items: it.items.filter((_, k) => k !== j) })} />`)}
-          ${picker === i ? html`<${FieldPicker} onClose=${() => setPicker(null)} onPick=${f => { setItem(i, { ...it, items: [...it.items, RULES.blankCond(f)] }); setPicker(null); }} />`
-            : html`<button type="button" class="add-cond" onClick=${() => setPicker(i)}><${Icon} name="plus" size=${14} /> Add an alternative</button>`}
-        </div>` : html`<${CondRow} cond=${it} onChange=${v => setItem(i, v)} onRemove=${() => delItem(i)} />`}
-      `)}
+        ${it.type === "any" ? html`<${GroupEditor} group=${it} removeGroup=${() => delItem(i)}
+          changeGroup=${edit => upd(c => ({ ...c, items: c.items.map(g => g.id === it.id ? edit(g) : g) }))}
+          picker=${picker} setPicker=${setPicker} />` : html`<${CondRow} cond=${it} onChange=${v => setItem(i, v)} onRemove=${() => delItem(i)} />`}
+      </div>`)}
       ${picker === "and" ? html`<${FieldPicker} onClose=${() => setPicker(null)} onPick=${f => { upd(c => ({ ...c, items: [...c.items, RULES.blankCond(f)] })); setPicker(null); }} />` : html`
         <div class="add-row">
           <button type="button" class="add-cond" onClick=${() => setPicker("and")}><${Icon} name="plus" size=${14} /> ${card.items.length ? "And also…" : "Add a condition"}</button>
-          ${card.items.length ? html`<button type="button" class="add-cond ghost" title="A group passes when any one of its conditions matches" onClick=${() => upd(c => ({ ...c, items: [...c.items, { type: "any", items: [] }] }))}><${Icon} name="layers" size=${14} /> Either/or group</button>` : null}
+          <button type="button" class="add-cond ghost" title="One matching alternative is enough" onClick=${() => upd(c => ({ ...c, items: [...c.items, RULES.newGroup()] }))}><${Icon} name="layers" size=${14} /> Either/or group</button>
         </div>`}
     </div>` : null}
 
@@ -3460,7 +3528,6 @@ function PreviewMeter({ stats }) {
     </div>
     <div class="bar"><i class="cur" style=${`width:${(cur * 100).toFixed(1)}%`}></i><i class="new" style=${`width:${(pct * 100).toFixed(1)}%`}></i></div>
     ${stats.error ? html`<div class="lint error"><${Icon} name="error" size=${15} /><span>${stats.error}</span></div>` : null}
-    <button type="button" class=${cls("link", "sm")} onClick=${() => set({ showHidden: !S.showHidden })}>${S.showHidden ? "Stop showing hidden spots in the list" : "Show hidden spots in the list, dimmed"}</button>
   </section>`;
 }
 
@@ -3475,7 +3542,7 @@ function HowItWorks() {
         <div class="fstep"><span class="dot pass"></span><div><b>Otherwise, any Show rule matches?</b><span>The spot is shown. One match is enough.</span></div></div>
         <div class="fstep"><span class="dot none"></span><div><b>No Show rules at all?</b><span>Everything not hidden is shown.</span></div></div>
       </div>
-      <p>Inside one rule every condition must be true (<b>and</b>). Several values in one condition mean <b>any of them</b>. To mean “20m or 40m”, put both bands in one condition, not two.</p>
+      <p>Conditions outside a group must all match. In an <b>Either/or group</b>, one alternative must match all of its own conditions. Several values in one condition mean <b>any of them</b>.</p>
     </div>` : null}
   </section>`;
 }
@@ -3708,7 +3775,7 @@ function FiltersDrawer() {
 // GoCluster UI — layout, spot views, drawers and boot.
 "use strict";
 
-const cluster = window.GC_LAB_MAKE ? window.GC_LAB_MAKE() : new CONN.Cluster();
+const cluster = new CONN.Cluster();
 
 // ---------------------------------------------------------------- live data plumbing
 const RATE_WINDOW_SEC = 60;
@@ -3753,19 +3820,13 @@ function spotsPerMinute() {
 }
 
 // ---------------------------------------------------------------- derived lists
-function rowsForView(focusBand = S.focusBand) {
-  const dirty = isDirty();
-  const preview = dirty || S.showHidden;
+function rowsForView(focusBand, preview) {
   let base;
   if (preview) {
-    const built = workingSet();
-    const sw = workingSwitches();
-    const src = cluster.sample.slice(-1800);
-    base = src.map(s => {
-      const d = built.error ? { pass: false, by: "draft has errors" } : decideWith(built.set, sw, s);
+    base = cluster.sample.slice(-1800).map(s => {
+      const d = decideWith(preview.set, preview.switches, s);
       return { s, pass: d.pass, by: d.by };
     });
-    if (!S.showHidden) base = base.filter(r => r.pass);
   } else base = S.spots.map(s => ({ s, pass: true, by: s.by }));
   const q = S.search.trim().toUpperCase();
   return base.filter(({ s }) =>
@@ -3798,9 +3859,6 @@ function SpotControls({ filterCount, toggleFilters }) {
         aria-checked=${S.prefs.groupRepeats ? "true" : "false"} onClick=${() => setPrefs({ groupRepeats: !S.prefs.groupRepeats })}>
       <${ToolbarIcon} icon="layers" hint="Group repeats" />
     </button>` : null}
-    <button type="button" class="tool-btn" aria-label="Hidden" aria-pressed=${S.showHidden ? "true" : "false"} onClick=${() => set({ showHidden: !S.showHidden })}>
-      <${ToolbarIcon} icon=${S.showHidden ? "eyeOff" : "eye"} hint=${S.showHidden ? "Stop showing hidden spots" : "Show hidden spots"} />
-    </button>
     <button type="button" class=${cls("tool-btn", paused && "on")} aria-label=${pauseLabel}
         aria-description=${paused ? `${seconds} seconds remaining.` : "Pauses for 60 seconds. Missed spots are not replayed."}
         disabled=${S.snap.conn.phase !== "live"} onClick=${() => paused ? cluster.resume() : cluster.pause(60)}>
@@ -3827,7 +3885,7 @@ function TopBar() {
   const subtitle = visitorIP ? `${versionLabel} ${visitorIP}` : versionLabel;
   const presenceLabel = loggerConnected ? "Browser and Telnet share this profile" : "Browser only";
   return html`<header class="topbar">
-    <div class="brand">${cluster.lab ? html`<a class="lab-home" href=${window.GC_LAB_HOME || "../"} target="_top" title="Leave the Filter Lab and go to the GoCluster site" aria-label="Leave the Filter Lab and go to the GoCluster site"><${Icon} name="back" size=${18} /></a>` : null}<button type="button" class=${cls("brand-btn", "conn-" + connState)} aria-label=${connLabel} title=${connLabel} onClick=${() => set({ connectOpen: true })}><${BrandMark} size=${30} state=${connState} /></button><div class="bwords"><span class="bname">${cluster.lab ? "GoCluster Filter Lab" : "GoCluster by N2WQ"}</span>${buildVersion ? html`<span class="bsub mono" title=${subtitle}>
+    <div class="brand"><button type="button" class=${cls("brand-btn", "conn-" + connState)} aria-label=${connLabel} title=${connLabel} onClick=${() => set({ connectOpen: true })}><${BrandMark} size=${30} state=${connState} /></button><div class="bwords"><span class="bname">GoCluster by N2WQ</span>${buildVersion ? html`<span class="bsub mono" title=${subtitle}>
       <span class="bsub-version">${versionLabel}</span>
       <span class="bsub-presence" role="img" aria-label=${presenceLabel} title=${presenceLabel}><${Icon} name=${loggerConnected ? "sync" : "globe"} size=${13} /></span>
       ${visitorIP ? html`<span class="bsub-ip">${visitorIP}</span>` : null}
@@ -3851,16 +3909,22 @@ function TopBar() {
 }
 
 // ---------------------------------------------------------------- sub bar: spectrum strip + status
-function stripProfile() {
+function previewDraft(dirty) {
+  if (!dirty) return null;
+  const draft = S.draft;
+  const { conn, revision } = S.snap;
+  if ((!conn.configLoaded && conn.mode !== "replay") || draft.conflicts.size ||
+      draft.base.revision !== revision || conn.cfgError || conn.needsReview) return null;
+  const built = workingSet();
+  return built.error ? null : { set: built.set, cards: draft.cards, switches: draft.switches };
+}
+
+function stripProfile(preview, dirty) {
   const conn = S.snap.conn;
   if (conn.mode === "replay") return { kind: "replay", label: "Replay · no filter profile" };
   if (!conn.configLoaded) return { kind: "unknown", label: "Band counts awaiting filter profile" };
 
-  const dirty = isDirty(), draft = S.draft;
-  if (dirty && !draft.conflicts.size && draft.base.revision === S.snap.revision && !conn.cfgError && !conn.needsReview) {
-    const built = workingSet();
-    if (!built.error) return { kind: "preview", set: built.set, cards: draft.cards, switches: draft.switches };
-  }
+  if (preview) return { kind: "preview", ...preview };
   if (conn.activeDialect !== "go") return { kind: "unknown", label: "GO rules inactive · band counts unavailable" };
   const cards = currentCards();
   const built = preparedCards(cards, _appliedSetMemo);
@@ -3918,22 +3982,27 @@ function FilterSummary({ profile }) {
   const hides = cards.filter(card => card.action === "reject");
   const rules = shows.length && hides.length ? [shows[0], hides[0]] : cards.slice(0, 2);
   const more = cards.length - rules.length;
+  return html`<button type="button" class="summary" onClick=${() => set({ drawer: "filters", filterTab: "rules" })} title="Open filters">
+    ${rules.length ? rules.map(card => {
+      const description = card.expert ? RULES.cardExpr(card) : RULES.cardSentence(card);
+      return html`<span class="summary-rule" key=${card.id} title=${description}><b>${card.action === "pass" ? "Show" : "Hide"}</b> <span>${description}</span></span>`;
+    }) : html`<span>${profile.label || "No Show/Hide rules"}</span>`}
+    ${more > 0 ? html`<span class="summary-more" title=${plural(more, "more rule")}>+${more}</span>` : null}
+  </button>`;
+}
+
+function FilterStatusLine({ profile, preview }) {
+  const showSummary = S.prefs.showFilterSummary;
+  if (!showSummary && !preview && !profile.pendingDraft && !S.focusCont) return null;
   return html`<div class="status-line">
-    ${profile.kind === "preview" ? html`<span class="pill draft" role="status"><${Icon} name="eye" size=${14} /> ${S.snap.conn.activeDialect === "go" ? "Previewing unapplied rules" : "Previewing unapplied GO rules"}</span>`
+    ${preview ? html`<span class="pill draft" role="status"><${Icon} name="eye" size=${14} /> ${profile.kind === "replay" ? "Previewing replay rules" : S.snap.conn.activeDialect === "go" ? "Previewing unapplied rules" : "Previewing unapplied GO rules"}</span>`
       : profile.pendingDraft ? html`<span class="pill draft" role="status">Showing applied rules</span>` : null}
-    ${S.showHidden ? html`<span class="pill hid"><${Icon} name="eyeOff" size=${14} /> Showing hidden spots, dimmed</span>` : null}
     ${S.focusCont ? html`<button type="button" class="pill focus" onClick=${() => set({ focusCont: "" })}>DX in ${DATA.CONT_NAME[S.focusCont]} <${Icon} name="close" size=${12} /></button>` : null}
-    <button type="button" class="summary" onClick=${() => set({ drawer: "filters", filterTab: "rules" })} title="Open filters">
-      ${rules.length ? rules.map(card => {
-        const description = card.expert ? RULES.cardExpr(card) : RULES.cardSentence(card);
-        return html`<span class="summary-rule" key=${card.id} title=${description}><b>${card.action === "pass" ? "Show" : "Hide"}</b> <span>${description}</span></span>`;
-      }) : html`<span>${profile.label || "No Show/Hide rules"}</span>`}
-      ${more > 0 ? html`<span class="summary-more" title=${plural(more, "more rule")}>+${more}</span>` : null}
-    </button>
+    ${showSummary ? html`<${FilterSummary} profile=${profile} />` : null}
   </div>`;
 }
 
-function SubBar({ profile, bands, focusBand }) {
+function SubBar({ profile, preview, bands, focusBand }) {
   const activity = stripActivity(profile, bands, Date.now());
   const rate = spotsPerMinute();
   const live = S.snap.conn.phase === "live";
@@ -3943,7 +4012,7 @@ function SubBar({ profile, bands, focusBand }) {
     live ? (paused ? "live delivery paused" : `${rate} spots/min arriving`) : null,
   ].filter(Boolean).join(" · ");
   return html`<div class="subbar">
-    <${FilterSummary} profile=${profile} />
+    <${FilterStatusLine} profile=${profile} preview=${preview} />
     <div class="bandstrip" role="tablist" aria-label="Focus on a band (display only)">
       <button type="button" role="tab" aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => set({ focusBand: "ALL" })}>
         <span class="bt-top"><span class="bl">All</span><span class="bc mono">${activity?.total ?? ""}</span></span>
@@ -4220,7 +4289,7 @@ function ColumnHead({ k, drag, setDrag }) {
     onDragEnd=${() => setDrag(null)}><span class="col-label" draggable="true" onDragStart=${e => { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", k); } catch (x) { /* ignore */ } setDrag({ from: k }); }}><span class="grip" aria-hidden="true">⋮⋮</span>${c.label}</span><span class="resize-grip" role="separator" aria-orientation="vertical" aria-label=${"Resize " + c.label} title=${"Drag to resize " + c.label}
       onPointerDown=${start} onPointerMove=${move} onPointerUp=${e => finish(e, true)} onLostPointerCapture=${e => finish(e, false)} /></span>`;
 }
-function StreamView({ focusBand }) {
+function StreamView({ focusBand, preview }) {
   const ref = useRef(null);
   const secRef = useRef(null);
   const lastScrollSize = useRef(null);
@@ -4233,7 +4302,7 @@ function StreamView({ focusBand }) {
     ro.observe(secRef.current);
     return () => ro.disconnect();
   }, []);
-  let rows = rowsForView(focusBand);
+  let rows = rowsForView(focusBand, preview);
   const total = rows.length;
   let newer = 0;
   if (scrolled && S.freezeId) { const before = rows.length; rows = rows.filter(r => r.s.id <= S.freezeId); newer = before - rows.length; }
@@ -4262,10 +4331,9 @@ function StreamView({ focusBand }) {
     if (ref.current.scrollTop <= 60) updatePause(false);
     ref.current.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const preview = isDirty() || S.showHidden;
-  const hiddenN = S.showHidden ? rows.filter(r => !r.pass).length : 0;
+  const hiddenN = preview ? rows.filter(r => !r.pass).length : 0;
   const auto = mobile ? [] : colOrder().filter(k => colVisible(k) && COLUMNS[k].minW && w < COLUMNS[k].minW);
-  return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, drag && "is-dragging")} style=${layout} aria-label="Spots">
+  return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, S.prefs.smallSpotRows === true && "small-spot-rows", drag && "is-dragging")} style=${layout} aria-label="Spots">
     ${newer > 0 ? html`<button type="button" class="newer" onClick=${resume}><${Icon} name="chevronDown" size=${14} /> ${plural(newer, "newer spot")}</button>` : null}
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
     <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} drag=${drag} setDrag=${setDrag} />`)}</div>
@@ -4279,7 +4347,7 @@ function StreamView({ focusBand }) {
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "" } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
-    <footer class="tfoot muted small"><span>${preview ? `Preview over the ${plural(Math.min(cluster.sample.length, 1800), "spot")} you have received; spots your current rules already hide are not here${S.showHidden ? ` · ${hiddenN} hidden shown dimmed` : ""}` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · newest first</span>
+    <footer class="tfoot muted small"><span>${preview ? `Preview of ${plural(Math.min(cluster.sample.length, 1800), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · newest first</span>
       <span class="grow"></span><span>${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
   </section>`;
 }
@@ -4503,6 +4571,20 @@ function SettingsDrawer() {
         <div class="field"><span class="flabel">Contrast</span><${Seg} label="Contrast" value=${S.prefs.contrast} onChange=${v => setPrefs({ contrast: v })} options=${[["system", "System"], ["standard", "Standard"], ["high", "Maximum"]]} />
           <p class="hint">Maximum uses black and white text, heavier borders and no faded items. System follows your device's “increase contrast” setting.</p></div>
         <div class="field"><span class="flabel">Text size</span><${Seg} label="Text size" value=${S.prefs.textSize} onChange=${v => setPrefs({ textSize: v })} options=${[["normal", "Normal"], ["large", "Large"], ["xl", "Extra large"]]} /></div>
+        <div class="field">
+          <span class="flabel">Row density</span>
+          <${Seg} label="Density" value=${S.prefs.smallSpotRows === true ? "small" : S.prefs.density}
+            onChange=${v => setPrefs(v === "small" ? { smallSpotRows: true } : { density: v, smallSpotRows: false })}
+            options=${[["comfortable", "Comfortable"], ["compact", "Compact"], ["small", "Small"]]} />
+        </div>
+        <div class="field">
+          <span class="flabel">Show filter summary</span>
+          <${Seg} label="Show filter summary" value=${S.prefs.showFilterSummary} onChange=${v => setPrefs({ showFilterSummary: v })} options=${[[true, "On"], [false, "Off"]]} />
+        </div>
+        <div class="field">
+          <span class="flabel">Spots header spacing</span>
+          <${Seg} label="Spots header spacing" value=${S.prefs.tightSpotsHeader === true} onChange=${v => setPrefs({ tightSpotsHeader: v })} options=${[[false, "Standard"], [true, "Tight"]]} />
+        </div>
       </section>
       <section class="sgroup">
         <h3>Your station</h3>
@@ -4548,7 +4630,6 @@ function SettingsDrawer() {
 
       <section class="sgroup">
         <h3>Display <span class="muted small">this browser</span></h3>
-        <div class="field"><span class="flabel">Row density</span><${Seg} label="Density" value=${S.prefs.density} onChange=${v => setPrefs({ density: v })} options=${[["comfortable", "Comfortable"], ["compact", "Compact"]]} /></div>
         <div class="field"><span class="flabel">Time</span><${Seg} label="Time" value=${S.prefs.timeMode} onChange=${v => setPrefs({ timeMode: v })} options=${[["utc", "UTC"], ["local", "Local"]]} /></div>
         <div class="field"><span class="flabel">Columns</span><${ColumnEditor} /><p class="hint">Or drag the column titles in the spot list. Narrow desktop windows hide some columns to fit.</p></div>
         <div class="field"><span class="flabel">Distance units</span><${Seg} label="Distance units" value=${S.prefs.distanceUnit} onChange=${v => setPrefs({ distanceUnit: v })} options=${[["km", "Kilometers"], ["mi", "Miles"]]} /></div>
@@ -4763,7 +4844,6 @@ function HistoryView() {
 
 // ---------------------------------------------------------------- connection banner
 function ConnectionBanner() {
-  if (cluster.lab && window.GC_LAB_BANNER) return window.GC_LAB_BANNER(html);
   const c = S.snap.conn;
   const [, tick] = useState(0);
   useEffect(() => { if (!c.retryAt) return; const id = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(id); }, [c.retryAt]);
@@ -4818,7 +4898,6 @@ const ERROR_HELP = {
   "gave-up": () => "The pilot's WebSocket bridge may not be running yet.",
 };
 function ConnectPanel() {
-  if (cluster.lab) { setTimeout(() => { set({ connectOpen: false }); toast("This is the Filter Lab, with sample spots. Open ui.n2wq.com to connect to the live cluster.", "info"); }, 0); return null; }
   const c = S.snap.conn;
   const [call, setCall] = useState(S.snap.loginCall || "");
   const [warnSsid, setWarnSsid] = useState(false);
@@ -4981,7 +5060,9 @@ function App() {
   useStore();
   useVisibleViewport();
   useDrawerOverlay(S.drawer);
-  const profile = stripProfile();
+  const dirty = isDirty();
+  const preview = previewDraft(dirty);
+  const profile = stripProfile(preview, dirty);
   const bands = stripBands(profile.set);
   const selectedBand = S.focusBand;
   const focusBand = bands.includes(selectedBand) ? selectedBand : "ALL";
@@ -4990,14 +5071,15 @@ function App() {
   }, [focusBand, selectedBand]);
   const left = S.drawer === "filters";
   const right = ["settings", "activity", "spot"].includes(S.drawer);
-  return html`<div class=${cls("app", left && "has-left", right && "has-right", S.consoleOpen && "con-open")}>
+  const tightHeader = S.view === "stream" && S.prefs.tightSpotsHeader === true;
+  return html`<div class=${cls("app", left && "has-left", right && "has-right", S.consoleOpen && "con-open", tightHeader && "tight-spots-header")}>
     <${TopBar} />
-    <${SubBar} profile=${profile} bands=${bands} focusBand=${focusBand} />
+    <${SubBar} profile=${profile} preview=${preview} bands=${bands} focusBand=${focusBand} />
     <div class="workspace">
       ${left ? html`<${FiltersDrawer} />` : null}
       <main class="main" id="main">
         <${ConnectionBanner} />
-        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : html`<${StreamView} focusBand=${focusBand} />`}
+        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
       </main>
       ${S.drawer === "settings" ? html`<${SettingsDrawer} />` : S.drawer === "activity" ? html`<${ActivityDrawer} />` : S.drawer === "spot" ? html`<${SpotDrawer} key=${S.selSpot && S.selSpot.id} />` : null}
       ${(left || right) ? html`<button type="button" class="scrim" tabindex="-1" aria-hidden="true" onClick=${() => set({ drawer: null })}></button>` : null}
@@ -5038,7 +5120,6 @@ setInterval(() => notify(), 1000);
 applyTheme();
 routeFromHash();
 S.snap = cluster.snapshot();
-S.connectOpen = !window.GC_LAB_MAKE;
-if (window.GC_LAB_START) window.GC_LAB_START();
+S.connectOpen = true;
 render(html`<${App} />`, document.getElementById("root"));
 applyTheme();

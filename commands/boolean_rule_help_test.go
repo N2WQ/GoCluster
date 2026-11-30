@@ -12,7 +12,9 @@ func TestBooleanRuleHelpSharedReference(t *testing.T) {
 	text := strings.Join(BooleanRuleHelpLines(), "\n")
 	for _, required := range []string{
 		"NOT then AND then OR", "UNLIKELY does not include CLOSED",
-		"including human spots", "SOURCE=SKIMMER", "YAML schema 6",
+		"including human spots", "SOURCE=SKIMMER",
+		"In GO Telnet, the rule header must fit the command-line limit.",
+		"The expression gets its own byte limit after a valid header.",
 		"To narrow defaults, edit or remove slot 0.",
 		"Editing a slot replaces both", "Slot IDs are not priorities",
 		"No rules means no personal restriction", "RESET FILTER does not reinstall that rule",

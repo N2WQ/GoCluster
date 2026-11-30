@@ -42,6 +42,26 @@ func booleanRuleSlotLead(b byte) bool {
 	return b >= '0' && b <= '9' || b == '+' || b == '-'
 }
 
+// The reader calls this only at the ordinary limit, using the edited prefix.
+// The punctuation recognizer is deliberately more permissive than admission.
+func (c *Client) allowsLongBooleanRule(line []byte, next byte, start int, omittedSlot bool) bool {
+	if c.web != nil || (start == len(line) && (next == ' ' || omittedSlot && booleanRuleSlotLead(next))) {
+		return false
+	}
+	if !omittedSlot {
+		_, pos := nextCommentInputWord(line, 0)
+		_, pos = nextCommentInputWord(line, pos)
+		slot, _ := nextCommentInputWord(line, pos)
+		if len(slot) != 1 || slot[0] < '0' || slot[0] > '9' {
+			return false
+		}
+	}
+	// A browser companion can select GO while the Telnet reader is blocked.
+	// The existing transaction still owns the authoritative dispatch check.
+	_, dialect := c.configurationBankSelection()
+	return dialect == DialectGo
+}
+
 func booleanInputHint(line []byte, b byte, dialect DialectName, tooLong bool) string {
 	prefix := string(line)
 	if tooLong && b != ' ' {

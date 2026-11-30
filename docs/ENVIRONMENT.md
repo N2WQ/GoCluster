@@ -3,7 +3,7 @@
 Telnet ingress now enforces strict limits to prevent memory abuse and control characters from ever reaching the command processor. Two YAML-backed knobs expose these guardrails so operators can tune them per environment:
 
 - `telnet.login_line_limit` &mdash; defaults to `32`. This caps how many bytes a connecting client may type before the login prompt rejects the session. Keep this low so a single unauthenticated socket cannot allocate huge buffers.
-- `telnet.command_line_limit` &mdash; defaults to `128`. Ordinary post-login commands and machine command headers must fit within this byte budget. Raise the value if human filter automation sends long comma-delimited lists; structured YAML bodies use the separate limit below.
+- `telnet.command_line_limit` &mdash; defaults to `128`. Ordinary post-login commands and machine command headers must fit within this byte budget. For hand-written GO Telnet rules, it bounds the header. After a valid header, up to 1,024 expression bytes are allowed. Structured YAML bodies use the separate limit below.
 
 Both limits apply before parsing, and rejected input is logged. Ordinary
 post-login validation errors use the existing error-and-continue path; recognized

@@ -367,6 +367,8 @@ body { background: var(--canvas); background-attachment: fixed; }
 .sumchip b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sumchip.pred { font-weight: 600; }
 .sumgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border-radius: 9px; border: 1px dashed var(--line-2); }
+.sumbranch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.sumbranch.compound { padding: 3px; border: 1px solid var(--line-2); border-radius: 7px; }
 .joiner { font: 600 11.5px var(--font); color: var(--soft); text-transform: uppercase; letter-spacing: .06em; }
 .joiner.or { color: var(--accent); }
 .rc-body { display: flex; flex-direction: column; gap: 0; padding: 2px 12px 12px; }
@@ -380,6 +382,8 @@ body { background: var(--canvas); background-attachment: fixed; }
 .or-sep { color: var(--accent); }
 .anygroup { display: flex; flex-direction: column; padding: 10px; border-radius: 11px; border: 1.5px dashed color-mix(in srgb, var(--accent) 35%, var(--line-2)); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .ag-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font: 600 12px var(--font); color: var(--accent); }
+.rule-alternative { padding: 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); }
+.rule-alternative .ag-head { flex-wrap: wrap; gap: 4px; }
 .add-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .add-cond { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); font-weight: 600; font-size: 12.5px; }
 .anygroup .add-cond { margin-top: 8px; align-self: flex-start; }

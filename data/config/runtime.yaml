@@ -98,7 +98,7 @@ telnet:
   reject_write_deadline_ms: 500    # Deadline for writing reject banner before close
   skip_handshake: "minimal"        # Handshake mode: full, minimal, or none. Legacy true/false still load as none/full.
   login_line_limit: 32             # Max bytes accepted for the initial login prompt (DoS guardrail)
-  command_line_limit: 128          # Max bytes accepted for post-login commands (filters, etc.)
+  command_line_limit: 128          # Ordinary post-login lines and headers. GO Telnet rules have an expression allowance.
   output_line_length: 76           # DX cluster output line length (no CRLF, 1-based columns, minimum 65)
   keepalive_seconds: 120           # Periodic CRLF to keep idle sessions alive (0 disables)
   read_idle_timeout_seconds: 86400 # Read deadline for logged-in sessions (timeouts do not disconnect)

@@ -452,7 +452,9 @@ NEARBY leaves other conditions and the dedupe policy in effect.
 
 Human readbacks use up to 78 printable ASCII characters per line before CRLF.
 Decode long quoted pieces and join them without inserting spaces. Use schema 7
-YAML for values beyond the command-line limit. See
+YAML for an exact export or a native CC list beyond the command-line limit.
+In GO Telnet, the complete rule header fits the ordinary limit and the
+expression can use up to 1,024 bytes. See
 [lossless wrapping examples](../telnet/README.md#human-configuration-readbacks).
 
 `SHOW SETTINGS` distinguishes configured and effective choices. An empty

@@ -170,8 +170,10 @@ output budget, 1 MiB per owner and one large owner per connection. Slow native
 history can make configuration reads/preparation/saves return busy; retry rather
 than assuming a schema error. Owners retire after flush/discard, not dequeue.
 This accounting is not RSS, and live spots do not reserve history-response slots.
-Human lines retain their configured limit, 128 bytes
-by default. Use YAML for long replacements; never split a replacing list.
+Ordinary human lines and machine headers retain their configured limit,
+128 bytes by default. In GO Telnet a recognized rule header must fit that
+limit and its expression can use up to 1,024 bytes. Use YAML for exact export
+or longer native CC lists. Submit each replacement as a whole list.
 
 Uploads use standalone `---`/`...` markers and a 30-second absolute reception
 deadline. Unknown/read-only fields, nulls, contradictions, duplicate keys,
