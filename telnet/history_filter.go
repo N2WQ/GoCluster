@@ -100,6 +100,10 @@ func (c *Client) historyFilterDigest() [32]byte {
 	return sha256.Sum256(payload[:])
 }
 
+// matches decides whether SHOW DX includes an archived spot. Own-call spots
+// use only the toxicity gate, even when live SELF delivery is disabled.
+// Ordinary spots use matchSnapshot with the page's captured inputs.
+// See TestHistoryFilterSnapshotSelfMatchPreservesHistoryException.
 func (snapshot historyFilterSnapshot) matches(s *Server, sp *spot.Spot) bool {
 	if sp == nil || snapshot.client == nil {
 		return false

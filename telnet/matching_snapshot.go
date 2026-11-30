@@ -15,6 +15,10 @@ type clientMatchingSnapshot struct {
 	operatingGeography filter.OperatingGeography
 }
 
+// captureMatchingSnapshot owns the coherent filter and location view used by
+// live fan-out. captureHistoryFilter uses the same capture on its detached
+// page inputs. TestMatchingSnapshotConcurrentPublicationIsCoherent covers
+// consistency during a configuration change.
 func (c *Client) captureMatchingSnapshot() clientMatchingSnapshot {
 	if c == nil {
 		return clientMatchingSnapshot{}
@@ -54,6 +58,10 @@ func resolveMatchingLocation(state pathState) pathState {
 	return state
 }
 
+// matchSnapshot is the shared rule decision for ordinary live Telnet spots
+// and SHOW DX history. deliverJob and historyFilterSnapshot.matches both call
+// it. PATH predicates use captured user settings and current server evidence.
+// See TestHistoryFilterSnapshotSeesCurrentPropagationObservations.
 func (s *Server) matchSnapshot(snapshot clientMatchingSnapshot, sp *spot.Spot) (bool, pathPrediction, bool) {
 	pathClass := filter.PathClassInsufficient
 	var prediction pathPrediction
