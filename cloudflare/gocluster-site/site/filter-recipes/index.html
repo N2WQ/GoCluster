@@ -60,8 +60,9 @@
 <ol>
  <li>Run <code>LIST PRESET</code>, then type <code>SAVE PRESET</code> followed by a name that is absent from the list. Names are shared across your callsign’s SSIDs. Saving to an existing name replaces it.</li>
  <li>Wait for the full <b>Saved preset</b> confirmation. If the save fails or reports a warning, stop here and keep your current rules.</li>
- <li>Enter <code>RESET FILTER</code> separately and wait for it to succeed. Then use <b>Copy rule</b> on your chosen recipe, paste the rule and submit it. Run <code>SHOW FILTER RULE</code> to verify it.</li>
- <li>If the rule fails after the reset or reports an unsaved change, type <code>LOAD PRESET</code> followed by the backup name. This restores the saved bank, its controls and shared preferences.</li>
+ <li>Enter <code>RESET FILTER</code> separately. Continue only after the node replies <b>Saved and active.</b> The node can clear your live rules even if saving fails.</li>
+ <li>Use <b>Copy rule</b> on your chosen recipe, then paste and submit the rule. Wait for <b>Saved and active.</b> Then run <code>SHOW FILTER RULE</code> to verify the new rule.</li>
+ <li>If the reset warns that changes are active but weren’t saved, or if the new rule fails or isn’t saved, stop and enter <code>LOAD PRESET</code> followed by the backup name. Wait for the <b>Loaded preset</b> confirmation, then run <code>SHOW FILTER RULE</code> to verify your restored rules. Loading the backup restores the saved bank, its controls and shared preferences.</li>
 </ol>
 <p>To keep the new setup as a preset as well, save it under another unused name.</p>
 <h3 id="cw-contest">CW contest on the contest bands</h3>
