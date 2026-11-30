@@ -190,9 +190,11 @@
 <ol>
 <li>Select <b>Add a Show rule</b>, then <b>Either/or group</b>. The group stays on this rule card.</li>
 <li>Select <b>Add an alternative</b>, choose <b>Band</b>, and select <b>160m</b>. Within that alternative, select <b>Add AND condition</b>, choose <b>DX country</b>, and select <b>P5</b> (DPR of Korea).</li>
-<li>Select <b>Add an alternative</b> again. Choose <b>Band</b> and select <b>80m</b>. Add a <b>DX country</b> condition inside this alternative and select <b>VK</b>, <b>ZL</b>, and <b>LZ</b> (Australia, New Zealand, and Bulgaria).</li>
-<li>Review the two alternatives under the same rule number, then select <b>Apply</b>. The rule matches P5 on 160m or any of the three selected countries on 80m. Other Show rules can still admit their own matches.</li>
+<li>Select <b>Add an alternative</b> again. Choose <b>Band</b> and select <b>80m</b>. Select <b>Add AND condition</b>, choose <b>DX country</b>, and select <b>VK</b>, <b>ZL</b>, and <b>LZ</b> in the same country picker (Australia, New Zealand, and Bulgaria).</li>
+<li>Select the unapplied change count to review the single <b>PASS RULE</b> entry for both alternatives. Select <b>Apply</b> when ready. Other Show rules can still admit their own matches.</li>
 </ol>
+<p><b>Add AND condition</b> joins conditions inside the same alternative. <b>Add an alternative</b> starts another branch, and the builder puts <b>OR</b> between branches. Each <b>Match all conditions</b> box groups a branch like parentheses. The review can omit the parentheses in this example because <b>AND</b> is evaluated before <b>OR</b>.</p>
+<figure class="shot narrow"><img src="../../assets/guide/console-either-or-rule.webp" width="1044" height="2158" alt="One Show rule in slot 0 with two alternatives separated by OR. The first pairs 160m with P5. The second pairs 80m with VK, ZL, and LZ." loading="lazy" decoding="async"><figcaption>One rule card with two alternatives. The <b>AND</b> labels join the conditions within each alternative, and the <b>OR</b> label separates the alternatives.</figcaption></figure>
 
 <h3 id="check">Check what your draft would hide</h3>
 <p>While you preview a valid draft, Spots automatically dims any spot the browser has received that the draft would hide. Each dimmed row shows why, such as <b>Hide #3</b> or <b>no Show</b>. Select <b>Apply</b> or <b>Discard</b> to return to the ordinary list. In Replay, you can try the same preview on spots from the capture and select <b>Discard</b> when finished.</p>
