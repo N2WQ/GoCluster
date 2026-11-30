@@ -929,7 +929,8 @@ select.txt { appearance: auto; }
     height: clamp(10rem, 43vh, 28rem);
     height: clamp(10rem, 43dvh, 28rem);
   }
-  .spot-scroll { overscroll-behavior-y: auto; }
+  /* Fill spare height without shrinking the list when the page needs to scroll. */
+  .spot-scroll { flex-grow: 1; overscroll-behavior-y: auto; }
   .console.open { height: clamp(9rem, 42dvh, 20rem); }
   .console .con-log { min-height: 0; }
 }

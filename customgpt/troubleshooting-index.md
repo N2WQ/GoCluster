@@ -6,11 +6,14 @@ then cite the underlying repo docs or TSRs.
 
 ## Browser console layout and scrolling
 
-For missing controls on a phone, a spot list hidden by the command console, or
-a dialog clipped by the keyboard, use the [browser console guide](../cloudflare/gocluster-pilot/README.md#adjust-the-spot-table)
+For missing controls on a phone, blank space below the Spots footer after
+resizing, a spot list hidden by the command console, or a dialog clipped by the
+keyboard, use the [browser console guide](../cloudflare/gocluster-pilot/README.md#adjust-the-spot-table)
 and [TSR-0144](../docs/troubleshooting/TSR-0144-browser-console-short-screen-controls.md).
-Check the delivered asset hashes, browser version, orientation, and keyboard
-and browser toolbar state before attributing the symptom to a specific release.
+Check the delivered asset hashes, browser version, viewport dimensions, and
+orientation. Record whether the command console is expanded and whether the
+keyboard or browser toolbar is visible before attributing the symptom to a
+specific release.
 
 For questions about the Spotter or Via columns, a missing Azimuth or Distance
 column, a dash in either path column, or distance units, use the [spot table settings](../cloudflare/gocluster-pilot/README.md#adjust-the-spot-table).

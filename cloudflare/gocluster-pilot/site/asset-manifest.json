@@ -7,9 +7,9 @@
     "access_check": "on"
   },
   "files": {
-    "assets/app.1aaa86d621.css": {
-      "bytes": 80570,
-      "sha256": "1aaa86d621c83f1c6b1b5739c465222dae2a9a768baf5d638f585cd1461a724f"
+    "assets/app.8d8ae15127.css": {
+      "bytes": 80668,
+      "sha256": "8d8ae15127d13560ce0a10a055df502e35fa27ecd5b7b8702549dbe468e58e14"
     },
     "assets/app.bdb6e66c7f.js": {
       "bytes": 320679,
@@ -77,7 +77,7 @@
     },
     "index.html": {
       "bytes": 1072,
-      "sha256": "c940a91e61101f9de0a90cb63f603a896607f6acca3c65184fe81b9166e9addd"
+      "sha256": "36c0d1c3b48cc29951a36bc1835f362cb15154e4c0fef6071219a84d7929be61"
     },
     "replay/session.jsonl": {
       "bytes": 1724,

@@ -48,6 +48,20 @@ Led To ADR(s): none
 - Decision delta summary: none
 - Contract/behavior changes: Document scrolling in constrained layouts and viewport-bounded scrolling for overlays.
 
+## Follow-up on unused space below Spots
+
+On 2026-11-30 the operator reported blank space below the Spots footer after
+resizing a desktop window. At 960 × 676 CSS pixels in Edge, the collapsed
+console layout left about 150 pixels unused. The constrained layout gave the
+list a starting height of about 43% of the viewport and stopped it from expanding
+into the rest of the panel.
+
+Allowing the Spots and History lists to grow into spare height recovered five
+visible Spots rows in the same Edge window with Small row density. Keep the
+constrained page scrolling behavior. Disabling it in Edge touch emulation at
+844 × 260 CSS pixels blocked clicks on **Expand console**. For a repeat report,
+record the browser viewport dimensions and whether the command console is expanded.
+
 ## Verification and Monitoring
 - Validation steps run: Local Microsoft Edge responsive browser tests. The [console release checks](../../cloudflare/gocluster-pilot/PRODUCTION.md#test-before-publishing) cover physical iPhone Safari qualification, which remains open.
 - Signals to monitor (metrics/logs): Reports of missing controls in landscape, when zoomed, or while the on-screen keyboard is visible.

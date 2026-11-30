@@ -833,6 +833,41 @@ test("Small applies to desktop Replay and keeps the base density on touch", asyn
   }
 });
 
+test("Spots uses the available height across the short-window breakpoint", async t => {
+  const viewport = { width: 960, height: 681 };
+  const page = await openPage(t, viewport, false);
+  await simulatedNode(page);
+  await page.evaluate(() => setPrefs({ smallSpotRows: true, tightSpotsHeader: true }));
+  const spots = page.getByRole("region", { name: "Spots", exact: true });
+  await page.locator(".tight-spots-header .small-spot-rows").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+
+  const layout = () => spots.evaluate(section => {
+    const table = section.querySelector(".spot-scroll");
+    const tableBounds = table.getBoundingClientRect();
+    const tableBottom = Math.min(tableBounds.bottom, innerHeight);
+    const footerBottom = section.querySelector(".tfoot").getBoundingClientRect().bottom;
+    const panelBottom = section.closest(".main").getBoundingClientRect().bottom;
+    const dockBottom = document.querySelector(".console").getBoundingClientRect().bottom;
+    const visibleRows = Array.from(table.querySelectorAll(".row")).filter(row => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return top >= tableBounds.top && bottom <= tableBottom;
+    }).length;
+    return { footerGap: panelBottom - footerBottom, dockBottom, visibleRows };
+  });
+
+  const before = await layout();
+  assert.ok(before.visibleRows > 0, "the loaded Spots list must show rows");
+  await page.setViewportSize({ ...viewport, height: 680 });
+  const shorter = await layout();
+  assert.ok(shorter.footerGap <= 2, `${shorter.footerGap}px of unused space below the Spots footer`);
+  assert.ok(shorter.dockBottom <= 680, "the collapsed command console must fit on screen");
+  assert.ok(shorter.visibleRows >= before.visibleRows - 1,
+    `a one-pixel resize reduced the visible rows from ${before.visibleRows} to ${shorter.visibleRows}`);
+  await page.setViewportSize(viewport);
+  assert.deepEqual(await layout(), before);
+});
+
 test("short landscape scrolls the page and keeps the four views operable", async t => {
   const page = await openPage(t, short);
   await simulatedNode(page);
