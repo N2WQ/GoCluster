@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>document.documentElement.classList.add('js')</script>
-<title>How to Use a DX Cluster with Telnet: GoCluster Guide</title>
-<meta name="description" content="Step-by-step: turn on telnet in Windows or use nc on a Mac, connect to cluster.n2wq.com port 8300, log in with your callsign, set filters and presets.">
+<title>GoCluster Telnet Quickstart and Guide</title>
+<meta name="description" content="Connect to cluster.n2wq.com on port 8300, log in with your callsign and check recent DX spots. Includes telnet client setup and filter examples.">
 <link rel="canonical" href="https://www.n2wq.com/start/telnet/">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="author" content="N2WQ">
 <meta name="theme-color" content="#070d1a">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GoCluster">
-<meta property="og:title" content="How to Use a DX Cluster with Telnet: GoCluster Guide">
-<meta property="og:description" content="Step-by-step: turn on telnet in Windows or use nc on a Mac, connect to cluster.n2wq.com port 8300, log in with your callsign, set filters and presets.">
+<meta property="og:title" content="GoCluster Telnet Quickstart and Guide">
+<meta property="og:description" content="Connect to cluster.n2wq.com on port 8300, log in with your callsign and check recent DX spots. Includes telnet client setup and filter examples.">
 <meta property="og:url" content="https://www.n2wq.com/start/telnet/">
 <meta property="og:image" content="https://www.n2wq.com/assets/og.png">
 <meta property="og:image:width" content="1200">
@@ -22,15 +22,15 @@
 <meta property="og:locale" content="en_US">
 
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="How to Use a DX Cluster with Telnet: GoCluster Guide">
-<meta name="twitter:description" content="Step-by-step: turn on telnet in Windows or use nc on a Mac, connect to cluster.n2wq.com port 8300, log in with your callsign, set filters and presets.">
+<meta name="twitter:title" content="GoCluster Telnet Quickstart and Guide">
+<meta name="twitter:description" content="Connect to cluster.n2wq.com on port 8300, log in with your callsign and check recent DX spots. Includes telnet client setup and filter examples.">
 <meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../../favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
 <link rel="manifest" href="../../site.webmanifest">
 <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../../assets/site.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"How to connect to the GoCluster DX cluster with telnet","description":"Step-by-step: turn on telnet in Windows or use nc on a Mac, connect to cluster.n2wq.com port 8300, log in with your callsign, set filters and presets.","url":"https://www.n2wq.com/start/telnet/","datePublished":"2026-11-25","dateModified":"2026-11-26","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/guide/console-overview.webp","mainEntityOfPage":"https://www.n2wq.com/start/telnet/"},{"@type":"HowTo","@id":"https://www.n2wq.com/start/telnet/#howto","name":"How to connect to a DX cluster with telnet","description":"Step-by-step: turn on telnet in Windows or use nc on a Mac, connect to cluster.n2wq.com port 8300, log in with your callsign, set filters and presets.","totalTime":"PT10M","tool":[{"@type":"HowToTool","name":"A telnet program, such as Windows Telnet Client, PuTTY, or nc on a Mac"}],"supply":[{"@type":"HowToSupply","name":"Your amateur radio callsign"}],"step":[{"@type":"HowToStep","position":1,"name":"Get a telnet program","text":"On Windows turn on Telnet Client in Windows features; on a Mac use nc in Terminal.","url":"https://www.n2wq.com/start/telnet/#client"},{"@type":"HowToStep","position":2,"name":"Connect","text":"Type telnet cluster.n2wq.com 8300 (or nc cluster.n2wq.com 8300).","url":"https://www.n2wq.com/start/telnet/#connect"},{"@type":"HowToStep","position":3,"name":"Log in","text":"At the login: prompt type your callsign, optionally with an SSID such as -7, and press Enter. There is no password.","url":"https://www.n2wq.com/start/telnet/#login"},{"@type":"HowToStep","position":4,"name":"Set your location","text":"Type SET GRID followed by your grid, and SET NOISE followed by your noise class.","url":"https://www.n2wq.com/start/telnet/#station"},{"@type":"HowToStep","position":5,"name":"Choose which spots you see","text":"Use PASS RULE and REJECT RULE, for example PASS RULE 1 MODE=FT8,FT4 to add FT8 and FT4.","url":"https://www.n2wq.com/start/telnet/#filters"},{"@type":"HowToStep","position":6,"name":"Save a preset","text":"Type SAVE PRESET followed by a name.","url":"https://www.n2wq.com/start/telnet/#presets"},{"@type":"HowToStep","position":7,"name":"Disconnect","text":"Type BYE.","url":"https://www.n2wq.com/start/telnet/#bye"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Get started","item":"https://www.n2wq.com/start/"},{"@type":"ListItem","position":3,"name":"Telnet guide","item":"https://www.n2wq.com/start/telnet/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"Use the GoCluster DX cluster with telnet","description":"Connect to cluster.n2wq.com on port 8300, log in with your callsign and check recent DX spots. Includes telnet client setup and filter examples.","url":"https://www.n2wq.com/start/telnet/","datePublished":"2026-11-25","dateModified":"2026-11-30","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/guide/console-overview.webp","mainEntityOfPage":"https://www.n2wq.com/start/telnet/"},{"@type":"HowTo","@id":"https://www.n2wq.com/start/telnet/#howto","name":"Use the GoCluster DX cluster with telnet","description":"Connect to cluster.n2wq.com on port 8300, log in with your callsign and check recent DX spots. Includes telnet client setup and filter examples.","tool":[{"@type":"HowToTool","name":"A telnet program, such as Windows Telnet Client, PuTTY, or nc on a Mac"}],"supply":[{"@type":"HowToSupply","name":"Your amateur radio callsign"}],"step":[{"@type":"HowToStep","position":1,"name":"Connect","text":"Connect a telnet client to cluster.n2wq.com on port 8300.","url":"https://www.n2wq.com/start/telnet/#connect"},{"@type":"HowToStep","position":2,"name":"Log in with your callsign","text":"Enter your amateur radio callsign at the login prompt and press Enter. There is no password.","url":"https://www.n2wq.com/start/telnet/#login"},{"@type":"HowToStep","position":3,"name":"Check that you can see spots","text":"At your callsign prompt, type SHOW DX 10 for recent spots that pass your filters.","url":"https://www.n2wq.com/start/telnet/#first-spots"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Get started","item":"https://www.n2wq.com/start/"},{"@type":"ListItem","position":3,"name":"Telnet guide","item":"https://www.n2wq.com/start/telnet/"}]}]}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -47,14 +47,31 @@
 </header>
 <main id="main">
 <section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../start/">Get started</a></li><li aria-current="page">Telnet guide</li></ol></nav>
-<span class="eyebrow">Step-by-step guide</span><h1>Use the cluster with telnet</h1><p class="lede">From switching on telnet to saving your first filter. Every reply shown was copied from a real GoCluster server.</p><p class="updated">Last updated <time datetime="2026-11-26">26 November 2026</time> · by <a href="../../about/" style="color:#c9d3e6">N2WQ</a></p></div></section>
-<section><div class="wrap layout-side"><article class="prose guide">
-<div class="callout info"><strong>In short:</strong> connect a telnet program to <b>cluster.n2wq.com</b> port <b>8300</b>, type your callsign at the <code>login:</code> prompt and press <kbd>Enter</kbd>. There is no password and no account.</div>
-<div class="facts"><div><b>Host</b><span>cluster.n2wq.com</span></div><div><b>Port</b><span>8300</span></div><div><b>Login</b><span>Your callsign</span></div><div><b>Password</b><span>None</span></div><div><b>Cost</b><span>Free</span></div></div>
-<p>Telnet is the plain-text way to use a DX cluster: you type a command, the cluster types back. It is also what logging programs such as N1MM Logger+ use behind the scenes. If you only want spots in your logger, its <a href="../../connect/#loggers">logger guide</a> is quicker. If you would rather click than type, use the <a href="../../start/web-console/">web console</a>, which also works on phones.</p>
-<p>Every reply shown on this page was copied from a real GoCluster server. Commands can be typed in capitals or small letters.</p>
-<h2 class="g" id="client"><span class="n" aria-hidden="true">1</span><span>Get a telnet program</span></h2>
-<h3 id="windows">Windows 10 and 11</h3>
+<h1>Use the cluster with telnet</h1><p class="lede">Connect, log in with your callsign, and check your first spots. Find setup help and filter examples below.</p><p class="updated">Last updated <time datetime="2026-11-30">30 November 2026</time> · by <a href="../../about/" style="color:#c9d3e6">N2WQ</a></p></div></section>
+<section class="section-tight"><div class="wrap"><div class="prose guide">
+<h2 class="g" id="connect" style="margin-top:0"><span class="n" aria-hidden="true">1</span><span>Connect</span></h2>
+<p>Use host <b>cluster.n2wq.com</b> and port <b>8300</b>. In Command Prompt or Terminal, run the command for the client you have. <a href="#client">Need a telnet client?</a></p>
+<p><b>With a telnet client</b></p>
+<div class="connect-box bg-ink"><code id="c-connect" style="padding-inline-start:14px;white-space:normal;overflow-wrap:anywhere">telnet cluster.n2wq.com 8300</code><button class="copy" type="button" data-copy="#c-connect" aria-label="Copy telnet command"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
+<p><b>With <code>nc</code> on macOS or Linux</b></p>
+<div class="connect-box bg-ink"><code id="c-connect-nc" style="padding-inline-start:14px;white-space:normal;overflow-wrap:anywhere">nc cluster.n2wq.com 8300</code><button class="copy" type="button" data-copy="#c-connect-nc" aria-label="Copy nc command"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
+<p>When the connection opens, you will see a <code>login:</code> prompt.</p>
+<h2 class="g" id="login"><span class="n" aria-hidden="true">2</span><span>Log in with your callsign</span></h2>
+<div class="callout"><strong>Already connected through a logger?</strong> Use a different SSID for this telnet window. A second telnet connection using the same callsign and SSID closes the older connection. To share your logger's setup, use the <a href="../web-console/#ssid">web console</a> with the logger's exact login.</div>
+<p>At <code>login:</code>, enter your amateur radio callsign and press <kbd>Enter</kbd>. There is no password. You can add an SSID, such as <code>-7</code>. Each SSID has its own filters and settings. If the cluster refuses the callsign, check the spelling and try again at the next <code>login:</code> prompt.</p>
+<h2 class="g" id="first-spots"><span class="n" aria-hidden="true">3</span><span>Check that you can see spots</span></h2>
+<p>Once you see your callsign prompt, live spots can start scrolling. Type <code>SHOW DX 10</code> and press <kbd>Enter</kbd> for up to ten recent spots that pass your current filters. The command leaves your saved filters alone. An empty result can mean that no recent spots match.</p>
+<h2>What to do next</h2>
+<ul>
+<li><a href="#read">Read a spot line</a> or <a href="#station">set my grid and noise</a>.</li>
+<li><a href="#filters">Check or change my filters</a> and browse the <a href="../../filter-recipes/">filter recipes</a>.</li>
+<li><a href="#trouble">Troubleshoot a connection</a> or look up a command in the <a href="../../commands/">command reference</a>.</li>
+</ul>
+<p>Connecting a logging program? Follow the <a href="../../connect/#loggers">guide for your logger</a>.</p>
+</div></div></section>
+<section><div class="wrap layout-side"><article class="prose guide" aria-label="Telnet reference">
+<h2 id="client">Get a telnet client</h2>
+<details class="helpdump"><summary id="windows">Windows 10 and 11</summary>
 <p>Windows includes a telnet program, but it is switched off at first. To switch it on:</p>
 <ol>
 <li>Select <b>Start</b>, type <code>Turn Windows features on or off</code> and open it.</li>
@@ -63,23 +80,22 @@
 <p>Or, in a Command Prompt opened with <b>Run as administrator</b>, type:</p>
 <div class="codecard" id="c-dism"><pre><span class="w">dism /online /Enable-Feature /FeatureName:TelnetClient</span></pre><button class="copy" type="button" data-copy="#c-dism"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <p><b>Another option is PuTTY</b>, a free program from putty.org. In PuTTY, type <code>cluster.n2wq.com</code> as the Host Name and <code>8300</code> as the Port, choose <b>Telnet</b> as the connection type (in recent versions it is under <b>Other</b>), and select <b>Open</b>.</p>
-<h3 id="mac">Mac</h3>
-<p>Apple removed the telnet program in macOS 10.13 High Sierra. Every Mac still has <code>nc</code>, which works too. Open <b>Terminal</b> (in Applications → Utilities) and use <code>nc</code> instead of <code>telnet</code> in the next step. With <code>nc</code> you may see two odd characters before the welcome text, and each line you type appears twice. Both are harmless. If you use Homebrew, <code>brew install telnet</code> installs a telnet program.</p>
-<h3 id="linux">Linux</h3>
+</details>
+<details class="helpdump"><summary id="mac">macOS</summary>
+<p>Apple removed the telnet program in macOS 10.13 High Sierra. Every Mac still has <code>nc</code>, which works too. Open <b>Terminal</b> (in Applications → Utilities) and use <code>nc</code> instead of <code>telnet</code> in the <a href="#connect">connection step</a>. With <code>nc</code> you may see two odd characters before the welcome text, and each line you type appears twice. Both are harmless. If you use Homebrew, <code>brew install telnet</code> installs a telnet program.</p>
+</details>
+<details class="helpdump"><summary id="linux">Linux</summary>
 <p>Open a terminal. If the <code>telnet</code> command is missing, install the <code>telnet</code> package, for example <code>sudo apt install telnet</code> on Debian or Ubuntu, or use <code>nc</code> as on a Mac.</p>
+</details>
 <h3 id="phone">Phone or tablet</h3>
 <p>Use the <a href="https://ui.n2wq.com/" rel="noopener">web console</a> instead. It is built for small screens.</p>
-<h2 class="g" id="connect"><span class="n" aria-hidden="true">2</span><span>Connect</span></h2>
-<p>In Command Prompt (Windows) or Terminal (Mac and Linux), type one of these and press <kbd>Enter</kbd>:</p>
-<div class="codecard" id="c-connect"><pre><span class="w">telnet cluster.n2wq.com 8300</span>   <span class="c"># Windows, Linux, or Mac with Homebrew telnet</span>
-<span class="w">nc cluster.n2wq.com 8300</span>   <span class="c"># Mac or Linux without telnet</span></pre><button class="copy" type="button" data-copy="#c-connect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
-<p>Note the space before <code>8300</code>. After a moment you see the welcome text and a <code>login:</code> prompt:</p>
+<p>With a client ready, <a href="#connect">go back to the connection commands</a>.</p>
+<h2 id="login-example">Example login</h2>
+<p>GoCluster prints a welcome message before the login prompt.</p>
 <pre class="transcript">Your IP address is recorded and shared with other clusters to prevent abuse.
 N2WQ-2 GoCluster DX Cluster
 login: </pre>
-<h2 class="g" id="login"><span class="n" aria-hidden="true">3</span><span>Log in with your callsign</span></h2>
-<p>Type your callsign and press <kbd>Enter</kbd>. You can add an SSID, a dash and a number from 0 to 99, such as <code>K1ABC-7</code>. Each SSID keeps its own filters and settings.</p>
-<p>The cluster greets you and ends with a prompt, which means it is ready for commands. A first login looks like this (what you type is shown in blue):</p>
+<p>After you log in, your callsign prompt means the cluster is ready for commands. Here is an example from a GoCluster server.</p>
 <pre class="transcript">login: <b>K1ABC-7</b>
 K1ABC-7 welcome to N2WQ-2
 Cluster: 212 users | Uptime: 12:04:51
@@ -99,9 +115,7 @@ SET DEDUPE FAST|MED|SLOW
 
 K1ABC-7 de N2WQ-2 25-Nov-2026 21:08:38 UTC&gt;</pre>
 <p>The user count and uptime will differ. Live spots now start to scroll past.</p>
-<div class="callout"><strong>Don't log in twice with the same callsign and SSID.</strong> If your logger is already connected as <code>K1ABC</code> and you telnet in as <code>K1ABC</code> too, the cluster closes the older connection with <i>Another login with your call. This session is being closed (multiple logins are not allowed).</i> Use a different SSID for the extra telnet window, such as <code>K1ABC-7</code>. To change your logger's own filters, type the commands in your logger's telnet window, or use the <a href="../web-console/#ssid">web console</a> with your logger's login: one browser and one telnet program may share a login.</div>
-<p>If the cluster replies <i>Callsign not accepted. Check it and try again.</i>, it shows <code>login:</code> again so you can retype it.</p>
-<h2 class="g" id="station"><span class="n" aria-hidden="true">4</span><span>Tell the cluster where you are</span></h2>
+<h2 id="station">Tell the cluster where you are</h2>
 <p>Two commands make the path ratings and the NEARBY filter fit your station. Type each one and press <kbd>Enter</kbd>:</p>
 <div class="codecard" id="c-station"><pre><span class="w">SET GRID FN31PR</span>   <span class="c"># your 4- or 6-character Maidenhead grid</span>
 <span class="w">SET NOISE SUBURBAN</span>   <span class="c"># QUIET, RURAL, SUBURBAN, URBAN or INDUSTRIAL</span></pre><button class="copy" type="button" data-copy="#c-station"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
@@ -110,7 +124,7 @@ Grid set to FN31PR
 <b>SET NOISE SUBURBAN</b>
 Noise class set to SUBURBAN</pre>
 <p>Pick the noise class that describes your site: QUIET for a remote site, RURAL for countryside with few neighbors, SUBURBAN for a typical residential lot, URBAN for a city with many nearby devices, INDUSTRIAL for heavy local interference. Both settings are saved for this login.</p>
-<h2 class="g" id="read"><span class="n" aria-hidden="true">5</span><span>Read the spots</span></h2>
+<h2 id="read">Read the spots</h2>
 <p>Each spot is one line in the standard DX cluster layout, so logging programs can read it. GoCluster adds a few symbols on the right:</p>
 <pre class="transcript">DX de W1ABC:     14074.00  K1XYZ       FT8 -12 dB             &gt; FN31 V 1830Z</pre>
 <ul>
@@ -123,8 +137,8 @@ Noise class set to SUBURBAN</pre>
 <li><b>1830Z</b> is the time in UTC.</li>
 </ul>
 <p>The <a href="../../symbols/">spot symbols guide</a> explains every symbol, and <code>HELP SYMBOLS</code> shows the same on the cluster.</p>
-<p><b>What you get at first:</b> a new login shows CW, phone (LSB and USB), RTTY, PSK, MSK144 and SSTV spots, and spots with no known mode, from people and skimmers. FT8, FT4, FT2 and JS8 are left out until you add them in step 7.</p>
-<h2 class="g" id="pause"><span class="n" aria-hidden="true">6</span><span>Pause and resume</span></h2>
+<p><b>What you get at first:</b> a new login shows CW, phone (LSB and USB), RTTY, PSK, MSK144 and SSTV spots, and spots with no known mode, from people and skimmers. FT8, FT4, FT2 and JS8 are left out until you <a href="#filters">add a filter rule</a>.</p>
+<h2 id="pause">Pause and resume</h2>
 <p>Some commands that print a lot, such as <code>HELP</code>, <code>SHOW FILTER</code> and <code>SHOW SETTINGS</code>, pause the live spots for 30 seconds so the reply doesn't scroll away. The cluster tells you:</p>
 <pre class="transcript">Live spots paused for 30 seconds. Missed spots aren't replayed.
 Type RESUME to restart now, or SHOW HOLD to check the pause.</pre>
@@ -132,12 +146,12 @@ Type RESUME to restart now, or SHOW HOLD to check the pause.</pre>
 <span class="w">PAUSE 60</span>   <span class="c"># pause for 60 seconds (1 to 300)</span>
 <span class="w">SHOW HOLD</span>   <span class="c"># is anything paused?</span></pre><button class="copy" type="button" data-copy="#c-pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <p>Spots that arrive during a pause are not shown later. If spots seem to have stopped, type <code>RESUME</code>.</p>
-<h2 class="g" id="filters"><span class="n" aria-hidden="true">7</span><span>Choose which spots you see</span></h2>
+<h2 id="filters">Choose which spots you see</h2>
 <p>GoCluster filters are numbered <b>rules</b>, 0 to 9. A <b>PASS</b> rule lets matching spots through; a <b>REJECT</b> rule blocks them. A REJECT always wins. If you have any PASS rules, a spot must match at least one of them. Every change is saved at once and the cluster answers <i>Saved and active.</i></p>
 <p>To see your rules, type <code>SHOW FILTER</code> (then <code>RESUME</code>). A new login has one rule:</p>
 <pre class="transcript">PASS RULE 0   "MODE=CW,LSB,USB,UNKNOWN,RTTY,MSK144,PSK,SSTV AND SOURCE=HUMAN,"
               + "SKIMMER"</pre>
-<p>Here are common changes. Type the line, press <kbd>Enter</kbd>, and check the reply.</p>
+<p>These examples change your saved GO filters. Check which rule numbers are already in use before trying one. Type the line you want, press <kbd>Enter</kbd>, and check the reply.</p>
 <h3 id="add-ft8">Also show FT8 and FT4</h3>
 <div class="codecard" id="c-ft8"><pre><span class="w">PASS RULE 1 MODE=FT8,FT4</span>   <span class="c"># adds a second PASS rule</span></pre><button class="copy" type="button" data-copy="#c-ft8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <pre class="transcript"><b>PASS RULE 1 MODE=FT8,FT4</b>
@@ -149,7 +163,7 @@ Saved and active.</pre>
 <span class="w">REJECT RULE 8 DXCALL=K1ABC</span>   <span class="c"># never show spots of K1ABC</span>
 <span class="w">REJECT RULE 7 DXCONT=NA</span>   <span class="c"># hide DX stations in North America</span></pre><button class="copy" type="button" data-copy="#c-hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <h3 id="bands">Only some bands and modes</h3>
-<p>This replaces rule 0 with your own. Include every condition you want to keep:</p>
+<p>Each example replaces all of rule 0. Select and copy just the line you want, and include every condition you want to keep. Using Copy here copies both lines.</p>
 <div class="codecard" id="c-bands"><pre><span class="w">PASS RULE 0 BAND=20M,40M AND MODE=CW,FT8 AND SOURCE=HUMAN</span>   <span class="c"># CW and FT8 on 20 and 40m, posted by people</span>
 <span class="w">PASS RULE 0 BAND=HFCONTEST AND MODE=CW</span>   <span class="c"># CW on 160, 80, 40, 20, 15 and 10m</span></pre><button class="copy" type="button" data-copy="#c-bands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <p>A comma means "any of these". <code>HFCONTEST</code> is a shortcut for the contest bands; <code>WARC</code>, <code>HF</code>, <code>VHF</code>, <code>UHF</code> and <code>VHFUP</code> work the same way, and the cluster shows the bands it expanded them to.</p>
@@ -157,7 +171,7 @@ Saved and active.</pre>
 <div class="codecard" id="c-reset"><pre><span class="w">RESET FILTER RULE 9</span>   <span class="c"># remove rule 9</span>
 <span class="w">RESET FILTER RULE ALL</span>   <span class="c"># remove every rule (everything then passes)</span></pre><button class="copy" type="button" data-copy="#c-reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <p><code>RESET FILTER RULE ALL</code> does not bring back the starting rule. Add the rules you want afterwards. More ready-made setups are in <a href="../../filter-recipes/">filter recipes</a> and <code>HELP FILTER EXAMPLES</code>, and you can build rules by clicking in the <a href="../../filter-lab/">Filter Lab</a> and copy its telnet commands.</p>
-<h2 class="g" id="presets"><span class="n" aria-hidden="true">8</span><span>Save your setup as a preset</span></h2>
+<h2 id="presets">Save your setup as a preset</h2>
 <div class="codecard" id="c-presets"><pre><span class="w">SAVE PRESET EVERYDAY</span>   <span class="c"># save rules and settings as EVERYDAY</span>
 <span class="w">LIST PRESET</span>   <span class="c"># list your presets</span>
 <span class="w">LOAD PRESET EVERYDAY</span>   <span class="c"># switch to EVERYDAY</span>
@@ -167,20 +181,20 @@ Saved preset EVERYDAY (GO) for K1ABC-7.
 <b>LOAD PRESET EVERYDAY</b>
 Loaded preset EVERYDAY (GO); defaults saved for K1ABC-7.</pre>
 <p>You can keep up to 20 presets. They are shared by all SSIDs of your callsign, so a preset saved as <code>K1ABC-7</code> can be loaded by <code>K1ABC</code>. Loading one also makes it the starting setup for that login.</p>
-<h2 class="g" id="lookup"><span class="n" aria-hidden="true">9</span><span>Look things up</span></h2>
+<h2 id="lookup">Look things up</h2>
 <div class="table-wrap cmdtable"><table><thead><tr><th>Type this</th><th>To get</th></tr></thead><tbody><tr><td><code>SHOW DX 10</code></td><td>The last 10 spots that pass your filters.</td></tr><tr><td><code>SHOW DX K1ABC 10</code></td><td>Recent spots of one station.</td></tr><tr><td><code>SHOW DX 10 BAND 20 MODE CW</code></td><td>Recent CW spots on 20m.</td></tr><tr><td><code>SHOW DXCC JA</code></td><td>Country, continent and CQ and ITU zones for a prefix.</td></tr><tr><td><code>WHOSPOTSME</code></td><td>Which countries have recently reported your callsign.</td></tr><tr><td><code>SHOW WWV</code></td><td>Recent solar flux and geomagnetic bulletins.</td></tr><tr><td><code>SHOW SETTINGS</code></td><td>Your grid, noise and other settings.</td></tr><tr><td><code>HELP</code></td><td>The help menu. <code>HELP</code> followed by a command explains that command.</td></tr></tbody></table></div>
 <pre class="transcript"><b>SHOW DXCC JA</b>
 JA -&gt; ADIF 339 | Japan (AS) | Prefix: JA | CQ 25 | ITU 45</pre>
-<h2 class="g" id="post"><span class="n" aria-hidden="true">10</span><span>Post a spot</span></h2>
+<h2 id="post">Post a spot</h2>
 <div class="codecard" id="c-dx"><pre><span class="w">DX 14025.00 K1ABC UP 2</span>   <span class="c"># frequency in kHz, callsign, optional comment</span></pre><button class="copy" type="button" data-copy="#c-dx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <p>The cluster answers <i>Spot queued.</i> Only spot stations you actually heard; your spot goes to every user of this cluster and the clusters it is linked with. Keep the comment to letters, numbers and simple marks such as <code>/</code>, <code>-</code> and <code>+</code>; a comma or period at the end of a word is dropped.</p>
-<h2 class="g" id="bye"><span class="n" aria-hidden="true">11</span><span>Disconnect</span></h2>
+<h2 id="bye">Disconnect</h2>
 <div class="codecard" id="c-bye"><pre><span class="w">BYE</span>   <span class="c"># QUIT and EXIT work too</span></pre><button class="copy" type="button" data-copy="#c-bye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <p>The cluster says <i>73!</i> and closes the connection. Your filters, settings and presets stay saved for next time.</p>
 <h2 id="trouble">If something doesn't work</h2>
-<div class="table-wrap"><table class="trouble"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody><tr><td><i>'telnet' is not recognized as an internal or external command</i> (Windows)</td><td>The Telnet Client is switched off. See <a href="#windows">step 1</a>.</td></tr><tr><td><i>command not found: telnet</i> (Mac)</td><td>Use <code>nc cluster.n2wq.com 8300</code> instead. See <a href="#mac">step 1</a>.</td></tr><tr><td>Nothing happens, or the connection times out or is refused.</td><td>Some networks block port 8300. Try another network, or use the <a href="https://ui.n2wq.com/" rel="noopener">web console</a>, which works wherever web pages do.</td></tr><tr><td><i>Callsign not accepted. Check it and try again.</i></td><td>Check for typing mistakes. Use a real, known callsign; an SSID is a dash and one or two digits.</td></tr><tr><td>Your logger, or another window, was disconnected.</td><td>Two telnet connections used the same callsign and SSID. Give each program its own SSID.</td></tr><tr><td>Spots stopped.</td><td>Type <code>RESUME</code>. <code>SHOW HOLD</code> shows whether anything is paused.</td></tr><tr><td>Too few spots, or none.</td><td>Type <code>SHOW FILTER</code> to check your rules, then <code>RESUME</code>. Also try <code>SHOW DEDUPE</code>; <code>SET DEDUPE FAST</code> shows more repeat reports.</td></tr><tr><td>No FT8 spots.</td><td>New logins leave FT8 out. See <a href="#add-ft8">step 7</a>.</td></tr><tr><td>No path symbols.</td><td>Set your grid with <code>SET GRID</code>. A blank means not enough evidence yet, not a closed band.</td></tr><tr><td>Different settings after reconnecting.</td><td>Filters belong to the exact login, including the SSID. Check you used the same one.</td></tr><tr><td>Something else.</td><td>Type <code>HELP TROUBLE</code>. When asking for help, include the exact message and the output of <code>SHOW BUILD</code>.</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="trouble"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody><tr><td><i>'telnet' is not recognized as an internal or external command</i> (Windows)</td><td>The Telnet Client is switched off. See <a href="#windows">Windows setup</a>.</td></tr><tr><td><i>command not found: telnet</i> (Mac)</td><td>Use <code>nc cluster.n2wq.com 8300</code> instead. See <a href="#mac">macOS setup</a>.</td></tr><tr><td>Nothing happens, or the connection times out or is refused.</td><td>Some networks block port 8300. Try another network, or use the <a href="https://ui.n2wq.com/" rel="noopener">web console</a>, which works wherever web pages do.</td></tr><tr><td><i>Callsign not accepted. Check it and try again.</i></td><td>Check for typing mistakes. Use a real, known callsign; an SSID is a dash and one or two digits.</td></tr><tr><td>Your logger, or another window, was disconnected.</td><td>Two telnet connections used the same callsign and SSID. Give each program its own SSID.</td></tr><tr><td>Spots stopped.</td><td>Type <code>RESUME</code>. <code>SHOW HOLD</code> shows whether anything is paused.</td></tr><tr><td>Too few spots, or none.</td><td>Type <code>SHOW FILTER</code> to check your rules, then <code>RESUME</code>. Also try <code>SHOW DEDUPE</code>; <code>SET DEDUPE FAST</code> shows more repeat reports.</td></tr><tr><td>No FT8 spots.</td><td>New logins leave FT8 out. See <a href="#add-ft8">how to add FT8 and FT4</a>.</td></tr><tr><td>No path symbols.</td><td>Set your grid with <code>SET GRID</code>. A blank means not enough evidence yet, not a closed band.</td></tr><tr><td>Different settings after reconnecting.</td><td>Filters belong to the exact login, including the SSID. Check you used the same one.</td></tr><tr><td>Something else.</td><td>Type <code>HELP TROUBLE</code>. When asking for help, include the exact message and the output of <code>SHOW BUILD</code>.</td></tr></tbody></table></div>
 <p>Next: every command is in the <a href="../../commands/">command reference</a>, and the <a href="../../connect/#loggers">logger guides</a> show how to point your logging program at the cluster.</p>
-</article><aside class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#client">Get a telnet program</a></li><li><a href="#connect">Connect</a></li><li><a href="#login">Log in</a></li><li><a href="#station">Your location</a></li><li><a href="#read">Read the spots</a></li><li><a href="#pause">Pause and resume</a></li><li><a href="#filters">Choose spots</a></li><li><a href="#presets">Presets</a></li><li><a href="#lookup">Look things up</a></li><li><a href="#post">Post a spot</a></li><li><a href="#bye">Disconnect</a></li><li><a href="#trouble">Troubleshooting</a></li></ol><p style="margin:18px 0 0;font-size:.86rem;color:var(--muted)">Need every command? See the <a href="../../commands/">command reference</a>.</p></aside></div></section>
+</article><aside class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#client">Get a telnet program</a></li><li><a href="#connect">Quickstart</a></li><li><a href="#login-example">Example login</a></li><li><a href="#station">Your location</a></li><li><a href="#read">Read the spots</a></li><li><a href="#pause">Pause and resume</a></li><li><a href="#filters">Choose spots</a></li><li><a href="#presets">Presets</a></li><li><a href="#lookup">Look things up</a></li><li><a href="#post">Post a spot</a></li><li><a href="#bye">Disconnect</a></li><li><a href="#trouble">Troubleshooting</a></li></ol><p style="margin:18px 0 0;font-size:.86rem;color:var(--muted)">Need every command? See the <a href="../../commands/">command reference</a>.</p></aside></div></section>
 <section class="section-tight"><div class="wrap"><div class="cta-band reveal">
 <div><h2>Stuck? Ask other operators.</h2><p>Post your question in the GoCluster community on Groups.io. Include what you typed and the exact message you saw.</p></div>
 <div class="cta-row"><a class="btn btn-light" href="https://groups.io/g/Go-Cluster" rel="noopener">GoCluster on Groups.io <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a><a class="btn btn-ghost" href="../../faq/">Read the FAQ</a></div>
