@@ -1,0 +1,145 @@
+#callsign-repair .section-head {
+  margin-bottom: 1.25rem;
+}
+
+.callsign-method {
+  --diagram-line: #99a6b9;
+  --diagram-blue-bg: #e6f2fc;
+  --diagram-amber: #884300;
+  --diagram-amber-bg: #fcf0e4;
+  --diagram-amber-line: #e8cdb8;
+  --diagram-red: #9b2d39;
+  max-width: 960px;
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: .9375rem;
+  line-height: 1.45;
+}
+
+.callsign-method section { padding: 0; }
+.callsign-method :is(h3, h4, p, dl, dd) { margin: 0; }
+.callsign-method h3 { font-size: 1.25rem; }
+.callsign-method h4 { font-size: 1.0625rem; }
+.callsign-method :is(.context, .resolver-intro, .resolver-foot, .reporter, .count, .evidence-label) { color: var(--muted); }
+.callsign-method :is(.call, .count, .letter, .badge) { font-family: var(--mono); }
+.callsign-method :is(.call, .letter, .badge) { font-weight: 700; }
+.callsign-method .call { white-space: nowrap; }
+
+.callsign-method .resolver {
+  margin-top: .75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #bfd9eb;
+  border-radius: var(--radius-sm);
+  background: #f5faff;
+}
+
+.callsign-method :is(.resolver h3, .skip-hold h4, .outcome h4) { color: var(--blue-d); }
+.callsign-method .resolver-intro,
+.callsign-method .resolver-step h4 + p { margin-top: .25rem; }
+
+.callsign-method .method {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr);
+  gap: .625rem;
+  margin-top: .875rem;
+}
+
+.callsign-method .resolver-step { min-width: 0; }
+.callsign-method .illustration { min-height: 104px; margin-bottom: .5rem; }
+.callsign-method .report-list { margin: 0; padding: 0; list-style: none; }
+.callsign-method :is(.report-list, .tallies, .snapshot) { border-top: 1px solid var(--line-2); }
+
+.callsign-method :is(.report-list li, .tally, .snapshot-row) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .25rem;
+  padding: .25rem .375rem;
+  border-bottom: 1px solid var(--line-2);
+  font-size: .875rem;
+}
+
+.callsign-method .tally { display: grid; grid-template-columns: minmax(0, 1fr) 1.5rem 1ch; }
+.callsign-method .dots { display: flex; align-self: center; gap: .25rem; }
+.callsign-method .dots i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--blue); }
+.callsign-method .original .dots i { background: var(--diagram-amber); }
+.callsign-method .first-report { background: var(--diagram-amber-bg); }
+.callsign-method .first-report .call { color: var(--diagram-amber); }
+.callsign-method .leader { color: var(--blue-d); background: var(--diagram-blue-bg); }
+.callsign-method .evidence-label { margin-top: .25rem; font-size: .8125rem; }
+
+.callsign-method .flow-arrow {
+  margin-top: 1.5625rem;
+  color: var(--muted);
+  font-size: 1.375rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.callsign-method .resolver-foot {
+  margin-top: .75rem;
+  padding-top: .625rem;
+  border-top: 1px solid var(--line-2);
+  font-size: .875rem;
+}
+
+.callsign-method .stem { width: 1px; height: 1.5rem; margin: 0 auto .375rem; background: var(--diagram-line); }
+.callsign-method .decision { text-align: center; }
+.callsign-method .decision p { max-width: 700px; margin: .375rem auto 0; }
+
+.callsign-method :is(.fork, .merge) { position: relative; height: 1.875rem; }
+.callsign-method .fork { margin-top: .375rem; }
+.callsign-method :is(.fork, .merge)::before,
+.callsign-method :is(.fork, .merge)::after { content: ""; position: absolute; }
+.callsign-method .fork::before { top: 0; left: 50%; height: .625rem; border-left: 1px solid var(--diagram-line); }
+.callsign-method .fork::after { inset: .625rem 25% 0; border: 1px solid var(--diagram-line); border-bottom: 0; }
+.callsign-method .merge::before { inset: 0 25% auto; height: .625rem; border: 1px solid var(--diagram-line); border-top: 0; }
+.callsign-method .merge::after { inset: .625rem auto 0 50%; border-left: 1px solid var(--diagram-line); }
+
+.callsign-method .routes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.callsign-method .route { padding: .75rem .875rem; border: 1px solid var(--line-2); border-radius: var(--radius-sm); }
+.callsign-method .route p { margin-top: .375rem; }
+.callsign-method .delay { border-color: var(--diagram-amber-line); background: #fff8f0; }
+.callsign-method :is(.delay h4, .keep h4, .retry-cycle) { color: var(--diagram-amber); }
+.callsign-method .route .route-example { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line-2); }
+.callsign-method .delay .route-example { border-color: var(--diagram-amber-line); }
+.callsign-method .retry-cycle { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .375rem; font-weight: 700; }
+.callsign-method .letter { display: inline-block; padding: 0 .25rem; border-radius: 3px; background: var(--diagram-blue-bg); }
+.callsign-method .delay .letter { background: var(--diagram-amber-bg); }
+
+.callsign-method .outputs-title { margin: .25rem 0 .75rem; text-align: center; }
+.callsign-method .outcomes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; text-align: center; }
+.callsign-method .reject h4 { color: var(--diagram-red); }
+.callsign-method .result { margin: .375rem 0 .25rem; }
+.callsign-method .badge { display: inline-block; padding: .0625rem .375rem; border-radius: 4px; }
+.callsign-method .badge.corrected { color: var(--blue-d); background: var(--diagram-blue-bg); }
+.callsign-method .badge.busted { color: var(--diagram-red); background: #fce7e8; }
+.callsign-method figcaption { margin-top: 1rem; text-align: center; }
+
+@media (max-width: 800px) {
+  .callsign-method { padding: 0; border: 0; background: transparent; }
+  .callsign-method .resolver { padding: .875rem .75rem; }
+  .callsign-method .method { grid-template-columns: 1fr; gap: .375rem; }
+  .callsign-method .resolver-step {
+    display: grid;
+    grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+    align-items: center;
+    gap: .625rem;
+  }
+  .callsign-method .illustration { min-height: 0; margin: 0; }
+  .callsign-method .flow-arrow { width: 44%; margin: 0; rotate: 90deg; }
+  .callsign-method .routes { grid-template-columns: 1fr; gap: .5rem; margin-top: .75rem; }
+  .callsign-method .fork,
+  .callsign-method .merge { display: none; }
+  .callsign-method .outputs-title { margin-top: 1.5rem; }
+  .callsign-method .outcomes { grid-template-columns: 1fr; gap: 0; text-align: left; }
+  .callsign-method .outcome { padding: .5rem 0; border-top: 1px solid var(--line-2); }
+}
+
+@media (max-width: 380px) {
+  .callsign-method .resolver-step { grid-template-columns: 1fr; }
+  .callsign-method .flow-arrow { width: 100%; }
+}

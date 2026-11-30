@@ -31,6 +31,7 @@
 <link rel="manifest" href="../site.webmanifest">
 <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/path-reliability.css">
+<link rel="stylesheet" href="../assets/callsign-correction.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"SoftwareApplication","@id":"https://www.n2wq.com/#software","name":"GoCluster","description":"Free amateur radio DX cluster server software written in Go, with a web console. Merges spots from peer clusters, the Reverse Beacon Network (RBN), PSKReporter and DXSummit into one feed for web browsers, loggers and telnet, with busted-call correction, confidence tags, path-reliability hints and numbered Boolean filters. Peers with DX Spider and CC Cluster nodes.","applicationCategory":"CommunicationApplication","applicationSubCategory":"Amateur radio DX cluster","operatingSystem":"Web browser or telnet client; server runs on Windows (prebuilt) and Linux (from source)","url":"https://www.n2wq.com/","downloadUrl":"https://github.com/N2WQ/GoCluster/releases","softwareVersion":"261122r949b","datePublished":"2026-11-22","releaseNotes":"https://www.n2wq.com/whats-new/","softwareHelp":{"@type":"CreativeWork","url":"https://www.n2wq.com/commands/"},"screenshot":"https://www.n2wq.com/assets/og.png","sameAs":["https://github.com/N2WQ/GoCluster"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"featureList":["RBN, PSKReporter and human spot aggregation","Busted callsign correction with confidence tags","Station-aware path reliability hints","Numbered PASS/REJECT Boolean filters and meta bands","DXSpider-family and CC Cluster peering","Native CC11 spot output (SET/VE7CC)"],"installUrl":"https://ui.n2wq.com/","isAccessibleForFree":true},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://www.n2wq.com/features/"}]},{"@type":"TechArticle","headline":"More QSOs. Less bandmap noise.","description":"What sets GoCluster apart: one feed from peer clusters, RBN, PSKReporter and DXSummit, busted-call repair, path hints, numbered filters and a web console.","url":"https://www.n2wq.com/features/","dateModified":"2026-11-30","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"mainEntityOfPage":"https://www.n2wq.com/features/"},{"@type":"WebApplication","@id":"https://ui.n2wq.com/#console","name":"GoCluster web console","url":"https://ui.n2wq.com/","applicationCategory":"CommunicationApplication","operatingSystem":"Web, Telnet","browserRequirements":"Requires a modern web browser with JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://www.n2wq.com/about/#n2wq"},"isPartOf":{"@id":"https://www.n2wq.com/#software"}}]}</script>
 </head>
 <body>
@@ -100,8 +101,110 @@ RESUME</pre>
 <section id="callsign-repair"><div class="wrap">
  <div class="section-head reveal"><span class="eyebrow">Under the hood</span><h2>How does GoCluster fix busted skimmer calls?</h2></div>
  <div class="prose reveal">
-  <p>Skimmers on the Reverse Beacon Network decode CW and digital signals automatically, which makes them fast but error-prone: one bad decode can put a station that doesn’t exist on thousands of bandmaps. GoCluster compares each new report with the other reports it is receiving for the same frequency and time window. Where reporters disagree, it weighs the evidence and either corrects the call (<code>C</code>), keeps it, or records that a correction was rejected (<code>B</code>). The tag shows you which.</p>
+  <p>Skimmers sometimes disagree on the callsign they heard. GoCluster compares recent reports on the same band and mode near the spot frequency. The example below follows a CW spot through the signal resolver, correction checks, and stabilizer.</p>
  </div>
+ <figure class="callsign-method" aria-label="How GoCluster corrects callsigns">
+  <p class="context">Illustrative CW spot on 40 m · 7,010.0 kHz</p>
+
+  <section class="resolver" aria-labelledby="callsign-resolver-heading">
+    <h3 id="callsign-resolver-heading">Signal resolver</h3>
+    <p class="resolver-intro">Tracks what each receiver heard and publishes a leading call and an evidence state.</p>
+
+    <div class="method">
+      <section class="resolver-step" aria-labelledby="callsign-group-heading">
+        <div class="illustration">
+          <ul class="report-list" role="list" aria-label="Three example skimmer reports">
+            <li class="first-report"><span class="reporter">Skimmer C</span><span class="call">K1ABD</span></li>
+            <li><span class="reporter">Skimmer A</span><span class="call">K1ABC</span></li>
+            <li><span class="reporter">Skimmer B</span><span class="call">K1ABC</span></li>
+          </ul>
+        </div>
+        <div>
+          <h4 id="callsign-group-heading">Group recent reports</h4>
+          <p>Track reports in frequency buckets for each band and mode. Age out old reports.</p>
+        </div>
+      </section>
+
+      <span class="flow-arrow" aria-hidden="true">→</span>
+
+      <section class="resolver-step" aria-labelledby="callsign-ranking-heading">
+        <div class="illustration">
+          <div class="tallies">
+            <div class="tally"><span class="call">K1ABC</span><span class="dots" aria-hidden="true"><i></i><i></i></span><span class="count">2</span></div>
+            <div class="tally original"><span class="call">K1ABD</span><span class="dots" aria-hidden="true"><i></i></span><span class="count">1</span></div>
+            <p class="evidence-label">Distinct receivers · equal weights in this example</p>
+          </div>
+        </div>
+        <div>
+          <h4 id="callsign-ranking-heading">Rank the candidates</h4>
+          <p>Weigh each receiver’s support. Each receiver counts once per candidate.</p>
+        </div>
+      </section>
+
+      <span class="flow-arrow" aria-hidden="true">→</span>
+
+      <section class="resolver-step" aria-labelledby="callsign-leader-heading">
+        <div class="illustration">
+          <dl class="snapshot">
+            <div class="snapshot-row leader"><dt>Leader</dt><dd class="call">K1ABC</dd></div>
+            <div class="snapshot-row"><dt>State</dt><dd><strong>Confident</strong></dd></div>
+          </dl>
+          <p class="evidence-label">Resolver snapshot after all three reports</p>
+        </div>
+        <div>
+          <h4 id="callsign-leader-heading">Settle the leader</h4>
+          <p>Publish the leader and its state. Split or uncertain evidence can block a correction.</p>
+        </div>
+      </section>
+    </div>
+    <p class="resolver-foot">While an existing leader still has support, a challenger has to lead across evaluations before taking over.</p>
+  </section>
+
+  <div class="stem" aria-hidden="true"></div>
+  <section class="decision" aria-labelledby="callsign-check-heading">
+    <h3 id="callsign-check-heading">Initial correction check</h3>
+    <p>For the reported <span class="call">K1ABD</span> spot, GoCluster checks the resolver’s evidence, including eligible nearby frequency buckets. A replacement must lead, resemble a plausible misdecode, and pass validation. CW safeguards can keep a separate signal intact.</p>
+  </section>
+
+  <div class="fork" aria-hidden="true"></div>
+  <div class="routes">
+    <section class="route skip-hold" aria-labelledby="callsign-continue-heading">
+      <h4 id="callsign-continue-heading">Continue without a hold</h4>
+      <p>Strongly corroborated <span class="letter">V</span> and corrected <span class="letter">C</span> spots bypass the stabilizer. Other spots can also pass under the hold rules.</p>
+      <p class="route-example"><strong>Example.</strong> If A and B have already reported and the checks pass, GoCluster can correct the spot on the first check.</p>
+    </section>
+    <section class="route delay" aria-labelledby="callsign-stabilizer-heading">
+      <h4 id="callsign-stabilizer-heading">Stabilizer · Hold and recheck</h4>
+      <p>When enabled, it can hold selected <span class="letter">?</span> <span class="letter">S</span> <span class="letter">P</span> spots.</p>
+      <p class="retry-cycle"><span>Wait</span><span class="arrow" aria-hidden="true">→</span><span>Read fresh evidence</span><span class="arrow" aria-hidden="true">→</span><span>Retry correction</span></p>
+      <p>Recheck the resolver and recent on-band support. A correction ends the hold. If the risk remains, retry within the check limit, then follow the node’s release or suppression policy.</p>
+      <p class="route-example"><strong>Example.</strong> Skimmer C reports <span class="call">K1ABD</span> first. If A and B arrive during the hold and the checks pass, GoCluster releases <span class="call">K1ABC</span> <span class="badge corrected">C</span>.</p>
+    </section>
+  </div>
+
+  <div class="merge" aria-hidden="true"></div>
+  <section aria-labelledby="callsign-output-heading">
+    <h3 class="outputs-title" id="callsign-output-heading">What the delivered spot shows</h3>
+    <div class="outcomes">
+      <div class="outcome">
+        <h4>Corrected</h4>
+        <div class="result"><span class="call">K1ABC</span> <span class="badge corrected">C</span></div>
+        <p>The replacement has passed the checks.</p>
+      </div>
+      <div class="outcome keep">
+        <h4>Reported call kept</h4>
+        <div class="result"><span class="call">K1ABD</span></div>
+        <p>For an unchanged held call, keep the strongest ordinary letter reached during the hold.</p>
+      </div>
+      <div class="outcome reject">
+        <h4>Replacement rejected</h4>
+        <div class="result"><span class="call">K1ABD</span> <span class="badge busted">B</span></div>
+        <p>A proposed replacement failed callsign or prefix validation.</p>
+      </div>
+    </div>
+  </section>
+  <figcaption><a href="../assets/guide/gocluster-callsign-correction.png" aria-label="View full-size diagram (PNG) for callsign correction">View full-size diagram (PNG)</a></figcaption>
+ </figure>
 </div></section>
 <section id="path-reliability" aria-labelledby="path-reliability-heading"><div class="wrap">
  <div class="section-head"><h2 id="path-reliability-heading">How GoCluster estimates path reliability</h2></div>
