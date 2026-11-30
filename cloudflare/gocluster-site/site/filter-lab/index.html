@@ -31,7 +31,7 @@
 .lab-about a{color:inherit;text-decoration:underline}
 .lab-about nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px;font-size:.95rem}
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://www.n2wq.com/filter-lab/#app","name":"GoCluster Filter Lab","url":"https://www.n2wq.com/filter-lab/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any modern web browser","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"The GoCluster web console's visual filter builder running on generated sample spots, for learning and testing DX cluster filters without connecting to a cluster.","publisher":{"@id":"https://www.n2wq.com/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Filter Lab","item":"https://www.n2wq.com/filter-lab/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://www.n2wq.com/filter-lab/#app","name":"GoCluster Filter Lab","url":"https://www.n2wq.com/filter-lab/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any modern web browser","isAccessibleForFree":true,"dateModified":"2026-11-30","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"The GoCluster web console's visual filter builder running on generated sample spots, for learning and testing DX cluster filters without connecting to a cluster.","publisher":{"@id":"https://www.n2wq.com/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Filter Lab","item":"https://www.n2wq.com/filter-lab/"}]}]}</script>
 </head>
 <body>
 <div id="root"></div>
@@ -40,6 +40,7 @@
   <nav class="lab-crumbs" aria-label="Breadcrumb"><a href="../">Home</a> › Filter Lab</nav>
   <h1 id="about-lab">GoCluster Filter Lab: an online DX cluster filter builder and tester</h1>
   <p><strong>Build DX cluster filters by clicking, test them on sample spots, and copy the telnet commands.</strong> The Filter Lab runs in your browser with no login, so you can try Show and Hide rules safely before you change anything on a live cluster.</p>
+  <p>Last updated <time datetime="2026-11-30">30 November 2026</time></p>
   <h2>Three filters to try</h2>
   <ul class="lab-recipes">
    <li><b>CW on the contest bands.</b> Shows CW spots on 160 through 10 meters without the WARC bands. <code>PASS RULE 0 BAND=HFCONTEST AND MODE=CW</code></li>
@@ -50,7 +51,7 @@
   <h2>About the Filter Lab</h2>
   <p>The Filter Lab is the <a href="https://ui.n2wq.com/">GoCluster web console</a> running on generated sample spots instead of a live connection. The Filters panel is the same visual builder: <b>Show</b> rules (PASS) and <b>Hide</b> rules (REJECT), the same recipes, the same rule checks and the same preview counts. Nothing you do here reaches a cluster or your saved profile, and everything resets when you close the tab.</p>
   <h2>How do I use it?</h2>
-  <p>Open <b>Filters</b>, edit the starting Show rule or add a rule, and choose <b>Apply</b>. The spot list then shows only what passes. Turn on <b>Hidden</b> to see filtered spots and the rule that decided each one. Before you apply, the review step lists the equivalent telnet commands, such as <code>PASS RULE 0 MODE=CW AND BAND=HFCONTEST</code>, which you can copy into your logger's telnet window.</p>
+  <p>Open <b>Filters</b>, edit the starting Show rule or add a rule, and choose <b>Apply</b>. The spot list then shows only what passes. Turn on <b>Hidden</b> to see filtered spots and the rule that decided each one. Before you apply, the review step lists the equivalent telnet commands, such as <code>PASS RULE 0 MODE=CW AND BAND=HFCONTEST</code>, which you can copy into your logger's telnet window. Before submitting any of these commands live, check the rule slots with <code>SHOW FILTER RULE</code> and replace sample callsigns and grids with your own values.</p>
   <p>To keep multiple alternatives in one rule slot, start with <b>Either/or group</b>. Use <b>Add an alternative</b> for each OR branch and <b>Add AND condition</b> inside it to pair conditions such as band and DX country. See the <a href="../start/web-console/#example-either-or">one-rule walkthrough with a screenshot</a>.</p>
   <h2>How close is it to the real cluster?</h2>
   <p>The rule checks and spot matching are the console's port of GoCluster's filter engine, the same code the live console uses for its preview. The sample login is <code>K1LAB</code> in grid <code>FN31</code> (United States, North America), so <code>MYCONT</code> means NA and <code>MYDXCC</code> means the United States. NEARBY uses the console's in-browser approximation; on the live cluster the node decides NEARBY from your grid's map cell. Path symbols and confidence letters on sample spots are simulated, not predictions. History search, posting spots and telnet commands need a live connection.</p>

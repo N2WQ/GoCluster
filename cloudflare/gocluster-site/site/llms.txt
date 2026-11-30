@@ -18,7 +18,7 @@ Key facts:
 - [Command reference](https://www.n2wq.com/commands/): every command grouped by scope (lookup, this connection, saved per login, shared across SSIDs, sent to everyone) and marked GO, CC or both; rule fields; the complete HELP text
 - [DX Spider filter commands](https://www.n2wq.com/learn/dx-spider-filter-commands/): how accept/spots and reject/spots work, with GoCluster equivalents
 - [AR-Cluster filter commands](https://www.n2wq.com/learn/ar-cluster-filter-commands/): SET DX FILTER examples, with GoCluster equivalents
-- [Filter recipes](https://www.n2wq.com/filter-recipes/): ready-to-paste filter setups
+- [Filter recipes](https://www.n2wq.com/filter-recipes/): examples and steps for replacing, editing or adding GO filter rules
 - [Spot symbols](https://www.n2wq.com/symbols/): confidence letters and path symbols
 - [FAQ](https://www.n2wq.com/faq/): common questions
 - [Filter Lab](https://www.n2wq.com/filter-lab/): the web console's filter builder on sample spots
