@@ -39,8 +39,12 @@ Codex reaches consolidated methods through the existing `AGENTS.md` routes:
 
 - [decision discovery and record handling](../../docs/decision-memory.md#codex-discovery-and-record-handling)
   during discovery and closeout via `docs/change-workflow.md`;
-- [scope challenge](../../docs/change-workflow.md#scope-challenge-method)
-  before approval when the deeper risk trigger applies; and
+- [independent scope challenge](../../docs/change-workflow.md#scope-challenge-method)
+  before approval of every Non-trivial Scope Ledger, including the strength of
+  the planned evidence;
+- [independent code and test review](../../docs/review-checklist.md#independent-code-and-test-review)
+  before the final validation lane when required or selected for the Standard
+  Go pilot; and
 - [substantial Go review](../../docs/review-checklist.md#substantial-go-review-method)
   through the retained `go-code-quality-review` entry point and workflow route.
 

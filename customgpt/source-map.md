@@ -123,7 +123,7 @@ validation claims. Use current contracts before superseded decisions.
 | Shared H3 startup, prediction-off GRID/NEARBY or CustomSCP geography | [required geography decision](../docs/decisions/ADR-0344-required-shared-geography.md) | [TSR-0128](../docs/troubleshooting/TSR-0128-shared-geography-startup.md), `pathreliability/h3required.go`, live and replay startup owners |
 | Developer workflow | [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md) | [docs/WORKING_WITH_CODEX.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/WORKING_WITH_CODEX.md), [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md) |
 | Read-only review, audit, diagnosis, and transition to implementation | [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md) | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/review-checklist.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/review-checklist.md), [docs/WORKING_WITH_CODEX.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/WORKING_WITH_CODEX.md) |
-| Risk-triggered specialists, independent review, and subagent boundaries | [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md) | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/WORKING_WITH_CODEX.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/WORKING_WITH_CODEX.md), [docs/review-checklist.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/review-checklist.md), `.agents/skills/` |
+| Independent Scope Ledger review, specialist triggers, and subagent boundaries | [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md) | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/WORKING_WITH_CODEX.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/WORKING_WITH_CODEX.md), [docs/review-checklist.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/review-checklist.md), `.agents/skills/` |
 | Codex ambiguity, scientific/model, design, and falsifiability methods | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md) | [docs/WORKING_WITH_CODEX.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/WORKING_WITH_CODEX.md), `.agents/skills/` |
 | Agent lesson memory | [docs/agent-lessons/README.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/agent-lessons/README.md) | [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md), [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/decision-memory.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/decision-memory.md) |
 | Code walking, blast-radius, and leak-detection workflow | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md) | [docs/dev-runbook.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/dev-runbook.md), `.agents/skills/` |
@@ -153,10 +153,14 @@ validation claims. Use current contracts before superseded decisions.
   to
   [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md)
   and [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md);
-  explain that specialists and independence are triggered only when they
-  materially reduce a concrete risk. Pre-approval agents are read-only,
-  post-approval workers need approved disjoint scope and stop conditions, and
-  the lead owns decisions, integration, validation claims, and closeout.
+  explain that each initial Non-trivial Scope Ledger and each material
+  revision needs independent review before approval is requested, including
+  a challenge of the planned evidence. When independent implementation
+  review applies, route to the code-and-test review in
+  [docs/review-checklist.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/review-checklist.md)
+  before the full final lane. Reviewers remain read-only. Post-approval workers
+  need approved disjoint scope and stop conditions, and the lead owns
+  decisions, integration, validation claims, and closeout.
 - For recurring model or workflow lessons, route to [docs/agent-lessons/README.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/agent-lessons/README.md),
   then verify any implementation claim against workflow docs, source, tests,
   and ADR/TSR records.

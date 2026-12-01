@@ -33,10 +33,19 @@ Non-trivial. Uncertain work is Non-trivial.
 
 ## Non-trivial Approval
 
-Codex first inspects the current affected state and presents a bounded
-`Proposed Scope Ledger vN`. It challenges that scope for missing dependencies
-and edge cases. Mutation begins only after you reply with the exact matching
-token:
+Codex inspects the affected state and prepares a bounded Scope Ledger. A
+separate read-only reviewer challenges the draft for missing work,
+dependencies, failure cases, and weak validation. Codex resolves the findings
+or asks you to explicitly accept any remaining material risk. It obtains
+another independent review after each material revision. When review is
+unavailable, Codex can continue read-only planning and the approval request
+waits.
+
+For material behavior and risks, the reviewer checks which wrong outcomes the
+planned evidence would reject and how the expected result was established.
+
+After Codex presents the reviewed `Proposed Scope Ledger vN`, you authorize
+the agreed work by replying with the exact matching token:
 
 ```text
 Approved vN
@@ -52,13 +61,11 @@ required.
 
 ## Specialists And Independent Review
 
-Codex loads a specialist only when a concrete risk triggers its unique method.
-Non-trivial work does not automatically require multiple specialists, parallel
-discovery, or independent agents.
+Codex loads additional specialists and uses parallel discovery when the work
+has concrete risks or material questions that call for those methods.
 
 The repository owner provides standing authorization for subagent use when the
-active platform permits it. Authorization does not make subagents mandatory or
-expand their scope.
+active platform permits it. Each reviewer remains within the assigned scope.
 
 Examples include unresolved semantics, scientific/model authority, a genuine
 design fork, unclear test falsifiability, uncertain blast radius, substantial
@@ -66,14 +73,21 @@ Go implementation, lifecycle, leaks, retained state, config, or hot paths.
 
 Localized specialist work may remain lead-owned. When context partitioning
 materially improves a triggered investigation, Codex uses a bounded subagent
-when supported. A separate non-steered context is required only when evidence
-credibility depends on independence; a fresh lead pass is not independent
-review. Pre-approval agents remain read-only, post-approval workers need
-approved disjoint scope and stop conditions, and Codex retains final ownership.
+when supported. Outside the Scope Ledger review, a separate non-steered
+context is required when evidence credibility depends on independence. A fresh
+lead pass does not provide that evidence. Pre-approval agents remain
+read-only, post-approval workers need approved disjoint scope and stop
+conditions, and Codex retains final ownership.
 High-risk closeout still receives a fresh verification pass, which may be
 lead-owned.
 
 ## Validation And Closeout
+
+When independent implementation review applies, the reviewer checks the code
+and tests after targeted checks. Codex resolves material findings before
+starting the complete final lane and verifies its results afterward. The
+[Standard Go pilot](change-workflow.md#standard-go-pilot) allows up to three
+owner-selected changes to use this route through their own approved ledgers.
 
 Before a broad implementation, Codex checks critical feasibility and compares
 credible alternatives, including reuse. A smaller patch is not preferred when

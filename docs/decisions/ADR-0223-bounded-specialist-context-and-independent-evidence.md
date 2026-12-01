@@ -1,5 +1,10 @@
 # ADR-0223: Bounded Specialist Context And Independent Evidence
 
+[ADR-0391](ADR-0391-independent-scope-ledger-review.md) supersedes the
+risk-based trigger and unavailable-review fallback for pre-approval Scope
+Ledger review. The decisions below continue to govern other independent
+evidence.
+
 - Status: Accepted
 - Date: 2026-07-11
 - Decision Origin: Design

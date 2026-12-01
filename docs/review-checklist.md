@@ -48,10 +48,36 @@ interface changes, material algorithm or state-machine changes, substantial
 production-file rewrites, and meaningful residual uncertainty are method
 triggers. Line count alone does not determine substantiality.
 
-Standard Non-trivial Go work receives a disciplined lead review. When an
-independent context is required because same-context reasoning would compromise
-evidence credibility, the reviewer is read-only and findings-only. The lead
-owns evidence verification, fixes, reruns, integration, and final claims.
+Standard Non-trivial Go work receives a disciplined lead review unless it
+requires independent review or is enrolled in the
+[Standard Go pilot](change-workflow.md#standard-go-pilot).
+
+## Independent Code And Test Review
+
+Follow the [Review And Validation sequence](change-workflow.md#review-and-validation)
+when independent implementation review applies. Use a separate reviewer who
+did not author the code or tests under review. Supply the approved behavior,
+relevant diff, evidence inputs, and targeted results. Give the reviewer room
+to draw conclusions before sharing the lead's review judgments.
+
+Check the production path against the approved behavior, including relevant
+failure paths. Inspect the tests and fixtures for plausible wrong outcomes
+they would still accept. Check how they reach the production path, what they
+assert, and what establishes the expected result. Verify that the planned
+final lane matches the affected behavior.
+
+Identify the reviewed diff and its material fixtures, configuration, build
+tags, and test selection. Recheck affected findings when those inputs change
+materially. The Scope Ledger reviewer can perform this review if they remain
+independent of implementation and test authorship and the applicable method
+permits it.
+
+A separate reviewer is read-only and findings-only: do not generate
+transcript evidence or run final validation for the lead. The lead retains its
+own validation responsibility, verifies and resolves findings, and reruns
+affected targeted checks. Where practical, use the smallest regression that
+fails on the broken behavior for the intended reason and passes on the fix.
+Explain the distinguishing evidence when that check is impractical.
 
 ## Substantial Go Review Method
 
@@ -72,26 +98,27 @@ contract.
    of goroutines, timers, channels, sockets, queues, cancellation, deadlines,
    shutdown and file handles. Check parser, protocol, config/YAML, operator and
    support-agent contracts when relevant.
-3. Verify the lane from `docs/dev-runbook.md` matches the touched surface.
-   Review required targeted tests, Go tests, vet, Staticcheck, lint, race,
-   fuzzing, benchmarks and profiles as applicable. Evaluate allocation, CPU,
-   lock and p99 claims against actual measurements. Apply Command Evidence
-   below; a bare PASS/FAIL does not establish a high-risk command-backed claim.
+3. Verify the planned lane from `docs/dev-runbook.md` matches the touched
+   surface and examine applicable targeted results. If independent review
+   applies, cover these source and test obligations in that review before
+   the selected final lane. Apply Command Evidence below to observed results.
 4. Report findings by severity with inspected file references and evidence.
    Separate material findings, non-blocking observations and unknowns; report
    missing, stale, skipped, failed, timed-out, partial or waived evidence
    accurately. No fixed heading, taxonomy or result envelope is required.
 
 Use a separate non-steered reviewer when credible review evidence depends on
-reasoning outside the implementation context; otherwise the method may remain
-lead-owned. A separate reviewer is read-only and findings-only: do not generate
-transcript evidence or run final validation for the lead. The lead retains its
-own validation responsibility, dispositions findings, makes approved fixes,
-reruns affected checks and owns integration, traceability and final claims.
-Apply Fresh Verification And Invalidation below; lead-owned review is not
-independent review.
+reasoning outside the implementation context. Apply Fresh Verification And
+Invalidation below after the selected final lane.
 
 ## Fresh Verification And Invalidation
+
+The lead verifies the actual selected-lane results against the reviewed
+implementation, test inputs, and claims. Review required test, vet, static
+analysis, lint, race, fuzz, benchmark, and profile results as applicable.
+Evaluate allocation, CPU, lock and p99 claims against actual measurements.
+Apply Command Evidence below. Use specialist or independent review of final
+results when its existing trigger applies.
 
 High-risk work receives a fresh final pass over the approved scope, final diff,
 selected validation, claim wording, and decision disposition. The fresh pass

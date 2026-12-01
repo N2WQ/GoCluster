@@ -87,44 +87,60 @@ The summary and detailed scope authorize the same work. Supporting detail must
 not add executable scope absent from the approval summary. Preserve a complete
 reviewable contract, without requiring the owner to judge internal mechanisms.
 
-Challenge the initial proposed scope before approval. After a material scope
-revision, challenge the revised scope again before requesting approval. Focus
-the repeated challenge on affected areas unless broader assumptions changed.
-Repeat until every material finding is resolved or explicitly accepted as a
-residual risk; unresolved product decisions and unaccepted material risks block
-an approval-ready ledger. A lead recommendation does not accept risk for the
-owner. New evidence requires a revised
-ledger and exact reapproval when it materially changes what is authorized,
-scope boundaries, accepted risk, or required validation. Wording-only changes
-do not require a new version. Independent scope review is appropriate only for
-High-risk, uncertain, disputed, difficult-to-reverse, or materially
-consequential scope.
+Obtain independent adversarial review of every initial Non-trivial Scope
+Ledger and each material revision before presenting it for approval. Repeat
+until every material finding is resolved or explicitly accepted as a residual
+risk. Unresolved product decisions and unaccepted material risks block an
+approval-ready ledger. A lead recommendation does not accept risk for the
+owner.
 
-Briefly state who challenged the scope, whether review was lead-owned or used
-a separate independent context, and material findings with their disposition.
-A review with no material findings is valid; do not invent findings. This is
-evidence disclosure, not a fixed agent-result envelope or a universal subagent
-requirement.
+New evidence requires independent review of a revised ledger and exact
+reapproval when it materially changes what is authorized, scope boundaries,
+accepted risk, or required validation. Wording-only changes do not require a
+new version or another review. While review of an expansion is pending, safe
+work can continue within the existing approved scope if it does not depend on
+the expansion.
+
+Briefly identify who reviewed the ledger, the separate review context, and how
+material findings were dispositioned. A substantive review may find no
+material issues.
 
 Decompose work when real rollback, ownership, uncertainty, or validation
 boundaries exist. A bounded coherent change may remain one slice. Broad
 refactor-shaped scope is not approval-ready, but no fixed per-slice field schema
 is required.
 
-Only exact `Approved vN` for the current ledger authorizes Non-trivial mutation.
+Publish the reviewed ledger for approval before accepting exact `Approved vN`
+for that version. Earlier or mismatched tokens cannot authorize mutation.
 Stop and obtain revised approval when required work exceeds the approved scope.
 
 ### Scope Challenge Method
 
-Every Non-trivial scope receives the initial and material-revision challenges
-required above. Use this deeper method when scope is High-risk, uncertain,
-disputed, difficult to reverse, or leaves material residual uncertainty; do not
-make every detailed prompt mandatory for every ledger.
+Use a separate read-only reviewer working independently of the lead. Give the
+reviewer the current candidate ledger, owner requirements, and relevant
+evidence and checkout details. The reviewer forms their own conclusions before
+seeing the lead's review judgments. An independent review from another
+permitted session can count when its provenance, candidate, evidence basis,
+and findings can be verified.
 
-Run before presenting the approval token. Inspect the proposed ledger and
-relevant current approval, discovery, code, tests, validation, documentation
-and decision evidence. Verify material conclusions from generated maps, prior
-summaries and other agents instead of treating them as proof.
+Run before presenting the approval token. The reviewer checks the proposed
+authority, scope completeness, failure cases, and strength of the validation
+plan against relevant current code, tests, documentation, and decisions.
+Verify material conclusions drawn from generated maps, prior summaries and
+other agents against current evidence.
+
+For each material behavior or risk, challenge what the planned evidence would
+prove. Identify a plausible wrong outcome, how the case reaches the relevant
+production path, and the expected result and its source. Use the owner's
+decision, the governing contract, or an independent derivation for that
+expectation. Existing evidence counts when it can distinguish the outcomes.
+Resolve material gaps through the scope challenge and use the Test-strategy
+adversary trigger below for deeper analysis when needed.
+
+Scale depth to the risk. Use the deeper prompts below when scope is High-risk,
+uncertain, disputed, difficult to reverse, or leaves material residual
+uncertainty. The same reviewer may challenge a material revision, focusing on
+the affected areas unless broader assumptions changed.
 
 Ask: `What edge case would make this scope unsafe or incomplete?`
 
@@ -148,13 +164,16 @@ material finding. Apply the Scope section's material-revision challenge and
 unresolved-decision gates after revisions, focusing on affected areas unless
 wider assumptions changed.
 
-Use a separate non-steered read-only reviewer when credible challenge evidence
-depends on reasoning outside the lead's accumulated assumptions; otherwise the
-method may remain lead-owned. A separate reviewer supplies findings only and
-never transfers approval or scope authority. State inspected evidence, unknowns,
-material findings and disposition without a fixed result envelope. Disclose
-unavailable or failed required independent review; a fresh lead pass is not
-independent evidence.
+The reviewer supplies findings and evidence. The lead verifies and
+dispositions those findings, retains scope authority, and obtains the owner's
+approval. Use the independent review for the scope challenge and keep the
+lead's verification focused on findings and their disposition.
+
+If a qualifying review is unavailable, failed, or incomplete, disclose the
+blocker and withhold the approval-ready ledger and approval token until the
+review is complete. The lead may continue read-only planning. The general
+fallback for unavailable independent evidence does not waive this prerequisite,
+and a lead review cannot satisfy it.
 
 ## Risk Routing
 
@@ -164,9 +183,12 @@ scope, validation, or compatibility is High-risk until resolved.
 
 ### Standard
 
-Use lead-owned discovery, scope challenge, implementation, review, and
-touched-surface validation. Do not invoke specialists, parallel discovery, or
-independent agents merely because work is Non-trivial.
+Use lead-owned discovery, implementation, and touched-surface validation.
+Obtain the independent Scope Ledger review before approval. Use lead-owned
+implementation review unless independence is required or the work is enrolled
+in the [Standard Go pilot](#standard-go-pilot).
+Invoke additional specialists or parallel discovery only for their
+concrete triggers.
 
 ### High-risk And Specialist Triggers
 
@@ -178,7 +200,7 @@ Load a specialist only for its concrete positive trigger:
 | Scientific/model oracle | Correctness or claims depend on scientific/model definitions, units, boundaries, interpolation, classifications, or normative evidence | Domain terminology appears without changing semantics or claims |
 | Design challenge | Two or more viable architectures materially differ in ownership, lifecycle, state, compatibility, or operability | One safe design follows from settled constraints |
 | Test-strategy adversary | The planned evidence may not falsify a broken design or checker | The accepted checks directly prove a mechanical change |
-| Scope adversary | Use the [Scope Challenge Method](#scope-challenge-method) for High-risk, uncertain, disputed, difficult-to-reverse scope or material residual uncertainty | Every Non-trivial ledger exists |
+| Scope adversary | Apply the [Scope Challenge Method](#scope-challenge-method) to every Non-trivial Scope Ledger. Use deeper prompts for consequential risks. | Small changes and read-only tasks |
 | Go code-quality review | Use [Substantial Go Review Method](review-checklist.md#substantial-go-review-method) when Go work is High-risk or substantial; the repo skill is its discovery entry point | Every Non-trivial Go edit exists |
 | Code walk | Current behavior is unfamiliar or crosses packages and cannot be established locally | A known localized path is already understood |
 | Blast-radius audit | Shared or semantic impact remains uncertain | Text search already establishes a local bounded impact |
@@ -201,21 +223,24 @@ code-path walking, blast-radius analysis, or domain engineering checks.
 
 ## Subagents When Used
 
-Subagents are risk-triggered tools, not default workflow stages. The repository
-owner provides standing authorization when active platform policy permits, so a
-task prompt need not repeat that authorization. Standing authorization does not
-require use, expand scope, bypass approval, authorize pre-approval edits, or
-transfer lead authority.
+The independent Scope Ledger review is a required pre-approval stage.
+Other subagent use follows risk. The repository owner provides standing authorization
+when active platform policy permits, so a task prompt need not repeat that
+authorization. Standing authorization does not require use, expand scope,
+bypass approval, authorize pre-approval edits, or transfer lead authority.
 
 Use the lead for localized, already-understood specialist work where delegation
 adds little value. When a triggered specialist investigation materially
 benefits from context partitioning, use a bounded subagent when supported so
 broad evidence or specialist reasoning does not unnecessarily consume or
-contaminate the lead context. Require a separate non-steered context only when
-same-context reasoning would compromise the credibility of the evidence.
+contaminate the lead context. Outside the Scope Ledger review, require a
+separate non-steered context when same-context reasoning would compromise the
+credibility of the evidence.
 
 When preferred delegation is unavailable, disclose that limitation; the lead
 may perform a genuinely fresh pass and must not describe it as independent.
+The Scope Ledger failure path is governed by the Scope Challenge Method. The
+following fallback applies to other review or evidence.
 When required independent context is unavailable, pause or proceed only with
 explicit user approval and clearly limit the affected claim. The lead verifies
 material evidence, dispositions findings, resolves conflicts, and retains all
@@ -285,10 +310,29 @@ Use `docs/review-checklist.md` for the final-diff review and
 `docs/dev-runbook.md` for the touched-surface lane.
 
 Run targeted checks during meaningful implementation units. Run the complete
-selected lane once on the final relevant state. If review causes changes,
-rerun affected targeted checks. Rerun the full lane only when the fix can
-invalidate broader results, including shared behavior, build configuration,
-interfaces, concurrency, or cross-package contracts.
+selected lane once on the final relevant state.
+
+When independent implementation review is required or the approved ledger
+enrolls the work in the pilot below, use the
+[Independent Code And Test Review](review-checklist.md#independent-code-and-test-review)
+on the coherent implementation and its targeted evidence. Complete the
+independent review and disposition material findings before the first command
+of the selected final lane. Targeted diagnostics and feasibility checks may run
+while review is pending. An earlier run cannot satisfy the final lane.
+
+If the independent implementation review is unavailable, failed, or incomplete,
+disclose the gap before starting the selected final lane. Pause that lane until
+the review is complete or the owner explicitly accepts proceeding with limited
+evidence under [Subagents When Used](#subagents-when-used). Apply the
+[Scope Challenge Method](#scope-challenge-method) for any approval or
+reapproval of a ledger.
+
+Recheck affected independent findings if the code or material inputs used by
+the review change. Rerun affected targeted checks after fixes. Rerun the full
+lane only when the fix can invalidate broader results, including shared
+behavior, build configuration, interfaces, concurrency, or cross-package
+contracts. Rechecking a review and rerunning validation have separate evidence
+requirements.
 
 High-risk work receives a fresh final verification pass against the approved
 scope, final diff, selected validation, claims, and decision disposition. That
@@ -316,6 +360,22 @@ Existing push-to-main GitHub CI, its path filters and manual triggers, and the
 nightly race schedule remain in place. Local validation follows the touched
 surface; post-push CI does not replace it. Workflow-only edits do not remove or
 skip configured GitHub checks. See `docs/dev-runbook.md` for commands.
+
+### Standard Go Pilot
+
+Enroll up to three owner-selected Standard Non-trivial production Go changes
+that affect observable behavior, compatibility, or failure handling. Each
+enrollment must be explicit in its own approved Scope Ledger. Use the focused
+independent code-and-test review. Apply the substantial Go method when its
+trigger is met.
+
+In each enrolled change's normal closeout, record the independent review
+outcome, confirmed findings or none, final-lane starts and rerun reasons,
+elapsed time, and reviewer token usage where available. Count all enrollments
+toward the limit and distinguish completed reviews from approved exceptions.
+After three enrollments, return the observations to the owner before extending
+the pilot. Compare cost and findings only where comparable evidence is
+available.
 
 ## Documentation, Decisions, And Closeout
 

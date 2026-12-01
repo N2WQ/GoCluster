@@ -78,13 +78,17 @@ Before Non-trivial mutation:
 2. Complete every positively triggered semantic, product-policy, scientific,
    model, design-space, and pre-approval falsifiability review. Material findings
    must be dispositioned in the Scope Ledger or block its publication.
-3. Propose a versioned Scope Ledger containing the objective, agreed scope,
+3. Prepare a versioned Scope Ledger containing the objective, agreed scope,
    boundaries, material risks or unknowns, and validation plan.
-4. Challenge the initial scope before approval. After a material revision,
-   challenge the revised scope again and disposition material findings before
-   requesting approval. Revise and reapprove it when new evidence materially
-   changes authority, scope, risk, or validation.
-5. Wait for the exact token `Approved vN` matching that ledger.
+4. Obtain independent, read-only adversarial review of the initial Scope
+   Ledger and each material revision. Disposition material findings before
+   requesting approval. Follow the [Scope Challenge Method](docs/change-workflow.md#scope-challenge-method).
+   If review is incomplete or unavailable, withhold the approval request and
+   token. Revise and reapprove the ledger when new evidence materially changes
+   authority, scope, risk, or validation.
+5. Publish the reviewed ledger for approval, then wait for the exact token
+   `Approved vN` matching that ledger. A token received before publication
+   cannot authorize mutation.
 
 Only exact `Approved vN` authorizes the matching agreed scope. Discussion,
 requests to proceed, or approval of a different version do not authorize
@@ -163,7 +167,8 @@ report line. High-risk includes consequential ambiguity, scientific/model
 semantics, genuine architecture forks, unclear falsifiability, broad/shared Go
 impact, concurrency or lifecycle, retained state, config contracts, hot paths,
 or meaningful residual uncertainty. Load only the matching skill or document
-section; do not run specialists or independent agents by default.
+section. Outside the required Scope Ledger review, specialist and independent
+review triggers follow the concrete risk.
 
 Trigger a specialist only when current evidence confirms its specific risk
 surface is materially affected. Plausible or adjacent risk alone is
@@ -206,6 +211,9 @@ as independent.
 * Approval follows change risk; validation follows the touched surface and
   actual engineering risk. Run targeted checks while working and one complete
   selected lane on the final relevant state.
+* When independent implementation review applies, use the
+  [review and validation sequence](docs/change-workflow.md#review-and-validation)
+  before the complete selected lane.
 * If review changes the result, rerun affected targeted checks. Rerun the full
   lane only when the fix can invalidate broader results, such as shared
   behavior, interfaces, build configuration, concurrency, or cross-package

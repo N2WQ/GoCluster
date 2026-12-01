@@ -189,6 +189,10 @@ final relevant state:
 3. `staticcheck ./...`;
 4. `golangci-lint run ./... --config=.golangci.yaml`.
 
+When independent implementation review applies, follow
+[Review And Validation](change-workflow.md#review-and-validation) before
+starting the complete baseline and its selected final checks.
+
 Add as applicable:
 
 - config/YAML rigor checks for first-party runtime configuration;

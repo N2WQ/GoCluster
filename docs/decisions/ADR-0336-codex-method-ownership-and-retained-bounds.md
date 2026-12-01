@@ -1,5 +1,9 @@
 # ADR-0336: Codex Method Ownership And Retained Bounds
 
+[ADR-0391](ADR-0391-independent-scope-ledger-review.md) requires independence
+for every pre-approval Scope Ledger challenge. This document records the
+original method consolidation.
+
 - Status: Accepted
 - Date: 2026-11-10
 - Decision Origin: Workflow review; Approved v1

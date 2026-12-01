@@ -40,7 +40,10 @@ on:
       - docs/decisions/ADR-0224-evidence-before-scope-and-material-reapproval.md
       - docs/decisions/ADR-0225-remove-codex-target-reasoning-recommendation.md
       - docs/decisions/ADR-0227-push-to-main-ci-validation-backstops.md
+      - docs/decisions/ADR-0335-complete-proportionate-codex-delivery.md
       - docs/decisions/ADR-0387-shared-agent-workflow.md
+      - docs/decisions/ADR-0391-independent-scope-ledger-review.md
+      - docs/decisions/ADR-0392-independent-review-before-final-validation.md
       - scripts/README.md
       - scripts/check-workflow-contract.ps1
       - scripts/measure-codex-workflow-context.ps1

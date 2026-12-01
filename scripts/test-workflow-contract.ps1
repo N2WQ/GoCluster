@@ -95,6 +95,8 @@ try {
     "docs/decisions/ADR-0227-push-to-main-ci-validation-backstops.md",
     "docs/decisions/ADR-0228-corrective-ci-enforcement.md",
     "docs/decisions/ADR-0335-complete-proportionate-codex-delivery.md",
+    "docs/decisions/ADR-0391-independent-scope-ledger-review.md",
+    "docs/decisions/ADR-0392-independent-review-before-final-validation.md",
     "docs/templates/non-trivial-change-template.md",
     "docs/runbooks/codex-workflow-checks.md",
     "docs/runbooks/codex-triggered-validation-tools.md",
@@ -131,10 +133,12 @@ try {
   )) {
     Invoke-MutationFixture 'docs/change-workflow.md' { Replace-Once 'docs/change-workflow.md' $case.From $case.To } { Invoke-Fixture 0 'PASS Codex workflow static invariants passed.' $case.Label }
   }
-  Invoke-MutationFixture "AGENTS.md" { Replace-Once "AGENTS.md" "Challenge the initial scope before approval." "The initial scope needs no challenge." } { Invoke-Fixture 1 "initial and revised scope challenge missing" "initial scope challenge required" }
-  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" "revision, challenge the revised scope again before requesting approval." "revision, no further challenge is required." } { Invoke-Fixture 1 "detailed initial and revised scope challenge missing" "revised scope challenge required" }
-  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" "revision, challenge the revised scope again before requesting approval." "revision, challenge the revised scope again before requesting approval. The revised scope needs no challenge." } { Invoke-Fixture 1 "revised scope challenge contradiction" "revised scope rejects contradictory exemption" }
-  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" "Repeat until every material finding is resolved or explicitly accepted as a" "Findings may remain unresolved without acceptance as a" } { Invoke-Fixture 1 "scope challenge disposition gate missing" "material findings require disposition" }
+  Invoke-MutationFixture "AGENTS.md" { Replace-Once "AGENTS.md" "Obtain independent, read-only adversarial review of the initial Scope" "The lead may challenge the initial Scope" } { Invoke-Fixture 1 "independent scope approval sequence missing" "initial scope must receive independent review" }
+  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" "Ledger and each material revision before presenting it for approval." "Ledger before presenting it for approval." } { Invoke-Fixture 1 "detailed initial and revised scope challenge missing" "material revisions must receive independent review" }
+  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" "Ledger and each material revision before presenting it for approval." "Ledger and each material revision before presenting it for approval. The revised scope needs no review." } { Invoke-Fixture 1 "revised scope challenge contradiction" "revised scope rejects contradictory exemption" }
+  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" "until every material finding is resolved or explicitly accepted as a residual" "even when a material finding remains unaccepted as a residual" } { Invoke-Fixture 1 "scope challenge disposition gate missing" "material findings require disposition" }
+  Invoke-MutationFixture "AGENTS.md" { Replace-Once "AGENTS.md" "Publish the reviewed ledger for approval, then wait for the exact token" "Wait for the exact token, then publish the reviewed ledger for approval" } { Invoke-Fixture 1 "independent scope approval sequence missing" "publication must precede approval" }
+  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" "Earlier or mismatched tokens cannot authorize mutation." "Earlier or mismatched tokens cannot authorize mutation. Premature tokens may be banked until review completes." } { Invoke-Fixture 1 "premature approval contradiction" "approval received before publication cannot be banked" }
   Invoke-SkillFixture 0 "PASS all requested repo skills verified." "positive skill methods"
   $frontmatterPath = '.agents/skills/explain-code/SKILL.md'
   Invoke-MutationFixture $frontmatterPath { Replace-Once $frontmatterPath "`n---`n" "`n----------`n" } { Invoke-SkillFixture 1 "[explain-code] missing SKILL.md front matter" "skill rejects nonexact frontmatter delimiter" }
@@ -146,24 +150,41 @@ try {
     @{ Path='docs/change-workflow.md'; Label='decision closeout route'; From="Use [Codex discovery and record handling](decision-memory.md#codex-discovery-and-record-handling)`nfor the record choice, preserved history, indexes and closeout disposition." },
     @{ Path='docs/decision-memory.md'; Label='canonical decision method'; From='4. Preserve accepted history. Reverse or replace an accepted decision through a' },
     @{ Path='docs/change-workflow.md'; Label='scope challenge phase'; From='Run before presenting the approval token.' },
-    @{ Path='docs/change-workflow.md'; Label='scope challenge depth'; From='required above. Use this deeper method when scope is High-risk, uncertain,' },
+    @{ Path='docs/change-workflow.md'; Label='scope test evidence challenge'; From='Identify a plausible wrong outcome, how the case reaches the relevant' },
+    @{ Path='docs/change-workflow.md'; Label='scope challenge depth'; From='Scale depth to the risk.' },
     @{ Path='docs/change-workflow.md'; Label='scope challenge method'; From='What edge case would make this scope unsafe or incomplete?' },
     @{ Path='docs/change-workflow.md'; Label='scope challenge disposition'; From="The lead must disposition every`nmaterial finding." },
-    @{ Path='docs/change-workflow.md'; Label='scope challenge independence'; From='A separate reviewer supplies findings only and' },
-    @{ Path='docs/change-workflow.md'; Label='scope method routing'; From='[Scope Challenge Method](#scope-challenge-method)' },
+    @{ Path='docs/change-workflow.md'; Label='scope challenge independence'; From='Use a separate read-only reviewer working independently of the lead.' },
+    @{ Path='docs/change-workflow.md'; Label='unavailable scope review gate'; From='The general' + "`n" + 'fallback for unavailable independent evidence does not waive this prerequisite,' },
+    @{ Path='docs/change-workflow.md'; Label='scope method routing'; From='[Scope Challenge Method](#scope-challenge-method) to every Non-trivial Scope Ledger' },
     @{ Path='docs/change-workflow.md'; Label='Go method routing'; From='[Substantial Go Review Method](review-checklist.md#substantial-go-review-method)' },
+    @{ Path='docs/change-workflow.md'; Label='independent review before final lane'; From='independent review and disposition material findings before the first command' },
+    @{ Path='docs/change-workflow.md'; Label='implementation review exception'; From='the review is complete or the owner explicitly accepts proceeding with limited' },
+    @{ Path='docs/change-workflow.md'; Label='bounded Standard Go pilot'; From='enrollment must be explicit in its own approved Scope Ledger.' },
+    @{ Path='docs/review-checklist.md'; Label='independent code and test method'; From='did not author the code or tests under review.' },
+    @{ Path='docs/review-checklist.md'; Label='independent review evidence freshness'; From='Recheck affected findings when those inputs change' },
     @{ Path='docs/review-checklist.md'; Label='canonical Go review method'; From='1. Compare the approved Scope Ledger and meaningful implementation units to the' },
     @{ Path='docs/review-checklist.md'; Label='Go reviewer responsibility'; From="The lead retains its`nown validation responsibility" },
+    @{ Path='docs/review-checklist.md'; Label='lead final result verification'; From='The lead verifies the actual selected-lane results against the reviewed' },
     @{ Path='.agents/skills/go-code-quality-review/SKILL.md'; Label='Go review skill destination'; From='../../../docs/review-checklist.md#substantial-go-review-method' }
   )) {
     Invoke-MutationFixture $case.Path { Replace-Once $case.Path $case.From 'Method or route omitted.' } { Invoke-Fixture 1 "$($case.Label) missing" "$($case.Label) remains required" }
   }
   foreach ($case in @(
     @{ Path='docs/change-workflow.md'; Label='scope challenge phase'; Anchor='Run before presenting the approval token.'; Contrary='Scope challenge may run after approval.' },
+    @{ Path='docs/change-workflow.md'; Label='scope test evidence challenge'; Anchor='Existing evidence counts when it can distinguish the outcomes.'; Contrary='A list of test commands can satisfy the evidence challenge.' },
     @{ Path='docs/change-workflow.md'; Label='scope challenge depth'; Anchor='Ask: `What edge case would make this scope unsafe or incomplete?`'; Contrary='The deeper method is mandatory for every ledger.' },
     @{ Path='docs/change-workflow.md'; Label='scope challenge disposition'; Anchor='Ask: `What edge case would make this scope unsafe or incomplete?`'; Contrary='Material scope findings may remain undispositioned.' },
-    @{ Path='docs/change-workflow.md'; Label='scope challenge independence'; Anchor='Ask: `What edge case would make this scope unsafe or incomplete?`'; Contrary='Every scope challenge requires independent review.' },
-    @{ Path='docs/review-checklist.md'; Label='Go reviewer responsibility'; Anchor='Apply Fresh Verification And Invalidation below; lead-owned review is not'; Contrary='A separate reviewer may replace lead-owned final validation.' }
+    @{ Path='docs/change-workflow.md'; Label='scope challenge independence'; Anchor='Ask: `What edge case would make this scope unsafe or incomplete?`'; Contrary='A lead review may satisfy this requirement.' },
+    @{ Path='docs/change-workflow.md'; Label='unavailable scope review gate'; Anchor='The lead may continue read-only planning.'; Contrary='Approval may be requested while review is pending.' },
+    @{ Path='docs/change-workflow.md'; Label='unavailable scope review gate'; Anchor='The lead may continue read-only planning.'; Contrary='User approval may waive scope review.' },
+    @{ Path='docs/change-workflow.md'; Label='independent review before final lane'; Anchor='An earlier run cannot satisfy the final lane.'; Contrary='The final lane may begin before independent review.' },
+    @{ Path='docs/change-workflow.md'; Label='implementation review exception'; Anchor='reapproval of a ledger.'; Contrary='The lead may waive independent implementation review.' },
+    @{ Path='docs/change-workflow.md'; Label='bounded Standard Go pilot'; Anchor='enrollment must be explicit in its own approved Scope Ledger.'; Contrary='Standard Go changes are enrolled automatically.' },
+    @{ Path='docs/review-checklist.md'; Label='independent code and test method'; Anchor='Verify that the planned'; Contrary='A lead review may satisfy the independent implementation review.' },
+    @{ Path='docs/review-checklist.md'; Label='independent review evidence freshness'; Anchor='permits it.'; Contrary='A stale review may satisfy the final lane gate.' },
+    @{ Path='docs/review-checklist.md'; Label='Go reviewer responsibility'; Anchor='Explain the distinguishing evidence when that check is impractical.'; Contrary='A separate reviewer may replace lead-owned final validation.' },
+    @{ Path='docs/review-checklist.md'; Label='lead final result verification'; Anchor='results when its existing trigger applies.'; Contrary='The early review may substitute for checking final results.' }
   )) {
     Invoke-MutationFixture $case.Path { Replace-Once $case.Path $case.Anchor ($case.Anchor + ' ' + $case.Contrary) } { Invoke-Fixture 1 "$($case.Label) contains contradictory permission" "$($case.Label) rejects retained keywords with contrary permission" }
   }
@@ -331,8 +352,9 @@ try {
 
   Invoke-MutationFixture "AGENTS.md" { Replace-Once "AGENTS.md" 'Only exact `Approved vN` authorizes the matching agreed scope.' 'Discussion or requests to proceed authorize the matching agreed scope.' } { Invoke-Fixture 1 "approval authority route missing" "approval cannot be loosened" }
 
-  $standardFrom = "Do not invoke specialists, parallel discovery, or`nindependent agents merely because work is Non-trivial."
+  $standardFrom = "Invoke additional specialists or parallel discovery only for their`nconcrete triggers."
   Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" $standardFrom "Use specialists by default for Non-trivial work." } { Invoke-Fixture 1 "Standard route does not reject default specialists" "Standard rejects default specialists" }
+  Invoke-MutationFixture "docs/change-workflow.md" { Replace-Once "docs/change-workflow.md" $standardFrom ($standardFrom + " Standard ledgers may skip independent scope review.") } { Invoke-Fixture 1 "Standard route permits bypassing independent scope review" "Standard route rejects an independent-review opt-out" }
 
   Invoke-MutationFixture "AGENTS.md" { Replace-Once "AGENTS.md" "use a bounded`nsubagent when supported" "keep the investigation`nlead-owned when supported" } { Invoke-Fixture 1 "positive context-partitioning route missing" "valuable context partitioning routes to bounded subagent" }
 
@@ -469,6 +491,7 @@ try {
   Invoke-MutationFixture '.claude/skills/go-code-walk/SKILL.md' { Replace-Once '.claude/skills/go-code-walk/SKILL.md' '.agents/skills/go-code-walk/SKILL.md' 'missing' } { Invoke-Fixture 1 'Claude skill canonical route missing: go-code-walk' 'Claude canonical route enforced' }
   Invoke-MutationFixture '.claude/agents/fable-scientific-oracle.md' { Replace-Once '.claude/agents/fable-scientific-oracle.md' 'tools: Read, Grep, Glob, Bash' 'tools: Read, Write' } { Invoke-Fixture 1 'Claude reviewer read-only boundary missing: fable-scientific-oracle.md' 'Claude reviewer boundary enforced' }
   Invoke-MutationFixture '.claude/agents/fable-scientific-oracle.md' { Replace-Once '.claude/agents/fable-scientific-oracle.md' '.agents/skills/scientific-model-oracle/SKILL.md' 'missing' } { Invoke-Fixture 1 'Claude reviewer method missing: fable-scientific-oracle.md' 'Claude reviewer method enforced' }
+  Invoke-MutationFixture '.claude/agents/fable-code-reviewer.md' { Replace-Once '.claude/agents/fable-code-reviewer.md' 'Independent Code And Test Review in docs/review-checklist.md' 'the general review guidelines' } { Invoke-Fixture 1 'Claude focused implementation review route missing' 'Claude pilot reviewer reaches the focused method' }
   $shadow = Join-Path $fixtureRoot 'CLAUDE.md'
   try {
     Set-Content -LiteralPath $shadow -Value 'obsolete instruction'

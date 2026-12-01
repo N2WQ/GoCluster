@@ -8,12 +8,17 @@ evidence and validation without this closeout review.
 
 A Non-trivial change passes only when current evidence establishes that:
 
-- exact approval preceded mutation and the final work stayed within the
-  approved scope;
+- the ledger met the independent review requirements applicable when it was
+  presented for approval, exact approval preceded mutation, and the final work
+  stayed within the approved scope;
 - material discovery, compatibility, resource, and operational risks were
   resolved or reported;
 - the smallest correct change was implemented without speculative additions;
 - the final diff was reviewed against current source and approved scope;
+- when independent implementation review applied, the review covered the
+  relevant diff and test inputs, and material findings were resolved before
+  the selected final lane started. Report any explicit owner acceptance of
+  limited evidence under the implementation review exception;
 - validation was selected from the touched surface and actual risk, with
   affected checks rerun after review fixes;
 - material claims match observed commands, measurements, runtime evidence, or
@@ -56,6 +61,7 @@ classification, adequate discovery, sufficient validation, genuine reviewer
 independence, or engineering quality.
 
 Keep review identity and independence explicit where review is reported, with
-material findings and outcomes. No separate reviewer is required for every
-change. Existing push-to-main CI and nightly race checks remain configured;
-local validation does not claim a hosted CI pass without observed evidence.
+material findings and outcomes. Post-implementation reviewer selection follows
+the risk and evidence rules above. Existing push-to-main CI and nightly race
+checks remain configured. Local validation does not claim a hosted CI pass
+without observed evidence.

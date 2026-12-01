@@ -126,6 +126,8 @@ $requiredFiles = @(
   "docs/decisions/ADR-0227-push-to-main-ci-validation-backstops.md",
   "docs/decisions/ADR-0228-corrective-ci-enforcement.md",
   "docs/decisions/ADR-0335-complete-proportionate-codex-delivery.md",
+  "docs/decisions/ADR-0391-independent-scope-ledger-review.md",
+  "docs/decisions/ADR-0392-independent-review-before-final-validation.md",
   ".agents/skills/README.md",
   "scripts/README.md"
 )
@@ -187,7 +189,9 @@ Require-Text "docs/decisions/ADR-0224-evidence-before-scope-and-material-reappro
 Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0335 \|.*\| Accepted \|.*ADR-0221.*ADR-0224' 'ADR-0335 decision-index row missing'
 
 Require-Text "AGENTS.md" $agents 'Only exact `Approved vN` authorizes the matching agreed scope.' "approval authority route missing"
-Require-Pattern "AGENTS.md" $agents 'Challenge the initial scope before approval\. After a material revision,\s+challenge the revised scope again' "initial and revised scope challenge missing"
+$authority = Normalize-RelationshipText (Get-MarkdownSection $agents "## Non-trivial Authority")
+Require-Pattern "AGENTS.md#Non-trivial Authority" $authority 'Obtain independent, read-only adversarial review of the initial Scope Ledger and each material revision\..*withhold the approval request and token\..*Publish the reviewed ledger for approval, then wait for the exact token' "independent scope approval sequence missing"
+Require-Text "AGENTS.md#Non-trivial Authority" $authority 'A token received before publication cannot authorize mutation.' "premature approval boundary missing"
 Require-Text "AGENTS.md" $agents "Only explicitly agreed items are executable." "agreed-scope authority missing"
 Require-Pattern "AGENTS.md" $agents 'Stop\s+and obtain revised approval' "scope-expansion reapproval route missing"
 Require-Text "AGENTS.md" $agents "validation follows the touched surface" "touched-surface validation authority missing"
@@ -246,11 +250,14 @@ $freshLeadReclassified = '(?i)(?:fresh lead (?:pass|review)|fresh pass).*?(?:\bi
 Require-Pattern "AGENTS.md#Fresh Lead Review" $agentFreshLead $freshLeadNotIndependent "fresh lead pass incorrectly substitutes for independent review"
 Forbid-Pattern "AGENTS.md#Fresh Lead Review" $agentFreshLead $freshLeadReclassified "fresh lead pass contains a positive independent-review inversion"
 
-Require-Pattern "docs/change-workflow.md" $workflow 'Only exact `Approved vN` for the current ledger authorizes Non-trivial\s+mutation\.' "detailed approval route missing"
 Require-Pattern "docs/change-workflow.md" $workflow 'Only explicitly\s+agreed items may be implemented\.' "detailed agreed-scope rule missing"
-Require-Pattern "docs/change-workflow.md" $workflow 'Challenge the initial proposed scope before approval\. After a material scope\s+revision, challenge the revised scope again before requesting approval\.' "detailed initial and revised scope challenge missing"
-Require-Pattern "docs/change-workflow.md" $workflow 'Repeat until every material finding is resolved or explicitly accepted as a\s+residual risk; unresolved product decisions and unaccepted material risks block\s+an approval-ready ledger\.' "scope challenge disposition gate missing"
-Forbid-Pattern "docs/change-workflow.md" $workflow '(?i)(?:no further challenge is required|revised scope (?:needs|requires) no challenge)' "revised scope challenge contradiction"
+$scope = Normalize-RelationshipText (Get-MarkdownSection $workflow "### Scope")
+Require-Text "docs/change-workflow.md#Scope" $scope 'Obtain independent adversarial review of every initial Non-trivial Scope Ledger and each material revision before presenting it for approval.' "detailed initial and revised scope challenge missing"
+Require-Text "docs/change-workflow.md#Scope" $scope 'Repeat until every material finding is resolved or explicitly accepted as a residual risk. Unresolved product decisions and unaccepted material risks block an approval-ready ledger.' "scope challenge disposition gate missing"
+Require-Text "docs/change-workflow.md#Scope" $scope 'Wording-only changes do not require a new version or another review.' "wording-only scope revision boundary missing"
+Require-Text "docs/change-workflow.md#Scope" $scope 'Publish the reviewed ledger for approval before accepting exact `Approved vN` for that version. Earlier or mismatched tokens cannot authorize mutation.' "detailed approval route missing"
+Forbid-Pattern "docs/change-workflow.md#Scope" $scope '(?i)(?:no further (?:challenge|review) is required|revised scope (?:needs|requires) no (?:challenge|review))' "revised scope challenge contradiction"
+Forbid-Pattern "docs/change-workflow.md#Scope" $scope '(?i)(?:early|earlier|premature|mismatched) (?:approval )?tokens? (?:may|can) (?:be (?:accepted|reused|banked)|authorize mutation)' "premature approval contradiction"
 Require-Text "docs/change-workflow.md" $workflow "Standard and High-risk are internal routes." "internal risk-routing rule missing"
 Require-Pattern "docs/change-workflow.md" $workflow 'Uncertainty that could affect safety,\s+scope, validation, or compatibility is High-risk until resolved\.' "uncertainty High-risk route missing"
 Require-Text "docs/change-workflow.md" $workflow "Line count alone does not determine substantiality." "substantial-Go rule missing"
@@ -266,8 +273,10 @@ Forbid-Pattern "docs/change-workflow.md#Change Classification" $workflowSmallExc
 Forbid-Pattern "docs/change-workflow.md#Change Classification" $workflowSmallExclusions $prohibitionContrast "detailed sensitive Small exclusion contains a positive inversion"
 $standard = Get-MarkdownSection $workflow "### Standard"
 if ($standard -eq "") { Add-Failure "Standard routing section missing" }
-Require-Text "docs/change-workflow.md#Standard" $standard "Do not invoke specialists, parallel discovery, or`nindependent agents merely because work is Non-trivial." "Standard route does not reject default specialists"
+Require-Pattern "docs/change-workflow.md#Standard" $standard 'Obtain the independent Scope Ledger review before\s+approval\.' "Standard route missing independent scope review"
+Require-Pattern "docs/change-workflow.md#Standard" $standard 'Invoke additional specialists or parallel discovery only for their\s+concrete triggers\.' "Standard route does not reject default specialists"
 Forbid-Pattern "docs/change-workflow.md#Standard" $standard '(?i)use (all |every )?(specialists|independent agents) by default' "Standard route reintroduces default specialists"
+Forbid-Pattern "docs/change-workflow.md#Standard" $standard '(?i)(?:(?:may|can) skip independent (?:scope )?review|lead-owned scope challenge|independent (?:scope )?review is optional)' "Standard route permits bypassing independent scope review"
 
 $highRisk = Get-MarkdownSection $workflow "### High-risk And Specialist Triggers"
 if ($highRisk -eq "") { Add-Failure "High-risk routing section missing" }
@@ -288,7 +297,11 @@ Require-Pattern "docs/change-workflow.md#High-risk" $highRisk '(?s)multiple prod
 $discovery = Normalize-RelationshipText (Get-MarkdownSection $workflow "### Discovery")
 $closeout = Normalize-RelationshipText (Get-MarkdownSection $workflow "## Documentation, Decisions, And Closeout")
 $scopeMethod = Normalize-RelationshipText (Get-MarkdownSection $workflow "### Scope Challenge Method")
+$reviewSequence = Normalize-RelationshipText (Get-MarkdownSection $workflow "## Review And Validation")
+$reviewPilot = Normalize-RelationshipText (Get-MarkdownSection $workflow "### Standard Go Pilot")
+$independentMethod = Normalize-RelationshipText (Get-MarkdownSection $text["docs/review-checklist.md"] "## Independent Code And Test Review")
 $goMethod = Normalize-RelationshipText (Get-MarkdownSection $text["docs/review-checklist.md"] "## Substantial Go Review Method")
+$finalVerification = Normalize-RelationshipText (Get-MarkdownSection $text["docs/review-checklist.md"] "## Fresh Verification And Invalidation")
 $decisionMethod = Normalize-RelationshipText (Get-MarkdownSection $decisionMemory "## Codex Discovery And Record Handling")
 $goWrapperPath = '.agents/skills/go-code-quality-review/SKILL.md'
 $goWrapper = Normalize-RelationshipText (Get-RepoText $goWrapperPath)
@@ -305,30 +318,54 @@ $movedGuards = @(
   @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='scope challenge phase';
      Required='Run before presenting the approval token\.';
      Forbidden='(?i)Scope challenge (?:may|can) run after (?:exact )?approval' },
+  @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='scope test evidence challenge';
+     Required='Identify a plausible wrong outcome, how the case reaches the relevant production path, and the expected result and its source\..*Existing evidence counts when it can distinguish the outcomes';
+     Forbidden='(?i)A list of test commands (?:may|can) satisfy the evidence challenge' },
   @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='scope challenge depth';
-     Required='(?s)Every Non-trivial scope receives the initial and material-revision challenges.*Use this deeper method when scope is High-risk.*do not make every detailed prompt mandatory for every ledger';
+     Required='Scale depth to the risk\. Use the deeper prompts below when scope is High-risk.*focusing on the affected areas unless broader assumptions changed';
      Forbidden='(?i)The deeper method is mandatory for every ledger' },
   @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='scope challenge method';
      Required='(?s)What edge case would make this scope unsafe or incomplete\?.*lifecycle.*backpressure.*retained state.*boundary inputs.*sentinel values.*protocols.*performance claims.*fuzzing.*support routing.*semantic callers';
      Forbidden='(?i)Checking for the approval token alone completes scope challenge' },
   @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='scope challenge disposition';
-     Required='(?s)Classify each material issue.*The lead must disposition every material finding.*material-revision challenge and unresolved-decision gates';
+     Required='Classify each material issue.*The lead must disposition every material finding.*material-revision challenge and unresolved-decision gates.*The reviewer supplies findings and evidence\. The lead verifies and dispositions those findings';
      Forbidden='(?i)Material scope findings (?:may|can) remain undispositioned' },
   @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='scope challenge independence';
-     Required='(?s)Use a separate non-steered read-only reviewer when credible challenge evidence depends on reasoning outside.*otherwise the method may remain lead-owned.*A separate reviewer supplies findings only.*fresh lead pass is not independent evidence';
-     Forbidden='(?i)Every scope challenge requires independent review' },
+     Required="Use a separate read-only reviewer working independently of the lead\. Give the reviewer the current candidate ledger.*forms their own conclusions before seeing the lead's review judgments";
+     Forbidden='(?i)(?:the method may remain lead-owned|(?:a )?lead(?:-owned)? (?:review|pass) (?:may|can) (?:satisfy|replace|substitute for))' },
+  @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='unavailable scope review gate';
+     Required='If a qualifying review is unavailable, failed, or incomplete, disclose the blocker and withhold the approval-ready ledger and approval token until the review is complete\..*The general fallback for unavailable independent evidence does not waive this prerequisite';
+     Forbidden='(?i)(?:approval (?:may|can) be requested (?:while|if) (?:independent )?review (?:is )?(?:pending|unavailable|incomplete)|(?:user approval|the general fallback) (?:may|can) waive (?:the )?(?:scope )?review)' },
   @{ Path='docs/change-workflow.md#High-risk'; Text=$highRisk; Label='scope method routing';
-     Required='\[Scope Challenge Method\]\(#scope-challenge-method\)';
+     Required='\[Scope Challenge Method\]\(#scope-challenge-method\) to every Non-trivial Scope Ledger';
      Forbidden='(?i)High-risk scope (?:may|can) bypass scope challenge' },
   @{ Path='docs/change-workflow.md#High-risk'; Text=$highRisk; Label='Go method routing';
      Required='review-checklist\.md#substantial-go-review-method';
      Forbidden='(?i)Substantial Go work (?:may|can) bypass code review' },
+  @{ Path='docs/change-workflow.md#Review And Validation'; Text=$reviewSequence; Label='independent review before final lane';
+     Required='When independent implementation review is required or the approved ledger enrolls the work in the pilot below.*review-checklist\.md#independent-code-and-test-review.*Complete the independent review and disposition material findings before the first command of the selected final lane\..*Targeted diagnostics and feasibility checks may run while review is pending\. An earlier run cannot satisfy the final lane';
+     Forbidden='(?i)(?:the )?(?:selected )?final lane (?:may|can) (?:start|begin) before (?:the )?independent review' },
+  @{ Path='docs/change-workflow.md#Review And Validation'; Text=$reviewSequence; Label='implementation review exception';
+     Required='If the independent implementation review is unavailable, failed, or incomplete, disclose the gap before starting the selected final lane\..*Pause that lane until the review is complete or the owner explicitly accepts proceeding with limited evidence';
+     Forbidden='(?i)(?:the )?lead (?:may|can) waive (?:the )?independent implementation review' },
+  @{ Path='docs/change-workflow.md#Standard Go Pilot'; Text=$reviewPilot; Label='bounded Standard Go pilot';
+     Required='Enroll up to three owner-selected Standard Non-trivial production Go changes.*Each enrollment must be explicit in its own approved Scope Ledger';
+     Forbidden='(?i)Standard Go changes are enrolled automatically' },
+  @{ Path='docs/review-checklist.md#Independent Code And Test Review'; Text=$independentMethod; Label='independent code and test method';
+     Required='Use a separate reviewer who did not author the code or tests under review\..*Check the production path against the approved behavior.*what establishes the expected result';
+     Forbidden='(?i)(?:a )?lead(?:-owned)? (?:review|pass) (?:may|can) satisfy the independent implementation review' },
+  @{ Path='docs/review-checklist.md#Independent Code And Test Review'; Text=$independentMethod; Label='independent review evidence freshness';
+     Required='Identify the reviewed diff and its material fixtures, configuration, build tags, and test selection\. Recheck affected findings when those inputs change materially\.';
+     Forbidden='(?i)A stale review (?:may|can) satisfy the final lane gate' },
   @{ Path='docs/review-checklist.md#Substantial Go'; Text=$goMethod; Label='canonical Go review method';
      Required='(?s)Use after Go implementation and before final closeout.*Compare the approved Scope Ledger.*actual diff.*cardinality and retained-byte bounds.*deletion/eviction coupling.*goroutines.*shutdown.*file handles.*Command Evidence.*Report findings by severity';
      Forbidden='(?i)A test pass alone completes substantial Go review' },
-  @{ Path='docs/review-checklist.md#Substantial Go'; Text=$goMethod; Label='Go reviewer responsibility';
+  @{ Path='docs/review-checklist.md#Independent Code And Test Review'; Text=$independentMethod; Label='Go reviewer responsibility';
      Required='(?s)A separate reviewer is read-only and findings-only: do not generate transcript evidence or run final validation for the lead\. The lead retains its own validation responsibility';
      Forbidden='(?i)(?:A separate reviewer (?:may|can) replace lead-owned final validation|The lead must not run final validation)' },
+  @{ Path='docs/review-checklist.md#Fresh Verification'; Text=$finalVerification; Label='lead final result verification';
+     Required='The lead verifies the actual selected-lane results against the reviewed implementation, test inputs, and claims\..*Use specialist or independent review of final results when its existing trigger applies';
+     Forbidden='(?i)The early review (?:may|can) substitute for checking final results' },
   @{ Path=$goWrapperPath; Text=$goWrapper; Label='Go review skill destination';
      Required='\[Substantial Go Review Method\]\(\.\./\.\./\.\./docs/review-checklist\.md#substantial-go-review-method\)';
      Forbidden='(?i)The checklist method is optional' }
@@ -496,6 +533,9 @@ $requiredContractPaths = @(
   'docs/decisions/ADR-0224-evidence-before-scope-and-material-reapproval.md',
   'docs/decisions/ADR-0225-remove-codex-target-reasoning-recommendation.md',
   'docs/decisions/ADR-0227-push-to-main-ci-validation-backstops.md',
+  'docs/decisions/ADR-0335-complete-proportionate-codex-delivery.md',
+  'docs/decisions/ADR-0391-independent-scope-ledger-review.md',
+  'docs/decisions/ADR-0392-independent-review-before-final-validation.md',
   'scripts/README.md', 'scripts/check-workflow-contract.ps1',
   'scripts/measure-codex-workflow-context.ps1',
   'scripts/test-measure-codex-workflow-context.ps1',
@@ -593,7 +633,9 @@ Require-Pattern "ADR-0223#Decision" $adr0223Decision '(?s)selectively refines AD
 Require-Pattern "ADR-0224" $adr0224 '(?s)Status: Accepted.*refines ADR-0221.*current-evidence and planning' "ADR-0224 refinement authority missing"
 Require-Pattern "ADR-0225#Decision" $adr0225Decision '(?s)selectively supersedes ADR-0222 Decision 1.*does not change.*exact.*Approved vN.*Fable' "ADR-0225 selective authority missing"
 Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0225 \|.*\| Accepted \|.*\| ADR-0222 Decision 1 \| - \|' "ADR-0225 decision-index row missing"
-Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0223 \|.*\| Accepted \|.*\| ADR-0221 Decision 2 \(refines\); ADR-0222 Decision 7 \| - \|' "ADR-0223 decision-index row missing"
+Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0223 \|.*\| Accepted \|.*\| ADR-0221 Decision 2 \(refines\); ADR-0222 Decision 7 \| ADR-0391 \(Scope Ledger review\)[^|\r\n]*\|' "ADR-0223 decision-index row missing"
+Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0391 \|.*\| Accepted \|.*Scope Ledger provisions of ADR-0223, ADR-0331, ADR-0335, ADR-0336' "ADR-0391 decision-index row missing"
+Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0392 \|.*\| Accepted \|.*Refines ADR-0391 evidence challenge and ADR-0335 review sequence' "ADR-0392 decision-index row missing"
 Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0222 \|.*\| Accepted \|.*ADR-0221 \(selected clauses\).*\| (?=[^|\r\n]*ADR-0223 \(Decision 7\))(?=[^|\r\n]*ADR-0225 \(Decision 1\))[^|\r\n]*\|' "ADR-0222 decision-index reciprocal link missing"
 Require-Pattern "docs/decision-log.md" $decisionLog '(?m)^\| ADR-0221 \|.*\| Accepted \|.*\| (?=[^|\r\n]*ADR-0222 \(selected clauses\))(?=[^|\r\n]*ADR-0223 \(refines Decision 2\))(?=[^|\r\n]*ADR-0224 \(refines evidence/planning\))[^|\r\n]*\|' "ADR-0221 reciprocal decision-index link missing"
 
@@ -652,6 +694,9 @@ foreach ($name in $reviewers.Keys) {
   if (-not (Test-Path -LiteralPath $path)) { Add-Failure "Claude reviewer missing: $name"; continue }
   $body = Get-Content -LiteralPath $path -Raw
   if (-not $body.Contains($reviewers[$name])) { Add-Failure "Claude reviewer method missing: $name" }
+  if ($name -eq 'fable-code-reviewer.md') {
+    Require-Text ".claude/agents/$name" $body 'Independent Code And Test Review in docs/review-checklist.md' "Claude focused implementation review route missing"
+  }
 }
 foreach ($agent in Get-ChildItem -LiteralPath (Join-Path $root '.claude/agents') -Filter '*.md') {
   $body = Get-Content -LiteralPath $agent.FullName -Raw

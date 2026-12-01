@@ -1,5 +1,10 @@
 # ADR-0335: Complete Proportionate Codex Delivery
 
+[ADR-0391](ADR-0391-independent-scope-ledger-review.md) supersedes the
+risk-based independence rule for pre-approval Scope Ledger challenge.
+[ADR-0392](ADR-0392-independent-review-before-final-validation.md) sequences
+applicable independent implementation review before the final lane.
+
 - Status: Accepted
 - Date: 2026-11-10
 - Decision Origin: Workflow review; Approved v2

@@ -70,16 +70,21 @@ workflow rules.
   Small or Non-trivial change gate before editing.
 - Small vs Non-trivial classification is owned by [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md) and
   [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md).
-- Non-trivial changes require a bounded Scope Ledger and exact `Approved vN`
-  before mutation. Only explicitly agreed items are executable.
+- A separate read-only reviewer must independently challenge each initial
+  Non-trivial Scope Ledger and each material revision. Publish the reviewed
+  ledger for approval, then wait for exact `Approved vN`. If review is
+  unavailable, the approval request waits. Only agreed items are executable.
+- Scope review checks what the planned evidence would prove. When independent
+  implementation review applies, complete it and resolve material findings
+  before the full final lane. The lead verifies the final results.
 - Decompose work when real rollback, ownership, uncertainty, or validation
   boundaries exist. A bounded coherent change may remain one slice; broad
   refactor-shaped scope is not approval-ready.
 - Config, protocol, parser, concurrency, queue, retained-state, hot-path, or
   operator-visible changes are normally Non-trivial.
-- Specialists and independent agents are risk-triggered, not default workflow
-  stages. Their unique methods remain available for unresolved ambiguity,
-  scientific/model authority, genuine design forks, unclear falsifiability,
+- Additional specialist methods and independent reviews follow concrete risks,
+  including unresolved ambiguity, scientific/model authority, genuine design
+  forks, unclear falsifiability,
   uncertain scope or blast radius, and High-risk or substantial Go work. The
   lead owns scope, decisions, integration, validation claims, and closeout.
 - Workflow-doc or repo-managed skill edits require the workflow-drift audit in
@@ -93,7 +98,7 @@ workflow rules.
 | Change area | Required routing |
 | --- | --- |
 | Broad refactor proposal or scope needing real decomposition | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/templates/non-trivial-change-template.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/templates/non-trivial-change-template.md), [VALIDATION.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/VALIDATION.md) |
-| Risk-triggered specialist, independent-agent, subagent, or fresh-verifier use | [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md), [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/review-checklist.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/review-checklist.md), `.agents/skills/` |
+| Independent Scope Ledger review, risk-triggered specialist and reviewer use | [AGENTS.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/AGENTS.md), [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/review-checklist.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/review-checklist.md), `.agents/skills/` |
 | Requirements ambiguity, scientific/model oracle, design challenge, or test-strategy review | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/templates/non-trivial-change-template.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/templates/non-trivial-change-template.md), `.agents/skills/` |
 | Unfamiliar or cross-package Go behavior | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/dev-runbook.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/dev-runbook.md), package README, crawler-entry source comments |
 | Uncertain blast radius, shared APIs, semantic callers, package/test impact | [docs/change-workflow.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/change-workflow.md), [docs/dev-runbook.md](https://raw.githubusercontent.com/N2WQ/GoCluster/main/docs/dev-runbook.md) |

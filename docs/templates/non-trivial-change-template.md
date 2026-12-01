@@ -16,7 +16,7 @@ Lead with a short owner-facing explanation: intended outcome, bounded included
 work, recommendation, benefit, meaningful tradeoff, material uncertainties,
 verification, and what happens if nothing changes. Use everyday language;
 explain decisions through concrete examples, not implementation terminology.
-State who challenged the scope, whether that review was independent, and the
+State who independently challenged the scope, the separate review context, and the
 material findings and outcomes. No material findings is a valid result.
 
 The summary and complete engineering scope cover the same authorized work.
@@ -38,8 +38,8 @@ Agreed scope: <bounded items>
 Boundaries: <explicit exclusions and stop conditions>
 Support-agent docs impact: Required | Not required - <reason>
 Material risks: <only applicable risks>
-Validation plan: <touched-surface commands or evidence>
-Scope challenge: <reviewer, independence, material findings and outcomes, or none>
+Validation plan: <material failure cases, expected results and their sources, and touched-surface checks>
+Scope challenge: <independent reviewer and context, material findings and disposition>
 
 Exact authorization required before implementation: Approved vN
 ```
@@ -50,9 +50,9 @@ still appear verbatim with the ledger’s actual version number.
 
 Only the exact matching `Approved vN` authorizes Non-trivial mutation.
 
-Challenge the initial scope before approval. After a material revision, repeat
-the challenge as directed by `docs/change-workflow.md` before requesting
-approval; unresolved material findings cannot be hidden by the template.
+Obtain independent review of the initial scope and each material revision as
+directed by `docs/change-workflow.md`. If review is incomplete, leave the
+candidate pending and withhold the approval request and token.
 
 Discussion, recommendations, questions, agreement with individual findings,
 requests to continue planning, or approval of another ledger version do not
