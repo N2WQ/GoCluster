@@ -201,8 +201,10 @@ func (f b21RevengFixture) assertRefused(t *testing.T, key, path string) {
 }
 
 func TestB21RevengActualMainReliabilityRefusal(t *testing.T) {
+	// The spot loader tests own the full nonfinite matrix. Exercise each
+	// configured binding here with a rejected value and a missing file.
 	for _, key := range []string{"spotter_reliability_file", "spotter_reliability_file_cw", "spotter_reliability_file_rtty"} {
-		for _, value := range []string{"NaN", "+Inf", "-Inf", "missing"} {
+		for _, value := range []string{"NaN", "missing"} {
 			t.Run(key+"/"+value, func(t *testing.T) {
 				f := b21RevengNewFixture(t, true)
 				path := filepath.Join(f.root, "missing-evidence")
@@ -223,15 +225,12 @@ func TestB21RevengActualMainReliabilityRefusal(t *testing.T) {
 }
 
 func TestB21RevengActualMainConfusionRefusal(t *testing.T) {
+	// The spot loader tests also cover the deletion/insertion count tables
+	// and equal edges. Keep actual-main dispatch for each failure mechanism.
 	for _, tc := range []struct{ name, from, to string }{
 		{"negative_substitution", "[[1,0],[0,1]]", "[[-1,0],[0,1]]"},
-		{"negative_deletion", `"del_counts":[[[0,0]]]`, `"del_counts":[[[-1,0]]]`},
-		{"negative_insertion", `"ins_counts":[[[0,0]]]`, `"ins_counts":[[[-1,0]]]`},
 		{"overflow_substitution", "[[1,0],[0,1]]", "[[9223372036854775807,1],[0,1]]"},
-		{"overflow_deletion", `"del_counts":[[[0,0]]]`, `"del_counts":[[[9223372036854775807,1]]]`},
-		{"overflow_insertion", `"ins_counts":[[[0,0]]]`, `"ins_counts":[[[9223372036854775807,1]]]`},
 		{"descending_edges", "[0,10]", "[10,0]"},
-		{"equal_edges", "[0,10]", "[0,0]"},
 		{"nonfinite_json_edge", "[0,10]", "[0,1e309]"},
 		{"malformed_json", b21RevengValidModel, "{"},
 	} {

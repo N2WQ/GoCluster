@@ -25,6 +25,7 @@ type confidenceAttributionCase struct {
 
 func TestCallCorrectionDeliveredRejectedConfidenceAttribution(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	paths := []string{"immediate", "temporal_apply", "stabilizer_retry"}
 	for _, tc := range []confidenceAttributionCase{
 		{name: "cty_equal", rejection: "cty", winner: "K1ABC", original: "K1ABD", paths: paths,
@@ -43,9 +44,11 @@ func TestCallCorrectionDeliveredRejectedConfidenceAttribution(t *testing.T) {
 			winnerWeight: 2000, totalWeight: 3000, missingOriginal: true},
 	} {
 		for _, path := range tc.paths {
-			t.Run(tc.name+"/"+path, func(t *testing.T) {
-				confidenceAttributionDeliveryCase(t, tc, path)
-			})
+			if !t.Run(tc.name+"/"+path, func(t *testing.T) {
+				confidenceAttributionDeliveryCase(t, tc, path, peerFixture)
+			}) {
+				return
+			}
 		}
 	}
 }
@@ -169,7 +172,7 @@ func TestCallCorrectionDeliveredCTYHitConfidenceAttribution(t *testing.T) {
 	f.check(t, correctionEvidenceDeliveryCase{subject: tc.original, wantCall: tc.winner, wantGlyph: "C", wantPercent: 66, wantCorrections: 1}, at)
 }
 
-func confidenceAttributionDeliveryCase(t *testing.T, tc confidenceAttributionCase, path string) {
+func confidenceAttributionDeliveryCase(t *testing.T, tc confidenceAttributionCase, path string, peerFixture correctionEvidencePeerFixture) {
 	t.Helper()
 	cfg := confidenceAttributionConfig()
 	at := time.Now().UTC().Truncate(time.Second)
@@ -188,7 +191,7 @@ func confidenceAttributionDeliveryCase(t *testing.T, tc confidenceAttributionCas
 		cfg.StabilizerMaxChecks, cfg.StabilizerAmbiguousMaxChecks = 2, 2
 		cfg.RecentBandRecordMinUniqueSpotters = 2
 	}
-	f := newAmbiguityDeliveryFixture(t, r, cfg)
+	f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 	p := f.pipeline
 	if tc.rejection == "cty" {
 		db, err := cty.LoadCTYDatabaseFromReader(strings.NewReader(`<?xml version="1.0"?><plist version="1.0"><dict></dict></plist>`))

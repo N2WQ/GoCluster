@@ -37,32 +37,25 @@ func TestRootExecutableHelper(t *testing.T) {
 
 func TestRootExecutableArguments(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		args []string
-		want string
-		code int
+		name   string
+		args   []string
+		want   string
+		code   int
+		quoted string
 	}{
-		{"short-help", []string{"-h"}, "help", 0},
-		{"go-help", []string{"-help"}, "help", 0},
-		{"long-help", []string{"--help"}, "help", 0},
-		{"repeated-help", []string{"-h", "--help", "-help"}, "help", 0},
-		{"long-version", []string{"--version"}, "version", 0},
-		{"go-version", []string{"-version"}, "version", 0},
-		{"word-version", []string{"version"}, "version", 0},
-		{"unknown-then-version", []string{"--unknown", "--version"}, "version", 0},
-		{"help-then-version", []string{"--help", "version"}, "version", 0},
-		{"version-first", []string{"-version", "unexpected"}, "version", 0},
-		{"normalized-version", []string{"--help", "bad", "  VeRsIoN  "}, "version", 0},
-		{"unknown", []string{"--unknown"}, "unknown", 2},
-		{"unknown-after-help", []string{"--help", "--unknown"}, "unknown", 2},
-		{"unknown-before-help", []string{"bad", "--help"}, "unknown", 2},
-		{"positional-config", []string{"config.yaml"}, "unknown", 2},
-		{"empty-argument", []string{""}, "unknown", 2},
-		{"help-value", []string{"--help=true"}, "unknown", 2},
-		{"unicode-positional", []string{"☃"}, "unknown", 2},
-		{"control-argument", []string{"\r\n"}, "unknown", 2},
-		{"normal-startup", nil, "startup", 1},
-		{"closed-help-output", []string{"--help"}, "output-error", 1},
+		{"long-help", []string{"--help"}, "help", 0, ""},
+		{"long-version", []string{"--version"}, "version", 0, ""},
+		{"normalized-version", []string{"--help", "bad", "  VeRsIoN  ", "unexpected"}, "version", 0, ""},
+		{"unknown", []string{"--unknown"}, "unknown", 2, `"--unknown"`},
+		{"unknown-after-help", []string{"--help", "--unknown", "unexpected"}, "unknown", 2, `"--unknown"`},
+		{"unknown-before-help", []string{"bad", "--help"}, "unknown", 2, `"bad"`},
+		{"positional-config", []string{"config.yaml"}, "unknown", 2, `"config.yaml"`},
+		{"empty-argument", []string{""}, "unknown", 2, `""`},
+		{"help-value", []string{"--help=true"}, "unknown", 2, `"--help=true"`},
+		{"unicode-positional", []string{"☃"}, "unknown", 2, `"☃"`},
+		{"control-argument", []string{"\r\n"}, "unknown", 2, `"\r\n"`},
+		{"normal-startup", nil, "startup", 1, ""},
+		{"closed-help-output", []string{"--help"}, "output-error", 1, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -114,7 +107,7 @@ func TestRootExecutableArguments(t *testing.T) {
 					t.Fatalf("unexpected version streams: %q / %q", out, diag)
 				}
 			case "unknown":
-				if out != "" || !strings.Contains(diag, "Unrecognized argument") || !strings.Contains(diag, "Usage: gocluster") {
+				if out != "" || !strings.HasPrefix(diag, "Unrecognized argument "+tc.quoted+"\n") || !strings.Contains(diag, "Usage: gocluster") {
 					t.Fatalf("unknown streams: %q / %q", out, diag)
 				}
 			case "startup":
@@ -134,6 +127,14 @@ func TestRootExecutableArguments(t *testing.T) {
 				t.Fatalf("actual main created files in isolated cwd: %v %v", entries, err)
 			}
 		})
+	}
+}
+
+func TestUnknownRootArgumentAcceptsHelpAliases(t *testing.T) {
+	for _, args := range [][]string{{"-h"}, {"-help"}, {"--help"}, {"-h", "--help", "-help"}} {
+		if got, unknown := unknownRootArgument(args); unknown || got != "" {
+			t.Errorf("help argv %q rejected with %q (%t)", args, got, unknown)
+		}
 	}
 }
 

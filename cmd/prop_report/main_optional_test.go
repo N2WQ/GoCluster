@@ -62,19 +62,25 @@ func TestPropOptionalConfigHardFailures(t *testing.T) {
 }
 
 func TestPropLocalNarrativeFallback(t *testing.T) {
+	// Each outcome compares exact output from the same input paths. Keep
+	// optional config and outputs private to the child case.
+	control := newPropFixture(t)
+	code, _, diag := propMainResult(t, append(control.args(), "-no-llm"), "run")
+	if code != 0 || diag != "" {
+		t.Fatalf("local positive control failed: %d / %s", code, diag)
+	}
+	localJSON := assertPropJSON(t, control)
+	localReport, err := os.ReadFile(control.report)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, kind := range []string{"http-error", "truncated", "malformed", "no-choices", "narrative", "empty-narrative"} {
 		t.Run(kind, func(t *testing.T) {
-			f := newPropFixture(t)
-			code, _, diag := propMainResult(t, append(f.args(), "-no-llm"), "run")
-			if code != 0 || diag != "" {
-				t.Fatalf("local positive control failed: %d / %s", code, diag)
-			}
-			localJSON := assertPropJSON(t, f)
-			localReport, err := os.ReadFile(f.report)
-			if err != nil {
-				t.Fatal(err)
-			}
-			f.json, f.report = filepath.Join(t.TempDir(), "summary.json"), filepath.Join(t.TempDir(), "report.md")
+			f := control
+			dir := t.TempDir()
+			f.json = filepath.Join(dir, "summary.json")
+			f.report = filepath.Join(dir, "report.md")
+			f.openai = filepath.Join(dir, "openai.yaml")
 			var requests atomic.Int32
 			var requestOK atomic.Bool
 			requestContent := make(chan string, 1)

@@ -242,7 +242,6 @@ func TestDiagnosticWrapperNativeLauncher(t *testing.T) {
 	for _, name := range []string{"launch_context", "stdin_eof", "stdio_roundtrip", "stdio_backpressure", "handle_list_exclusion"} {
 		t.Run(name, func(t *testing.T) { diagCheckNativeConsumer(t, name) })
 	}
-	t.Run("stdio_held_writer", TestDiagnosticWrapperTimeoutRetiresChild)
 	for _, tc := range []struct {
 		name, stage, cause string
 		total              uint32

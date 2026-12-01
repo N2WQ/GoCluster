@@ -98,6 +98,10 @@ func TestShouldPrintVersion(t *testing.T) {
 		{name: "short", args: []string{"-version"}, want: true},
 		{name: "word", args: []string{"version"}, want: true},
 		{name: "mixed", args: []string{"run", "--version"}, want: true},
+		{name: "after-unknown-option", args: []string{"--unknown", "--version"}, want: true},
+		{name: "after-help", args: []string{"--help", "version"}, want: true},
+		{name: "before-unknown", args: []string{"-version", "unexpected"}, want: true},
+		{name: "normalized", args: []string{"--help", "bad", "  VeRsIoN  ", "unexpected"}, want: true},
 		{name: "none", args: []string{"run"}, want: false},
 	}
 	for _, tc := range cases {

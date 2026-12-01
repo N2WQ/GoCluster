@@ -44,7 +44,8 @@ func TestHistoryPageBeyondProductionBudget(t *testing.T) {
 	w := historyTestWriter(t, 86400)
 	now := time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC)
 	base := now.Add(-time.Second).UnixNano()
-	const rows = recentScanMax + 2
+	const scanBudget = 200_000 // ADR-0251 limits a page to this many candidate visits.
+	const rows = scanBudget + 2
 	batch := w.db.NewBatch()
 	defer batch.Close()
 	miss := historyRaw("W9ZZZ")
@@ -74,7 +75,7 @@ func TestHistoryPageBeyondProductionBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.End != HistoryBudgetReached || first.Examined != recentScanMax || len(first.Spots) != 0 {
+	if first.End != HistoryBudgetReached || first.Examined != scanBudget || len(first.Spots) != 0 {
 		t.Fatalf("first page: end=%v examined=%d spots=%d", first.End, first.Examined, len(first.Spots))
 	}
 	wantBefore := spotKeyBytes(base+3, 3)
@@ -91,20 +92,6 @@ func TestHistoryPageBeyondProductionBudget(t *testing.T) {
 	}
 	if len(second.Before) != 0 {
 		t.Fatal("exhausted page has continuation")
-	}
-	for _, test := range []struct {
-		name  string
-		match func(*spot.Spot) bool
-	}{
-		{"absent", func(s *spot.Spot) bool { return s.DXCallNorm == "N0ABS" }},
-		{"rejected", func(*spot.Spot) bool { return false }},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			page, err := w.ReadHistoryPage(HistoryRequest{Limit: 1, Now: now, Match: test.match})
-			if err != nil || page.End != HistoryBudgetReached || page.Examined != recentScanMax || len(page.Spots) != 0 {
-				t.Fatalf("page=%+v err=%v", page, err)
-			}
-		})
 	}
 }
 

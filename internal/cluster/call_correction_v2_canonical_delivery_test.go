@@ -38,6 +38,7 @@ func TestCCV2CanonicalDelivered(t *testing.T) {
 	cfg := replacementLicenseConfig(t)
 	cfg.MinConsensusReports = 3
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, tc := range []struct {
 		name, subject, first, second, want, glyph string
 		firstN, secondN, subjectN, percent        int
@@ -49,10 +50,10 @@ func TestCCV2CanonicalDelivered(t *testing.T) {
 		{"missing_license_preserves_original", "LZ/K1ABC", "LZ/K1ABD", "K1ABD/LZ", "LZ/K1ABC", "P", 2, 1, 1, 25, false, false},
 	} {
 		for _, path := range []string{"immediate", "temporal", "stabilizer_retry"} {
-			t.Run(tc.name+"/"+path, func(t *testing.T) {
+			if !t.Run(tc.name+"/"+path, func(t *testing.T) {
 				replacementLicenseFixture(t, tc.licensed)
 				r, d, key := ccv2CanonicalDeliveryOwner(t, cfg)
-				f := newAmbiguityDeliveryFixture(t, r, cfg)
+				f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 				db := loadIngestCTY(t)
 				f.pipeline.ctyLookup = func() *cty.CTYDatabase { return db }
 				at := time.Now().UTC().Truncate(time.Second)
@@ -106,7 +107,9 @@ func TestCCV2CanonicalDelivered(t *testing.T) {
 				if !tc.licensed && f.pipeline.tracker.CorrectionDecisionReasons()[resolverDecisionLicenseMissing] != 1 {
 					t.Fatal("canonical proposal did not reach base-call license guard")
 				}
-			})
+			}) {
+				return
+			}
 		}
 	}
 }

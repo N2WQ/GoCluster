@@ -16,6 +16,7 @@ import (
 	"dxcluster/buffer"
 	"dxcluster/config"
 	"dxcluster/internal/correctionflow"
+	"dxcluster/peer"
 	"dxcluster/spot"
 	"dxcluster/stats"
 	"dxcluster/telnet"
@@ -341,6 +342,11 @@ type ambiguityDeliveryFixture struct {
 
 func newAmbiguityDeliveryFixture(t *testing.T, resolver *spot.SignalResolver, cfg config.CallCorrectionConfig) ambiguityDeliveryFixture {
 	t.Helper()
+	return newAmbiguityDeliveryFixtureWithPeer(t, resolver, cfg, correctionEvidencePeer)
+}
+
+func newAmbiguityDeliveryFixtureWithPeer(t *testing.T, resolver *spot.SignalResolver, cfg config.CallCorrectionConfig, connect func(*testing.T) (*peer.Manager, *peerAdmissionSocket)) ambiguityDeliveryFixture {
+	t.Helper()
 	f := ambiguityDeliveryFixture{ring: buffer.NewRingBuffer(4), archiveCfg: config.ArchiveConfig{
 		DBPath: filepath.Join(t.TempDir(), "archive"), QueueSize: 4, BatchSize: 1, BatchIntervalMS: 1,
 	}}
@@ -366,7 +372,7 @@ func newAmbiguityDeliveryFixture(t *testing.T, resolver *spot.SignalResolver, cf
 	familyAdmissionJoinClients(t, srv)
 	f.normalConn, f.normalReader = correctionEvidenceLogin(t, port, "DL1ABC", "OFF")
 	f.diagConn, f.diagReader = correctionEvidenceLogin(t, port, "DL2ABC", "CONF")
-	manager, recipient := correctionEvidencePeer(t)
+	manager, recipient := connect(t)
 	f.peer = recipient
 	f.pipeline = newDeliveryTestPipeline(f.ring, f.writer, srv)
 	f.pipeline.signalResolver, f.pipeline.correctionCfg, f.pipeline.peerManager = resolver, cfg, manager

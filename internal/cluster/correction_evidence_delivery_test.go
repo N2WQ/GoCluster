@@ -7,6 +7,7 @@ package cluster
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -219,7 +220,21 @@ func correctionEvidenceLogin(t *testing.T, port int, call, diag string) (net.Con
 	return nil, nil
 }
 
+const correctionEvidencePeerCall = "N2DST"
+
+type correctionEvidencePeerFixture struct {
+	owner   context.Context
+	manager *peer.Manager
+	address string
+}
+
 func correctionEvidencePeer(t *testing.T) (*peer.Manager, *peerAdmissionSocket) {
+	t.Helper()
+	f := startCorrectionEvidencePeer(t)
+	return f.manager, f.login(t)
+}
+
+func startCorrectionEvidencePeer(t *testing.T) correctionEvidencePeerFixture {
 	t.Helper()
 	cfg := peerRuntimeTestConfig().Peering
 	cfg.MaxPeers, cfg.ListenPort, cfg.ForwardSpots = 1, runtimeQualificationPort(t), true
@@ -227,7 +242,7 @@ func correctionEvidencePeer(t *testing.T) (*peer.Manager, *peerAdmissionSocket) 
 	cfg.Timeouts = config.PeeringTimeouts{LoginSeconds: 5, InitSeconds: 5, IdleSeconds: 30}
 	cfg.Peers = []config.PeeringPeer{{
 		Enabled: true, Direction: config.PeeringPeerDirectionInbound,
-		Family: config.PeeringPeerFamilyDXSpider, RemoteCallsign: "N2DST", PreferPC9x: true,
+		Family: config.PeeringPeerFamilyDXSpider, RemoteCallsign: correctionEvidencePeerCall, PreferPC9x: true,
 	}}
 	manager, err := peer.NewManager(cfg, cfg.LocalCallsign, testPeerSpotIngress(t, make(chan *spot.Spot, 1)), 0, nil)
 	if err != nil {
@@ -238,12 +253,53 @@ func correctionEvidencePeer(t *testing.T) (*peer.Manager, *peerAdmissionSocket) 
 		t.Fatal(err)
 	}
 	manager.SetMembershipProvider(func() peer.LocalMembership { return peer.LocalMembership{Complete: true} })
-	if err := manager.Start(t.Context()); err != nil {
+	owner := t.Context()
+	if err := manager.Start(owner); err != nil {
 		t.Fatal(err)
 	}
-	recipient := peerAdmissionLogin(t, fmt.Sprintf("127.0.0.1:%d", cfg.ListenPort), "N2DST", true)
+	return correctionEvidencePeerFixture{owner: owner, manager: manager, address: fmt.Sprintf("127.0.0.1:%d", cfg.ListenPort)}
+}
+
+func (f correctionEvidencePeerFixture) login(t *testing.T) *peerAdmissionSocket {
+	t.Helper()
+	recipient := peerAdmissionLogin(t, f.address, correctionEvidencePeerCall, true)
 	peerAdmissionSendAndAck(t, recipient, "") // Registration completed before publication.
-	return manager, recipient
+	return recipient
+}
+
+// connect gives one serial subtest its own session on the parent's manager.
+func (f correctionEvidencePeerFixture) connect(t *testing.T) (*peer.Manager, *peerAdmissionSocket) {
+	t.Helper()
+	// Login registers socket close after this cleanup, so it runs first even
+	// when handshake fails. The parent context is still live during cleanup.
+	t.Cleanup(func() { f.waitForRetirement(t) })
+	recipient := f.login(t)
+	ssids := f.manager.ActiveSessionSSIDs()
+	if count, active := f.manager.ActiveSessionCount(), f.manager.ContextOwnership().Active; count != 1 || active != 1 || len(ssids) != 1 || ssids[0] != correctionEvidencePeerCall {
+		t.Fatalf("peer session failed to establish exclusive ownership: sessions=%d ssids=%q active contexts=%d", count, ssids, active)
+	}
+	return f.manager, recipient
+}
+
+func (f correctionEvidencePeerFixture) waitForRetirement(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(f.owner, 3*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	for {
+		// Registry removal follows worker join and queue discard. Context
+		// ownership clears after cancellation, before another leaf can log in.
+		count, active := f.manager.ActiveSessionCount(), f.manager.ContextOwnership().Active
+		if count == 0 && active == 0 {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("peer session did not retire: sessions=%d active contexts=%d: %v", count, active, ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
 
 func correctionEvidenceReadDX(t *testing.T, conn net.Conn, reader *bufio.Reader) string {

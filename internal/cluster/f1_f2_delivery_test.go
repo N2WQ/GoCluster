@@ -62,11 +62,12 @@ func f1F2DeliveryAdd(t *testing.T, r *spot.SignalResolver, d *spot.SignalResolve
 
 func TestF1F2ActualDeliveryProtectionAndRecovery(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, kind := range []string{"F1", "F2"} {
 		for _, recovered := range []bool{false, true} {
 			for _, path := range []string{"immediate", "stabilizer", "temporal"} {
 				for _, consumed := range []bool{false, true} {
-					t.Run(fmt.Sprintf("%s/recovered=%t/%s/consumed=%t", kind, recovered, path, consumed), func(t *testing.T) {
+					if !t.Run(fmt.Sprintf("%s/recovered=%t/%s/consumed=%t", kind, recovered, path, consumed), func(t *testing.T) {
 						start := time.Now().UTC().Truncate(time.Second).Add(-10 * time.Second)
 						r, d, key, cfg, saved := f1F2DeliveryPopulation(t, kind, start)
 						if recovered {
@@ -87,7 +88,7 @@ func TestF1F2ActualDeliveryProtectionAndRecovery(t *testing.T) {
 							}
 							d.Sweep(start.Add(6 * time.Second))
 						}
-						fixture := newAmbiguityDeliveryFixture(t, r, cfg)
+						fixture := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 						s := newDeliveryTestSpot("K1ABC", "N0AAA", at)
 						s.SourceType = spot.SourceManual
 						switch path {
@@ -119,7 +120,9 @@ func TestF1F2ActualDeliveryProtectionAndRecovery(t *testing.T) {
 							}
 						}
 						fixture.check(t, want, at)
-					})
+					}) {
+						return
+					}
 				}
 			}
 		}

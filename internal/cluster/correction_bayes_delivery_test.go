@@ -43,13 +43,14 @@ func TestCCV2BayesActualConsumerDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, rail := range []string{"distance2_report", "distance2_advantage", "distance1_slash_advantage", "distance1_bare_contested"} {
 		for _, policy := range []struct {
 			name               string
 			enabled, emptyMask bool
 		}{{"off", false, false}, {"on", true, false}, {"empty_mask", true, true}} {
 			for _, path := range []string{"immediate", "temporal", "stabilizer_retry"} {
-				t.Run(fmt.Sprintf("%s/%s/%s", rail, policy.name, path), func(t *testing.T) {
+				if !t.Run(fmt.Sprintf("%s/%s/%s", rail, policy.name, path), func(t *testing.T) {
 					replacementLicenseFixture(t, true, "K1AXD", "K1AAA", "K1AAE")
 					cfg := loaded
 					cfg.BayesBonus.Enabled = policy.enabled
@@ -139,7 +140,7 @@ func TestCCV2BayesActualConsumerDelivery(t *testing.T) {
 					if gate.Allow != wantApply || policy.enabled && !policy.emptyMask && gate.BayesScoreMilli != wantScore || gate.BayesReportBonusApplied != (wantApply && rail == "distance2_report") || gate.BayesAdvantageApplied != (wantApply && rail != "distance2_report") {
 						t.Fatalf("conditional witness gate differs: %+v", gate)
 					}
-					f := newAmbiguityDeliveryFixture(t, r, cfg)
+					f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 					f.pipeline.recentBandStore, f.pipeline.customSCPStore = history, history
 					db := loadIngestCTY(t)
 					f.pipeline.ctyLookup = func() *cty.CTYDatabase { return db }
@@ -174,7 +175,9 @@ func TestCCV2BayesActualConsumerDelivery(t *testing.T) {
 						}
 					}
 					f.check(t, want, at)
-				})
+				}) {
+					return
+				}
 			}
 		}
 	}
