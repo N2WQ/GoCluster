@@ -13,8 +13,34 @@ procedure in the [console runbook](../gocluster-pilot/PRODUCTION.md).
   changing an asset whose name contains a content hash.
 - `site/_headers` and `site/_redirects` are parsed by Cloudflare. The redirects
   send `/console` to the live console and `/lab` to the Filter Lab.
-- For substantive page changes, update the page's visible date, its structured
-  data `dateModified`, and the corresponding `lastmod` in `site/sitemap.xml`.
+
+## Page dates
+
+Use the later of the page's first Cloudflare upload and its latest substantive
+edit for its last-updated timestamp. Use a full ISO 8601 timestamp with a UTC
+offset, such as `2026-11-28T17:56:51-05:00`.
+
+Use the same timestamp in each page-level JSON-LD `dateModified` field, in the
+visible date's `<time datetime>` attribute, in the sitemap's `lastmod`, and in
+the `article:modified_time` meta tag on pages with `og:type` set to `article`.
+The date printed for readers is the timestamp's calendar day in that offset,
+formatted as `28 November 2026`.
+
+When updating an existing page, review the content changes and Git author
+timestamp for the edit. Include a page-specific asset change when it changes
+what the page delivers. Rebuilds, redeployments, and date bookkeeping do not
+advance a page's edit date. Where an article has `datePublished`, use its
+first public publication timestamp. The application's own publication date
+records the software release.
+
+The initial site assets were uploaded at `2026-11-28T17:56:51-05:00` in Worker
+version `f85893bf-e59f-45d5-87fb-e04dca967544`. The first verified public load
+of those assets at `www.n2wq.com` was at `2026-11-28T18:07:23-05:00`.
+
+Run `python check-page-dates.py` from this directory before previewing. Review
+the edited pages against their source history too. The checker compares the
+published date fields and cannot tell whether a content edit left all of them
+at the same old timestamp.
 
 ## Preview a release
 
