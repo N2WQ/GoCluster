@@ -56,10 +56,13 @@ current source/tests.
 ## Active Propagation Prior (`propprior`) Fallback Chain
 
 - Pure-Go HF sparse-path fallback (`prop_prior_fallback`), fixed-capacity
-  reciprocal cache, instant 24-hour `SHOW PROP` on Windows/Linux, `SET DIAG PATH`
+  reciprocal cache, on-demand 24-hour `SHOW PROP` on Windows/Linux, `SET DIAG PATH`
   `pp*` provenance tags, `Prop prior` Overview lines, and soft retirement of
   default `voacap_fallback` enablement are in
   [ADR-0383](ADR-0383-propprior-fallback-voacap-cutover.md).
+- Both grid centers identify a live SondaML cache entry. `SHOW PROP` computes
+  its outlook independently with weather available at request time. See
+  [ADR-0393](ADR-0393-sondaml-live-cache-isolation.md).
 - Bounded live GFZ/NOAA space-weather feed pollers (`prop_prior_feeds`),
   completed-bin causality, completed-bin-end primary staleness, and non-overwrite
   failover are in [ADR-0382](ADR-0382-propprior-live-space-weather-pollers.md).

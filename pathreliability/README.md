@@ -321,12 +321,12 @@ counters are final emitted glyphs; the fallback line explains why cached VOACAP
 work did or did not emit a glyph. The closed sparse-p50 counters show when
 VOACAP emitted a closed glyph despite sparse observed p50 evidence and which
 p50 class that evidence would have mapped to.
-A separate `VOACAP p50 compare (5m)` line may appear for sufficient p50
-predictions when an existing current-hour VOACAP cache record is present. It
-reports cache hit/miss counts, class agreement, stronger/weaker effective SNR,
-closed-VOACAP versus p50 class splits, and absolute SNR-delta buckets. This
-comparison is cache-only and does not enqueue VOACAP work or change emitted
-glyphs. Beacon RX-only p50 results do not enter this bidirectional comparison.
+The `VOACAP p50 compare (5m)` log line checks the active provider's cache for
+sufficient p50 predictions. For SondaML, a hit requires a current live
+prediction for the exact grid centers. The line reports cache hit and miss
+counts, class agreement, stronger or weaker effective SNR, closed forecast
+versus p50 class, and absolute SNR-delta buckets. A miss only records the
+counter. Beacon RX-only p50 results are outside this bidirectional comparison.
 When sparse or no-p50 candidates are present, a separate `Sparse p50 VOACAP
 (5m)` line reports the diagnostic split for those candidates without changing
 glyph decisions: `no_p50`, `very_low_count`, `beacon_rx`, `non_beacon`,
@@ -512,10 +512,14 @@ hourly point-to-point outlook from the user's grid to the target (SondaML,
 `prop_prior_fallback`, in the shipped configuration, or Windows `voacap_fallback`
 when selected). Existing private configurations do not switch automatically.
 If neither forecast is enabled, `SHOW PROP` reports that the fallback is disabled.
-Omitted mode defaults to CW. With `prop_prior_fallback`, both single-band and all-band
-requests compute immediately in pure Go across Windows and Linux (`engine=propprior`
-in the header, omitting `ssn=`), using the bounded reciprocal cache and live
-`SpaceWeatherStore` (`ADR-0383`). With legacy `voacap_fallback`, empty or
+Omitted mode defaults to CW. With `prop_prior_fallback`, single-band and all-band
+requests compute on demand in pure Go on Windows and Linux (`engine=propprior`
+in the header, omitting `ssn=`). Each band uses the weather available when
+requested for its hourly outlook. The bounded reciprocal cache is for live
+spot ratings and uses both exact grid centers. Sufficient-observation p50
+diagnostics can compare against an exact prediction already cached by a live
+rating. See [ADR-0393](../docs/decisions/ADR-0393-sondaml-live-cache-isolation.md).
+With legacy `voacap_fallback`, empty or
 partial single-band lookups enqueue an immediate refresh through the VOACAP
 worker and wait up to `voacap_fallback.show_prop_wait_milliseconds`; all-band
 requests show cached rows while refreshing missing or partial bands in the

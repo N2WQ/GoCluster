@@ -61,4 +61,4 @@ Phase 2A-1 introduced `internal/propprior`, a pure-Go, zero-allocation HF skywav
 - Related tests: `internal/propprior/spaceweather_test.go`, `internal/propprior/feed/poller_test.go`, `pathreliability/prop_prior_fallback_test.go`, `pathreliability/prop_prior_feeds_config_test.go`, `telnet/prop_prior_integration_test.go`, `internal/cluster/prop_prior_feeds_runtime_test.go`, `config/public_release_config_test.go`
 - Related docs: `data/config/README.md`, `data/config/PATH_PREDICTIONS.md`, `docs/OPERATOR_GUIDE.md`, `pathreliability/README.md`, `docs/decisions/current-path-voacap-contract-map.md`, `customgpt/source-map.md`, `customgpt/operator-guide-index.md`, `customgpt/support-cards/path-reliability.md`
 - Related TSRs: none
-- Supersedes / superseded by: soft-retires default runtime enablement of `voacap_fallback` (instant config rollback retained)
+- Supersedes / superseded by: soft-retires default runtime enablement of `voacap_fallback` (instant config rollback retained). [ADR-0393](ADR-0393-sondaml-live-cache-isolation.md) supersedes the SondaML cache key and outlook cache usage.

@@ -308,11 +308,11 @@ line reports stage counters such as `queued`, `success`, `cache_hit`,
 `closed_with_sparse_p50_class_*`, `open_no_p50`, `class_mismatch`,
 `sparse_upgrade`, `open_no_p50_rel`, `rel_missing`, `rel_below_floor`, and
 `rel_multi_tier`.
-When sufficient p50 predictions can be compared with an existing current-hour
-VOACAP cache record, `VOACAP p50 compare (5m)` reports cache hits/misses, class
-agreement, stronger/weaker effective SNR, closed-VOACAP versus p50 class, and
-SNR-delta buckets. That comparison is cache-only and does not run VOACAP on
-cache misses.
+For sufficient p50 predictions, `VOACAP p50 compare (5m)` checks the active
+provider's cache. With SondaML, a hit requires a current live rating for the
+exact grid centers. The line reports cache hits and misses, class agreement,
+stronger or weaker effective SNR, closed forecast versus p50 class, and
+SNR-delta buckets. A miss only records the counter.
 When sparse or no-p50 candidates are present, `Sparse p50 VOACAP (5m)` reports
 the diagnostic split for those candidates without changing glyph decisions:
 `no_p50`, `very_low_count`, `beacon_rx`, `non_beacon`,
@@ -340,8 +340,10 @@ applies your `SET NOISE` receive penalty to the RX leg, merges RX and TX into
 text class for the requested mode and merged path. With no band, it shows each
 configured fallback band (`80m`–`10m` for `prop_prior_fallback`). With no mode,
 it uses CW. Under `prop_prior_fallback`, single-band and all-band outlooks
-compute instantly in pure Go on Windows and Linux with `engine=propprior` in the
-header (no warm-up delay and no `ssn=`). Under legacy Windows `voacap_fallback`,
+compute on demand in pure Go on Windows and Linux with `engine=propprior` in the
+header (no warm-up delay and no `ssn=`). The outlook uses the weather available
+when requested and is independent of the live spot rating cache. Under legacy
+Windows `voacap_fallback`,
 empty or partial single-band lookups enqueue a refresh through the VOACAP worker
 and wait up to `voacap_fallback.show_prop_wait_milliseconds`, and the header
 identifies the cached `ssn=` (or `ssn=mixed`). Rows whose `REL` prediction is

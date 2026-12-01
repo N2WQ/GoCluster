@@ -5,9 +5,123 @@ import (
 	"testing"
 	"time"
 
+	"dxcluster/filter"
 	"dxcluster/internal/propprior"
 	"dxcluster/pathreliability"
+	"dxcluster/spot"
 )
+
+func newSondaMLTestServer(t testing.TB, now func() time.Time, weather *propprior.SpaceWeatherStore) (*Server, *pathreliability.PropPriorFallback) {
+	t.Helper()
+	cfg, err := pathreliability.LoadFile("../data/config/path_reliability.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Enabled || !cfg.PropPriorFallbackActive() {
+		t.Fatal("fixture requires SondaML enabled in the shipped configuration")
+	}
+	model, err := propprior.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback, err := pathreliability.NewPropPriorFallback(cfg, model, weather)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Server{
+		pathPredictor:      pathreliability.NewPredictor(cfg, cfg.FallbackBands()),
+		pathClosedFallback: fallback,
+		noiseModel:         cfg.NoiseModel(),
+		nowFn:              now,
+	}, fallback
+}
+
+func TestSondaMLPathFilterUsesEachExactGrid(t *testing.T) {
+	requireH3Mappings(t)
+	a, b := testShowPropClient("FN20", "QUIET"), testShowPropClient("FN31", "QUIET")
+	if a.gridCell == pathreliability.InvalidCell || a.gridCell != b.gridCell {
+		t.Fatalf("fixture grids must share a valid H3 cell: %d vs %d", a.gridCell, b.gridCell)
+	}
+	for _, c := range []*Client{a, b} {
+		c.filter = passRuleTestFilter(t, "PATH=HIGH")
+		c.filter.SetSelfEnabled(false)
+	}
+	sp := spot.NewSpot("K1ABC", "N2ABC", 14035, "CW")
+	sp.DXMetadata.Grid = "FN65"
+	now := func() time.Time { return time.Date(2026, 1, 1, 15, 0, 0, 0, time.UTC) }
+	type outcome struct {
+		match bool
+		class string
+		db    int
+	}
+	check := func(s *Server, c *Client) outcome {
+		t.Helper()
+		matched, prediction, ok := s.matchSnapshot(c.captureMatchingSnapshot(), sp)
+		if !ok || !prediction.result.PropPrior {
+			t.Fatalf("fixture must reach SondaML: matched=%v predicted=%v result=%+v", matched, ok, prediction.result)
+		}
+		return outcome{match: matched, class: pathClassFromPrediction(prediction), db: prediction.result.VOACAPFT8SNRDB}
+	}
+	ab, _ := newSondaMLTestServer(t, now, nil)
+	ba, _ := newSondaMLTestServer(t, now, nil)
+	firstA, firstB := check(ab, a), check(ba, b)
+	if !firstA.match || firstA.class != filter.PathClassHigh || firstB.match || firstB.class != filter.PathClassUnlikely {
+		t.Fatalf("fixture did not distinguish cold decisions: FN20=%+v FN31=%+v", firstA, firstB)
+	}
+	if afterA := check(ab, b); afterA != firstB {
+		t.Errorf("FN31 got %+v after FN20, want its own %+v", afterA, firstB)
+	}
+	if afterB := check(ba, a); afterB != firstA {
+		t.Errorf("FN20 got %+v after FN31, want its own %+v", afterB, firstA)
+	}
+}
+
+func TestSondaMLShowPropCannotAffectLaterSpotRating(t *testing.T) {
+	requireH3Mappings(t)
+	origin := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	now := origin
+	weather := propprior.NewSpaceWeatherStore()
+	for i := range 24 {
+		at := origin.Add(-time.Duration(24-i) * time.Hour)
+		weather.RecordHp30(at, 7.5, "gfz_hp30")
+		weather.RecordHp30(at.Add(30*time.Minute), 7.5, "gfz_hp30")
+		weather.RecordDst(at, -130, "kyoto")
+		weather.RecordBzGSM(at, -16, "rtsw")
+		weather.RecordVsw(at, 750, "rtsw")
+	}
+	initial := weather.Evaluate(origin)
+	commandServer, liveCache := newSondaMLTestServer(t, func() time.Time { return now }, weather)
+	control, _ := newSondaMLTestServer(t, func() time.Time { return now }, weather)
+	client := testShowPropClient("FN20", "QUIET")
+	resp, handled := commandServer.handleShowPropCommand(client, "SHOW PROP JO22 40m CW")
+	if !handled || !strings.Contains(resp, "engine=propprior") || !strings.Contains(resp, "hours=24") {
+		t.Fatalf("expected a SondaML outlook: %s", resp)
+	}
+	now = origin.Add(10 * time.Hour)
+	later := weather.Evaluate(now)
+	if initial.Generation == 0 || initial.Generation != later.Generation || initial.Features == later.Features {
+		t.Fatal("fixture must keep generation fixed while weather inputs evolve")
+	}
+	sp := spot.NewSpot("K1ABC", "N2ABC", 7035, "CW")
+	sp.DXMetadata.Grid = "JO22"
+	check := func(s *Server) pathreliability.Result {
+		t.Helper()
+		prediction, ok := s.computePathPredictionForState(client.pathSnapshot(), sp)
+		if !ok || !prediction.result.PropPrior {
+			t.Fatalf("fixture must reach SondaML: ok=%v result=%+v", ok, prediction.result)
+		}
+		return prediction.result
+	}
+	got, want := check(commandServer), check(control)
+	if got.VOACAPFT8SNRDB != want.VOACAPFT8SNRDB || got.VOACAPReqSNRReliability != want.VOACAPReqSNRReliability {
+		t.Errorf("live result changed after SHOW PROP: got %d dB/%g REL, want %d dB/%g REL",
+			got.VOACAPFT8SNRDB, got.VOACAPReqSNRReliability, want.VOACAPFT8SNRDB, want.VOACAPReqSNRReliability)
+	}
+	snap := liveCache.Snapshot(now)
+	if snap.CacheHits != 0 || snap.CacheMisses != 1 || snap.CacheEntries != 1 {
+		t.Errorf("expected live cache to contain only the first live sample: %+v", snap)
+	}
+}
 
 func TestShowPropWithPropPriorFallbackInstant24hAndHeader(t *testing.T) {
 	requireH3Mappings(t)

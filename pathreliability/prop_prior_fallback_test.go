@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unsafe"
 
 	"dxcluster/internal/propprior"
 	"dxcluster/internal/voacap"
@@ -201,6 +202,9 @@ func TestPropPriorFallbackReciprocityNoiseAndGenerationInvalidation(t *testing.T
 		store.RecordBzGSM(ts, -16.0, "rtsw")
 		store.RecordVsw(ts, 750.0, "rtsw")
 	}
+	if _, ok := fb.CheckCachedForecast(reqQuiet, now); ok {
+		t.Fatal("read-only probe returned an entry from the previous weather generation")
+	}
 	checkStorm := fb.CheckForecastDetailed(reqQuiet, now)
 	if checkStorm.Status != VOACAPForecastCheckReady || !checkStorm.CacheMiss {
 		t.Fatalf("space-weather generation update did not invalidate cache: %+v", checkStorm)
@@ -271,6 +275,16 @@ func TestPropPriorFallbackBandGating160mPrecedenceAndSNROffset(t *testing.T) {
 }
 
 func TestPropPriorFallbackBoundedCacheChurnAndConcurrency(t *testing.T) {
+	type previousKey struct {
+		_ [2]CellID
+		_ uint8
+		_ [3]byte
+		_ int64
+	}
+	if unsafe.Sizeof(propPriorCacheKey{}) != unsafe.Sizeof(previousKey{}) ||
+		unsafe.Alignof(propPriorCacheKey{}) != unsafe.Alignof(previousKey{}) {
+		t.Fatal("cache key layout changed the fixed slab footprint")
+	}
 	model := loadTestPropPriorModel(t)
 	store := propprior.NewSpaceWeatherStore()
 	cfg := testPropPriorConfig()
@@ -281,17 +295,10 @@ func TestPropPriorFallbackBoundedCacheChurnAndConcurrency(t *testing.T) {
 	}
 
 	now := time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC)
-	// Insert 100,000 distinct cache keys directly to verify strict bounded occupancy & eviction accounting.
+	// Insert 100,000 cache keys directly to verify bounded occupancy and eviction accounting.
 	for i := range 100_000 {
-		key := propPriorCacheKey{
-			loCell:     CellID(1 + (i % 5000)),
-			hiCell:     CellID(1 + ((i * 37) % 5000)),
-			bandIdx:    uint8(i % propPriorBandCount),
-			timeBucket: int64(i / 5000),
-		}
-		if key.loCell > key.hiCell {
-			key.loCell, key.hiCell = key.hiCell, key.loCell
-		}
+		at := now.Add(time.Duration(i/5000) * 5 * time.Minute)
+		key := makePropPriorCacheKey(uint32(i%5000), uint32((i*37)%5000), uint8(i%propPriorBandCount), at, 300)
 		fb.cache.store(key, 1, -10.0, 5.0, false)
 	}
 	snap := fb.Snapshot(now)
@@ -348,6 +355,89 @@ func TestPropPriorFallbackBoundedCacheChurnAndConcurrency(t *testing.T) {
 	}
 	wg.Wait()
 	close(stop)
+}
+
+func TestPropPriorEndpointIdentity(t *testing.T) {
+	square, ok := parsePropPriorEndpoint("AA00")
+	if !ok || square.lat != -89.5 || square.lon != -179 {
+		t.Fatalf("AA00 center: %+v ok=%v", square, ok)
+	}
+	first, ok := parsePropPriorEndpoint("AA00AA")
+	if !ok || first.lat != -90+1.0/48 || first.lon != -180+1.0/24 {
+		t.Fatalf("AA00AA center: %+v ok=%v", first, ok)
+	}
+	last, ok := parsePropPriorEndpoint("RR99XX")
+	if !ok || math.Abs(last.lat-(90-1.0/48)) > 1e-12 || math.Abs(last.lon-(180-1.0/24)) > 1e-12 {
+		t.Fatalf("RR99XX center: %+v ok=%v", last, ok)
+	}
+	normalized, ok := parsePropPriorEndpoint(" \trr99xx42 \r\n")
+	if !ok || normalized != last {
+		t.Fatalf("equivalent locator differs: %+v vs %+v", normalized, last)
+	}
+	now := time.Unix(0, 0)
+	key := makePropPriorCacheKey(first.gridID, last.gridID, 8, now, 300)
+	if key != makePropPriorCacheKey(last.gridID, first.gridID, 8, now, 300) ||
+		key == makePropPriorCacheKey(square.gridID, last.gridID, 8, now, 300) ||
+		key == makePropPriorCacheKey(first.gridID, first.gridID, 8, now, 300) ||
+		key == makePropPriorCacheKey(first.gridID, last.gridID, 7, now, 300) ||
+		key == makePropPriorCacheKey(first.gridID, last.gridID, 8, now.Add(-time.Second), 300) {
+		t.Fatal("cache key did not distinguish precision, endpoint, band or time while preserving reciprocity")
+	}
+	for _, invalid := range []string{"", "FN2", "SN20", "FN2A", "FN20A", "FN20AY", "FN20!Xmore"} {
+		if _, ok := parsePropPriorEndpoint(invalid); ok {
+			t.Errorf("accepted malformed locator %q", invalid)
+		}
+	}
+}
+
+func TestPropPriorFallbackExactEndpointCacheProbe(t *testing.T) {
+	fb, err := NewPropPriorFallback(testPropPriorConfig(), loadTestPropPriorModel(t), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 1, 15, 0, 0, 0, time.UTC)
+	req := VOACAPClosedRequest{UserCell: 1016, DXCell: 1020, UserGrid: "FN20", DXGrid: "FN65", Band: "20m", Mode: "CW"}
+	cold := fb.CheckForecastDetailed(req, now)
+	if cold.Status != VOACAPForecastCheckReady || !cold.CacheMiss {
+		t.Fatalf("expected cold live result: %+v", cold)
+	}
+	touches := func() [propPriorCacheShards]uint64 {
+		var result [propPriorCacheShards]uint64
+		for i := range fb.cache.shards {
+			result[i] = fb.cache.shards[i].touch
+		}
+		return result
+	}
+	before := fb.Snapshot(now)
+	touchBefore := touches()
+	aliasUser, aliasDX := req, req
+	aliasUser.UserGrid = "FN31" // Equal H3 ID at the user endpoint.
+	aliasDX.DXGrid = "FN65AA"   // Equal H3 ID at the DX endpoint.
+	for _, alias := range []VOACAPClosedRequest{aliasUser, aliasDX} {
+		if _, ok := fb.CheckCachedForecast(alias, now); ok {
+			t.Fatalf("read-only probe aliased a neighboring center: %+v", alias)
+		}
+	}
+	exact := req
+	exact.UserGrid, exact.DXGrid = " fn20 ", "fn65"
+	if forecast, ok := fb.CheckCachedForecast(exact, now); !ok || forecast != cold.Forecast {
+		t.Fatalf("normalized exact probe: %+v ok=%v", forecast, ok)
+	}
+	after := fb.Snapshot(now)
+	if touches() != touchBefore || before.CacheEntries != after.CacheEntries ||
+		before.CacheHits != after.CacheHits || before.CacheMisses != after.CacheMisses ||
+		before.CacheEvictions != after.CacheEvictions || before.InvalidRequests != after.InvalidRequests {
+		t.Fatalf("diagnostic probes changed live cache state: before=%+v after=%+v", before, after)
+	}
+	for _, alias := range []VOACAPClosedRequest{aliasUser, aliasDX} {
+		got := fb.CheckForecastDetailed(alias, now)
+		if got.Status != VOACAPForecastCheckReady || !got.CacheMiss {
+			t.Fatalf("expected distinct live model result for %+v: %+v", alias, got)
+		}
+	}
+	if got := fb.CheckForecastDetailed(req, now.Add(5*time.Minute)); got.Status != VOACAPForecastCheckReady || !got.CacheMiss {
+		t.Fatalf("expected a new live time bucket: %+v", got)
+	}
 }
 
 func TestPropPriorFallbackDiurnalPhysicsAndOfflineCalibrationMatrix(t *testing.T) {
@@ -494,6 +584,112 @@ func TestPropPriorFallbackShowPropWindowInstant24h(t *testing.T) {
 		}
 		if !rec.PropPrior {
 			t.Fatalf("record[%d].PropPrior=false, want true", i)
+		}
+	}
+}
+
+func TestPropPriorFallbackOutlookHoldsRequestWeather(t *testing.T) {
+	model := loadTestPropPriorModel(t)
+	weather := propprior.NewSpaceWeatherStore()
+	origin := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	for i := range 24 {
+		at := origin.Add(-time.Duration(24-i) * time.Hour)
+		weather.RecordHp30(at, 7.5, "gfz_hp30")
+		weather.RecordHp30(at.Add(30*time.Minute), 7.5, "gfz_hp30")
+		weather.RecordDst(at, -130, "kyoto")
+		weather.RecordBzGSM(at, -16, "rtsw")
+		weather.RecordVsw(at, 750, "rtsw")
+	}
+	cfg := testPropPriorConfig()
+	fb, err := NewPropPriorFallback(cfg, model, weather)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := origin.Add(10 * time.Hour)
+	originWeather, targetWeather := weather.Evaluate(origin), weather.Evaluate(target)
+	if originWeather.Generation == 0 || originWeather.Generation != targetWeather.Generation ||
+		originWeather.Features == targetWeather.Features {
+		t.Fatal("fixture needs evolving weather inputs at a constant publication generation")
+	}
+	req := VOACAPClosedRequest{
+		UserGrid: "FN20", DXGrid: "JO22", UserCell: testCellForGrid("FN20"), DXCell: testCellForGrid("JO22"),
+		Band: "40m", Mode: "CW", ReceiveNoisePenaltyDB: 4,
+	}
+	// Use fixed center coordinates independently of the provider's grid parser.
+	predict := func(sw propprior.SpaceWeatherFeatures) propprior.Prediction {
+		t.Helper()
+		prediction, err := model.Predict(propprior.PathRequest{
+			TXLat: 52.5, TXLon: 5, RXLat: 40.5, RXLon: -75,
+			FreqMHz: 7.15, Time: target, SpaceWeatherFeatures: sw,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return prediction
+	}
+	projected, current := predict(originWeather.Features), predict(targetWeather.Features)
+	if math.Abs(projected.SnrTotal-current.SnrTotal) < 0.5 {
+		t.Fatal("fixture cannot distinguish request-time weather from target-hour weather")
+	}
+	checkRow := func(row VOACAPCachedForecast, expected propprior.Prediction) {
+		t.Helper()
+		expected.SnrTotal += cfg.PropPriorFallback.SNROffsetDB
+		effective := expected.SnrTotal - cfg.MergeReceiveWeight*req.ReceiveNoisePenaltyDB
+		rel, ok := row.ReqSNRReliability()
+		if !ok || row.Record.HourUTC != target.Hour() ||
+			math.Abs(rel-expected.Rel(cfg.PropPriorFallback.ReqSNRDB)) > 1e-12 ||
+			math.Abs(row.EffectiveDB()-effective) > 1e-12 {
+			t.Fatalf("outlook row=%+v, want hour=%d effective=%f REL=%g", row, target.Hour(), effective,
+				expected.Rel(cfg.PropPriorFallback.ReqSNRDB))
+		}
+	}
+	first, ok := fb.CheckForecastWindow(req, origin)
+	if !ok || first.WindowStartUTC != origin || len(first.Records) != 24 {
+		t.Fatalf("first outlook start=%v rows=%d ok=%v", first.WindowStartUTC, len(first.Records), ok)
+	}
+	checkRow(first.Records[10], projected)
+	if _, ok := fb.CheckCachedForecast(req, target); ok {
+		t.Fatal("outlook populated the live cache")
+	}
+	second, ok := fb.CheckForecastWindow(req, target)
+	if !ok || second.WindowStartUTC != target || len(second.Records) != 24 {
+		t.Fatalf("second outlook start=%v rows=%d ok=%v", second.WindowStartUTC, len(second.Records), ok)
+	}
+	checkRow(second.Records[0], current)
+	snap := fb.Snapshot(target)
+	if snap.CacheEntries != 0 || snap.CacheHits != 0 || snap.CacheMisses != 0 || snap.CacheEvictions != 0 {
+		t.Fatalf("outlooks changed live cache telemetry: %+v", snap)
+	}
+}
+
+func TestPropPriorFallbackOutlookIgnoresLiveSampleTime(t *testing.T) {
+	cfg, model := testPropPriorConfig(), loadTestPropPriorModel(t)
+	warm, err := NewPropPriorFallback(cfg, model, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := NewPropPriorFallback(cfg, model, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 1, 16, 4, 45, 0, time.UTC)
+	req := VOACAPClosedRequest{
+		UserGrid: "FN20", DXGrid: "JO22", UserCell: testCellForGrid("FN20"), DXCell: testCellForGrid("JO22"),
+		Band: "20m", Mode: "CW",
+	}
+	live := warm.CheckForecastDetailed(req, now)
+	outlook, ok := warm.CheckForecastWindow(req, now)
+	control, controlOK := fresh.CheckForecastWindow(req, now)
+	if live.Status != VOACAPForecastCheckReady || !ok || !controlOK ||
+		len(outlook.Records) != 24 || len(control.Records) != 24 {
+		t.Fatal("expected the live rating and both full hourly outlooks")
+	}
+	if math.Abs(live.Forecast.EffectiveDB()-control.Records[0].EffectiveDB()) < 0.01 {
+		t.Fatal("fixture cannot distinguish the live sample from the start of the hour")
+	}
+	for i, row := range outlook.Records {
+		if row != control.Records[i] {
+			t.Fatalf("row %d changed after a live request: got=%+v want=%+v", i, row, control.Records[i])
 		}
 	}
 }

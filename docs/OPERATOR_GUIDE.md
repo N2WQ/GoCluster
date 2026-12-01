@@ -787,12 +787,11 @@ reports `candidates`, `emitted`, class splits, `not_dark`, `unknown`,
 `display_disabled`, endpoint daylight/twilight outcome counters,
 `dark_le_closed`, and civil-darkness buckets `dark_ge_50`, `dark_ge_75`, and
 `dark_ge_90`.
-When sufficient p50 predictions can be compared against an existing current-hour
-VOACAP cache record, a separate `VOACAP p50 compare (5m)` line reports cache
-hits, cache misses, class agreement, stronger/weaker effective SNR, closed
-VOACAP versus p50 class, and absolute SNR-delta buckets. The comparison is
-cache-only: cache misses do not run VOACAP, start delay windows, or change
-glyphs.
+For sufficient p50 predictions, the `VOACAP p50 compare (5m)` line checks the
+active provider's cache. With SondaML, a hit requires a current live prediction
+for the exact grid centers. The line reports cache hits and misses, class
+agreement, stronger or weaker effective SNR, closed forecast versus p50
+class, and absolute SNR-delta buckets. A miss only records the counter.
 The shipped config writes these aggregate lines to `data/logs/propagation`,
 not the system log.
 
@@ -846,8 +845,9 @@ Linux configuration, or Windows `voacap_fallback` when selected). Existing
 private configurations do not switch automatically. If neither provider is
 enabled, the command reports that the fallback is disabled. Omitted mode
 defaults to CW. Under `prop_prior_fallback`, both single-band and all-band
-outlooks compute immediately in pure Go with `engine=propprior` in the header
-(zero warm-up delay and zero VOACAP subprocesses). Under legacy Windows
+outlooks compute on demand in pure Go with `engine=propprior` in the header.
+They use the weather available when requested and have no worker warm-up
+delay. Under legacy Windows
 `voacap_fallback`, missing/partial single-band requests wait briefly for the
 VOACAP worker, and non-Windows builds do not start VOACAP.
 

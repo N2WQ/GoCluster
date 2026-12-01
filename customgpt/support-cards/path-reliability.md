@@ -103,7 +103,10 @@ inspect user-visible diagnostics:
   headers emit `engine=propprior`). Legacy Windows VOACAP tags (`vcap` / `valn`
   / `vup` / `vop` and `bv*`) appear when rolled back to `voacap_fallback.enabled: true`.
   `Path predictions (5m)` retains existing `voacap_*` counter keys for
-  `cmd/prop_report` compatibility. See ADR-0383.
+  `cmd/prop_report` compatibility. SondaML cache metrics describe live entries.
+  Observed p50 comparisons can use an exact path already rated live.
+  `SHOW PROP` does not populate that cache. See
+  [ADR-0393](../../docs/decisions/ADR-0393-sondaml-live-cache-isolation.md).
 - `vcap` diagnostics are VOACAP closed fallback results; `valn` diagnostics
   are sparse bucket p50 aligned with current-hour VOACAP; `vup` diagnostics
   are REL-gated one-tier sparse p50 upgrades; `vop` diagnostics are REL-gated
@@ -230,10 +233,11 @@ inspect user-visible diagnostics:
   splits candidates, emissions, CLOSED/LOW/UNLIKELY, not-dark, unknown,
   display-disabled, endpoint daylight/twilight outcomes, `dark_le_closed`, and
   fixed civil-darkness buckets.
-- `VOACAP p50 compare (5m)` is an opportunistic cache-only comparison for
-  sufficient p50 predictions. Cache misses do not run VOACAP; cache hits report
-  class agreement, stronger/weaker effective SNR, closed-VOACAP versus p50
-  class, and SNR-delta buckets.
+- `VOACAP p50 compare (5m)` checks the active provider's cache for sufficient
+  p50 predictions. With SondaML, a hit requires a current live entry for the
+  exact grid centers. Hits report class agreement, stronger or weaker
+  effective SNR, closed forecast versus p50 class, and SNR-delta buckets.
+  A miss only records the counter.
 - `SHOW PROP` defaults omitted mode to CW. `EFF`, `RX`, and `TX` are
   mode-specific glyphs for the merged bidirectional path, target-to-user leg
   after `SET NOISE`, and user-to-target leg. `REL` is the configured class for

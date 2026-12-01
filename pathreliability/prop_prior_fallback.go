@@ -1,8 +1,8 @@
 // File role: Owns the pure-Go internal/propprior sparse-path HF fallback engine
-// and strictly bounded fixed-capacity reciprocal prediction cache.
+// and strictly bounded fixed-capacity reciprocal cache for live predictions.
 // Crawler notes: Start here for zero-allocation reciprocal cache lookups,
 // SpaceWeatherStore generation invalidation, SET NOISE receive-leg alignment,
-// and instant 24-hour SHOW PROP multi-band outlooks.
+// and on-demand 24-hour SHOW PROP outlooks that bypass the live cache.
 package pathreliability
 
 import (
@@ -20,6 +20,8 @@ const (
 	propPriorBandCount   = 9
 	propPriorCacheShards = 64
 	propPriorCacheWays   = 4
+	propPriorGridIDBits  = 25
+	propPriorBandBits    = 4
 )
 
 // PropPriorFallbackSnapshot captures bounded runtime telemetry for the Overview
@@ -37,10 +39,7 @@ type PropPriorFallbackSnapshot struct {
 }
 
 type propPriorCacheKey struct {
-	loCell     CellID
-	hiCell     CellID
-	bandIdx    uint8
-	_          [3]byte
+	pathBand   uint64
 	timeBucket int64
 }
 
@@ -92,9 +91,7 @@ func newPropPriorReciprocalCache(capacity int) *propPriorReciprocalCache {
 }
 
 func hashPropPriorCacheKey(k propPriorCacheKey) uint64 {
-	h := (uint64(k.loCell) << 16) | uint64(k.hiCell)
-	h ^= uint64(k.bandIdx) << 33
-	h ^= uint64(k.timeBucket) * 0x9e3779b97f4a7c15
+	h := k.pathBand ^ (uint64(k.timeBucket) * 0x9e3779b97f4a7c15)
 	// SplitMix64 finalizer for uniform shard and set distribution.
 	h ^= h >> 30
 	h *= 0xbf58476d1ce4e5b9
@@ -220,7 +217,8 @@ func (c *propPriorReciprocalCache) store(key propPriorCacheKey, swGen uint64, sn
 
 // PropPriorFallback implements GoCluster's sparse-path HF fallback and SHOW PROP
 // outlook interfaces using the embedded pure-Go internal/propprior MLP backed by
-// live SpaceWeatherStore snapshots and a fixed-capacity reciprocal cache.
+// live SpaceWeatherStore snapshots. Only live ratings populate its
+// fixed-capacity reciprocal cache.
 type PropPriorFallback struct {
 	cfg      Config
 	fallback PropPriorFallbackConfig
@@ -240,10 +238,10 @@ type PropPriorFallback struct {
 	statsInvalidReasons [VOACAPInvalidRequestReasonCount]atomic.Int64
 
 	// Cumulative runtime counters (Overview / Snapshot).
-	totalHits       atomic.Uint64
-	totalMisses     atomic.Uint64
-	totalInvalid    atomic.Uint64
-	totalNonFinite  atomic.Uint64
+	totalHits      atomic.Uint64
+	totalMisses    atomic.Uint64
+	totalInvalid   atomic.Uint64
+	totalNonFinite atomic.Uint64
 }
 
 // NewPropPriorFallback builds a pure-Go PropPriorFallback engine. Callers pass
@@ -301,7 +299,7 @@ func (f *PropPriorFallback) CheckForecastDetailed(req VOACAPClosedRequest, now t
 	if f == nil || f.model == nil {
 		return VOACAPForecastCheck{Status: VOACAPForecastCheckDisabled}
 	}
-	bandIdx, freqMHz, txLat, txLon, rxLat, rxLon, reason := f.validateRequest(req)
+	bandIdx, freqMHz, tx, rx, reason := f.validateRequest(req)
 	if reason != VOACAPInvalidRequestReasonNone {
 		f.recordInvalid(reason)
 		return VOACAPForecastCheck{
@@ -314,7 +312,7 @@ func (f *PropPriorFallback) CheckForecastDetailed(req VOACAPClosedRequest, now t
 	if utc.IsZero() {
 		utc = time.Now().UTC()
 	}
-	key := makePropPriorCacheKey(req.UserCell, req.DXCell, bandIdx, utc, f.bucketSec)
+	key := makePropPriorCacheKey(rx.gridID, tx.gridID, bandIdx, utc, f.bucketSec)
 	gen := f.weather.Generation()
 	if snr, sigma, hit := f.cache.lookup(key, gen); hit {
 		f.statsCacheHit.Add(1)
@@ -327,10 +325,10 @@ func (f *PropPriorFallback) CheckForecastDetailed(req VOACAPClosedRequest, now t
 
 	sw := f.weather.Evaluate(utc)
 	pred, err := f.model.Predict(propprior.PathRequest{
-		TXLat:                txLat,
-		TXLon:                txLon,
-		RXLat:                rxLat,
-		RXLon:                rxLon,
+		TXLat:                tx.lat,
+		TXLon:                tx.lon,
+		RXLat:                rx.lat,
+		RXLon:                rx.lon,
 		FreqMHz:              freqMHz,
 		Time:                 utc,
 		SpaceWeatherFeatures: sw.Features,
@@ -360,7 +358,7 @@ func (f *PropPriorFallback) CheckCachedForecast(req VOACAPClosedRequest, now tim
 	if f == nil || f.model == nil {
 		return VOACAPCachedForecast{}, false
 	}
-	bandIdx, freqMHz, _, _, _, _, reason := f.validateRequest(req)
+	bandIdx, freqMHz, tx, rx, reason := f.validateRequest(req)
 	if reason != VOACAPInvalidRequestReasonNone {
 		return VOACAPCachedForecast{}, false
 	}
@@ -368,7 +366,7 @@ func (f *PropPriorFallback) CheckCachedForecast(req VOACAPClosedRequest, now tim
 	if utc.IsZero() {
 		utc = time.Now().UTC()
 	}
-	key := makePropPriorCacheKey(req.UserCell, req.DXCell, bandIdx, utc, f.bucketSec)
+	key := makePropPriorCacheKey(rx.gridID, tx.gridID, bandIdx, utc, f.bucketSec)
 	gen := f.weather.Generation()
 	snr, sigma, hit := f.cache.lookupReadOnly(key, gen)
 	if !hit {
@@ -384,14 +382,13 @@ func (f *PropPriorFallback) CheckForecastWindow(req VOACAPClosedRequest, now tim
 	return window, status == VOACAPForecastWindowReady
 }
 
-// CheckForecastWindowWait satisfies VOACAPForecastWindowWaitProvider. Because
-// pure-Go propprior evaluates 24 hourly points in ~1 ms, no background worker or
-// wait delay is needed.
+// CheckForecastWindowWait satisfies VOACAPForecastWindowWaitProvider and
+// computes its bounded hourly outlook on demand.
 func (f *PropPriorFallback) CheckForecastWindowWait(req VOACAPClosedRequest, now time.Time, _ time.Duration) (VOACAPCachedForecastWindow, VOACAPForecastWindowStatus) {
 	if f == nil || f.model == nil {
 		return VOACAPCachedForecastWindow{}, VOACAPForecastWindowUnavailable
 	}
-	bandIdx, freqMHz, txLat, txLon, rxLat, rxLon, reason := f.validateRequest(req)
+	_, freqMHz, tx, rx, reason := f.validateRequest(req)
 	if reason != VOACAPInvalidRequestReasonNone {
 		return VOACAPCachedForecastWindow{}, VOACAPForecastWindowUnavailable
 	}
@@ -407,31 +404,26 @@ func (f *PropPriorFallback) CheckForecastWindowWait(req VOACAPClosedRequest, now
 	// Evaluate current causal space-weather state once for the forecast outlook
 	// (future hours project current solar/geomagnetic conditions across diurnal
 	// geometry, matching how VOACAP holds current SSN across the 24h horizon).
+	// A later live request for the same hour can see different weather without
+	// a generation change, so the two paths cannot share cached results.
 	sw := f.weather.Evaluate(utc)
 	records := make([]VOACAPCachedForecast, 0, hours)
 	for h := range hours {
 		at := windowStart.Add(time.Duration(h) * time.Hour)
-		key := makePropPriorCacheKey(req.UserCell, req.DXCell, bandIdx, at, f.bucketSec)
-		snr, sigma, hit := f.cache.lookup(key, sw.Generation)
-		if !hit {
-			pred, err := f.model.Predict(propprior.PathRequest{
-				TXLat:                txLat,
-				TXLon:                txLon,
-				RXLat:                rxLat,
-				RXLon:                rxLon,
-				FreqMHz:              freqMHz,
-				Time:                 at,
-				SpaceWeatherFeatures: sw.Features,
-			})
-			if err != nil {
-				f.totalNonFinite.Add(1)
-				return VOACAPCachedForecastWindow{}, VOACAPForecastWindowFailed
-			}
-			f.cache.store(key, sw.Generation, pred.SnrTotal, pred.SigmaTotal, pred.LPEvaluated)
-			snr = pred.SnrTotal
-			sigma = pred.SigmaTotal
+		pred, err := f.model.Predict(propprior.PathRequest{
+			TXLat:                tx.lat,
+			TXLon:                tx.lon,
+			RXLat:                rx.lat,
+			RXLon:                rx.lon,
+			FreqMHz:              freqMHz,
+			Time:                 at,
+			SpaceWeatherFeatures: sw.Features,
+		})
+		if err != nil {
+			f.totalNonFinite.Add(1)
+			return VOACAPCachedForecastWindow{}, VOACAPForecastWindowFailed
 		}
-		records = append(records, f.buildForecast(snr, sigma, freqMHz, req.ReceiveNoisePenaltyDB, at))
+		records = append(records, f.buildForecast(pred.SnrTotal, pred.SigmaTotal, freqMHz, req.ReceiveNoisePenaltyDB, at))
 	}
 	return VOACAPCachedForecastWindow{
 		WindowStartUTC: windowStart,
@@ -489,35 +481,41 @@ func (f *PropPriorFallback) recordInvalid(reason VOACAPInvalidRequestReason) {
 	}
 }
 
-func (f *PropPriorFallback) validateRequest(req VOACAPClosedRequest) (bandIdx uint8, freqMHz, txLat, txLon, rxLat, rxLon float64, reason VOACAPInvalidRequestReason) {
+type propPriorEndpoint struct {
+	lat, lon float64
+	gridID   uint32
+}
+
+func (f *PropPriorFallback) validateRequest(req VOACAPClosedRequest) (bandIdx uint8, freqMHz float64, tx, rx propPriorEndpoint, reason VOACAPInvalidRequestReason) {
+	var empty propPriorEndpoint
 	if isTrimEmptyASCII(req.Band) {
-		return 0, 0, 0, 0, 0, 0, VOACAPInvalidEmptyUnknownBand
+		return 0, 0, empty, empty, VOACAPInvalidEmptyUnknownBand
 	}
 	idx, ok := propPriorBandIndex(req.Band)
 	if !ok {
 		if isKnownNonPropPriorBand(req.Band) {
-			return 0, 0, 0, 0, 0, 0, VOACAPInvalidUnsupportedBand
+			return 0, 0, empty, empty, VOACAPInvalidUnsupportedBand
 		}
-		return 0, 0, 0, 0, 0, 0, VOACAPInvalidEmptyUnknownBand
+		return 0, 0, empty, empty, VOACAPInvalidEmptyUnknownBand
 	}
 	if !f.bandEnabled[idx] {
-		return 0, 0, 0, 0, 0, 0, VOACAPInvalidUnsupportedBand
+		return 0, 0, empty, empty, VOACAPInvalidUnsupportedBand
 	}
 	if req.UserCell == InvalidCell {
-		return 0, 0, 0, 0, 0, 0, VOACAPInvalidUserCell
+		return 0, 0, empty, empty, VOACAPInvalidUserCell
 	}
 	if req.DXCell == InvalidCell {
-		return 0, 0, 0, 0, 0, 0, VOACAPInvalidDXCell
+		return 0, 0, empty, empty, VOACAPInvalidDXCell
 	}
-	rxLat, rxLon, ok = parseGridCenterLatLonFast(req.UserGrid)
+	rx, ok = parsePropPriorEndpoint(req.UserGrid)
 	if !ok {
-		return 0, 0, 0, 0, 0, 0, VOACAPInvalidUserGrid
+		return 0, 0, empty, empty, VOACAPInvalidUserGrid
 	}
-	txLat, txLon, ok = parseGridCenterLatLonFast(req.DXGrid)
+	tx, ok = parsePropPriorEndpoint(req.DXGrid)
 	if !ok {
-		return 0, 0, 0, 0, 0, 0, VOACAPInvalidDXGrid
+		return 0, 0, empty, empty, VOACAPInvalidDXGrid
 	}
-	return idx, f.bandFreqMHz[idx], txLat, txLon, rxLat, rxLon, VOACAPInvalidRequestReasonNone
+	return idx, f.bandFreqMHz[idx], tx, rx, VOACAPInvalidRequestReasonNone
 }
 
 func (f *PropPriorFallback) buildForecast(snrTotal, sigmaTotal, freqMHz, receiveNoisePenaltyDB float64, at time.Time) VOACAPCachedForecast {
@@ -559,15 +557,13 @@ func (f *PropPriorFallback) buildForecast(snrTotal, sigmaTotal, freqMHz, receive
 	}
 }
 
-func makePropPriorCacheKey(userCell, dxCell CellID, bandIdx uint8, utc time.Time, bucketSec int64) propPriorCacheKey {
-	lo, hi := userCell, dxCell
+func makePropPriorCacheKey(userGridID, dxGridID uint32, bandIdx uint8, utc time.Time, bucketSec int64) propPriorCacheKey {
+	lo, hi := userGridID, dxGridID
 	if lo > hi {
 		lo, hi = hi, lo
 	}
 	return propPriorCacheKey{
-		loCell:     lo,
-		hiCell:     hi,
-		bandIdx:    bandIdx,
+		pathBand:   uint64(lo)<<(propPriorGridIDBits+propPriorBandBits) | uint64(hi)<<propPriorBandBits | uint64(bandIdx),
 		timeBucket: propPriorFloorDiv(utc.Unix(), bucketSec),
 	}
 }
@@ -686,36 +682,43 @@ func isKnownNonPropPriorBand(raw string) bool {
 	return false
 }
 
-// parseGridCenterLatLonFast parses a 4- or 6-character Maidenhead locator into
-// its center latitude/longitude with zero heap allocations.
-func parseGridCenterLatLonFast(grid string) (lat, lon float64, ok bool) {
+// parsePropPriorEndpoint computes the model coordinates and their cache ID from
+// the same Maidenhead characters. Suffixes beyond six characters do not affect
+// the center or its identity.
+func parsePropPriorEndpoint(grid string) (propPriorEndpoint, bool) {
 	start, end := trimASCIIBounds(grid)
 	n := end - start
 	if n < 4 || n == 5 {
-		return 0, 0, false
+		return propPriorEndpoint{}, false
 	}
 	a := asciiUpper(grid[start])
 	b := asciiUpper(grid[start+1])
 	if a < 'A' || a > 'R' || b < 'A' || b > 'R' {
-		return 0, 0, false
+		return propPriorEndpoint{}, false
 	}
 	d0, d1 := grid[start+2], grid[start+3]
 	if d0 < '0' || d0 > '9' || d1 < '0' || d1 > '9' {
-		return 0, 0, false
+		return propPriorEndpoint{}, false
 	}
-	lon = -180.0 + float64(a-'A')*fieldLonSize + float64(d0-'0')*squareLonSize
-	lat = -90.0 + float64(b-'A')*fieldLatSize + float64(d1-'0')*squareLatSize
+	lon := -180.0 + float64(a-'A')*fieldLonSize + float64(d0-'0')*squareLonSize
+	lat := -90.0 + float64(b-'A')*fieldLatSize + float64(d1-'0')*squareLatSize
+	// 32,400 squares fit in 15 bits. Ten low bits distinguish the
+	// four-character center (0) from the 576 possible subsquare centers.
+	const subsquareBits = 10
+	square := (uint32(a-'A')*18+uint32(b-'A'))*100 + uint32(d0-'0')*10 + uint32(d1-'0')
+	gridID := square << subsquareBits
 	if n >= 6 {
 		s0 := asciiUpper(grid[start+4])
 		s1 := asciiUpper(grid[start+5])
 		if s0 < 'A' || s0 > 'X' || s1 < 'A' || s1 > 'X' {
-			return 0, 0, false
+			return propPriorEndpoint{}, false
 		}
 		lon += float64(s0-'A')*subLonSize + subCenterLon
 		lat += float64(s1-'A')*subLatSize + subCenterLat
-		return lat, lon, true
+		gridID |= 1 + uint32(s0-'A')*24 + uint32(s1-'A')
+		return propPriorEndpoint{lat: lat, lon: lon, gridID: gridID}, true
 	}
 	lon += squareCenterLon
 	lat += squareCenterLat
-	return lat, lon, true
+	return propPriorEndpoint{lat: lat, lon: lon, gridID: gridID}, true
 }
