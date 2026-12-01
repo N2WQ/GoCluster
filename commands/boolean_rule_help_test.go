@@ -54,41 +54,35 @@ func TestBooleanRuleHelpSharedReference(t *testing.T) {
 	}
 }
 
-func TestBooleanRuleHelpReadableLayout(t *testing.T) {
-	p := NewProcessor(nil, nil, nil, nil, nil, nil)
-	for _, dialect := range []string{"go"} {
-		t.Run(dialect, func(t *testing.T) {
-			text := p.ProcessCommandForClient("HELP RULE", "N0CALL", "", nil, dialect)
-			assertHelpWidth(t, text)
-			previous := -1
-			for _, heading := range []string{
-				"Commands:", "Editing and resetting:", "Starting rules:",
-				"How rules combine:", "Report sources:", "Writing expressions:",
-				"Text and comments:", "Missing values and special cases:",
-				"NEARBY and separate controls:", "Fields and values:",
-				"Examples:", "Limits:", "Supported values:",
-			} {
-				index := strings.Index(text, "\n\n  "+heading+"\n")
-				if index <= previous {
-					t.Fatalf("missing, unspaced or out-of-order heading %q", heading)
-				}
-				previous = index
-			}
-			for _, example := range []string{
-				`COMMENT="CQ ""DX""  !;=()[]"`,
-				"PASS RULE 0 BAND=ALL AND MODE=CW",
-				"PASS RULE 1 COMMENT=ALL",
-				"PASS RULE 0 MODE=CW,FT8 AND SOURCE=HUMAN",
-				`REJECT RULE 9 SNR<-15 OR COMMENT="test beacon"`,
-				"PASS RULE 2 NOT (DXCONT=EU OR BAND=20M)",
-				"PASS RULE 0 MODE=CW AND DXDXCC<>K",
-				"PASS RULE 0 DECONT=MYCONT AND DXDXCC<>MYDXCC",
-				"PASS RULE 0 MODE=CW AND (DXCONT=EU OR NEARBY)",
-			} {
-				if !strings.Contains(text, "\n  "+example+"\n") {
-					t.Fatalf("literal example was changed or wrapped: %q", example)
-				}
-			}
-		})
+func assertBooleanRuleHelpReadableLayout(t *testing.T, text string) {
+	t.Helper()
+	previous := -1
+	for _, heading := range []string{
+		"Commands:", "Editing and resetting:", "Starting rules:",
+		"How rules combine:", "Report sources:", "Writing expressions:",
+		"Text and comments:", "Missing values and special cases:",
+		"NEARBY and separate controls:", "Fields and values:",
+		"Examples:", "Limits:", "Supported values:",
+	} {
+		index := strings.Index(text, "\n\n  "+heading+"\n")
+		if index <= previous {
+			t.Fatalf("missing, unspaced or out-of-order heading %q", heading)
+		}
+		previous = index
+	}
+	for _, example := range []string{
+		`COMMENT="CQ ""DX""  !;=()[]"`,
+		"PASS RULE 0 BAND=ALL AND MODE=CW",
+		"PASS RULE 1 COMMENT=ALL",
+		"PASS RULE 0 MODE=CW,FT8 AND SOURCE=HUMAN",
+		`REJECT RULE 9 SNR<-15 OR COMMENT="test beacon"`,
+		"PASS RULE 2 NOT (DXCONT=EU OR BAND=20M)",
+		"PASS RULE 0 MODE=CW AND DXDXCC<>K",
+		"PASS RULE 0 DECONT=MYCONT AND DXDXCC<>MYDXCC",
+		"PASS RULE 0 MODE=CW AND (DXCONT=EU OR NEARBY)",
+	} {
+		if !strings.Contains(text, "\n  "+example+"\n") {
+			t.Fatalf("literal example was changed or wrapped: %q", example)
+		}
 	}
 }

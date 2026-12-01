@@ -118,6 +118,33 @@ func assertHelpRouting(t testing.TB, p *Processor, dialect string, tc helpRoutin
 	t.Helper()
 	response := p.ProcessCommandForClient("HELP "+tc.topic, "W1ABC-18", "", nil, dialect)
 	canonical := p.ProcessCommandForClient("HELP "+tc.canonical, "W1ABC-18", "", nil, dialect)
+	assertHelpRoutingResponses(t, dialect, tc, response, canonical)
+}
+
+// newHelpRoutingCheck belongs to one serial test with a fixed HELP configuration.
+// Only literal canonical requests supply reference responses. Aliases and
+// normalized spellings still go through the processor as written.
+func newHelpRoutingCheck(p *Processor) func(testing.TB, string, helpRoutingCase) {
+	type canonicalTopic struct{ dialect, topic string }
+	references := make(map[canonicalTopic]string)
+	return func(t testing.TB, dialect string, tc helpRoutingCase) {
+		t.Helper()
+		key := canonicalTopic{dialect: dialect, topic: tc.canonical}
+		canonical, ok := references[key]
+		if !ok {
+			canonical = p.ProcessCommandForClient("HELP "+tc.canonical, "W1ABC-18", "", nil, dialect)
+			references[key] = canonical
+		}
+		response := canonical
+		if tc.topic != tc.canonical {
+			response = p.ProcessCommandForClient("HELP "+tc.topic, "W1ABC-18", "", nil, dialect)
+		}
+		assertHelpRoutingResponses(t, dialect, tc, response, canonical)
+	}
+}
+
+func assertHelpRoutingResponses(t testing.TB, dialect string, tc helpRoutingCase, response, canonical string) {
+	t.Helper()
 	identified := strings.HasPrefix(response, tc.canonical+" - ") || strings.Contains(response, "\n"+tc.canonical+" - ")
 	if dialect != "cc" {
 		switch tc.canonical {
@@ -138,30 +165,30 @@ func assertHelpRouting(t testing.TB, p *Processor, dialect string, tc helpRoutin
 }
 
 func TestHelpRoutingDispatchDerivedFamilies(t *testing.T) {
-	p := NewProcessor(nil, nil, nil, nil, nil, nil)
+	check := newHelpRoutingCheck(NewProcessor(nil, nil, nil, nil, nil, nil))
 	for _, dialect := range []string{"go", "cc"} {
 		for _, tc := range helpRoutingLiteralCases(dialect) {
 			t.Run(dialect+"/"+tc.topic, func(t *testing.T) {
-				assertHelpRouting(t, p, dialect, tc)
-				assertHelpRouting(t, p, dialect, helpRoutingCase{tc.canonical, tc.canonical, tc.usage})
-				assertHelpRouting(t, p, dialect, helpRoutingCase{"  " + strings.ToLower(tc.topic) + "  ", tc.canonical, tc.usage})
+				check(t, dialect, tc)
+				check(t, dialect, helpRoutingCase{tc.canonical, tc.canonical, tc.usage})
+				check(t, dialect, helpRoutingCase{"  " + strings.ToLower(tc.topic) + "  ", tc.canonical, tc.usage})
 			})
 		}
 		for _, resource := range []string{"FILTER", "SETTINGS", "CONFIG", "CAPABILITIES"} {
 			topic := "GET YAML " + resource
-			assertHelpRouting(t, p, dialect, helpRoutingCase{topic, topic, "Usage: " + topic + " SCHEMA 6 [ID <id>]"})
-			assertHelpRouting(t, p, dialect, helpRoutingCase{topic + " SCHEMA 6 ID Read-1", topic, topic + " SCHEMA 6 [ID <id>]"})
+			check(t, dialect, helpRoutingCase{topic, topic, "Usage: " + topic + " SCHEMA 6 [ID <id>]"})
+			check(t, dialect, helpRoutingCase{topic + " SCHEMA 6 ID Read-1", topic, topic + " SCHEMA 6 [ID <id>]"})
 		}
 		for _, verb := range []string{"PUT", "PATCH"} {
 			for _, resource := range []string{"FILTER", "SETTINGS", "CONFIG"} {
 				topic := verb + " YAML " + resource
-				assertHelpRouting(t, p, dialect, helpRoutingCase{topic, topic, "Usage: " + topic})
+				check(t, dialect, helpRoutingCase{topic, topic, "Usage: " + topic})
 			}
 		}
-		assertHelpRouting(t, p, dialect, helpRoutingCase{"VALIDATE YAML CONFIG", "VALIDATE YAML CONFIG", "Usage: VALIDATE YAML CONFIG"})
+		check(t, dialect, helpRoutingCase{"VALIDATE YAML CONFIG", "VALIDATE YAML CONFIG", "Usage: VALIDATE YAML CONFIG"})
 	}
 	for _, topic := range []string{"SHOW/DX 5", "SH/DX 5", "SH/DX NEXT H100000000000000000000000000000000"} {
-		assertHelpRouting(t, p, "cc", helpRoutingCase{topic, "SHOW/DX", "SHOW/DX NEXT [cursor]"})
+		check(t, "cc", helpRoutingCase{topic, "SHOW/DX", "SHOW/DX NEXT [cursor]"})
 	}
 	for _, tc := range []helpRoutingCase{
 		{"SET/FILTER BEACON/ON", "SET/FILTER", "SET/FILTER <switch> [ALL]"},
@@ -169,7 +196,7 @@ func TestHelpRoutingDispatchDerivedFamilies(t *testing.T) {
 		{"SET/FILTER DXBM/REJECT 20", "SET/FILTER", "SET/FILTER DXBM/REJECT"},
 		{"SET/NOFILTER", "SET/NOFILTER", "Usage: SET/NOFILTER"},
 	} {
-		assertHelpRouting(t, p, "cc", tc)
+		check(t, "cc", tc)
 	}
 }
 
@@ -208,7 +235,7 @@ func TestHelpRoutingReverseAliasMetadata(t *testing.T) {
 		"SHOW/SETTINGS": "SHOW SETTINGS", "SH/SETTINGS": "SHOW SETTINGS",
 		"FILTER": "FILTERS", // Help only; not an executable alias.
 	}
-	p := NewProcessor(nil, nil, nil, nil, nil, nil)
+	check := newHelpRoutingCheck(NewProcessor(nil, nil, nil, nil, nil, nil))
 	for _, dialect := range []string{"go", "cc"} {
 		allowed := make(map[string]string, len(common)+8)
 		for alias, target := range common {
@@ -231,7 +258,7 @@ func TestHelpRoutingReverseAliasMetadata(t *testing.T) {
 			if alias == "FILTER" {
 				continue // The exact guide and alias are checked by TestHelpGuidePresentation.
 			}
-			assertHelpRouting(t, p, dialect, helpRoutingCase{alias, want, "Usage:"})
+			check(t, dialect, helpRoutingCase{alias, want, "Usage:"})
 		}
 	}
 }

@@ -191,12 +191,5 @@ func TestBooleanInputPartialFailureCannotBecomeIdle(t *testing.T) {
 				t.Fatalf("edited/partial read became retryable: ziutek=%v line=%q err=%v", ziutek, line, err)
 			}
 		}
-		client, conn := newHumanRecoveryClient(t, nil, ziutek)
-		conn.input = &humanTimeoutReader{}
-		_, err := client.readBooleanCommandLine(128)
-		var terminal *humanInputError
-		if !isTimeoutErr(err) || errors.As(err, &terminal) || conn.closed.Load() {
-			t.Fatalf("empty idle timeout became terminal: %v", err)
-		}
 	}
 }

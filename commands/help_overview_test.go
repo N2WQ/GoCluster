@@ -75,6 +75,9 @@ func TestBooleanRuleHelpCanonicalCatalog(t *testing.T) {
 			}
 			continue
 		}
+		t.Run("go_layout", func(t *testing.T) {
+			assertBooleanRuleHelpReadableLayout(t, text)
+		})
 		flat := strings.Join(strings.Fields(text), " ")
 		for _, want := range []string{
 			"PASS without SOURCE allows humans and skimmers.",
@@ -90,9 +93,6 @@ func TestBooleanRuleHelpCanonicalCatalog(t *testing.T) {
 			if !strings.Contains(flat, field) {
 				t.Fatalf("%s HELP RULE omitted %s", dialect, field)
 			}
-		}
-		if !strings.Contains(text, `COMMENT="CQ ""DX""  !;=()[]"`) {
-			t.Fatalf("%s HELP RULE changed quoted literal bytes", dialect)
 		}
 		for _, topic := range []string{"PASS", "REJECT", "FILTERS"} {
 			text := p.ProcessCommandForClient("HELP "+topic, "N0CALL", "", nil, dialect)
