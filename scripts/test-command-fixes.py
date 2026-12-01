@@ -418,7 +418,7 @@ def callsign_pattern_cases(suite, root, cw_label, saved_callsigns):
                 dict(slot=1, action="reject", expr="DXCALL=N0XYZ OR DECALL=N0XYZ")],
                 "callsign lists lost exact canonical definitions")
             for old, feedback in (("PASS DXCALL W6*", "Use PASS RULE <expression> to set rule 0."),
-                                  ("REJECT DECALL N0XYZ", "Use REJECT RULE <0..9> <expression>.")):
+                                  ("REJECT DECALL N0XYZ", "Use REJECT RULE <0..15> <expression>.")):
                 require_fixture_refusal(current, old, record, feedback)
         document = current.get()
         expected = copy.deepcopy(active_fixture_bank(document))
@@ -602,7 +602,7 @@ def filter_argument_cases(suite, root, cw_label, saved_arguments):
         if dialect == "go":
             for old in ("PASS NOFILTER OFF", "PASS NOFILTER ALL", "REJECT BAND ALL",
                         "PASS MODE CW", "SET/FILTER BAND/ON", "SET/FILTER DXCALL/OFF"):
-                feedback = ("Use REJECT RULE <0..9> <expression>." if old.startswith("REJECT ") else
+                feedback = ("Use REJECT RULE <0..15> <expression>." if old.startswith("REJECT ") else
                             "Use PASS RULE <expression> to set rule 0.")
                 require_fixture_refusal(current, old, record, feedback)
             current = reconnect_fixture_session(current, record)
@@ -2650,7 +2650,7 @@ def help_route_contract(key, dialect):
     for verb in ("PASS", "REJECT"):
         if dialect == "go":
             summary = "Allow matching spots or enable separate controls." if verb == "PASS" else "Veto matching spots or disable separate controls."
-            usage = (verb + " RULE <0..9> <expression>", verb + " <BEACON|WWV|WCY|ANNOUNCE|SELF> [ALL]")
+            usage = (verb + " RULE <0..15> <expression>", verb + " <BEACON|WWV|WCY|ANNOUNCE|SELF> [ALL]")
             if verb == "PASS":
                 usage += ("PASS RULE <expression>",)
             contracts[verb] = (verb + " - " + summary,
@@ -2678,7 +2678,7 @@ def help_route_contract(key, dialect):
             contracts[topic] = (topic + " - Replaced by numbered Boolean rules.", ("HELP RULE",),
                 "  Use SHOW FILTER RULE to read saved and effective expressions.", ())
     contracts["RESET FILTER"] = (("RESET FILTER - Reset filters without restoring defaults.",
-        ("RESET FILTER", "RESET FILTER RULE <0..9|ALL>"), "  No rules means no personal restriction. See HELP RULE.", ()) if dialect == "go" else
+        ("RESET FILTER", "RESET FILTER RULE <0..15|ALL>"), "  No rules means no personal restriction. See HELP RULE.", ()) if dialect == "go" else
         ("RESET FILTER - GO dialect only.", ("DIALECT GO",),
          last_note("Switching banks preserves the other bank. Use HELP SET/FILTER or HELP FILTERS for native CC commands."), ()))
     contracts["PASS NEARBY"] = (("NEARBY - Boolean proximity predicate.",
@@ -2956,11 +2956,11 @@ def filter_discovery_reply(verb, unknown=False, dialect="go"):
     if dialect == "cc":
         return native_retired_reply(verb)
     if verb == "REJECT":
-        return bounded_filter_refusal("Use REJECT RULE <0..9> <expression>.\n"
+        return bounded_filter_refusal("Use REJECT RULE <0..15> <expression>.\n"
                                       "Pick an empty rule number to keep your current rules.\n"
                                       "Type HELP RULE for fields and examples.", "  ")
-    message = ("Usage: PASS RULE <expression>\n       PASS RULE <0..9> <expression>\n"
-               "       REJECT RULE <0..9> <expression>\nType HELP RULE for fields and examples.")
+    message = ("Usage: PASS RULE <expression>\n       PASS RULE <0..15> <expression>\n"
+               "       REJECT RULE <0..15> <expression>\nType HELP RULE for fields and examples.")
     if unknown:
         message = "Use PASS RULE <expression> to set rule 0.\n" + message
     return bounded_filter_refusal(message, "  ")
@@ -2971,13 +2971,13 @@ def require_discovery_inventory(reply, verb, unknown=False, dialect="go"):
     if dialect == "go":
         flat = " ".join(reply.split())
         if verb == "REJECT":
-            require(flat.startswith("Use REJECT RULE <0..9> <expression>.") and
+            require(flat.startswith("Use REJECT RULE <0..15> <expression>.") and
                     "Pick an empty rule number to keep your current rules." in flat and
                     "PASS RULE" not in flat and "HELP RULE" in flat,
                     "GO REJECT discovery steers users away from numbered REJECT syntax")
         else:
-            require("PASS RULE <expression>" in flat and "PASS RULE <0..9> <expression>" in flat and
-                    "REJECT RULE <0..9> <expression>" in flat and "HELP RULE" in flat,
+            require("PASS RULE <expression>" in flat and "PASS RULE <0..15> <expression>" in flat and
+                    "REJECT RULE <0..15> <expression>" in flat and "HELP RULE" in flat,
                     "GO discovery omits rule-0 or numbered-rule recovery")
     else:
         require("HELP SET/FILTER" in reply and "DIALECT GO" in " ".join(reply.split()) and "HELP RULE" not in reply,

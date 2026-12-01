@@ -137,6 +137,10 @@ func writeHumanFooter(h *humanResponse, duration time.Duration) error {
 // filter/path locks, then use the same snapshot for preflight and generation.
 // Machine status/envelopes and writer/pause ownership are deliberately unchanged.
 func (s *Server) renderHumanReadback(c *Client, resource, category string, duration time.Duration) (string, error) {
+	return s.buildHumanReadback(c, resource, category, duration, false)
+}
+
+func (s *Server) buildHumanReadback(c *Client, resource, category string, duration time.Duration, checkOnly bool) (string, error) {
 	status := s.captureReadbackStatus(c, nil)
 	if c.filterBanks != nil {
 		cfg, err := c.captureV7Configuration()
@@ -190,6 +194,9 @@ func (s *Server) renderHumanReadback(c *Client, resource, category string, durat
 			}
 			if err := writeHumanFooter(&h, duration); err != nil {
 				return err
+			}
+			if checkOnly {
+				return nil
 			}
 			if !countOnly {
 				response = string(h.data)

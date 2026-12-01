@@ -155,7 +155,7 @@ func TestRuleSetInvalidInputs(t *testing.T) {
 	original := mustPrepareRuleSet(t, RuleDefinition{0, RulePass, "MODE=CW"})
 	before := original.Definitions()
 	for _, definition := range []RuleDefinition{
-		{-1, RulePass, "MODE=CW"}, {10, RulePass, "MODE=CW"},
+		{-1, RulePass, "MODE=CW"}, {16, RulePass, "MODE=CW"},
 		{0, "", "MODE=CW"}, {0, "PASS", "MODE=CW"}, {0, "reject ", "MODE=CW"},
 		{0, RulePass, ""}, {0, RuleReject, "MODE=bad"},
 		{9, RulePass, strings.Repeat("x", 1025)},
@@ -179,7 +179,7 @@ func TestRuleSetInvalidInputs(t *testing.T) {
 			t.Fatal("duplicate or oversized slot list admitted")
 		}
 	}
-	for _, slot := range []int{-1, 10} {
+	for _, slot := range []int{-1, 16} {
 		for _, set := range []*PreparedRuleSet{nil, original} {
 			if got, err := set.WithoutRule(slot); err == nil || got != nil {
 				t.Fatalf("invalid removal slot %d admitted", slot)

@@ -28,7 +28,7 @@ func TestBooleanLongInputBoundaries(t *testing.T) {
 	const ruleBytes = 1024
 	expression := "MODE=CW" + strings.Repeat(" ", ruleBytes-len("MODE=CW"))
 	for _, ziutek := range []bool{false, true} {
-		for _, header := range []string{"PASS RULE ", "PASS RULE 2 ", "REJECT RULE 9 "} {
+		for _, header := range []string{"PASS RULE ", "PASS RULE 2 ", "REJECT RULE 9 ", "PASS RULE 10 ", "REJECT RULE 15 "} {
 			for _, extra := range []bool{false, true} {
 				t.Run(fmt.Sprintf("ziutek=%t/%s/extra=%t", ziutek, strings.TrimSpace(header), extra), func(t *testing.T) {
 					command := header + expression
@@ -77,12 +77,17 @@ func TestBooleanLongInputOrdinaryLimitAndEditing(t *testing.T) {
 		{"pass header fits", "pAsS rUlE 2 mode=cw", "PASS RULE 2 mode=cw", 12, DialectGo},
 		{"pass extra separator", "PASS RULE 2  MODE=CW", "", 12, DialectGo},
 		{"reject header fits", "reJeCt rule 9 mode=cw", "REJECT RULE 9 mode=cw", 14, DialectGo},
+		{"two-digit pass header fits", "pAsS rUlE 10 mode=cw", "PASS RULE 10 mode=cw", 13, DialectGo},
+		{"two-digit pass header exceeds cap", "PASS RULE 10 MODE=CW", "", 12, DialectGo},
+		{"two-digit reject header fits", "reJeCt rule 15 mode=cw", "REJECT RULE 15 mode=cw", 15, DialectGo},
+		{"two-digit reject header exceeds cap", "REJECT RULE 15 MODE=CW", "", 14, DialectGo},
 		{"reject extra separator", "REJECT RULE 9  MODE=CW", "", 14, DialectGo},
 		{"spaced header fits", "  Pass  Rule  2  mode=cw", "  PASS  RULE  2  mode=cw", 17, DialectGo},
 		{"spaced header exceeds cap", "  Pass  Rule  2  mode=cw", "", 16, DialectGo},
 		{"plural rule", "PASS RULES 2 " + longToken, "", 128, DialectGo},
 		{"numeric lookalike", "PASS RULE 0X " + longToken, "", 128, DialectGo},
 		{"invalid numbered slot", "PASS RULE 02 " + longToken, "", 128, DialectGo},
+		{"numbered slot above maximum", "PASS RULE 16 " + longToken, "", 128, DialectGo},
 		{"reject needs a slot", "REJECT RULE MODE " + longToken, "", 128, DialectGo},
 		{"word erase to exact shorthand limit", "PASS RULE " + longToken + "\x170 MODE=CW", "", 10, DialectGo},
 		{"line erase resets permission", "PASS RULE " + longToken + "\x15" + dxPrefix + longToken, "", 128, DialectGo},
@@ -207,20 +212,20 @@ func TestBooleanLongRulesPersistAndRecoverTCP(t *testing.T) {
 			}
 			want := []filter.RuleDefinition{
 				{Slot: 0, Action: filter.RulePass, Expr: expression}, other,
-				{Slot: 9, Action: filter.RuleReject, Expr: expression},
+				{Slot: 15, Action: filter.RuleReject, Expr: expression},
 			}
 			set, response := get("pass rule " + expression + "\r\n")
 			if !slices.Equal(set.Filters.GO.Rules, want[:2]) || !strings.Contains(response, "Saved and active.") ||
 				booleanDisplayedExpression(t, response, "PASS RULE 0") != expression {
 				t.Fatal("long shorthand expression was not saved and displayed in full")
 			}
-			veto, response := get("reject rule 9 " + expression + "\r\n")
+			veto, response := get("reject rule 15 " + expression + "\r\n")
 			if !slices.Equal(veto.Filters.GO.Rules, want) || !veto.Filters.CC.Equal(before.Filters.CC) ||
 				!strings.Contains(response, "Saved and active.") {
 				t.Fatal("long numbered rejection changed another slot or the CC bank")
 			}
-			unchanged, refusal := get("PASS RULE 0 " + expression + " \x15PASS RULE 5 MODE=RTTY\r\n")
-			if !unchanged.Equal(veto) || !strings.Contains(refusal, "Command exceeded 1036 bytes.") || !strings.Contains(refusal, "No changes applied.") {
+			unchanged, refusal := get("PASS RULE 10 " + expression + " \x15PASS RULE 5 MODE=RTTY\r\n")
+			if !unchanged.Equal(veto) || !strings.Contains(refusal, "Command exceeded 1037 bytes.") || !strings.Contains(refusal, "No changes applied.") {
 				t.Fatalf("long-line refusal changed the profile or failed to report the edited boundary:\n%s", refusal)
 			}
 			protected, _ := get("REJECT RULE 0 MODE=CW\r\n")

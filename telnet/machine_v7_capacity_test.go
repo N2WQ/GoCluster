@@ -12,6 +12,47 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestV7ExpandedGOHumanReadbackAdmission(t *testing.T) {
+	s, c := v7MachineTestClient(t)
+	settings := filter.SettingsConfiguration{Dialect: "cc", DedupePolicy: strings.Repeat(`\`, 20000)}
+	long := booleanLongCanonicalExpression(t)
+	lower := currentV7GOTestConfiguration(t, []filter.RuleDefinition{{Slot: 9, Action: filter.RulePass, Expr: long}}, settings)
+	if err := s.v7ConfigurationReadbackFits(c, lower, c, filter.V7PresetReferences{}); err != nil {
+		t.Fatalf("retained lower-only settings changed admission: %v", err)
+	}
+	wide := lower.Clone()
+	wide.Filters.GO.Rules = make([]filter.RuleDefinition, 16)
+	for slot := range wide.Filters.GO.Rules {
+		wide.Filters.GO.Rules[slot] = filter.RuleDefinition{Slot: slot, Action: filter.RulePass, Expr: long}
+	}
+	if _, _, _, err := filter.PrepareV7Configuration(wide); err != nil {
+		t.Fatalf("fixture must fit the persistent configuration: %v", err)
+	}
+	if err := s.v7ConfigurationReadbackFits(c, wide, c, filter.V7PresetReferences{}); !errors.Is(err, errReadbackTooLarge) ||
+		!strings.Contains(err.Error(), "GO filter readback") {
+		t.Fatalf("expanded inactive bank did not enforce the narrower human envelope: %v", err)
+	}
+	wide.Settings.DedupePolicy = "FAST"
+	if err := s.v7ConfigurationReadbackFits(c, wide, c, filter.V7PresetReferences{}); err != nil {
+		t.Fatalf("ordinary full bank failed admission: %v", err)
+	}
+}
+
+func TestV7ExpandedGOLegacySettingsAdmission(t *testing.T) {
+	s, c := v7MachineTestClient(t)
+	settings := filter.SettingsConfiguration{Dialect: "cc", DedupePolicy: strings.Repeat("A", 33000)}
+	low := currentV7GOTestConfiguration(t, nil, settings)
+	if err := s.v7ConfigurationReadbackFits(c, low, c, filter.V7PresetReferences{}); err != nil {
+		t.Fatalf("retained lower-only settings changed admission: %v", err)
+	}
+	wide := low.Clone()
+	wide.Filters.GO.Rules = []filter.RuleDefinition{{Slot: 15, Action: filter.RulePass, Expr: "MODE=CW"}}
+	if err := s.v7ConfigurationReadbackFits(c, wide, c, filter.V7PresetReferences{}); !errors.Is(err, errReadbackTooLarge) ||
+		!strings.Contains(err.Error(), "schema 6 settings and capabilities") {
+		t.Fatalf("expanded bank accepted settings that could not be read on schema 6: %v", err)
+	}
+}
+
 // Large positive ADIF integers exercise sparse operands without depending on a
 // particular DXCC table. Every row stays within its independent 512-value cap.
 func v7CCCapacityCandidate(base filter.CCConfiguration, count int) filter.CCConfiguration {

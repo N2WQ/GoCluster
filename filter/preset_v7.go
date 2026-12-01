@@ -50,7 +50,7 @@ func (set *V7SavedPreset) Clone() (*V7SavedPreset, error) {
 		if set.GO == nil || set.CC != nil {
 			return nil, errors.New("GO preset requires exactly its GO bank")
 		}
-		canonical, _, err := PrepareV6Configuration(V6Configuration{Filters: *set.GO})
+		canonical, _, err := PrepareGOConfiguration(V6Configuration{Filters: *set.GO})
 		if err != nil {
 			return nil, err
 		}

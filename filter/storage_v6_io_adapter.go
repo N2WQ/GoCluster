@@ -23,9 +23,13 @@ func V6UserRecordFromRuntime(record *UserRecord) (*V6UserRecord, error) {
 	if err != nil {
 		return nil, err
 	}
+	cfg := recordConfiguration(record).V6()
+	if err := cfg.Filters.validateLegacyRuleSlots(); err != nil {
+		return nil, err
+	}
 	return &V6UserRecord{
 		ConfigurationVersion: V6ConfigurationVersion,
-		Configuration:        recordConfiguration(record).V6(), Preset: ref,
+		Configuration:        cfg, Preset: ref,
 		RecentIPs: record.RecentIPs, LastLoginUTC: record.LastLoginUTC,
 	}, nil
 }
@@ -58,7 +62,8 @@ func (f Filter) MarshalYAML() (any, error) {
 	if f.IsCC() {
 		return nil, errors.New("native CC filters require a tagged schema-seven document")
 	}
-	return V6ConfigurationFromFilter(&f, SettingsConfiguration{}).Filters, nil
+	cfg := V6ConfigurationFromFilter(&f, SettingsConfiguration{}).Filters
+	return cfg, cfg.validateLegacyRuleSlots()
 }
 
 func (f *Filter) UnmarshalYAML(node *yaml.Node) error {
@@ -77,14 +82,16 @@ func (c Configuration) MarshalYAML() (any, error) {
 	if c.Filters.preparedCC != nil {
 		return nil, errors.New("native CC filters require a tagged schema-seven document")
 	}
-	return c.V6(), nil
+	cfg := c.V6()
+	return cfg, cfg.Filters.validateLegacyRuleSlots()
 }
 
 func (f FilterConfiguration) MarshalYAML() (any, error) {
 	if f.preparedCC != nil {
 		return nil, errors.New("native CC filters require a tagged schema-seven document")
 	}
-	return (Configuration{Filters: f}).V6().Filters, nil
+	cfg := (Configuration{Filters: f}).V6().Filters
+	return cfg, cfg.validateLegacyRuleSlots()
 }
 
 func (set SavedPreset) MarshalYAML() (any, error) {

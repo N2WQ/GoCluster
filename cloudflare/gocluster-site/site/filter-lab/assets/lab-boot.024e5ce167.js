@@ -169,30 +169,52 @@
         this.applyGeo();
         this.tryReport = this.applyTry();
       }
+      // Strip recipe annotations only outside quoted rule operands. Preserve
+      // trailing expression bytes for the same raw limits as the GO reader.
+      recipeLine(raw) {
+        let quoted = false;
+        for (let i = 0; i < raw.length; i++) {
+          if (raw[i] === '"') quoted = !quoted;
+          if (!quoted && raw[i] === "#" && (i === 0 || /\s/.test(raw[i - 1]))) {
+            return raw.slice(0, i).trim();
+          }
+        }
+        return raw.trimStart();
+      }
+      recipeSlot(word) {
+        const slot = Number(word);
+        if (String(slot) !== word || slot < 0 || slot >= G.LIM.Slots) {
+          throw new Error("Rule numbers must be 0–15.");
+        }
+        return slot;
+      }
       // Recipe links open the Lab with "#try=" and one telnet command per line.
       applyTry() {
         const m = /(?:^#|&)try=([^&]*)/.exec(location.hash || "");
         if (!m) return null;
         let text = "";
         try { text = decodeURIComponent(m[1]); } catch (e) { return { ok: 0, errors: ["The recipe link could not be read."] }; }
-        const rules = new Map(this.cfg.rules.map(r => [r.slot, r]));
+        let set = this.appliedSet();
         const errors = [], done = [];
         const SW = { BEACON: "beacon", SELF: "self", ANNOUNCE: "announce", PC93: "announce", WWV: "wwv", WCY: "wcy" };
         for (const raw of text.split(/\r?\n/)) {
-          const line = raw.replace(/\s+#.*$/, "").trim();
+          const line = this.recipeLine(raw);
           if (!line || line.startsWith("#")) continue;
-          const U = line.toUpperCase();
+          const U = line.trimEnd().toUpperCase();
           let mm;
           try {
-            if (U === "RESET FILTER" || U === "RESET FILTER RULE ALL") { rules.clear(); done.push(line); }
-            else if ((mm = /^RESET FILTER RULE ([0-9])$/.exec(U))) { rules.delete(+mm[1]); done.push(line); }
-            else if ((mm = /^(PASS|REJECT) RULE(?: ([0-9]))? (.+)$/i.exec(line))) {
+            if (U === "RESET FILTER" || U === "RESET FILTER RULE ALL") { set = null; done.push(line); }
+            else if ((mm = /^RESET FILTER RULE ([0-9]{1,2})$/.exec(U))) { set = G.withoutRule(set, this.recipeSlot(mm[1])); done.push(line); }
+            else if ((mm = /^(PASS|REJECT) +RULE(?: +([0-9]{1,2}))? +(.+)$/i.exec(line))) {
               const action = mm[1].toLowerCase();
               if (action === "reject" && mm[2] == null) throw new Error("REJECT RULE needs a rule number.");
-              if (action === "pass" && mm[2] == null && rules.get(0) && rules.get(0).action === "reject") throw new Error("rule 0 is a REJECT; use PASS RULE 0 with your expression to replace it.");
-              const slot = mm[2] == null ? 0 : +mm[2];
-              const canonical = G.compileRule(mm[3], RULES.resolve).canonical;
-              rules.set(slot, { slot, action, expr: canonical }); done.push(line);
+              if (mm[2] == null && set?.some(r => r.def.slot === 0 && r.def.action === "reject")) {
+                throw new Error("rule 0 is a REJECT; use PASS RULE 0 with your expression to replace it.");
+              }
+              const slot = mm[2] == null ? 0 : this.recipeSlot(mm[2]);
+              // Only a successfully admitted whole-bank edit replaces the preview.
+              set = G.withRule(set, { slot, action, expr: mm[3] }, RULES.resolve);
+              done.push(line);
             }
             else if ((mm = /^(PASS|REJECT) (BEACON|SELF|ANNOUNCE|PC93|WWV|WCY)(?: ALL)?$/.exec(U))) { this.cfg.switches[SW[mm[2]]] = mm[1] === "PASS"; done.push(line); }
             else if ((mm = /^SET GRID ([A-R]{2}[0-9]{2}(?:[A-X]{2})?)$/i.exec(line))) { this.cfg.settings.grid = mm[1].toUpperCase(); this.cfg.effective.grid = this.cfg.settings.grid; done.push(line); }
@@ -201,12 +223,14 @@
             else throw new Error("not simulated here");
           } catch (e) { errors.push(`${line}: ${e.message}`); }
         }
-        this.cfg.rules = [...rules.values()].sort((a, b) => a.slot - b.slot);
+        this.cfg.rules = (set || []).map(rule => rule.def);
+        this._set = set;
         this.applyGeo();
         return { ok: done.length, errors };
       }
       get live() { return true; }
       get canWrite() { return true; }
+      get ruleSlotCapacity() { return G.LIM.Slots; }
       applyGeo() {
         this.nearby = nearbyFor(this.cfg.settings.grid || GRID);
         this.operating = { cont: "NA", dxcc: 291 };

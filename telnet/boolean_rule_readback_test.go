@@ -70,7 +70,7 @@ func TestBooleanFilterSnapshotCanonicalRulesAndCounts(t *testing.T) {
 		{Slot: 5, Action: filter.RuleReject, Expr: "DEZONE=5"},
 		{Slot: 9, Action: filter.RuleReject, Expr: "SNR<-10"},
 	}
-	canonical, value, err := filter.PrepareV6Configuration(cfg)
+	canonical, value, err := filter.PrepareGOConfiguration(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestBooleanFilterSnapshotCanonicalRulesAndCounts(t *testing.T) {
 		"PASS rules are ORed", "matching REJECT wins", "Rule numbers identify the rule to edit",
 		"PASS RULE without a number sets rule 0", "Include 0 to replace a REJECT there",
 		"SELF ON can bypass ordinary personal rules", "TOXIC still applies", "ANNOUNCE/PC93",
-		"DEFAULT (ON)", "separate control", "3/10 occupied slots", "atoms 6/128", "values 5/512",
+		"DEFAULT (ON)", "separate control", "3/16 occupied slots", "atoms 6/128", "values 5/512",
 		"Program nodes 9; atoms 6; values 5.",
 	} {
 		if !strings.Contains(flattened, want) {
@@ -115,7 +115,7 @@ func TestBooleanFilterSnapshotEmptyDoesNotCreateDefaults(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertBooleanHumanWidth(t, body)
-		for _, want := range []string{"None; all sources, modes and bands allowed.", "0/10 occupied slots"} {
+		for _, want := range []string{"None; all sources, modes and bands allowed.", "0/16 occupied slots"} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("missing empty-set readback %q: %q", want, body)
 			}
@@ -132,19 +132,14 @@ func TestBooleanFilterSnapshotEmptyDoesNotCreateDefaults(t *testing.T) {
 }
 
 func TestBooleanFilterSnapshotWorstCaseBoundedAndImmutable(t *testing.T) {
-	// Backslashes double the existing exact display encoding. Ten near-maximum
-	// canonical expressions exercise the full body budget.
-	atom := `COMMENT="` + strings.Repeat(`\`, 64) + `"`
-	plain := strings.Repeat(atom+" OR ", 11) + atom
-	definitions := make([]filter.RuleDefinition, filter.MaxRuleSlots)
+	// Sixteen fully occupied slots with 1,024-byte canonical expressions and
+	// printable bytes that double when quoted for display.
+	plain := strings.ReplaceAll(booleanLongCanonicalExpression(t), "aB", `\\`)
+	definitions := make([]filter.RuleDefinition, 16)
 	for slot := range definitions {
-		expression := plain
-		if slot < 8 {
-			expression = "DXCONT=EU AND (" + expression + ")"
-		}
-		definitions[slot] = filter.RuleDefinition{Slot: slot, Action: filter.RulePass, Expr: expression}
+		definitions[slot] = filter.RuleDefinition{Slot: slot, Action: filter.RulePass, Expr: plain}
 	}
-	canonical, f, err := filter.PrepareV6Configuration(filter.V6Configuration{
+	canonical, f, err := filter.PrepareGOConfiguration(filter.V6Configuration{
 		Filters: filter.V6FilterConfiguration{Rules: definitions},
 	})
 	if err != nil {
@@ -157,8 +152,8 @@ func TestBooleanFilterSnapshotWorstCaseBoundedAndImmutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertBooleanHumanWidth(t, body)
-	if len(body) < 10000 || !strings.Contains(body, "10/10 occupied slots") ||
-		!strings.Contains(body, "atoms 128/128") {
+	if len(body) < 16000 || !strings.Contains(body, "16/16 occupied slots") ||
+		f.PreparedRules().Counts().Rules != 16 {
 		t.Fatalf("worst-budget fixture was not substantial/full: %d", len(body))
 	}
 	for _, definition := range canonical.Filters.Rules {

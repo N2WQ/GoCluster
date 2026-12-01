@@ -8,13 +8,21 @@ import (
 )
 
 func fullBudgetRuleDefinitions() []RuleDefinition {
-	definitions := make([]RuleDefinition, MaxRuleSlots)
+	definitions := make([]RuleDefinition, 10)
 	for i := range definitions {
 		atoms := 13
 		if i >= 8 {
 			atoms = 12
 		}
 		definitions[i] = RuleDefinition{i, RulePass, strings.Repeat("SNR=1,2,3,4 OR ", atoms-1) + "SNR=1,2,3,4"}
+	}
+	return definitions
+}
+
+func expandedBudgetRuleDefinitions() []RuleDefinition {
+	definitions := make([]RuleDefinition, 16)
+	for i := range definitions {
+		definitions[i] = RuleDefinition{i, RulePass, strings.Repeat("SNR=1,2,3,4 OR ", 7) + "SNR=1,2,3,4"}
 	}
 	return definitions
 }
@@ -38,6 +46,7 @@ func TestRuleSetMatchesAllocs(t *testing.T) {
 		{"comment-literal", []RuleDefinition{{0, RulePass, `COMMENT="POTA * ?"`}}, true},
 		{"comment-miss", []RuleDefinition{{0, RulePass, `COMMENT="POTA.*"`}}, false},
 		{"full-scan", fullBudgetRuleDefinitions(), false},
+		{"expanded-full-scan", expandedBudgetRuleDefinitions(), false},
 		{"nearby-cached", []RuleDefinition{{0, RulePass, "NEARBY OR NEARBY"}}, true},
 		{"nearby-short-circuit", []RuleDefinition{{0, RulePass, "MODE=FT8 OR NEARBY"}}, true},
 		{"all-values", []RuleDefinition{{0, RulePass, "BAND=ALL AND PATH=ALL"}}, true},
@@ -70,6 +79,7 @@ func BenchmarkRuleSetMatches(b *testing.B) {
 		{"typical-three/normal", typicalRuleDefinitions(), 0, true},
 		{"full-budget-full-scan/normal", fullBudgetRuleDefinitions(), 0, false},
 		{"full-budget-common-pass/normal", fullBudgetRuleDefinitions(), 1, true},
+		{"full-budget-sixteen/full-scan", expandedBudgetRuleDefinitions(), 0, false},
 		{"nearby-cached-single", []RuleDefinition{{0, RulePass, "NEARBY"}}, 0, true},
 		{"nearby-cached-repeated", []RuleDefinition{{0, RulePass, "NEARBY AND NEARBY OR NEARBY"}}, 0, true},
 		{"nearby-short-circuit", []RuleDefinition{{0, RulePass, "MODE=FT8 OR NEARBY"}}, 0, true},
@@ -79,7 +89,11 @@ func BenchmarkRuleSetMatches(b *testing.B) {
 			set := mustPrepareRuleSet(b, tc.definitions...)
 			if strings.HasPrefix(tc.name, "full-budget") {
 				want := RuleProgramCounts{Nodes: 246, Atoms: 128, Values: 512}
-				if got := set.Counts(); got.Rules != 10 || got.Program != want {
+				wantRules := 10
+				if tc.name == "full-budget-sixteen/full-scan" {
+					wantRules, want.Nodes = 16, 240
+				}
+				if got := set.Counts(); got.Rules != wantRules || got.Program != want {
 					b.Fatalf("not full budget: %+v", got)
 				}
 				for i := range set.rules {
@@ -87,6 +101,9 @@ func BenchmarkRuleSetMatches(b *testing.B) {
 					wantAtoms := 13
 					if i >= 8 {
 						wantAtoms = 12
+					}
+					if wantRules == 16 {
+						wantAtoms = 8
 					}
 					if rule.definition.Action != RulePass || rule.program.atomCount != wantAtoms {
 						b.Fatal("invalid scan fixture")

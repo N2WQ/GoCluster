@@ -19,7 +19,7 @@ func newTestClient() *Client {
 
 // Transport/settings fixtures must not accidentally depend on new-user rule 0.
 func unrestrictedTestFilter() *filter.Filter {
-	_, value, err := filter.PrepareV6Configuration(filter.V6Configuration{})
+	_, value, err := filter.PrepareGOConfiguration(filter.V6Configuration{})
 	if err != nil {
 		panic(err)
 	}
@@ -28,7 +28,7 @@ func unrestrictedTestFilter() *filter.Filter {
 
 func testRuleFilter(t testing.TB, definitions ...filter.RuleDefinition) *filter.Filter {
 	t.Helper()
-	_, value, err := filter.PrepareV6Configuration(filter.V6Configuration{
+	_, value, err := filter.PrepareGOConfiguration(filter.V6Configuration{
 		Filters: filter.V6FilterConfiguration{Rules: definitions},
 	})
 	if err != nil {

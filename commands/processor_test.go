@@ -637,7 +637,10 @@ func TestHelpPerDialect(t *testing.T) {
 			}
 		}
 		rules := p.ProcessCommandForClient("HELP RULE", "N2WQ", "", nil, dialect)
-		for _, want := range []string{"Fields:", "BAND:", "PASS RULE <0..9> <expression>"} {
+		if want := "Rule numbers run from 0 to 15. Using a number again replaces that rule."; !strings.Contains(rules, "\n"+want+"\n") {
+			t.Fatalf("%s rule reference missing the range sentence %q", dialect, want)
+		}
+		for _, want := range []string{"Fields:", "BAND:", "PASS RULE <0..15> <expression>"} {
 			if !strings.Contains(rules, want) {
 				t.Fatalf("%s canonical rule reference missing %q", dialect, want)
 			}
@@ -957,8 +960,8 @@ func TestHelpEntriesGoDialect(t *testing.T) {
 		{"SET PATHSAMPLES", []string{"SET PATHSAMPLES - Set your path sample floor", "Usage: SET PATHSAMPLES <count|DEFAULT>"}},
 		{"NEARBY", []string{"NEARBY - Boolean proximity predicate", "Usage: PASS RULE 0 NEARBY", "No operator or value follows NEARBY.", "NOT NEARBY", "geography conditions", "SET DEDUPE"}},
 		{"SHOW FILTER", []string{"SHOW FILTER - Display current filter state.", "Usage: SHOW FILTER"}},
-		{"PASS", []string{"PASS - Allow matching spots", "Usage: PASS RULE <0..9> <expression>", "HELP RULE"}},
-		{"REJECT", []string{"REJECT - Veto matching spots", "Usage: REJECT RULE <0..9> <expression>", "HELP RULE"}},
+		{"PASS", []string{"PASS - Allow matching spots", "Usage: PASS RULE <0..15> <expression>", "HELP RULE"}},
+		{"REJECT", []string{"REJECT - Veto matching spots", "Usage: REJECT RULE <0..15> <expression>", "HELP RULE"}},
 		{"RESET FILTER", []string{"RESET FILTER - Reset filters", "Usage: RESET FILTER"}},
 		{"DIALECT", []string{"DIALECT - Show or switch filter command dialect", "DIALECT LIST"}},
 		{"BYE", []string{"BYE - Disconnect", "Usage: BYE"}},

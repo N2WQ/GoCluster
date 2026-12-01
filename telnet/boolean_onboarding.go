@@ -179,6 +179,18 @@ func loginFilterCommand(dialect string) string {
 	return "SHOW FILTER"
 }
 
+func writeBooleanLoginLinks(h *humanResponse) error {
+	for _, text := range []string{
+		"", "SHOW FILTER - See your rules", "SHOW SETTINGS - See your settings",
+		"HELP RULE - More examples", "HELP - All commands",
+	} {
+		if err := h.line(text); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Rendering owns the same configuration lease as command readback. It does not
 // start a reading pause or publish defaults while describing restored state.
 func (s *Server) renderBooleanLoginBlock(c *Client, first, reset, showRecipe bool) (loginGreetingBlock, error) {
@@ -229,15 +241,7 @@ func (s *Server) renderBooleanLoginBlock(c *Client, first, reset, showRecipe boo
 					block.recipeEnd = h.size
 				}
 			}
-			for _, text := range []string{
-				"", "SHOW FILTER - See your rules", "SHOW SETTINGS - See your settings",
-				"HELP RULE - More examples", "HELP - All commands",
-			} {
-				if err := h.line(text); err != nil {
-					return err
-				}
-			}
-			return nil
+			return writeBooleanLoginLinks(h)
 		})
 		return renderErr
 	})

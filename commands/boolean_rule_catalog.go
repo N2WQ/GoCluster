@@ -13,7 +13,7 @@ func installBooleanRuleHelp(catalog *helpCatalog, dialect string) {
 		"PASS and REJECT rules",
 		"",
 		"Start with SHOW FILTER to see your rules.",
-		"Rule numbers run from 0 to 9. Using a number again replaces that rule.",
+		"Rule numbers run from 0 to 15. Using a number again replaces that rule.",
 		"Numbers do not set priority.",
 		"PASS RULE without a number sets rule 0. See HELP FILTERS for a quick start.",
 		"",
@@ -56,7 +56,7 @@ func installBooleanRuleHelp(catalog *helpCatalog, dialect string) {
 	catalog.entries["PASS RULE"] = helpEntry{
 		summary: "PASS RULE - Replace a numbered personal rule.",
 		lines: []string{
-			"PASS RULE <0-9> <expression>",
+			"PASS RULE <0-15> <expression>",
 			"PASS RULE <expression>",
 			"Example: PASS RULE MODE=CW,FT8",
 			"The short form sets rule 0. A comma means either mode matches.",
@@ -70,7 +70,7 @@ func installBooleanRuleHelp(catalog *helpCatalog, dialect string) {
 	catalog.entries["REJECT RULE"] = helpEntry{
 		summary: "REJECT RULE - Replace a numbered personal rule.",
 		lines: []string{
-			"REJECT RULE <0-9> <expression>",
+			"REJECT RULE <0-15> <expression>",
 			"Include a number. To keep your PASS rules, pick an empty rule number.",
 			"Example: REJECT RULE 9 BAND=20M AND MODE=FT8",
 			"This replaces rule 9. AND means both conditions must match.",
@@ -83,7 +83,7 @@ func installBooleanRuleHelp(catalog *helpCatalog, dialect string) {
 	catalog.entries["RESET FILTER"] = helpEntry{
 		summary: "RESET FILTER - Reset filters without restoring defaults.",
 		lines: helpEntryLines("RESET FILTER - Reset filters without restoring defaults.",
-			[]string{"RESET FILTER", "RESET FILTER RULE <0..9|ALL>"}, nil, []string{
+			[]string{"RESET FILTER", "RESET FILTER RULE <0..15|ALL>"}, nil, []string{
 				"RESET FILTER clears all personal rules.",
 				"RESET FILTER RULE clears only the selected slots.",
 				"Neither resets separate controls or profile settings; neither reinstalls default slot 0.",
@@ -93,7 +93,7 @@ func installBooleanRuleHelp(catalog *helpCatalog, dialect string) {
 	catalog.entries["RESET FILTER RULE"] = helpEntry{
 		summary: "RESET FILTER RULE - Clear numbered personal rules.",
 		lines: helpEntryLines("RESET FILTER RULE - Clear numbered personal rules.",
-			[]string{"RESET FILTER RULE <0..9|ALL>"}, nil, []string{
+			[]string{"RESET FILTER RULE <0..15|ALL>"}, nil, []string{
 				"Clears one slot, or all slots with ALL. Separate controls and profile settings are unchanged.",
 				"Does not restore default slot 0. See HELP RULE.",
 			}),
@@ -130,7 +130,7 @@ func installDeliverySwitchHelp(catalog *helpCatalog, dialect string) {
 		if dialect == "cc" {
 			notes = append(notes, "Numbered PASS and REJECT rules are for GO. In CC, see HELP SET/FILTER.")
 		} else {
-			usage = append([]string{verb + " RULE <0..9> <expression>"}, usage...)
+			usage = append([]string{verb + " RULE <0..15> <expression>"}, usage...)
 			if verb == "PASS" {
 				usage = append(usage, "PASS RULE <expression>")
 				notes = append(notes, "The short PASS sets rule 0. Use explicit 0 to replace a REJECT.")

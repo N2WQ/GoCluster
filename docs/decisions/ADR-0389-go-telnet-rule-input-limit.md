@@ -4,6 +4,9 @@
 - Date: 2026-11-29
 - Decision Origin: Troubleshooting chat
 
+[ADR-0390](ADR-0390-sixteen-go-filter-slots.md) extends numbered headers to
+two-digit slot numbers and documents rollback for expanded profiles.
+
 ## Context
 
 The full edited line limit applied before dispatch, so the default 128-byte

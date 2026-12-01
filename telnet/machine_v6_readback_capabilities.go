@@ -22,6 +22,28 @@ type v6RulePredicateCapability struct {
 	Operators    []string `yaml:"operators"`
 }
 
+type goRuleLimits struct {
+	MinSlot          int `yaml:"min_slot"`
+	MaxSlot          int `yaml:"max_slot"`
+	MaxRules         int `yaml:"max_rules"`
+	MaxExprBytes     int `yaml:"max_expr_bytes"`
+	MaxAtomsPerRule  int `yaml:"max_atoms_per_rule"`
+	MaxNodesPerRule  int `yaml:"max_nodes_per_rule"`
+	MaxDepth         int `yaml:"max_depth"`
+	MaxValuesPerAtom int `yaml:"max_values_per_atom"`
+	MaxTotalAtoms    int `yaml:"max_total_atoms"`
+	MaxTotalValues   int `yaml:"max_total_values"`
+}
+
+func machineGORuleLimits(slots int) goRuleLimits {
+	return goRuleLimits{
+		MinSlot: 0, MaxSlot: slots - 1, MaxRules: slots,
+		MaxExprBytes: expr.MaxBytes, MaxAtomsPerRule: expr.MaxAtoms, MaxNodesPerRule: expr.MaxNodes,
+		MaxDepth: expr.MaxDepth, MaxValuesPerAtom: expr.MaxValuesPerAtom,
+		MaxTotalAtoms: filter.MaxTotalRuleAtoms, MaxTotalValues: filter.MaxTotalRuleValues,
+	}
+}
+
 // This advertises model-owned syntax and vocabularies, not fabricated server
 // availability, human line limits, or runtime setting restrictions.
 func v6MachineCapabilities() any {
@@ -43,18 +65,6 @@ func v6MachineCapabilities() any {
 	for _, name := range predicates {
 		rulePredicates = append(rulePredicates, v6RulePredicateCapability{Name: name, Operators: []string{}})
 	}
-	type ruleLimits struct {
-		MinSlot          int `yaml:"min_slot"`
-		MaxSlot          int `yaml:"max_slot"`
-		MaxRules         int `yaml:"max_rules"`
-		MaxExprBytes     int `yaml:"max_expr_bytes"`
-		MaxAtomsPerRule  int `yaml:"max_atoms_per_rule"`
-		MaxNodesPerRule  int `yaml:"max_nodes_per_rule"`
-		MaxDepth         int `yaml:"max_depth"`
-		MaxValuesPerAtom int `yaml:"max_values_per_atom"`
-		MaxTotalAtoms    int `yaml:"max_total_atoms"`
-		MaxTotalValues   int `yaml:"max_total_values"`
-	}
 	type vocabulary struct {
 		Bands       []string `yaml:"bands"`
 		Modes       []string `yaml:"modes"`
@@ -72,7 +82,7 @@ func v6MachineCapabilities() any {
 		SettingsFields          []string                    `yaml:"settings_fields"`
 		RuleFields              []v6RuleFieldCapability     `yaml:"rule_fields"`
 		RulePredicates          []v6RulePredicateCapability `yaml:"rule_predicates"`
-		RuleLimits              ruleLimits                  `yaml:"rule_limits"`
+		RuleLimits              goRuleLimits                `yaml:"rule_limits"`
 		Vocabulary              vocabulary                  `yaml:"vocabulary"`
 		Actions                 []filter.RuleAction         `yaml:"actions"`
 		DefaultBooleanChoices   []filter.DefaultBool        `yaml:"default_boolean_choices"`
@@ -88,12 +98,7 @@ func v6MachineCapabilities() any {
 		SettingsFields:          slices.Clone(machineSettingFields[:]),
 		RuleFields:              ruleFields,
 		RulePredicates:          rulePredicates,
-		RuleLimits: ruleLimits{
-			MinSlot: 0, MaxSlot: filter.MaxRuleSlots - 1, MaxRules: filter.MaxRuleSlots,
-			MaxExprBytes: expr.MaxBytes, MaxAtomsPerRule: expr.MaxAtoms, MaxNodesPerRule: expr.MaxNodes,
-			MaxDepth: expr.MaxDepth, MaxValuesPerAtom: expr.MaxValuesPerAtom,
-			MaxTotalAtoms: filter.MaxTotalRuleAtoms, MaxTotalValues: filter.MaxTotalRuleValues,
-		},
+		RuleLimits:              machineGORuleLimits(filter.MaxLegacyRuleSlots),
 		Vocabulary: vocabulary{
 			Bands: spot.SupportedBandNames(), Modes: filter.SupportedModes(),
 			Sources: slices.Clone(filter.SupportedSources), Events: append([]string{"NONE"}, filter.SupportedEvents()...),

@@ -63,9 +63,9 @@ func helpRoutingLiteralCases(dialect string) []helpRoutingCase {
 		{"SHOW SETTINGS", "SHOW SETTINGS", "Usage: SHOW SETTINGS"},
 		{"SHOW/SETTINGS", "SHOW SETTINGS", "Usage: SHOW SETTINGS"}, {"SH/SETTINGS EXTRA", "SHOW SETTINGS", "Usage: SHOW SETTINGS"},
 		{"RULE", "RULE", "Start with SHOW FILTER to see your rules."},
-		{"PASS", "PASS", "PASS RULE <0..9> <expression>"}, {"REJECT", "REJECT", "REJECT RULE <0..9> <expression>"},
-		{"PASS RULE 0 MODE=CW", "PASS RULE", "PASS RULE <0-9> <expression>"},
-		{"REJECT RULE 9 SNR<10", "REJECT RULE", "REJECT RULE <0-9> <expression>"},
+		{"PASS", "PASS", "PASS RULE <0..15> <expression>"}, {"REJECT", "REJECT", "REJECT RULE <0..15> <expression>"},
+		{"PASS RULE 0 MODE=CW", "PASS RULE", "PASS RULE <0-15> <expression>"},
+		{"REJECT RULE 9 SNR<10", "REJECT RULE", "REJECT RULE <0-15> <expression>"},
 		{"PASS BAND 20", "PASS", "HELP RULE"}, {"REJECT MODE FT8", "REJECT", "HELP RULE"},
 		{"PASS PC93 ALL", "PASS", "PC93 aliases ANNOUNCE."}, {"REJECT SELF", "REJECT", "SELF"},
 		{"PASS COMMENT CQ DX", "PASS COMMENT", "Usage: HELP RULE"},
@@ -79,7 +79,7 @@ func helpRoutingLiteralCases(dialect string) []helpRoutingCase {
 		{"PASS NEARBY ON", "NEARBY", "PASS RULE 0 NEARBY"},
 		{"REJECT NEARBY OFF", "NEARBY", "NOT NEARBY"},
 		{"RESET FILTER", "RESET FILTER", "RESET FILTER"},
-		{"RESET FILTER RULE ALL", "RESET FILTER RULE", "RESET FILTER RULE <0..9|ALL>"},
+		{"RESET FILTER RULE ALL", "RESET FILTER RULE", "RESET FILTER RULE <0..15|ALL>"},
 		{"SET GRID FN31", "SET GRID", "SET GRID <locator>"},
 		{"SET NOISE RURAL", "SET NOISE", "SET NOISE <QUIET|RURAL|SUBURBAN|URBAN|INDUSTRIAL>"},
 		{"SET PATHSAMPLES DEFAULT", "SET PATHSAMPLES", "SET PATHSAMPLES <count|DEFAULT>"},
@@ -124,7 +124,7 @@ func assertHelpRouting(t testing.TB, p *Processor, dialect string, tc helpRoutin
 		case "RULE":
 			identified = strings.HasPrefix(response, "PASS and REJECT rules\n")
 		case "PASS RULE", "REJECT RULE":
-			identified = strings.HasPrefix(response, tc.canonical+" <0-9> <expression>\n")
+			identified = strings.HasPrefix(response, tc.canonical+" <0-15> <expression>\n")
 		}
 	}
 	if response != canonical || !identified || !strings.Contains(response, tc.usage) {

@@ -1,4 +1,4 @@
-// File role: Strict legacy GO rule decoding, reused by the schema-seven GO bank.
+// File role: Strict GO rule decoding with the caller's wire-version slot bound.
 package telnet
 
 import (
@@ -10,12 +10,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func decodeV6MachineRules(node *yaml.Node, path string, resolve func(string) (int, error)) (*filter.PreparedRuleSet, error) {
+func decodeMachineRules(node *yaml.Node, path string, slotLimit int, resolve func(string) (int, error)) (*filter.PreparedRuleSet, error) {
 	if node.Kind != yaml.SequenceNode || node.Tag != "!!seq" {
 		return nil, schemaError(path, "expected a sequence")
 	}
-	if len(node.Content) > filter.MaxRuleSlots {
-		return nil, schemaError(path, "exceeds 10-rule limit")
+	if len(node.Content) > slotLimit {
+		return nil, schemaError(path, "exceeds "+strconv.Itoa(slotLimit)+"-rule limit")
 	}
 	// Check all identities before WithRule, whose normal editing semantics
 	// deliberately replace an existing slot. A wire list may not do so.
@@ -31,8 +31,8 @@ func decodeV6MachineRules(node *yaml.Node, path string, resolve func(string) (in
 		if err != nil {
 			return nil, err
 		}
-		if slot < 0 || slot >= filter.MaxRuleSlots {
-			return nil, schemaError(itemPath+".slot", "expected slot 0..9")
+		if slot < 0 || slot >= slotLimit {
+			return nil, schemaError(itemPath+".slot", "expected slot 0.."+strconv.Itoa(slotLimit-1))
 		}
 		if seen[slot] {
 			return nil, schemaError(itemPath+".slot", "duplicate rule slot")

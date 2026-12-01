@@ -92,6 +92,13 @@ Verify real-device behavior on an iPhone in Safari using an authorized test host
 
 ## Publish the tested revision
 
+For the 16-slot GO release, stage and verify the updated console before
+enabling the expanded node. Verify the current WebSocket greeting and a fresh
+profile before adding a higher slot. Reload old open tabs before editing an
+expanded profile or preset. For binary rollback, inspect both banks, applied
+baselines and shared libraries for slots 10–15. See the
+[GO rule slot decision](../../docs/decisions/ADR-0390-sixteen-go-filter-slots.md).
+
 For the reconnect change, publish the browser assets before upgrading the Go
 node. With an older node, the new browser recognizes the shipped duplicate-login
 message and bounds retries when no reason arrives. Once both are upgraded, test

@@ -3,7 +3,7 @@
 > GoCluster is a free amateur radio DX cluster written in Go by N2WQ. It merges spots from peer clusters (DXSpider-family and CC Cluster), the Reverse Beacon Network, PSKReporter and DXSummit into one feed, corrects busted callsigns, tags each spot with a callsign confidence letter (V, P, S, ?, C, B) and can add a path hint (> = < - #) for the user's own grid, from recent reports and, when those are too thin, SondaML, a machine learning propagation model trained on more than an 11-year solar cycle of on-air reception data ; VOACAP, still used on some nodes, is being retired in the coming weeks. Connect any telnet client or logger to cluster.n2wq.com port 8300 and log in with a callsign, or use the web console at https://ui.n2wq.com/.
 
 Key facts:
-- Filters (GO dialect): numbered rules 0-9, e.g. `PASS RULE 0 BAND=HFCONTEST AND MODE=CW` and `REJECT RULE 9 MODE=FT8`. Any matching REJECT wins; otherwise any matching PASS qualifies. `PASS RULE <expr>` without a number sets rule 0.
+- Filters (GO dialect): numbered rules 0–15 on updated nodes, e.g. `PASS RULE 0 BAND=HFCONTEST AND MODE=CW` and `REJECT RULE 9 MODE=FT8`. Any matching REJECT wins; otherwise any matching PASS qualifies. `PASS RULE <expr>` without a number sets rule 0.
 - Rule fields: BAND MODE SOURCE EVENT DXCALL DECALL DXCONT DECONT DXZONE DEZONE DXDXCC DEDXCC DXSTATE DESTATE DXGRID2 DEGRID2 FREQ SNR CONF PATH COMMENT, plus the NEARBY predicate; MYCONT and MYDXCC mean the user's own continent and DXCC entity.
 - Meta bands: WARC, HFCONTEST, HF, VHF, UHF, VHFUP.
 - A CC Cluster-style dialect (`DIALECT CC`, `SET/FILTER ...`) keeps separate filters; `SET/VE7CC` gives CC11 output and `SET JSON ON` gives JSON output for the session.

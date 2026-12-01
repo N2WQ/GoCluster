@@ -34,7 +34,7 @@ func v6MachineNodeErrorPath(node *yaml.Node, path string, depth int, cause error
 				}
 			}
 		case yaml.SequenceNode:
-			for i, child := range node.Content[:min(len(node.Content), filter.MaxRuleSlots)] {
+			for i, child := range node.Content[:min(len(node.Content), filter.MaxLegacyRuleSlots)] {
 				if err := validateMachineNodes(child); err != nil {
 					return v6MachineNodeErrorPath(child, path+"["+strconv.Itoa(i)+"]", depth+1, err)
 				}

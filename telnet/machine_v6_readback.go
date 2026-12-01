@@ -22,7 +22,7 @@ type v6ReadbackRuleStatus struct {
 
 type v6ReadbackStatus struct {
 	configurationReadbackStatus `yaml:",inline"`
-	Rules                       v6ReadbackRuleStatus `yaml:"rules"`
+	Rules                       *v6ReadbackRuleStatus `yaml:"rules,omitempty"`
 }
 
 func v6RuleReadback(set *filter.PreparedRuleSet) v6ReadbackRuleStatus {
@@ -62,9 +62,15 @@ func renderV6YAMLReadback(cfg filter.V6Configuration, set *filter.PreparedRuleSe
 	if len(warnings) != 0 {
 		warning = warnings[0]
 	}
-	if len(resource) > maxYAMLBytes || !readbackMetadataFits(status, requestID, revision) ||
-		len(cfg.Filters.Rules) > filter.MaxRuleSlots || set.Counts().Rules > filter.MaxRuleSlots {
+	if len(resource) > maxYAMLBytes || !readbackMetadataFits(status, requestID, revision) {
 		return "", errReadbackTooLarge
+	}
+	view := v6ReadbackStatus{configurationReadbackStatus: status}
+	if cfg.Filters.FitsLegacyRuleSlots() {
+		rules := v6RuleReadback(set)
+		view.Rules = &rules
+	} else if resource != "SETTINGS" && resource != "CAPABILITIES" {
+		return "", fmt.Errorf("%s", legacyV6ExpandedGOWarning)
 	}
 	return encodeBoundedYAML(struct {
 		SchemaVersion        int              `yaml:"schema_version"`
@@ -76,7 +82,7 @@ func renderV6YAMLReadback(cfg filter.V6Configuration, set *filter.PreparedRuleSe
 		CompatibilityWarning string           `yaml:"compatibility_warning,omitempty"`
 	}{
 		filter.V6ConfigurationVersion, requestID, resource, revision, configuration,
-		v6ReadbackStatus{status, v6RuleReadback(set)}, warning,
+		view, warning,
 	})
 }
 

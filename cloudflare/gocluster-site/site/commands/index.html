@@ -30,7 +30,7 @@
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <link rel="manifest" href="../site.webmanifest">
 <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"DX Cluster Commands Reference (GoCluster)","description":"Every GoCluster DX cluster command, grouped by scope and dialect.","url":"https://www.n2wq.com/commands/","datePublished":"2026-11-20","dateModified":"2026-11-29","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/commands/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Commands","item":"https://www.n2wq.com/commands/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"DX Cluster Commands Reference (GoCluster)","description":"Every GoCluster DX cluster command, grouped by scope and dialect.","url":"https://www.n2wq.com/commands/","datePublished":"2026-11-20","dateModified":"2026-11-30","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/commands/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Commands","item":"https://www.n2wq.com/commands/"}]}]}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -77,7 +77,7 @@ Dialect set to CC</pre><h3 id="switches">Delivery switches</h3><p>Six on/off swi
  <li>In CC you can also write <code>SET/FILTER BEACON/OFF</code>, <code>SET/FILTER BEACON/ON</code>, <code>UNSET/FILTER BEACON</code>, <code>UNSET/BEACON</code>, and <code>SET/ANNOUNCE</code> or <code>SET/NOANNOUNCE</code>.</li>
 </ul><pre class="transcript"><b>REJECT TOXIC</b>
 Toxic spots disabled
-Saved and active.</pre><h3 id="rules">GO filter rules</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>PASS RULE 0 BAND=20M,40M</code></td><td>Set rule 0 to a PASS rule. Rules are numbered 0–9; using a number again replaces that rule.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>PASS RULE BAND=20M AND SOURCE=HUMAN</code></td><td>Without a number, PASS RULE sets rule 0. If rule 0 is a REJECT, the cluster asks you to type the 0.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>REJECT RULE 9 MODE=FT8</code></td><td>Set rule 9 to a REJECT rule. REJECT RULE always needs a number.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>RESET FILTER RULE 9</code></td><td>Clear one rule. <code>RESET FILTER RULE ALL</code> clears every rule.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>RESET FILTER</code></td><td>Clear all your rules. It doesn’t bring back the starting rule, and it keeps your switches and settings.</td><td><span class="dl go">GO</span></td></tr></tbody></table></div><pre class="transcript"><b>PASS RULE 1 MODE=FT8,FT4</b>
+Saved and active.</pre><h3 id="rules">GO filter rules</h3><div class="table-wrap"><table class="cmds"><thead><tr><th>Command</th><th>What it does</th><th>Dialect</th></tr></thead><tbody><tr><td><code>PASS RULE 0 BAND=20M,40M</code></td><td>Set rule 0 to a PASS rule. Updated nodes number rules 0–15; using a number again replaces that rule.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>PASS RULE BAND=20M AND SOURCE=HUMAN</code></td><td>Without a number, PASS RULE sets rule 0. If rule 0 is a REJECT, the cluster asks you to type the 0.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>REJECT RULE 9 MODE=FT8</code></td><td>Set rule 9 to a REJECT rule. REJECT RULE always needs a number.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>RESET FILTER RULE 9</code></td><td>Clear one rule. <code>RESET FILTER RULE ALL</code> clears every rule.</td><td><span class="dl go">GO</span></td></tr><tr><td><code>RESET FILTER</code></td><td>Clear all your rules. It doesn’t bring back the starting rule, and it keeps your switches and settings.</td><td><span class="dl go">GO</span></td></tr></tbody></table></div><pre class="transcript"><b>PASS RULE 1 MODE=FT8,FT4</b>
 Rule 1 set.
 PASS RULE 1 MODE=FT8,FT4
 Saved and active.</pre>
@@ -367,7 +367,7 @@ More help:
   In CC, type HELP SET/FILTER.</pre><h4>HELP RULE</h4><pre>PASS and REJECT rules
 
 Start with SHOW FILTER to see your rules.
-Rule numbers run from 0 to 9. Using a number again replaces that rule.
+Rule numbers run from 0 to 15 on updated nodes. Using a number again replaces that rule.
 Numbers do not set priority.
 PASS RULE without a number sets rule 0. See HELP FILTERS for a quick start.
 
@@ -397,9 +397,9 @@ See HELP PASS or HELP REJECT.
 
   Commands:
   PASS RULE &lt;expression&gt;
-  PASS RULE &lt;0..9&gt; &lt;expression&gt;
-  REJECT RULE &lt;0..9&gt; &lt;expression&gt;
-  RESET FILTER RULE &lt;0..9|ALL&gt;
+  PASS RULE &lt;0..15&gt; &lt;expression&gt;
+  REJECT RULE &lt;0..15&gt; &lt;expression&gt;
+  RESET FILTER RULE &lt;0..15|ALL&gt;
   RESET FILTER
   SHOW FILTER | SHOW FILTER RULE | SHOW FILTER FULL
   HELP RULE
@@ -534,7 +534,7 @@ See HELP PASS or HELP REJECT.
   PASS RULE 0 MODE=CW AND (DXCONT=EU OR NEARBY)
 
   Limits:
-  10 slots.
+  16 slots.
   1024 bytes per expression, both raw and canonical.
   Per rule: 32 atoms, 128 nodes, nesting depth 8.
   32 values per comparison.
@@ -887,7 +887,7 @@ Beacon spots still go through your spot filters when BEACON is on.
 Changing a switch does not change any numbered rule.
 
 PASS - Allow matching spots or enable separate controls.
-Usage: PASS RULE &lt;0..9&gt; &lt;expression&gt;
+Usage: PASS RULE &lt;0..15&gt; &lt;expression&gt;
        PASS &lt;BEACON|WWV|WCY|ANNOUNCE|SELF&gt; [ALL]
        PASS RULE &lt;expression&gt;
 Notes:
@@ -912,7 +912,7 @@ Beacon spots still go through your spot filters when BEACON is on.
 Changing a switch does not change any numbered rule.
 
 REJECT - Veto matching spots or disable separate controls.
-Usage: REJECT RULE &lt;0..9&gt; &lt;expression&gt;
+Usage: REJECT RULE &lt;0..15&gt; &lt;expression&gt;
        REJECT &lt;BEACON|WWV|WCY|ANNOUNCE|SELF&gt; [ALL]
 Notes:
   SELF separately controls live spots of your own call.
@@ -920,7 +920,7 @@ Notes:
   Include a number. Pick an empty rule number to keep your PASS rules.
   Old category mutation syntax is refused, not translated; use HELP RULE.</pre><h4>HELP RESET FILTER</h4><pre>RESET FILTER - Reset filters without restoring defaults.
 Usage: RESET FILTER
-       RESET FILTER RULE &lt;0..9|ALL&gt;
+       RESET FILTER RULE &lt;0..15|ALL&gt;
 Notes:
   RESET FILTER clears all personal rules.
   RESET FILTER RULE clears only the selected slots.
@@ -1303,7 +1303,7 @@ Notes:
   Schema 6 validation requires effective GO. Schema 7 validates the complete
   both-bank restore.
   Checks choices and complete CONFIG response size without applying or saving.
-  Does not change revisions, pause, diagnostics or scheduling.</pre><h4>HELP PASS RULE</h4><pre>PASS RULE &lt;0-9&gt; &lt;expression&gt;
+  Does not change revisions, pause, diagnostics or scheduling.</pre><h4>HELP PASS RULE</h4><pre>PASS RULE &lt;0-15&gt; &lt;expression&gt;
 PASS RULE &lt;expression&gt;
 Example: PASS RULE MODE=CW,FT8
 The short form sets rule 0. A comma means either mode matches.
@@ -1311,14 +1311,14 @@ Use PASS RULE 0 with your expression to replace a REJECT in rule 0.
 Include every condition you want to keep. Other rules still apply.
 PASS RULE 0 BAND=ALL AND MODE=CW allows CW on any band.
 Adding a PASS rule can let in more spots. Edit a rule to narrow it.
-A matching REJECT rule still blocks the spot. See HELP RULE.</pre><h4>HELP REJECT RULE</h4><pre>REJECT RULE &lt;0-9&gt; &lt;expression&gt;
+A matching REJECT rule still blocks the spot. See HELP RULE.</pre><h4>HELP REJECT RULE</h4><pre>REJECT RULE &lt;0-15&gt; &lt;expression&gt;
 Include a number. To keep your PASS rules, pick an empty rule number.
 Example: REJECT RULE 9 BAND=20M AND MODE=FT8
 This replaces rule 9. AND means both conditions must match.
 REJECT RULE 9 BAND=ALL matches every spot the rules evaluate.
 A matching REJECT rule blocks a spot even if a PASS rule allows it.
 To remove this rule, type RESET FILTER RULE 9. See HELP RULE.</pre><h4>HELP RESET FILTER RULE</h4><pre>RESET FILTER RULE - Clear numbered personal rules.
-Usage: RESET FILTER RULE &lt;0..9|ALL&gt;
+Usage: RESET FILTER RULE &lt;0..15|ALL&gt;
 Notes:
   Clears one slot, or all slots with ALL. Separate controls and profile
   settings are unchanged.

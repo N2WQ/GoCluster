@@ -13,6 +13,11 @@ import (
 )
 
 const legacyV6BankWarning = "Schema 6 is not a complete backup. Native CC filters and both-bank backup/restore require GET/PUT YAML CONFIG SCHEMA 7."
+const legacyV6ExpandedGOWarning = "The active GO bank uses a rule slot above 9. Use schema 7 for FILTER and CONFIG."
+
+func v6RequiresNativeRules(cfg filter.V6FilterConfiguration, resource string) bool {
+	return (resource == "FILTER" || resource == "CONFIG") && !cfg.FitsLegacyRuleSlots()
+}
 
 func (s *Server) handleBankedV6Readback(c *Client, cmd machineCommand) machineDispatch {
 	reservation, err := c.reserveConfigurationOutput()
@@ -65,6 +70,9 @@ func (s *Server) prepareBankedV6Readback(c *Client, cmd machineCommand) (bankedV
 	if err != nil {
 		return bankedV6Readback{}, err
 	}
+	if c.dialect == DialectGo && v6RequiresNativeRules(cfg.Filters.GO, cmd.Resource) {
+		return bankedV6Readback{renderV6YAMLCommandError(cmd.Resource, id, revision, "schema7_required", legacyV6ExpandedGOWarning), true}, nil
+	}
 	status.Configured = cfg.Settings
 	status.Preset = c.v7PresetStatuses(cfg)[string(c.dialect)]
 	if c.dialect == DialectCC {
@@ -72,11 +80,15 @@ func (s *Server) prepareBankedV6Readback(c *Client, cmd machineCommand) (bankedV
 		return bankedV6Readback{frame: frame}, err
 	}
 	legacy := filter.V6Configuration{Filters: cfg.Filters.GO, Settings: cfg.Settings}
-	canonical, runtime, err := filter.PrepareV6Configuration(legacy)
+	canonical, runtime, err := filter.PrepareGOConfiguration(legacy)
 	if err != nil {
 		return bankedV6Readback{}, err
 	}
-	frame, err := renderV6YAMLReadback(canonical, runtime.PreparedRules(), status, cmd.Resource, id, revision, legacyV6BankWarning)
+	warning := legacyV6BankWarning
+	if !canonical.Filters.FitsLegacyRuleSlots() {
+		warning = legacyV6ExpandedGOWarning
+	}
+	frame, err := renderV6YAMLReadback(canonical, runtime.PreparedRules(), status, cmd.Resource, id, revision, warning)
 	return bankedV6Readback{frame: frame}, err
 }
 

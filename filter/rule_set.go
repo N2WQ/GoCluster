@@ -9,7 +9,8 @@ import (
 )
 
 const (
-	MaxRuleSlots       = 10
+	MaxLegacyRuleSlots = 10 // Frozen v5/v6 slot namespace.
+	MaxRuleSlots       = 16
 	MaxTotalRuleAtoms  = 128
 	MaxTotalRuleValues = 512
 )
@@ -32,7 +33,7 @@ type preparedRule struct {
 	program    *compiledRule
 }
 
-// PreparedRuleSet owns at most ten sorted slots. Programs and their operands
+// PreparedRuleSet owns at most MaxRuleSlots sorted slots. Programs and their operands
 // freeze before publication; edits copy slots and share only immutable programs.
 // There is no history or secondary cache: dropping a set releases its ownership.
 // A nil set is the empty, unrestricted personal rule set.
@@ -47,12 +48,16 @@ func PrepareRuleSet(definitions []RuleDefinition) (*PreparedRuleSet, error) {
 }
 
 func prepareRuleSet(definitions []RuleDefinition, currentOperands bool) (*PreparedRuleSet, error) {
-	if len(definitions) > MaxRuleSlots {
-		return nil, fmt.Errorf("rules exceed slot limit %d", MaxRuleSlots)
+	limit := MaxRuleSlots
+	if !currentOperands {
+		limit = MaxLegacyRuleSlots
+	}
+	if len(definitions) > limit {
+		return nil, fmt.Errorf("rules exceed slot limit %d", limit)
 	}
 	var seen [MaxRuleSlots]bool
 	for _, definition := range definitions {
-		if err := validateRuleDefinition(definition); err != nil {
+		if err := validateRuleDefinition(definition, limit); err != nil {
 			return nil, err
 		}
 		if seen[definition.Slot] {
@@ -82,15 +87,15 @@ func prepareRuleSet(definitions []RuleDefinition, currentOperands bool) (*Prepar
 	return publishRuleSet(rules), nil
 }
 
-func validateRuleSlot(slot int) error {
-	if slot < 0 || slot >= MaxRuleSlots {
-		return fmt.Errorf("rule slot %d must be 0..%d", slot, MaxRuleSlots-1)
+func validateRuleSlot(slot, limit int) error {
+	if slot < 0 || slot >= limit {
+		return fmt.Errorf("rule slot %d must be 0..%d", slot, limit-1)
 	}
 	return nil
 }
 
-func validateRuleDefinition(definition RuleDefinition) error {
-	if err := validateRuleSlot(definition.Slot); err != nil {
+func validateRuleDefinition(definition RuleDefinition, limit int) error {
+	if err := validateRuleSlot(definition.Slot, limit); err != nil {
 		return err
 	}
 	if definition.Action != RulePass && definition.Action != RuleReject {
@@ -139,7 +144,7 @@ func (s *PreparedRuleSet) WithRule(definition RuleDefinition) (*PreparedRuleSet,
 // The caller owns one resolver per request; neither it nor its state is retained.
 // Nil preserves numeric-only preparation for native records, presets and defaults.
 func (s *PreparedRuleSet) WithRuleDXCCResolver(definition RuleDefinition, resolve func(string) (int, error)) (*PreparedRuleSet, error) {
-	if err := validateRuleDefinition(definition); err != nil {
+	if err := validateRuleDefinition(definition, MaxRuleSlots); err != nil {
 		return nil, err
 	}
 	rule, err := prepareRule(definition, resolve, true)
@@ -188,7 +193,7 @@ func (s *PreparedRuleSet) WithRuleDXCCResolver(definition RuleDefinition, resolv
 }
 
 func (s *PreparedRuleSet) WithoutRule(slot int) (*PreparedRuleSet, error) {
-	if err := validateRuleSlot(slot); err != nil {
+	if err := validateRuleSlot(slot, MaxRuleSlots); err != nil {
 		return nil, err
 	}
 	if s == nil {

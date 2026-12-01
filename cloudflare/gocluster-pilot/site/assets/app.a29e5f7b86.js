@@ -146,7 +146,7 @@ const GC = (() => {
   }
 
   // ---------------------------------------------------------------- filter/expr
-  const LIM = { MaxBytes: 1024, MaxAtoms: 32, MaxNodes: 128, MaxDepth: 8, MaxValuesPerAtom: 32, Slots: 10, TotalAtoms: 128, TotalValues: 512 };
+  const LIM = { MaxBytes: 1024, MaxAtoms: 32, MaxNodes: 128, MaxDepth: 8, MaxValuesPerAtom: 32, LegacySlots: 10, Slots: 16, TotalAtoms: 128, TotalValues: 512 };
   const K = { Atom: 0, Not: 1, And: 2, Or: 3, Pred: 4 };
   class SyntaxError_ extends Error {
     constructor(col, msg) { super(`col ${col < 1 ? 1 : col}: ${msg}`); this.col = col < 1 ? 1 : col; this.msg = msg; }
@@ -1115,7 +1115,7 @@ const DATA = (() => {
 
 // GoCluster UI — filter rule model.
 //
-// The server owns numbered GO rules: { slot 0..9, action pass|reject, expr }.
+// The server owns numbered GO rules: { slot 0..15, action pass|reject, expr }.
 // This module converts between that canonical expression and a visual "card"
 // model the UI can edit without the user writing Boolean syntax:
 //
@@ -1445,10 +1445,15 @@ const RULES = (() => {
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
   // ---------------------------------------------------------------- slots
-  function nextSlot(cards, action) {
+  function nextSlot(cards, action, limit) {
     const used = new Set(cards.map(c => c.slot));
-    if (action === "reject") { for (let s = 9; s >= 0; s--) if (!used.has(s)) return s; }
-    else { for (let s = 0; s <= 9; s++) if (!used.has(s)) return s; }
+    if (action === "reject") {
+      // Preserve the established choice of slot 9 before using higher slots.
+      for (let s = LIM.LegacySlots - 1; s >= 0; s--) if (!used.has(s)) return s;
+      for (let s = limit - 1; s >= LIM.LegacySlots; s--) if (!used.has(s)) return s;
+    } else {
+      for (let s = 0; s < limit; s++) if (!used.has(s)) return s;
+    }
     return -1;
   }
   const sortCards = cards => cards.slice().sort((a, b) => a.slot - b.slot);
@@ -1820,7 +1825,8 @@ const GCP = (() => {
     onHello(rec) {
       const version = rec[1], info = rec[2] && typeof rec[2] === "object" ? rec[2] : {};
       if (version !== 1) { this.fail("version", `Unsupported JSON version ${version}.`); return; }
-      this.hello = { node: str(info.node), login: str(info.login), server: str(info.server), timeNs: str(info.time), limits: info.limits || {} };
+      this.hello = { node: str(info.node), login: str(info.login), server: str(info.server), timeNs: str(info.time), limits: info.limits || {},
+        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null };
       this.emit("hello", this.hello);
       this.checkReady();
     }
@@ -2156,7 +2162,7 @@ const CONN = (() => {
       this.solar = { sfi: null, a: null, k: null };
       this.spotBuf = []; this.spotTimer = null;
       this.waiters = [];
-      this.refreshTimer = null; this.refreshPending = false; this.refreshRetries = 0; this.profileRead = null;
+      this.refreshTimer = null; this.refreshPending = false; this.refreshRetries = 0; this.profileRead = null; this.profileHello = null;
       this.nearby = () => false; this.operating = { cont: "", dxcc: 0 };
       this.errorLines = 0;
     }
@@ -2345,7 +2351,7 @@ const CONN = (() => {
     }
     clearConnectionViews() {
       clearTimeout(this.refreshTimer);
-      this.refreshTimer = null; this.refreshPending = false; this.refreshRetries = 0; this.profileRead = null;
+      this.refreshTimer = null; this.refreshPending = false; this.refreshRetries = 0; this.profileRead = null; this.profileHello = null;
       this.buildVersion = "";
       this.visitorRequest?.abort(); this.visitorRequest = null; this.visitorIP = "";
       this.loggerConnected = false;
@@ -2495,12 +2501,20 @@ const CONN = (() => {
         }
       }
     }
+    get ruleSlotCapacity() {
+      const hello = this.session?.hello;
+      // The displayed profile can outlive a socket or a JSON negotiation.
+      return this.live && !this.cfgError && hello && hello === this.profileHello && hello.goRuleMaxSlot === GC.LIM.Slots - 1
+        ? GC.LIM.Slots : GC.LIM.LegacySlots;
+    }
     async readProfile(session) {
+      const hello = session.hello;
       try {
         const { doc, text } = await session.getYaml("CONFIG");
         if (session !== this.session || session.closed) throw Object.assign(new Error("The connection closed before the profile arrived."), { code: "disconnected" });
         const cfg = GCP.configFromDoc(doc);
         this.cfg = cfg; this.cfgDoc = text; this.cfgAt = Date.now(); this.cfgError = "";
+        this.profileHello = hello;
         this.nearby = nearbyFor(cfg.settings.grid || (cfg.effective && cfg.effective.grid) || "");
         const ent = entityFor(this.loginCall);
         this.operating = { cont: ent ? ent[3] : "", dxcc: ent ? ent[1] : 0 };
@@ -2579,6 +2593,11 @@ const CONN = (() => {
       if (!baseRev || this.cfgError) throw new Error("Reload the profile before applying filter changes.");
       if (this.cfg.activeDialect && this.cfg.activeDialect !== "go") throw new Error("This login uses the CC dialect. Switch it to GO in Settings before editing rules here.");
       const cur = this.cfg;
+      // Drafts can survive reconnects. Validate new higher slots at submission,
+      // while allowing edits to every slot in the latest complete profile.
+      if (rules?.some(r => r.slot >= this.ruleSlotCapacity && !cur.rules.some(saved => saved.slot === r.slot))) {
+        throw new Error("This connection has not confirmed support for new rules in slots 10–15. Your draft is still available.");
+      }
       return this.write("filters", async session => {
         await session.patchFilter({ revision: cur.revision, rules, switches });
         const cfg = await this.refreshConfig(session); // confirm by readback
@@ -3129,7 +3148,12 @@ function rebaseDraft() {
 }
 function nextDraftSlot(draft, action) {
   const reserved = Array.from(draft.conflicts.keys()).filter(key => typeof key === "number");
-  return RULES.nextSlot(draft.cards.concat(reserved.map(slot => ({ slot }))), action);
+  return RULES.nextSlot(draft.cards.concat(reserved.map(slot => ({ slot }))), action, cluster.ruleSlotCapacity);
+}
+
+function ruleSlotsFull() {
+  const capacity = cluster.ruleSlotCapacity;
+  toast(`All ${capacity} available rule numbers are in use. Remove or combine a rule first.`, "error");
 }
 
 // ---------------------------------------------------------------- evaluation (same order as the node)
@@ -3190,9 +3214,10 @@ function previewStats() {
 
 // ---------------------------------------------------------------- card mutations
 function addCard(action, expr) {
+  let added = false;
   editDraft(d => {
     const slot = nextDraftSlot(d, action);
-    if (slot < 0) { toast("All 10 rule numbers are in use. Remove or combine a rule first.", "error"); return; }
+    if (slot < 0) { ruleSlotsFull(); return; }
     let card;
     if (expr) {
       const canonical = GC.compileRule(expr, RULES.resolve).canonical;
@@ -3200,8 +3225,10 @@ function addCard(action, expr) {
     } else card = { id: RULES.newId(), slot, action, expert: false, expr: "", items: [] };
     d.cards.push(card);
     S.editing = card.id;
+    added = true;
     setTimeout(() => { const el = document.getElementById("card-" + card.id); if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 60);
   });
+  return added;
 }
 function hideFromSpot(field, value) {
   editDraft(d => {
@@ -3212,7 +3239,7 @@ function hideFromSpot(field, value) {
       S.editing = existing.id;
     } else {
       const slot = nextDraftSlot(d, "reject");
-      if (slot < 0) { toast("All 10 rule numbers are in use.", "error"); return; }
+      if (slot < 0) { ruleSlotsFull(); return; }
       const card = { id: RULES.newId(), slot, action: "reject", expert: false, expr: "", items: [{ type: "cond", field, op: "=", values: [value] }] };
       d.cards.push(card);
       S.editing = card.id;
@@ -3454,7 +3481,7 @@ function RuleCard({ card, stats, snapCards }) {
             : html`<button role="menuitem" type="button" disabled=${!!RULES.visualIssue(card.items)}
                 onClick=${() => { setMenu(false); setPicker(null); upd(c => ({ ...c, expert: true, expr: RULES.cardExpr(c) })); set({ editing: card.id }); }}>
                 <${Icon} name="code" size=${15} /> Edit as expression</button>`}
-          <button role="menuitem" type="button" onClick=${() => { setMenu(false); editDraft(d => { const slot = nextDraftSlot(d, card.action); if (slot < 0) return toast("All 10 rule numbers are in use.", "error"); const copy = { ...JSON.parse(JSON.stringify(card)), id: RULES.newId(), slot }; d.cards.push(copy); S.editing = copy.id; }); }}><${Icon} name="copy" size=${15} /> Duplicate</button>
+          <button role="menuitem" type="button" onClick=${() => { setMenu(false); editDraft(d => { const slot = nextDraftSlot(d, card.action); if (slot < 0) return ruleSlotsFull(); const copy = { ...JSON.parse(JSON.stringify(card)), id: RULES.newId(), slot }; d.cards.push(copy); S.editing = copy.id; }); }}><${Icon} name="copy" size=${15} /> Duplicate</button>
           <button role="menuitem" type="button" class="danger" onClick=${() => { setMenu(false); editDraft(d => { d.cards = d.cards.filter(c => c.id !== card.id); }); }}><${Icon} name="trash" size=${15} /> Delete rule</button>
         </div>` : null}
       </div>
@@ -3578,10 +3605,12 @@ function RulesTab() {
 
     <section class=${cls("recipes", recipes && "open")}>
       <button type="button" class="howto-head" aria-expanded=${recipes ? "true" : "false"} onClick=${() => setRecipes(!recipes)}><${Icon} name="spark" size=${16} /> Start from a recipe <${Icon} name="chevronDown" size=${16} /></button>
-      ${recipes ? html`<div class="recipe-grid">${RULES.RECIPES.map(r => html`<button type="button" class=${"recipe " + r.action} onClick=${() => { addCard(r.action, r.expr); toast(`Added “${r.title}”. Apply to send it to the node.`); }}>
+      ${recipes ? html`<div class="recipe-grid">${RULES.RECIPES.map(r => html`<button type="button" class=${"recipe " + r.action} onClick=${() => { if (addCard(r.action, r.expr)) toast(`Added “${r.title}”. Apply to send it to the node.`); }}>
         <span class=${"act-tag " + r.action}>${r.action === "pass" ? "Show" : "Hide"}</span><b>${r.title}</b><span>${r.desc}</span><code>${r.expr}</code></button>`)}</div>` : null}
     </section>
-    <p class="slots muted small">${cards.length} of 10 rule numbers used. Rule numbers identify rules; they never change priority.</p>
+    <p class="slots muted small">${cluster.ruleSlotCapacity === RULES.LIM.LegacySlots && cards.some(card => card.slot >= RULES.LIM.LegacySlots)
+      ? `${cards.length} rules in use. New rules can use slots 0–9 on this connection.`
+      : `${cards.length} of ${cluster.ruleSlotCapacity} rule numbers used.`} Rule numbers identify rules; they never change priority.</p>
   </div>`;
 }
 

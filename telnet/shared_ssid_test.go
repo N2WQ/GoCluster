@@ -365,6 +365,69 @@ func TestSharedSSIDPresetNoticeAcrossSSIDs(t *testing.T) {
 	closeSharedBrowser(t, browser, done)
 }
 
+func TestSharedSSIDExpandedPresetFencesBrowserRuleReplacement(t *testing.T) {
+	s := newSessionCeilingServer(t, 3)
+	s.dedupeMedEnabled, s.dedupeSlowEnabled = true, true
+	address := startSessionCeilingListener(t, s)
+	const call = "VE3EID"
+	logger := ceilingConnect(t, address, call)
+	ceilingReadThrough(t, logger, "READY\r\n")
+	run := func(command, response string) {
+		t.Helper()
+		if _, err := io.WriteString(logger, command+"\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		ceilingReadThrough(t, logger, response)
+	}
+	run("PASS RULE 0 MODE=CW", "Saved and active.")
+	run("REJECT RULE 15 MODE=FT8", "Saved and active.")
+	run("SAVE PRESET EXPANDED", "Saved preset EXPANDED")
+	run("RESET FILTER RULE 15", "Saved and active.")
+	browser, done := connectSharedBrowser(t, s, call, "192.0.2.57")
+	if notice := browserReceive(t, browser); notice != "Logger connected.\r\n" {
+		t.Fatalf("logger presence notice: %q", notice)
+	}
+	enableBrowserJSON(t, browser)
+	get := "GET YAML CONFIG SCHEMA 7 ID shared-rules"
+	before := browserYAML(t, browser, get)
+	run("LOAD PRESET EXPANDED", "Loaded preset EXPANDED")
+	patch := func(revision any, higherRule string) map[string]any {
+		t.Helper()
+		return browserYAML(t, browser, fmt.Sprintf(`PATCH YAML FILTER SCHEMA 7
+---
+schema_version: 7
+request_id: shared-save
+if_revision: %s
+configuration:
+  dialect: go
+  filters:
+    rules:
+      - {slot: 0, action: pass, expr: MODE=RTTY}
+%s...`, revision, higherRule))
+	}
+	stale := patch(before["revision"], "")
+	problem, ok := stale["error"].(map[string]any)
+	if !ok || problem["code"] != "revision_conflict" {
+		t.Fatalf("old browser revision replaced the reloaded upper rule: %v", stale)
+	}
+	fresh := browserYAML(t, browser, get)
+	updated := patch(fresh["revision"], "      - {slot: 15, action: reject, expr: MODE=FT8}\n")
+	if updated["error"] != nil || updated["result"] == nil {
+		t.Fatalf("current browser profile could not preserve an upper rule: %v", updated)
+	}
+	record, err := filter.LoadV7UserRecord(call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := record.Configuration.Filters.GO.Rules
+	if len(rules) != 2 || rules[0].Expr != "MODE=RTTY" ||
+		rules[1] != (filter.RuleDefinition{Slot: 15, Action: filter.RuleReject, Expr: "MODE=FT8"}) ||
+		record.Presets.GO == nil || record.Presets.GO.Name != "EXPANDED" {
+		t.Fatalf("browser publication lost the preset or a rule: %+v", rules)
+	}
+	closeSharedBrowser(t, browser, done)
+}
+
 func TestSharedSSIDStalledNoticeSummary(t *testing.T) {
 	c := &Client{
 		sessionProfile: &sessionProfile{},

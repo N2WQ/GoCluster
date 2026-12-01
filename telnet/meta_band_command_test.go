@@ -63,7 +63,7 @@ func TestMetaBandMachineRawOperandBudget(t *testing.T) {
 		if err := yaml.Unmarshal(data, &node); err != nil {
 			t.Fatal(err)
 		}
-		_, err = decodeV6MachineRules(node.Content[0], "rules", nil)
+		_, err = decodeMachineRules(node.Content[0], "rules", filter.MaxLegacyRuleSlots, nil)
 		if (err != nil) != extra {
 			t.Fatalf("raw total 512 plus extra=%t: %v", extra, err)
 		}
@@ -86,7 +86,7 @@ func TestMetaBandMachineErrorPrecedence(t *testing.T) {
 	if err := yaml.Unmarshal(data, &node); err != nil {
 		t.Fatal(err)
 	}
-	_, err = decodeV6MachineRules(node.Content[0], "rules", nil)
+	_, err = decodeMachineRules(node.Content[0], "rules", filter.MaxLegacyRuleSlots, nil)
 	if err == nil || !strings.Contains(err.Error(), "rules[0].expr") || !strings.Contains(err.Error(), "unsupported BAND") {
 		t.Fatalf("later syntax error preempted earlier domain error: %v", err)
 	}

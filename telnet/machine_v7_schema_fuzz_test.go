@@ -10,6 +10,8 @@ import (
 func FuzzV7MachineSchema(f *testing.F) {
 	for _, configuration := range []string{
 		"dialect: go\nfilters: {rules: [{slot: 0, action: pass, expr: 'DECONT=MYCONT AND DXDXCC<>MYDXCC'}]}\n",
+		"dialect: go\nfilters: {rules: [{slot: 15, action: reject, expr: 'MODE=RTTY'}]}\n",
+		"dialect: go\nfilters: {rules: [{slot: 16, action: reject, expr: 'MODE=RTTY'}]}\n",
 		"dialect: cc\nfilters: {modes: []}\n",
 		"dialect: cc\nfilters: {geography: {DOC: {bands: {'6': {action: INHERIT}}}}}\n",
 		"dialect: cc\nfilters: {dxbm: {active: true, base_allow: false, slots: {20-CW: true}}}\n",
@@ -27,7 +29,7 @@ func FuzzV7MachineSchema(f *testing.F) {
 		}
 		before, _ := v7PreparedFixture(t)
 		saved := before.Clone()
-		next, err := request.apply(before, "cc")
+		next, err := request.apply(before, request.dialect)
 		if !before.Equal(saved) {
 			t.Fatal("proposal mutated its prior state")
 		}

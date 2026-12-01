@@ -13,7 +13,8 @@ func FuzzBooleanRuleCommand(f *testing.F) {
 		"PASS RULE 0 DECONT=MYCONT AND DXDXCC<>MYDXCC",
 		"PASS RULE 0 MODE=CW", `REJECT RULE 9 COMMENT="MiXeD ""quote"""`,
 		`PASS RULE 9 COMMENT="No changes applied."`, "RESET FILTER RULE ALL",
-		"PASS RULE 12 BAND=20M", "PASS RULE 1 MODE=CW AND", "SET/FILTER MODE CW",
+		"PASS RULE 10 BAND=20M", "REJECT RULE 15 MODE=CW", "PASS RULE 16 BAND=20M", "RESET FILTER RULE 15",
+		"PASS RULE 1 MODE=CW AND", "SET/FILTER MODE CW",
 		"SET/FILTER DXBM REJECT 6", "SET/FILTER DXBM PASS 6",
 		"RESET FILTER", "HELP RULE", "PASS RULE (NEARBY OR MODE=CW)", "REJECT RULE MODE=CW", "PASS RULE 0MODE=CW",
 	} {
@@ -26,9 +27,17 @@ func FuzzBooleanRuleCommand(f *testing.F) {
 		candidate, source, _ := booleanCommandFixture(t, DialectGo)
 		before, live := snapshotBooleanCommand(candidate), snapshotBooleanCommand(source)
 		outcome := newFilterCommandEngine().stageBooleanFilterCommand(candidate, line)
-		if (line == "PASS RULE 0 NEARBY" || line == "PASS RULE 0 NOT NEARBY OR MODE=CW" ||
-			line == "PASS RULE 0 DECONT=MYCONT AND DXDXCC<>MYDXCC" || line == "PASS RULE (NEARBY OR MODE=CW)") && !outcome.publish {
-			t.Fatal("positive Boolean corpus input was refused")
+		switch line {
+		case "PASS RULE 0 NEARBY", "PASS RULE 0 NOT NEARBY OR MODE=CW",
+			"PASS RULE 0 DECONT=MYCONT AND DXDXCC<>MYDXCC", "PASS RULE (NEARBY OR MODE=CW)",
+			"PASS RULE 10 BAND=20M", "REJECT RULE 15 MODE=CW":
+			if !outcome.publish {
+				t.Fatal("positive Boolean corpus input was refused")
+			}
+		case "PASS RULE 16 BAND=20M":
+			if outcome.publish {
+				t.Fatal("invalid upper slot was accepted")
+			}
 		}
 		live.assertUnchanged(t, source)
 		if !outcome.publish {
@@ -40,7 +49,7 @@ func FuzzBooleanRuleCommand(f *testing.F) {
 		}
 		assertBooleanHumanWidth(t, outcome.response)
 		cfg := filter.V6ConfigurationFromFilter(candidate.filter, candidate.configuredSettings)
-		canonical, runtime, err := filter.PrepareV6Configuration(cfg)
+		canonical, runtime, err := filter.PrepareGOConfiguration(cfg)
 		if err != nil || !canonical.Equal(cfg) || runtime.PreparedRules() != candidate.filter.PreparedRules() {
 			t.Fatal("accepted candidate was not fully prepared", err)
 		}

@@ -50,7 +50,22 @@ func (s *Server) v6ConfigurationReadbackFits(c *Client, cfg filter.V6Configurati
 	if c.filterBanks != nil {
 		warning = legacyV6BankWarning
 	}
-	if _, err := renderV6YAMLReadback(cfg, set, status, "CONFIG", "", "", warning); err != nil {
+	resources := []string{"CONFIG"}
+	if !cfg.Filters.FitsLegacyRuleSlots() {
+		// A settings write can keep or activate a GO bank schema six cannot
+		// describe. Admit the remaining legacy views without exporting its rows.
+		resources = []string{"SETTINGS", "CAPABILITIES"}
+		warning = legacyV6ExpandedGOWarning
+	}
+	check := func(status configurationReadbackStatus, id, revision string) error {
+		for _, resource := range resources {
+			if _, err := renderV6YAMLReadback(cfg, set, status, resource, id, revision, warning); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := check(status, "", ""); err != nil {
 		return err
 	}
 	grid := status.Effective.Grid
@@ -71,6 +86,5 @@ func (s *Server) v6ConfigurationReadbackFits(c *Client, cfg filter.V6Configurati
 		PathMinObservationCount: math.MaxInt, AutoReadPauseMinRows: math.MaxInt, AutoReadPauseSeconds: math.MaxInt,
 	}
 	status.Preset = readbackPresetStatus{Name: strings.Repeat("1", 32)}
-	_, err := renderV6YAMLReadback(cfg, set, status, "CONFIG", strings.Repeat("1", 32), strings.Repeat("\"", 128), warning)
-	return err
+	return check(status, strings.Repeat("1", 32), strings.Repeat("\"", 128))
 }

@@ -22,12 +22,12 @@ after(async () => { await browser?.close(); });
 
 // Only the negotiated network peer is simulated. Load the shipped index and
 // vendor files, then drive the real editor, revision guard and YAML session.
-async function editor(t, filters = { rules: [cw], include_beacons: false }) {
+async function editor(t, filters = { rules: [cw], include_beacons: false }, advertisedSlot) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   t.after(() => page.close());
   page.setDefaultTimeout(7000);
   await page.goto(site);
-  await page.evaluate(async initial => {
+  await page.evaluate(async ({ initial, advertisedSlot }) => {
     const peer = window.peer = { filters: initial, revision: 1, patches: [], reads: 0 };
     const session = new GCP.Session({
       emit(event, data) { cluster.onSession(session, event, data); },
@@ -75,15 +75,73 @@ async function editor(t, filters = { rules: [cw], include_beacons: false }) {
     session.mode = "json";
     cluster.session = session;
     cluster.loginCall = "TEST-1";
+    session.onHello(["hello", 1, { login: "TEST-1", goRuleMaxSlot: advertisedSlot }]);
     await cluster.refreshConfig();
     set({ connectOpen: false, drawer: "filters" });
-  }, filters);
+  }, { initial: filters, advertisedSlot });
   await page.getByRole("dialog", { name: "Filters", exact: true }).waitFor();
   return page;
 }
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const card = (page, slot) => page.locator(".rcard").filter({ has: page.getByText("#" + slot, { exact: true }) });
+
+test("expanded console keeps old numbering and allocates all six higher slots", async t => {
+  const page = await editor(t, { rules: Array.from({ length: 10 }, (_, slot) => rule(slot, "MODE=CW")) }, 15);
+  await button(page, "Add a Show rule").click();
+  await card(page, 10).waitFor();
+  await button(page, "Add a Hide rule").click();
+  await card(page, 15).waitFor();
+  await card(page, 0).getByRole("button", { name: "Rule actions" }).click();
+  await card(page, 0).getByRole("menuitem", { name: "Duplicate" }).click();
+  await card(page, 11).waitFor();
+  await page.evaluate(() => hideFromSpot("DXCALL", "N0CALL"));
+  await card(page, 14).waitFor();
+  await button(page, "Add a Show rule").click();
+  await button(page, "Add a Show rule").click();
+  await card(page, 13).waitFor();
+  await button(page, "Add a Show rule").click();
+  await page.getByText("All 16 available rule numbers are in use.", { exact: false }).waitFor();
+  assert.deepEqual(await page.evaluate(() => S.draft.cards.map(row => row.slot)), Array.from({ length: 16 }, (_, slot) => slot));
+  await card(page, 12).getByRole("button", { name: "Rule actions" }).click();
+  await card(page, 12).getByRole("menuitem", { name: "Delete rule" }).click();
+  await button(page, "Add a Hide rule").click();
+  await card(page, 12).waitFor();
+  assert.equal(await page.evaluate(() => S.draft.cards.find(row => row.slot === 12).action), "reject");
+});
+
+test("a new greeting and fresh profile govern creation but never truncate observed rules", async t => {
+  const low = Array.from({ length: 10 }, (_, slot) => rule(slot, "MODE=CW"));
+  const page = await editor(t, { rules: low }, 15);
+  const actual = await page.evaluate(async () => {
+    const session = cluster.session;
+    addCard("reject", "MODE=FT8");
+    const proposed = S.draft.cards.map(cardRule);
+    const before = cluster.ruleSlotCapacity;
+    // Renegotiation changes the hello identity even on the same socket.
+    session.onHello(["hello", 1, { login: "TEST-1", goRuleMaxSlot: 15 }]);
+    const retainedProfileCapacity = cluster.ruleSlotCapacity;
+    session.onHello(["hello", 1, { login: "TEST-1" }]);
+    await cluster.refreshConfig();
+    let refusal;
+    try { await cluster.patchFilter({ rules: proposed, switches: {} }, cluster.cfg.revision); }
+    catch (error) { refusal = error.message; }
+    const writesBeforeObservation = peer.patches.length;
+    const high = { slot: 15, action: "reject", expr: 'COMMENT="Mixed # tag"' };
+    peer.filters.rules.push(high);
+    peer.revision++;
+    await cluster.refreshConfig();
+    const rules = cluster.cfg.rules.map(r => r.slot === 0 ? { ...r, expr: "MODE=RTTY" } : r);
+    await cluster.patchFilter({ rules, switches: {} }, cluster.cfg.revision);
+    return { before, retainedProfileCapacity, refusal, writesBeforeObservation,
+      latest: peer.patches.at(-1).configuration.filters.rules.find(r => r.slot === 15) };
+  });
+  assert.equal(actual.before, 16);
+  assert.equal(actual.retainedProfileCapacity, 10);
+  assert.match(actual.refusal, /not confirmed support/);
+  assert.equal(actual.writesBeforeObservation, 0);
+  assert.deepEqual(actual.latest, rule(15, 'COMMENT="Mixed # tag"', "reject"));
+});
 async function editRule(page, slot, expression) {
   const row = card(page, slot);
   await row.getByRole("button", { name: "Rule actions" }).click();
@@ -453,6 +511,33 @@ test("grouped Filter Lab uses the same controls and local save with no WebSocket
   assert.equal(await reopened.locator(".rule-alternative").count(), 2);
   assert.deepEqual(await page.evaluate(() => S.snap.rules.find(rule => rule.slot === 1)), rule(1, groupedExpr));
   assert.deepEqual(sockets, []);
+});
+
+test("Filter Lab recipes validate raw higher-slot edits as a complete bank", async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const many = Array(32).fill("MODE=CW").join(" OR ");
+  const recipe = [
+    "RESET FILTER", 'PASS RULE 9 COMMENT="POTA #123"', "REJECT RULE 15 MODE=RTTY",
+    ...[0, 1, 2, 10].map(slot => `PASS RULE ${slot} ${many}`),
+    "PASS RULE 14 MODE=FT8" + " ".repeat(1017),
+    "RESET FILTER RULE 2", "PASS RULE 11 MODE=FT8   # optional note",
+  ].join("\n");
+  await page.goto(lab + "#try=" + encodeURIComponent(recipe));
+  await page.getByRole("dialog", { name: "Filters" }).waitFor();
+  const result = await page.evaluate(() => ({
+    report: cluster.tryReport,
+    rules: S.snap.rules,
+    match: ["CW", "FT8", "RTTY", "USB"].map(mode =>
+      GC.decideRules(cluster.appliedSet(), { mode }, {}).pass),
+  }));
+  assert.equal(result.report.ok, 8);
+  assert.equal(result.report.errors.length, 2);
+  assert.match(result.report.errors[0], /total atom limit 128/);
+  assert.match(result.report.errors[1], /col 1025: expression exceeds byte limit/);
+  assert.deepEqual(result.rules.map(r => r.slot), [0, 1, 9, 11, 15]);
+  assert.deepEqual(result.rules.find(r => r.slot === 9), rule(9, 'COMMENT="POTA #123"'));
+  assert.deepEqual(result.match, [true, true, false, false]);
 });
 
 test("band badges follow a valid draft and count ordinary matches, including on a quiet feed", async t => {

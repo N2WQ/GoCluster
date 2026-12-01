@@ -17,7 +17,7 @@ func TestFilterDiscoveryBooleanOwnerFeedbackHasNoEffects(t *testing.T) {
 		}
 		x := newHelpOwnerSession(t, dialect)
 		c := x.client
-		for _, line := range []string{"PASS", "REJECT", "PASS RULE", "REJECT RULE 10 MODE=CW", "PASS MODE CW", "REJECT BAND ALL", "PASS NEARBY ON", "REJECT NEARBY OFF", "PASS NEARBY", "REJECT NEARBY", "SET/FILTER NEARBY ON", "UNSET/FILTER NEARBY OFF", "SET/FILTER NEARBY/ON", "SET/FILTER NEARBY/OFF"} {
+		for _, line := range []string{"PASS", "REJECT", "PASS RULE", "REJECT RULE 16 MODE=CW", "PASS MODE CW", "REJECT BAND ALL", "PASS NEARBY ON", "REJECT NEARBY OFF", "PASS NEARBY", "REJECT NEARBY", "SET/FILTER NEARBY ON", "UNSET/FILTER NEARBY OFF", "SET/FILTER NEARBY/ON", "SET/FILTER NEARBY/OFF"} {
 			before, writes := c.captureV6Configuration(), x.writes
 			revision, _ := c.configurationRevisionToken()
 			path := filepath.Join(filter.UserDataDir, c.callsign+".yaml")

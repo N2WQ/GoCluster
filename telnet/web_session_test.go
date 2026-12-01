@@ -109,6 +109,10 @@ func enableBrowserJSON(t *testing.T, ws *websocket.Conn) {
 			want := "\"schema\""
 			if count == 0 {
 				want = "\"hello\""
+				var info struct{ GoRuleMaxSlot int }
+				if len(fields) != 3 || json.Unmarshal(fields[2], &info) != nil || info.GoRuleMaxSlot != 15 {
+					t.Fatalf("WebSocket hello must advertise slot 15: %q", row)
+				}
 			}
 			if string(fields[0]) != want {
 				t.Fatalf("startup record %s want %s", fields[0], want)

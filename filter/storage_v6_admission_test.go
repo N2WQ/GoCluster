@@ -33,7 +33,7 @@ func TestV6StorageRuleAdmission(t *testing.T) {
 	}
 	for _, rules := range []string{
 		"{slot: 0, action: pass, expr: 'MODE=CW'}, {slot: 0, action: reject, expr: 'MODE=FT8'}",
-		strings.TrimSuffix(strings.Repeat("{slot: 0, action: pass, expr: 'MODE=CW'},", MaxRuleSlots+1), ","),
+		strings.TrimSuffix(strings.Repeat("{slot: 0, action: pass, expr: 'MODE=CW'},", MaxLegacyRuleSlots+1), ","),
 		fmt.Sprintf("{slot: 0, action: pass, expr: %q}", strings.Repeat("A", expr.MaxBytes+1)),
 	} {
 		raw := "configuration_version: 6\nconfiguration: {filters: {rules: [" + rules + "]}, settings: {}}\n"
@@ -42,7 +42,7 @@ func TestV6StorageRuleAdmission(t *testing.T) {
 		}
 	}
 	for _, mutate := range []func(*V6Configuration){
-		func(c *V6Configuration) { c.Filters.Rules = make([]RuleDefinition, MaxRuleSlots+1) },
+		func(c *V6Configuration) { c.Filters.Rules = make([]RuleDefinition, MaxLegacyRuleSlots+1) },
 		func(c *V6Configuration) { c.Filters.Rules[0].Expr = strings.Repeat("A", expr.MaxBytes+1) },
 		func(c *V6Configuration) { c.Filters.Rules[0].Action = "PASS" },
 		func(c *V6Configuration) { c.Filters.Rules[1].Slot = c.Filters.Rules[0].Slot },
@@ -61,9 +61,26 @@ func TestV6StorageRuleAdmission(t *testing.T) {
 	}
 }
 
+func TestV6StorageRefusesAttestedHigherSlot(t *testing.T) {
+	set := mustPrepareRuleSet(t, RuleDefinition{15, RulePass, "MODE=CW"})
+	c := V6Configuration{Filters: (V6FilterConfiguration{}).WithRuleSet(set)}
+	if _, _, err := PrepareV6Configuration(c); !errors.Is(err, ErrStorageAdmission) {
+		t.Fatalf("legacy configuration accepted an attested higher slot: %v", err)
+	}
+	if _, err := yaml.Marshal(c); err == nil {
+		t.Fatal("direct legacy YAML marshaling accepted an attested higher slot")
+	}
+	if _, err := EncodeV6UserRecord(&V6UserRecord{Configuration: c}); !errors.Is(err, ErrStorageAdmission) {
+		t.Fatalf("frozen record accepted an attested higher slot: %v", err)
+	}
+	if _, err := (&V6SavedPreset{Configuration: c}).Clone(); !errors.Is(err, ErrStorageAdmission) {
+		t.Fatalf("frozen preset accepted an attested higher slot: %v", err)
+	}
+}
+
 func TestV6StorageExactRuleBounds(t *testing.T) {
 	record := &V6UserRecord{}
-	for slot := range MaxRuleSlots {
+	for slot := range MaxLegacyRuleSlots {
 		record.Configuration.Filters.Rules = append(record.Configuration.Filters.Rules, RuleDefinition{slot, RulePass, "MODE=CW"})
 	}
 	// The raw input bound precedes compilation even when canonicalization would
@@ -74,7 +91,7 @@ func TestV6StorageExactRuleBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := DecodeV6UserRecord(raw)
-	if err != nil || len(got.Configuration.Filters.Rules) != MaxRuleSlots || got.Configuration.Filters.Rules[0].Expr != "MODE=CW" {
+	if err != nil || len(got.Configuration.Filters.Rules) != MaxLegacyRuleSlots || got.Configuration.Filters.Rules[0].Expr != "MODE=CW" {
 		t.Fatal("exact raw expression/count boundary refused", err)
 	}
 	if _, err := EncodeV6UserRecord(record); err != nil {
@@ -175,7 +192,7 @@ func TestV6StoragePreflightDoesNotChargeDiscardedRuleWhitespace(t *testing.T) {
 	canonical := &V6SavedPreset{ConfigurationVersion: 6, Configuration: V6Configuration{
 		Settings: SettingsConfiguration{Grid: "A"},
 	}}
-	for slot := range MaxRuleSlots {
+	for slot := range MaxLegacyRuleSlots {
 		canonical.Configuration.Filters.Rules = append(canonical.Configuration.Filters.Rules, RuleDefinition{slot, RulePass, "MODE=CW"})
 	}
 	base, err := yaml.Marshal(canonical)

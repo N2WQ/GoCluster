@@ -237,13 +237,19 @@ the unnumbered GO PASS. When rule 0 holds a REJECT, tell the user to include
 `0` with the PASS expression only if they intend to replace that veto.
 Direct them to `SHOW FILTER` if other rules still qualify or block spots.
 
-GO `PASS RULE`/`REJECT RULE` slots 0-9 replace whole expressions. REJECT vetoes;
+GO `PASS RULE`/`REJECT RULE` slots 0–15 replace whole expressions. REJECT vetoes;
 PASS rules are ORed, and no PASS means unrestricted apart from REJECTs. Edit or
 remove an existing PASS, including default slot 0, to narrow selection. GO
 `RESET FILTER [RULE <slot|ALL>]` clears rules without reinstalling defaults or
 changing controls/settings. A source-less PASS admits matching HUMAN/SKIMMER;
 explicit SOURCE guards use ordinary Boolean logic. See
 [GO filters](../../telnet/README.md#filters) and `HELP RULE`.
+
+Slots 10–15 require a node with expanded GO rules. If a legacy schema-six
+FILTER or CONFIG request returns `schema7_required`, use schema seven for the
+complete bank. A browser tab that was open before the update may need a reload.
+An older binary can reject a profile or library that contains a higher slot,
+including one kept only in an applied baseline.
 
 Ordinary comparisons with unknown data, including `<>`, are false. Bare
 `ALL` includes unknown data in list-based equality, and `BAND<>ALL` matches

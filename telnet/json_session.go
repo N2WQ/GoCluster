@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"dxcluster/filter"
 )
 
 type jsonFormatSwitch struct {
@@ -122,6 +124,13 @@ func (c *Client) writeJSONHello(out *jsonWriterOutput, quote *jsonQuoteScratch) 
 	var limits [256]byte
 	if _, err := out.Write(c.server.jsonLimits.appendHelloLimits(limits[:0])); err != nil {
 		return err
+	}
+	// The console discovers new rule slots on its existing WebSocket session.
+	// A configuration request would compete with the profile read for ownership.
+	if c.web != nil && v7MachineActive() {
+		if err := out.literal(`,"goRuleMaxSlot":` + strconv.Itoa(filter.MaxRuleSlots-1)); err != nil {
+			return err
+		}
 	}
 	return out.literal("}]\n" + jsonSpotSchemaLine + jsonStationSchemaLine)
 }

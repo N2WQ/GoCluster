@@ -73,8 +73,9 @@ taxonomy with DXSummit disabled and the ordinary command limit.
 
 `spotBytes` bounds a single encoded spot line including its LF. Read the
 node's advertised value. Supported feed limits, command size, configured
-taxonomy and readable archive formats contribute to it. Each of the other
-limits counts raw bytes before JSON escaping. An oversized originating node,
+taxonomy and readable archive formats contribute to it. The three text limits count raw bytes before JSON escaping. A browser
+WebSocket hello may also carry `goRuleMaxSlot` in the hello object. Its
+absence leaves the console's allocation limit at ten slots. An oversized originating node,
 DX country or reporting country becomes `null` and increments its own
 omission counter. Comments retain their full stored content. Invalid UTF-8
 bytes become U+FFFD. Timestamps are signed decimal Unix nanoseconds in
@@ -530,9 +531,9 @@ examples below apply to GO.
 
 ```text
 PASS RULE <expression>
-PASS RULE <0..9> <expression>
-REJECT RULE <0..9> <expression>
-RESET FILTER RULE <0..9|ALL>
+PASS RULE <0..15> <expression>
+REJECT RULE <0..15> <expression>
+RESET FILTER RULE <0..15|ALL>
 RESET FILTER
 SHOW FILTER [RULE|FULL]
 HELP RULE
@@ -550,8 +551,8 @@ rules when you add a separate exclusion.
 In a GO Telnet session, the header up to the first expression byte must fit the
 node's configured command-line limit. The expression can use up to 1,024
 printable ASCII bytes, subject to the canonical and rule budgets below. With
-single spaces, the shortcut, numbered PASS, and numbered REJECT headers use 10,
-12, and 14 bytes respectively. Those lengths include the space before the
+single spaces, the shortcut uses 10 bytes, numbered PASS uses 12 or 13, and
+numbered REJECT uses 14 or 15. Those lengths include the space before the
 expression. The configured limit still governs ordinary commands and machine
 headers.
 
@@ -675,7 +676,7 @@ Rule limits apply before publication:
 
 | Boundary | Limit |
 | --- | --- |
-| Occupied slots | 10; IDs 0–9 |
+| Occupied slots | 16, IDs 0–15 |
 | Each expression | 1,024 raw bytes and 1,024 canonical bytes |
 | Each rule | 32 atoms, 128 nodes, nesting depth 8 |
 | Values per comparison atom | 32 |
@@ -1162,7 +1163,10 @@ warnings and no fabricated Boolean state. Schema six is not a full backup.
 The following table describes schema six. FILTER/CONFIG operations require
 active GO, and CONFIG proposals must leave GO selected. SETTINGS/CAPABILITIES
 work in either dialect; SETTINGS can switch the selected bank. For native CC
-filter edits and complete backups, use schema seven.
+filter edits and complete backups, use schema seven. Schema six supports GO
+slots 0–9. When the active GO bank uses a higher slot, FILTER and CONFIG
+return `schema7_required`. SETTINGS and CAPABILITIES remain available and
+omit the rule status rather than presenting a partial bank.
 
 | Command | Purpose |
 | --- | --- |

@@ -238,11 +238,11 @@ func TestBooleanRuleCommandsNearbyAndUnavailableCells(t *testing.T) {
 func TestBooleanRuleCommandsRefusalsAreAtomic(t *testing.T) {
 	lines := []string{
 		"PASS", "REJECT", "PASS RULE", "REJECT RULE 1", "PASS RULE 1 ",
-		"PASS RULE -1 MODE=CW", "PASS RULE 10 MODE=CW", "REJECT RULE 12 MODE=CW",
+		"PASS RULE -1 MODE=CW", "PASS RULE 16 MODE=CW", "REJECT RULE 17 MODE=CW",
 		"PASS RULE 01 MODE=CW", "PASS RULE +1 MODE=CW", "PASS RULE 1x MODE=CW",
 		"PASS RULE 0MODE=CW", "PASS RULE MODE=CW AND", "REJECT RULE MODE=CW", "PASS RULE 0", "PASS RULE ",
 		"RESET RULE 0", "RESET FILTER RULE", "RESET FILTER RULE -1",
-		"RESET FILTER RULE 10", "RESET FILTER RULE 12", "RESET FILTER RULE 0 EXTRA",
+		"RESET FILTER RULE 16", "RESET FILTER RULE 17", "RESET FILTER RULE 0 EXTRA",
 		"RESET FILTER RULE ALL EXTRA", "RESET FILTER EXTRA", "RESET FILTER RULE ALL 0",
 		"PASS RULE 0 MODE=NOT_A_MODE", "PASS RULE 0 MINSNR=10",
 		"PASS RULE 0 CONFIDENCE=C", "PASS RULE 0 MODE=CW AND",
@@ -260,13 +260,13 @@ func TestBooleanRuleCommandsRefusalsAreAtomic(t *testing.T) {
 					!strings.HasSuffix(outcome.response, "No changes applied.\r\n") {
 					t.Fatalf("refusal lacks explicit no-publication intent: %+v", outcome)
 				}
-				if strings.Contains(line, "RULE 10") || strings.Contains(line, "RULE 12") ||
+				if strings.Contains(line, "RULE 16") || strings.Contains(line, "RULE 17") ||
 					strings.Contains(line, "RULE -1") || strings.HasPrefix(line, "RESET") {
-					usage := "RESET FILTER RULE <0..9|ALL>"
+					usage := "RESET FILTER RULE <0..15|ALL>"
 					if !strings.HasPrefix(line, "RESET") {
-						usage = "PASS RULE <0..9> <expression>"
+						usage = "PASS RULE <0..15> <expression>"
 						if strings.HasPrefix(line, "REJECT") {
-							usage = "Use REJECT RULE <0..9> <expression>."
+							usage = "Use REJECT RULE <0..15> <expression>."
 						}
 					}
 					if !strings.Contains(outcome.response, usage) {
@@ -354,7 +354,7 @@ func TestBooleanRuleCommandsLegacyAndUnownedHeads(t *testing.T) {
 					}
 					hint := "Use PASS RULE <expression> to set rule 0."
 					if strings.HasPrefix(line, "REJECT ") || line == "SET/NOFT8" || line == "SET/NOSKIMMER EXTRA" {
-						hint = "Use REJECT RULE <0..9> <expression>."
+						hint = "Use REJECT RULE <0..15> <expression>."
 					}
 					if refuse && (!strings.HasPrefix(outcome.response, hint) ||
 						!strings.HasSuffix(outcome.response, "No changes applied.\r\n")) {

@@ -74,11 +74,11 @@ def discovery_literal_reply(verb, unknown=False, dialect="go"):
     if dialect == "cc":
         return ("Use HELP SET/FILTER for native CC filters. Boolean rule edits require DIALECT\nGO.\nNo changes applied.")
     if verb == "REJECT":
-        return ("Use REJECT RULE <0..9> <expression>.\nPick an empty rule number to keep your current rules.\n"
+        return ("Use REJECT RULE <0..15> <expression>.\nPick an empty rule number to keep your current rules.\n"
                 "Type HELP RULE for fields and examples.\nNo changes applied.")
     prefix = "Use PASS RULE <expression> to set rule 0.\n" if unknown else ""
-    return (prefix + "Usage: PASS RULE <expression>\n       PASS RULE <0..9> <expression>\n"
-            "       REJECT RULE <0..9> <expression>\nType HELP RULE for fields and examples.\nNo changes applied.")
+    return (prefix + "Usage: PASS RULE <expression>\n       PASS RULE <0..15> <expression>\n"
+            "       REJECT RULE <0..15> <expression>\nType HELP RULE for fields and examples.\nNo changes applied.")
 
 
 def current_configuration(dialect="cc"):
@@ -187,7 +187,7 @@ def discovery_help_literal(key, dialect):
                  "Beacon spots still go through your spot filters when BEACON is on.",
                  "Changing a switch does not change any numbered rule.", "", key + " - " + summary]
         if dialect == "go":
-            lines += ["Usage: " + key + " RULE <0..9> <expression>", "       " + key + " <BEACON|WWV|WCY|ANNOUNCE|SELF> [ALL]"]
+            lines += ["Usage: " + key + " RULE <0..15> <expression>", "       " + key + " <BEACON|WWV|WCY|ANNOUNCE|SELF> [ALL]"]
             if key == "PASS":
                 lines.append("       PASS RULE <expression>")
             notes = ["SELF separately controls live spots of your own call.", "PC93 aliases ANNOUNCE. Switches accept no value or ALL.",

@@ -763,8 +763,8 @@ Boolean personal-rule engine; the old category model has been removed.
 
 ### Slots, Combination, Defaults And Reset
 
-- Slots 0-9 each hold one PASS or REJECT action and one complete expression.
-  `PASS RULE <0..9> <expression>` and `REJECT RULE <0..9> <expression>` use the
+- Slots 0–15 each hold one PASS or REJECT action and one complete expression.
+  `PASS RULE <0..15> <expression>` and `REJECT RULE <0..15> <expression>` use the
   GO grammar. CC refuses Boolean rule mutations. Setting a slot replaces its action and expression.
 - GO human input also accepts `PASS RULE <expression>` for empty or PASS rule 0.
   If rule 0 is a REJECT, refuse before publishing or saving and direct the user
@@ -799,7 +799,7 @@ Boolean personal-rule engine; the old category model has been removed.
   Shipped default_sources includes HUMAN and SKIMMER; operator selections remain
   authoritative. New accounts and old-profile upgrades use those configured
   defaults. Current-generation records and user-issued resets do not receive new defaults.
-- `RESET FILTER RULE <0..9|ALL>` clears only the selected slots.
+- `RESET FILTER RULE <0..15|ALL>` clears only the selected slots.
   `RESET FILTER` clears all personal rules, including their NEARBY terms.
   Neither reinstalls slot 0 nor resets separate controls or profile settings.
 - Retired category, MODE-delta, MINSNR, COMMENT-list, DXBM and NOFILTER mutations
@@ -915,7 +915,7 @@ PASS RULE 0 COMMENT="CQ ""DX""  !;=()[]"
 REJECT RULE 9 SOURCE=SKIMMER AND MODE=CW,RTTY AND SNR<10
 ```
 
-Trial guardrails are ten slots, 128 total atoms and 512 total values. Each
+Current GO allows 16 slots, 128 total atoms and 512 total values. Each
 expression has independent 1,024-byte raw and canonical limits, 32 atoms,
 128 nodes and nesting depth 8; a comparison atom has at most 32 values. Depth counts
 parentheses and NOT, not flat AND/OR tree height. These do not enlarge human,
@@ -1195,6 +1195,9 @@ SETTINGS/CAPABILITIES work in CC without exposing empty/inactive GO rules and
 include compatibility guidance. SETTINGS can switch the active bank. All
 changes preserve the other bank and use the whole-preference revision. Complete
 both-bank restore and native CC editing use [schema seven](cc-dialect.md#yaml-and-backups).
+Schema 6 keeps rule slots 0–9. When the active GO bank contains a higher
+slot, FILTER and CONFIG return `schema7_required`, including validation of a
+complete CONFIG. SETTINGS and CAPABILITIES omit rule status in this case.
 
 Every `GET YAML FILTER|SETTINGS|CONFIG|CAPABILITIES SCHEMA 6 [ID <id>]` requires
 explicit schema 6, including SETTINGS/CAPABILITIES. PUT/PATCH YAML

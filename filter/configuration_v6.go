@@ -27,6 +27,9 @@ type V6Configuration struct {
 
 // MarshalYAML keeps the frozen v6 codec independent of v7-only preferences.
 func (c V6Configuration) MarshalYAML() (any, error) {
+	if err := c.Filters.validateLegacyRuleSlots(); err != nil {
+		return nil, err
+	}
 	type plainV6Configuration V6Configuration
 	c.Settings.CWSpeed = false
 	return plainV6Configuration(c), nil
@@ -48,6 +51,39 @@ func (c V6FilterConfiguration) WithRuleSet(s *PreparedRuleSet) V6FilterConfigura
 	return c
 }
 
+// FitsLegacyRuleSlots reports whether the complete bank is representable at a
+// frozen v6 boundary, including sparse banks with only one higher slot.
+func (c V6FilterConfiguration) FitsLegacyRuleSlots() bool {
+	if len(c.Rules) > MaxLegacyRuleSlots {
+		return false
+	}
+	for _, rule := range c.Rules {
+		if rule.Slot < 0 || rule.Slot >= MaxLegacyRuleSlots {
+			return false
+		}
+	}
+	return true
+}
+
+func (c V6FilterConfiguration) validateLegacyRuleSlots() error {
+	if len(c.Rules) > MaxLegacyRuleSlots {
+		return storageAdmissionf("rules exceed slot limit %d", MaxLegacyRuleSlots)
+	}
+	if !c.FitsLegacyRuleSlots() {
+		return storageAdmissionf("v6 rule slots must be 0..%d", MaxLegacyRuleSlots-1)
+	}
+	return nil
+}
+
+// PrepareV6Configuration validates a configuration for the frozen legacy
+// one-bank interface, including configurations with attested rule programs.
+func PrepareV6Configuration(c V6Configuration) (V6Configuration, Filter, error) {
+	if err := c.Filters.validateLegacyRuleSlots(); err != nil {
+		return V6Configuration{}, Filter{}, err
+	}
+	return PrepareGOConfiguration(c)
+}
+
 // V6ConfigurationFromFilter detaches rule definitions, shares immutable programs,
 // and captures controls by value. It never prepares or installs default rules.
 func V6ConfigurationFromFilter(f *Filter, settings SettingsConfiguration) V6Configuration {
@@ -66,10 +102,11 @@ func V6ConfigurationFromFilter(f *Filter, settings SettingsConfiguration) V6Conf
 	return c
 }
 
-// PrepareV6Configuration validates before allocating a detached snapshot or
+// PrepareGOConfiguration validates before allocating a detached snapshot or
 // converting controls to pointers. Public edits invalidate the cached attestation;
 // no registry or unbounded cache is retained. Location is owned by the client.
-func PrepareV6Configuration(c V6Configuration) (V6Configuration, Filter, error) {
+// Current GO reuses the legacy DTO shape with an expanded slot namespace.
+func PrepareGOConfiguration(c V6Configuration) (V6Configuration, Filter, error) {
 	for i, value := range c.Filters.toggles() {
 		if value > DefaultBoolTrue {
 			name := [6]string{"include_beacons", "allow_wwv", "allow_wcy", "allow_announce", "allow_self", "allow_toxic"}[i]

@@ -128,7 +128,7 @@ func TestRuleSetChurnBoundedSnapshots(t *testing.T) {
 		if i%2 == 0 {
 			action = RuleReject
 		}
-		set, err = set.WithRule(RuleDefinition{i % 10, action, fmt.Sprintf("DXCONT=EU OR (SNR=%d AND MODE=CW)", i)})
+		set, err = set.WithRule(RuleDefinition{i % 16, action, fmt.Sprintf("DXCONT=EU OR (SNR=%d AND MODE=CW)", i)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,12 +136,12 @@ func TestRuleSetChurnBoundedSnapshots(t *testing.T) {
 			snapshots = append(snapshots, snapshot{set, set.Definitions(), set.Readback(), set.Counts(),
 				set.Matches(sp, EvaluationContext{PathClass: ""}), set.Matches(sp, EvaluationContext{PathClass: ""})})
 		}
-		set, err = set.WithoutRule((i + 3) % 10)
+		set, err = set.WithoutRule((i + 3) % 16)
 		if err != nil {
 			t.Fatal(err)
 		}
 		counts := set.Counts()
-		if counts.Rules > 10 || counts.Program.Nodes > counts.Rules*5 ||
+		if counts.Rules > 16 || counts.Program.Nodes > counts.Rules*5 ||
 			counts.Program.Atoms > counts.Rules*3 || counts.Program.Values > counts.Rules*3 {
 			t.Fatalf("historical expressions accumulated at iteration %d: %+v", i, counts)
 		}

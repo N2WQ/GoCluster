@@ -195,7 +195,7 @@ func TestV6ConfigurationRuleErrorsRefused(t *testing.T) {
 		{"invalid-expression", "rule slot 0", []RuleDefinition{{0, RulePass, "MODE=BAD"}}},
 		{"oversized-expression", "rule slot 0", []RuleDefinition{{0, RulePass, strings.Repeat("x", 1025)}}},
 		{"duplicate-slot", "duplicate", []RuleDefinition{{0, RulePass, "MODE=CW"}, {0, RuleReject, "MODE=FT8"}}},
-		{"oversized-list", "slot limit", make([]RuleDefinition, MaxRuleSlots+1)},
+		{"oversized-list", "slot limit", make([]RuleDefinition, MaxLegacyRuleSlots+1)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			input := base

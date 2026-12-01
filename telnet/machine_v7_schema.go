@@ -147,7 +147,7 @@ func (r *v7MachineRequest) decodeBank(dialect string, node *yaml.Node, path stri
 	switch dialect {
 	case "go":
 		r.bankFields |= v7BankGO
-		if err := r.goPatch.decodeFilters(node, path, complete, resolve); err != nil {
+		if err := r.goPatch.decodeFilters(node, path, complete, filter.MaxRuleSlots, resolve); err != nil {
 			return err
 		}
 		r.Configuration.Filters.GO = r.goPatch.Configuration.Filters

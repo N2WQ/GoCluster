@@ -69,7 +69,7 @@ func TestHelpRuleExamplesAndDeliverySwitches(t *testing.T) {
 		topic := verb + " RULE"
 		goRule := p.ProcessCommandForClient("HELP "+topic, "N0CALL", "", nil, "go")
 		_, example, found := strings.Cut(goRule, "\nExample: "+topic+" ")
-		if !found || !strings.HasPrefix(goRule, topic+" <0-9> <expression>\n") {
+		if !found || !strings.HasPrefix(goRule, topic+" <0-15> <expression>\n") {
 			t.Fatalf("GO Help %s doesn't lead with its example: %q", topic, goRule)
 		}
 		example, _, _ = strings.Cut(example, "\n")

@@ -95,6 +95,9 @@ func (s *Server) applyBankedV6MachineRequestOwned(c *Client, cmd machineCommand,
 	if err != nil {
 		return fail(err)
 	}
+	if c.dialect == DialectGo && v6RequiresNativeRules(before.Filters.GO, cmd.Resource) {
+		return renderV6YAMLCommandError(cmd.Resource, request.RequestID, revision, "schema7_required", legacyV6ExpandedGOWarning)
+	}
 	legacy, err := request.apply(filter.V6Configuration{Filters: before.Filters.GO, Settings: before.Settings})
 	if err != nil {
 		return fail(err)
@@ -127,7 +130,7 @@ func (s *Server) applyBankedV6MachineRequestOwned(c *Client, cmd machineCommand,
 	if err := s.v7ConfigurationReadbackFits(c, next, prepared, refs); err != nil {
 		return fail(err)
 	}
-	if prepared.dialect == DialectGo {
+	if prepared.dialect == DialectGo && next.Filters.GO.FitsLegacyRuleSlots() {
 		if err := s.v6ConfigurationReadbackFits(c, filter.V6Configuration{Filters: next.Filters.GO, Settings: next.Settings}, prepared, nil); err != nil {
 			return fail(err)
 		}

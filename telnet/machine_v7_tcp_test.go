@@ -34,6 +34,7 @@ func TestV7MachineRestoreOwnershipPresetsAndReconnectTCP(t *testing.T) {
 				Status        struct {
 					Active  string                          `yaml:"active_dialect"`
 					Presets map[string]readbackPresetStatus `yaml:"presets"`
+					Rules   yaml.Node                       `yaml:"rules"`
 				} `yaml:"status"`
 			}
 			serial, revision := 0, ""
@@ -41,7 +42,10 @@ func TestV7MachineRestoreOwnershipPresetsAndReconnectTCP(t *testing.T) {
 				t.Helper()
 				serial++
 				id := fmt.Sprintf("Machine-TCP-%d", serial)
-				request := fmt.Sprintf("%s YAML %s SCHEMA %d", verb, resource, version)
+				request := fmt.Sprintf("%s YAML %s", verb, resource)
+				if verb == "GET" || version == 7 {
+					request += fmt.Sprintf(" SCHEMA %d", version)
+				}
 				if verb == "GET" {
 					request += " ID " + id + "\r\n"
 				} else {
@@ -72,7 +76,10 @@ func TestV7MachineRestoreOwnershipPresetsAndReconnectTCP(t *testing.T) {
 			}
 			initial, _ := w.configuration("DIALECT GO\r\nPASS RULE 3 MODE=FT8 AND SOURCE=SKIMMER\r\nDIALECT CC\r\n")
 			wanted := initial.Clone()
-			wanted.Filters.GO.Rules = []filter.RuleDefinition{{Slot: 4, Action: filter.RulePass, Expr: "MODE=CW AND SOURCE=HUMAN"}}
+			wanted.Filters.GO.Rules = []filter.RuleDefinition{
+				{Slot: 4, Action: filter.RulePass, Expr: "MODE=CW AND SOURCE=HUMAN"},
+				{Slot: 15, Action: filter.RuleReject, Expr: "MODE=RTTY"},
+			}
 			wanted.Filters.CC.Modes, wanted.Filters.CC.Sources = []string{"CW"}, []string{"HUMAN"}
 			wanted.Filters.CC.Geography["DOC"] = filter.CCGeography{Global: filter.CCCategory{Action: filter.CCPass, Countries: []int{291}}, Bands: map[string]filter.CCCategory{"20": {Action: filter.CCOff}}}
 			wanted.Filters.CC.DXBM = filter.CCDXBM{Active: true, BaseAllow: false, Slots: map[string]bool{"20-CW": true}}
@@ -110,6 +117,53 @@ func TestV7MachineRestoreOwnershipPresetsAndReconnectTCP(t *testing.T) {
 			if err := legacy.Configuration.Decode(&settings); err != nil || settings["dialect"] != "cc" || settings["rules"] != nil || settings["filters"] != nil {
 				t.Fatalf("legacy CC settings fabricated filter data: %v", err)
 			}
+			exchange("PATCH", "SETTINGS", 6, map[string]any{"dialect": "go"}, "")
+			legacyRevision := revision
+			path := filepath.Join(filter.UserDataDir, call+".yaml")
+			beforeRefusal, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, resource := range []string{"FILTER", "CONFIG"} {
+				exchange("GET", resource, 6, nil, "schema7_required")
+			}
+			exchange("PATCH", "FILTER", 6, map[string]any{"rules": []any{}}, "schema7_required")
+			lower := filter.V6Configuration{Settings: wanted.Settings, Filters: filter.V6FilterConfiguration{
+				Rules: []filter.RuleDefinition{{Slot: 9, Action: filter.RulePass, Expr: "MODE=CW"}},
+			}}
+			lower.Settings.Dialect = "go"
+			exchange("PUT", "CONFIG", 6, lower, "schema7_required")
+			exchange("VALIDATE", "CONFIG", 6, lower, "schema7_required")
+			if revision != legacyRevision {
+				t.Fatal("legacy refusal changed revision")
+			}
+			if after, err := os.ReadFile(path); err != nil || string(after) != string(beforeRefusal) {
+				t.Fatalf("legacy refusal changed durable preferences: %v", err)
+			}
+			for _, resource := range []string{"SETTINGS", "CAPABILITIES"} {
+				if doc := exchange("GET", resource, 6, nil, ""); doc.Status.Rules.Kind != 0 {
+					t.Fatalf("legacy %s fabricated part of the expanded GO rule list", resource)
+				}
+			}
+			exchange("PATCH", "SETTINGS", 6, map[string]any{"solar_summary_minutes": 15}, "")
+			full = exchange("GET", "CONFIG", 7, nil, "")
+			if err := full.Configuration.Decode(&restored); err != nil || len(restored.Filters.GO.Rules) != 2 ||
+				restored.Filters.GO.Rules[1] != wanted.Filters.GO.Rules[1] || restored.Settings.SolarSummaryMinutes != 15 ||
+				!restored.Filters.CC.Equal(wanted.Filters.CC) {
+				t.Fatalf("legacy settings affected bank ownership: %v", err)
+			}
+			doc := exchange("GET", "CAPABILITIES", 7, nil, "")
+			var limits struct {
+				Current map[string]int `yaml:"go_rule_limits"`
+				Legacy  struct {
+					Rules map[string]int `yaml:"rule_limits"`
+				} `yaml:"go_legacy_schema6_capabilities"`
+			}
+			if err := doc.Configuration.Decode(&limits); err != nil || limits.Current["max_slot"] != 15 ||
+				limits.Current["max_rules"] != 16 || limits.Legacy.Rules["max_slot"] != 9 || limits.Legacy.Rules["max_rules"] != 10 {
+				t.Fatalf("incorrect advertised rule capacity: %+v (%v)", limits, err)
+			}
+			exchange("PATCH", "SETTINGS", 6, map[string]any{"dialect": "cc"}, "")
 			beforeLoad, _ := w.configuration("SAVE PRESET NATIVE7\r\nDIALECT GO\r\nPASS RULE 7 MODE=RTTY\r\nSAVE PRESET BOOLEAN7\r\n")
 			loaded, feedback := w.configuration("LOAD PRESET NATIVE7\r\n")
 			if loaded.Settings.Dialect != "cc" || !loaded.Filters.CC.Equal(wanted.Filters.CC) || !(filter.V6Configuration{Filters: loaded.Filters.GO}).Equal(filter.V6Configuration{Filters: beforeLoad.Filters.GO}) || !strings.Contains(feedback, "Dialect switched to CC") {
@@ -141,6 +195,20 @@ func TestV7MachineRestoreOwnershipPresetsAndReconnectTCP(t *testing.T) {
 			closeHandshakeTranscriptSession(t, conn, done)
 			conn, reader, _, _ = connectUpgradeSession(t, s, call)
 			verify()
+			w = nativeTCPWitness{t: t, server: s, conn: conn, reader: reader}
+			lowerOnly, _ := w.configuration("DIALECT GO\r\nRESET FILTER RULE 15\r\n")
+			if len(lowerOnly.Filters.GO.Rules) != 2 {
+				t.Fatal("removing a higher slot changed the lower bank")
+			}
+			if doc := exchange("GET", "CONFIG", 6, nil, ""); doc.Status.Rules.Kind == 0 {
+				t.Fatal("an applied baseline alone blocked the legacy view")
+			}
+			exchange("PATCH", "SETTINGS", 6, map[string]any{"solar_summary_minutes": 30}, "")
+			stored, err := filter.LoadV7UserRecord(call)
+			if err != nil || stored.Presets.GO == nil || len(stored.Presets.GO.Baseline.GO.Rules) != 3 ||
+				stored.Presets.GO.Baseline.GO.Rules[2].Slot != 15 {
+				t.Fatalf("legacy settings lost the applied upper-slot baseline: %v", err)
+			}
 		})
 	}
 }

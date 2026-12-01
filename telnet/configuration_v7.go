@@ -133,11 +133,12 @@ func (c *Client) admitTemporaryV7Configuration(cfg filter.V7Configuration) error
 	})
 }
 
-// Admission checks the complete native view even while GO is selected, so an
-// accepted inactive CC bank will remain inspectable after a later switch.
+// Admit native CC inspection and the human and legacy settings views for
+// expanded GO banks even when those banks are inactive. Lower-only GO retains
+// its previous admission.
 // The enclosing operation already owns its bounded preparation reservation.
-func (s *Server) v7HumanReadbackFits(c *Client, cfg filter.V7Configuration, prepared *Client, refs filter.V7PresetReferences) error {
-	_, _, ccFilter, err := filter.PrepareV7Configuration(cfg)
+func (s *Server) v7DialectReadbacksFit(c *Client, cfg filter.V7Configuration, prepared *Client, refs filter.V7PresetReferences) error {
+	_, goFilter, ccFilter, err := filter.PrepareV7Configuration(cfg)
 	if err != nil {
 		return err
 	}
@@ -147,5 +148,35 @@ func (s *Server) v7HumanReadbackFits(c *Client, cfg filter.V7Configuration, prep
 	view.configuredSettings, view.configurationInitialized = cfg.Settings, true
 	view.v7PresetReferences = refs
 	_, err = s.nativeCCReadback(view, "CONFIG", "", s.autoReadPauseDuration)
-	return err
+	if err != nil || cfg.Filters.GO.FitsLegacyRuleSlots() {
+		return err
+	}
+	view.dialect, view.filter = DialectGo, &goFilter
+	if err := s.checkExpandedGOHumanReadback(view, cfg.Settings); err != nil {
+		return err
+	}
+	if err := s.v6ConfigurationReadbackFits(c, filter.V6Configuration{Filters: cfg.Filters.GO, Settings: cfg.Settings}, view, nil); err != nil {
+		return fmt.Errorf("schema 6 settings and capabilities: %w", err)
+	}
+	return nil
+}
+
+func (s *Server) checkExpandedGOHumanReadback(view *Client, settings filter.SettingsConfiguration) error {
+	duration := s.autoReadPauseDuration
+	if duration <= 0 {
+		duration = defaultReadPauseDuration
+	}
+	for _, category := range []string{"RULE", "FULL"} {
+		if _, err := s.buildHumanReadback(view, "FILTER", category, duration, true); err != nil {
+			return fmt.Errorf("GO filter readback: %w", err)
+		}
+	}
+	// Higher slots cannot occur in the first-login or historical reset recipe.
+	// Count the restored GO greeting directly, without re-entering its lease.
+	h := humanResponse{countOnly: true}
+	cfg := filter.ConfigurationFromFilter(view.filter, settings)
+	if err := writeBooleanSettingsAndRules(&h, view, cfg, s.captureReadbackStatus(view, nil), s.captureHumanRuntime(view), false); err != nil {
+		return fmt.Errorf("GO login filter display: %w", err)
+	}
+	return writeBooleanLoginLinks(&h)
 }

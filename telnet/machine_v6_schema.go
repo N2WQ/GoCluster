@@ -96,7 +96,7 @@ func decodeV6MachineRequest(body []byte, command machineCommand, resolve func(st
 func (r *v6MachineRequest) decodeConfiguration(node *yaml.Node, complete bool, resolve func(string) (int, error)) error {
 	switch r.resource {
 	case "FILTER":
-		return r.decodeFilters(node, "configuration", complete, resolve)
+		return r.decodeFilters(node, "configuration", complete, filter.MaxLegacyRuleSlots, resolve)
 	case "SETTINGS":
 		return r.decodeSettings(node, "configuration", complete)
 	case "CONFIG":
@@ -105,7 +105,7 @@ func (r *v6MachineRequest) decodeConfiguration(node *yaml.Node, complete bool, r
 			return err
 		}
 		if filters := containers["filters"]; filters != nil {
-			if err := r.decodeFilters(filters, "configuration.filters", complete, resolve); err != nil {
+			if err := r.decodeFilters(filters, "configuration.filters", complete, filter.MaxLegacyRuleSlots, resolve); err != nil {
 				return err
 			}
 		}
@@ -118,7 +118,7 @@ func (r *v6MachineRequest) decodeConfiguration(node *yaml.Node, complete bool, r
 	}
 }
 
-func (r *v6MachineRequest) decodeFilters(node *yaml.Node, path string, complete bool, resolve func(string) (int, error)) error {
+func (r *v6MachineRequest) decodeFilters(node *yaml.Node, path string, complete bool, slotLimit int, resolve func(string) (int, error)) error {
 	// This fixed retired name gets an actionable, bounded path. Other unknown
 	// attacker-controlled names retain the shared generic admission diagnostic.
 	if node.Kind == yaml.MappingNode {
@@ -143,7 +143,7 @@ func (r *v6MachineRequest) decodeFilters(node *yaml.Node, path string, complete 
 		fieldPath := path + "." + name
 		switch i {
 		case 0:
-			r.preparedRules, err = decodeV6MachineRules(field, fieldPath, resolve)
+			r.preparedRules, err = decodeMachineRules(field, fieldPath, slotLimit, resolve)
 			if err == nil {
 				*f = f.WithRuleSet(r.preparedRules)
 			}

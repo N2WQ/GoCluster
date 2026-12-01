@@ -214,8 +214,8 @@ The operator-facing commands handled here are:
   commit and build timestamp remain separate metadata in
   `--version` and PC18, rather than appearing in the version string.
 - `SHOW OWN`
-- GO: `SHOW FILTER [RULE|FULL]`, `HELP RULE`, `PASS RULE [0..9] <expression>`,
-  `REJECT RULE <0..9> <expression>`, `RESET FILTER RULE <0..9|ALL>`
+- GO: `SHOW FILTER [RULE|FULL]`, `HELP RULE`, `PASS RULE [0..15] <expression>`,
+  `REJECT RULE <0..15> <expression>`, `RESET FILTER RULE <0..15|ALL>`
 - CC: `SHOW/FILTER [view]` accepts `FULL`, `DOC`, `DOS`, `DXCTY`, `DXSTATE`,
   `DXBM`, `MODE`, `SOURCE`, `BEACON`, `WWV`, `WCY`, `ANNOUNCE` (or `PC93`),
   and `SELF`. Use `SET/FILTER <category>/<PASS|REJECT> <list>` or
@@ -376,7 +376,7 @@ preset reference and can set or clear modified. Unknown/read-only fields,
 duplicate keys/slots, aliases, anchors,
 merges, custom tags, nulls and extra documents are refused without translation.
 
-GO bounds are 10 slots, 1,024 raw and canonical expression bytes, 32 atoms/128
+Current GO bounds are 16 slots, 1,024 raw and canonical expression bytes, 32 atoms/128
 nodes/depth 8 per rule, 32 values per atom and 128 atoms/512 values total.
 COMMENT operands are 1–64 printable ASCII bytes with a non-space byte.
 Parentheses/NOT count toward nesting, not flat AND/OR height. Machine,

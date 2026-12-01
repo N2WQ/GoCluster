@@ -126,8 +126,8 @@ func (state *storageDecodeState) validateV6StoredFields(node *yaml.Node, typ ref
 		required = []string{"filters", "settings"}
 	case reflect.TypeFor[V6FilterConfiguration]():
 		required = []string{"rules"}
-		if rules := v6StoredField(node, "rules"); rules != nil && rules.Kind == yaml.SequenceNode && len(rules.Content) > MaxRuleSlots {
-			return storageAdmissionf("rules exceed slot limit %d", MaxRuleSlots)
+		if rules := v6StoredField(node, "rules"); rules != nil && rules.Kind == yaml.SequenceNode && len(rules.Content) > MaxLegacyRuleSlots {
+			return storageAdmissionf("rules exceed slot limit %d", MaxLegacyRuleSlots)
 		}
 	case reflect.TypeFor[RuleDefinition]():
 		required = []string{"slot", "action", "expr"}

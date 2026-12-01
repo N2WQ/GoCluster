@@ -147,7 +147,7 @@ Type RESUME to restart now, or SHOW HOLD to check the pause.</pre>
 <span class="w">SHOW HOLD</span>   <span class="c"># is anything paused?</span></pre><button class="copy" type="button" data-copy="#c-pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button></div>
 <p>Spots that arrive during a pause are not shown later. If spots seem to have stopped, type <code>RESUME</code>.</p>
 <h2 id="filters">Choose which spots you see</h2>
-<p>GoCluster filters are numbered <b>rules</b>, 0 to 9. A <b>PASS</b> rule lets matching spots through; a <b>REJECT</b> rule blocks them. A REJECT always wins. If you have any PASS rules, a spot must match at least one of them. Every change is saved at once and the cluster answers <i>Saved and active.</i></p>
+<p>GoCluster filters are numbered <b>rules</b>, 0 to 15 on an updated node. A <b>PASS</b> rule lets matching spots through; a <b>REJECT</b> rule blocks them. A REJECT always wins. If you have any PASS rules, a spot must match at least one of them. Every change is saved at once and the cluster answers <i>Saved and active.</i></p>
 <p>To see your rules, type <code>SHOW FILTER</code> (then <code>RESUME</code>). A new login has one rule:</p>
 <pre class="transcript">PASS RULE 0   "MODE=CW,LSB,USB,UNKNOWN,RTTY,MSK144,PSK,SSTV AND SOURCE=HUMAN,"
               + "SKIMMER"</pre>

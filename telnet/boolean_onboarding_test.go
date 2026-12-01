@@ -462,33 +462,33 @@ func TestBooleanPASSShortcutTCP(t *testing.T) {
 			}
 			for _, test := range []struct{ command, hint string }{
 				{"PASS RULE 01 BAND=20M", "Usage: PASS RULE <expression>"},
-				{"PASS RULE 10 BAND=20M", "Usage: PASS RULE <expression>"},
-				{"REJECT BAND 20M", "Use REJECT RULE <0..9> <expression>."},
-				{"REJECT INVENTED", "Use REJECT RULE <0..9> <expression>."},
-				{"reject band=20m", "Use REJECT RULE <0..9> <expression>."},
-				{"REJECT RULE (BAND=20M)", "Use REJECT RULE <0..9> <expression>."},
-				{"REJECT RULE 9 MODE=NOT_A_MODE", "Use REJECT RULE <0..9> <expression>."},
-				{"SET/FILTER DOC/REJECT K", "Use REJECT RULE <0..9> <expression>."},
-				{"set/filter dxstate /reject ca", "Use REJECT RULE <0..9> <expression>."},
+				{"PASS RULE 16 BAND=20M", "Usage: PASS RULE <expression>"},
+				{"REJECT BAND 20M", "Use REJECT RULE <0..15> <expression>."},
+				{"REJECT INVENTED", "Use REJECT RULE <0..15> <expression>."},
+				{"reject band=20m", "Use REJECT RULE <0..15> <expression>."},
+				{"REJECT RULE (BAND=20M)", "Use REJECT RULE <0..15> <expression>."},
+				{"REJECT RULE 9 MODE=NOT_A_MODE", "Use REJECT RULE <0..15> <expression>."},
+				{"SET/FILTER DOC/REJECT K", "Use REJECT RULE <0..15> <expression>."},
+				{"set/filter dxstate /reject ca", "Use REJECT RULE <0..15> <expression>."},
 				{"SET/FILTER DOC/PASS REJECT", "Use PASS RULE <expression> to set rule 0."},
-				{"SET/FILTER DXBM/REJECT 6", "Use REJECT RULE <0..9> <expression>."},
-				{"SET/FILTER DXBM /REJECT 6", "Use REJECT RULE <0..9> <expression>."},
-				{"SET/FILTER DXBM REJECT 6", "Use REJECT RULE <0..9> <expression>."},
+				{"SET/FILTER DXBM/REJECT 6", "Use REJECT RULE <0..15> <expression>."},
+				{"SET/FILTER DXBM /REJECT 6", "Use REJECT RULE <0..15> <expression>."},
+				{"SET/FILTER DXBM REJECT 6", "Use REJECT RULE <0..15> <expression>."},
 				{"SET/FILTER DXBM/PASS 6", "Use PASS RULE <expression> to set rule 0."},
 				{"SET/FILTER DXBM /PASS 6", "Use PASS RULE <expression> to set rule 0."},
 				{"set/filter dxbm pass 6", "Use PASS RULE <expression> to set rule 0."},
 				{"SET/FILTER DXBM/OFF", "Use PASS RULE <expression> to set rule 0."},
-				{"SET/NOSKIMMER", "Use REJECT RULE <0..9> <expression>."},
-				{"SET/NOFT8", "Use REJECT RULE <0..9> <expression>."},
-				{"set/nocw extra", "Use REJECT RULE <0..9> <expression>."},
+				{"SET/NOSKIMMER", "Use REJECT RULE <0..15> <expression>."},
+				{"SET/NOFT8", "Use REJECT RULE <0..15> <expression>."},
+				{"set/nocw extra", "Use REJECT RULE <0..15> <expression>."},
 				{"SET/SKIMMER", "Use PASS RULE <expression> to set rule 0."},
 				{"SET/NOFILTER", "Use PASS RULE <expression> to set rule 0."},
-				{"REJECT RULE\t9 BAND=20M", "Use REJECT RULE <0..9> <expression>."},
-				{"REJECT (MODE=CW)", "Use REJECT RULE <0..9> <expression>."},
-				{"REJECT SNR>10", "Use REJECT RULE <0..9> <expression>."},
+				{"REJECT RULE\t9 BAND=20M", "Use REJECT RULE <0..15> <expression>."},
+				{"REJECT (MODE=CW)", "Use REJECT RULE <0..15> <expression>."},
+				{"REJECT SNR>10", "Use REJECT RULE <0..15> <expression>."},
 				{"PASS FREQ>14000", "Usage: PASS RULE <expression>"},
-				{"REJECT RULE 9 COMMENT=\"caf\u00e9\"", "Use REJECT RULE <0..9> <expression>."},
-				{"REJECT RULE 9 " + booleanLongCanonicalExpression(t) + " ", "Use REJECT RULE <0..9> <expression>."},
+				{"REJECT RULE 9 COMMENT=\"caf\u00e9\"", "Use REJECT RULE <0..15> <expression>."},
+				{"REJECT RULE 9 " + booleanLongCanonicalExpression(t) + " ", "Use REJECT RULE <0..15> <expression>."},
 			} {
 				got, reply := get(test.command)
 				if !got.Equal(blocked) || !strings.Contains(reply, "\r\nrevision: "+revision+"\r\n") {
@@ -547,7 +547,7 @@ func TestBooleanPASSShortcutTCP(t *testing.T) {
 				}
 				if !strings.HasPrefix(message, "Invalid command.\r\n") || strings.Contains(message, "PASS RULE") ||
 					strings.Contains(message, "REJECT RULE") != test.reject || test.reject &&
-					(!strings.Contains(message, "Use REJECT RULE <0..9> <expression>.") ||
+					(!strings.Contains(message, "Use REJECT RULE <0..15> <expression>.") ||
 						!strings.Contains(message, "Pick an empty rule number to keep your current rules.") ||
 						!strings.Contains(message, "No changes applied.")) {
 					t.Errorf("reader refusal for %q gave the wrong recovery:\n%s", test.command, message)

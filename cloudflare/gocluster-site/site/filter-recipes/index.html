@@ -108,7 +108,7 @@
 <div class="codecard"><pre id="r-europe-or-nearby"><code>PASS RULE 0 MODE=CW AND (DXCONT=EU OR NEARBY)</code></pre></div>
 <p class="labtry"><a href="../filter-lab/#try=SET%20GRID%20FN31PR%0APASS%20RULE%200%20MODE%3DCW%20AND%20%28DXCONT%3DEU%20OR%20NEARBY%29%0ARESUME">Try this recipe in the Filter Lab →</a></p>
 <h2 id="add-rules">Add rules</h2>
-<p>Run <code>SHOW FILTER RULE</code> and choose a free slot from 0 to 9. Replace the bracketed slot label with that number, enter the rule, then check <code>SHOW FILTER RULE</code> again. If every slot is occupied, skip the add-on.</p>
+<p>Run <code>SHOW FILTER RULE</code> and choose a free slot. Updated nodes support 0–15. Replace the bracketed slot label with that number, enter the rule, then check <code>SHOW FILTER RULE</code> again. If every slot is occupied, skip the add-on.</p>
 <p>An existing REJECT can veto a new PASS. If you currently have no PASS rules, adding your first PASS narrows the feed to spots that match it, subject to your REJECT rules.</p>
 <h3 id="weak-skimmer">Drop weak skimmer reports</h3>
 <p>Rejects CW and RTTY skimmer spots with a reported SNR below 10 dB. Other spots are still subject to your current rules. <a href="#add-rules">Check for a free slot.</a></p>

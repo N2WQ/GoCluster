@@ -171,7 +171,7 @@ Any matching REJECT wins. Otherwise, any matching PASS qualifies. With no PASS
 rules there is no personal PASS restriction; an empty set has no hidden base
 filters. Separate controls, such as SELF, still apply.
 
-Slots 0 through 9 identify the rule to edit. When a PASS already exists, adding
+Slots 0 through 15 identify the rule to edit. When a PASS already exists, adding
 another PASS can let in more spots. To require two conditions,
 put both in one expression, such as `BAND=20m AND MODE=CW`. NOT binds before AND,
 then OR; parentheses let you override that order.

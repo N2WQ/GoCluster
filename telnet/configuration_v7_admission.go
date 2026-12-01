@@ -43,5 +43,5 @@ func (s *Server) v7ConfigurationReadbackFits(c *Client, cfg filter.V7Configurati
 	if _, err := renderV7YAMLReadback(canonical, goRuntime.PreparedRules(), status, presets, "CONFIG", strings.Repeat("1", 32), strings.Repeat("\"", 128)); err != nil {
 		return err
 	}
-	return s.v7HumanReadbackFits(c, canonical, prepared, refs)
+	return s.v7DialectReadbacksFit(c, canonical, prepared, refs)
 }

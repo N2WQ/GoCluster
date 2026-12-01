@@ -11,17 +11,13 @@
       "bytes": 80668,
       "sha256": "8d8ae15127d13560ce0a10a055df502e35fa27ecd5b7b8702549dbe468e58e14"
     },
-    "assets/app.bdb6e66c7f.js": {
-      "bytes": 320679,
-      "sha256": "bdb6e66c7f1b5d87b03c98c231293d64db14258d6acaad799231be941eb8d93b"
+    "assets/app.a29e5f7b86.js": {
+      "bytes": 322218,
+      "sha256": "a29e5f7b86dde65e0be3fdc56f30ebcf32d6fb70e4da765956e004755cc2ca73"
     },
     "assets/favicon.svg": {
       "bytes": 612,
       "sha256": "149f505246f49f009857b428da57989ff4c65966619b07f0272a9d1a5bebe52c"
-    },
-    "assets/fonts/atkinson-hyperlegible-mono-OFL.txt": {
-      "bytes": 4436,
-      "sha256": "1ebb31cf7393164f20d10c1d48406cddb5314feff8465531cf1e4ba37e9dd740"
     },
     "assets/fonts/atkinson-hyperlegible-mono-latin-ext.woff2": {
       "bytes": 10740,
@@ -30,6 +26,10 @@
     "assets/fonts/atkinson-hyperlegible-mono-latin.woff2": {
       "bytes": 17752,
       "sha256": "2706b1ee4f452e744ea91f7e4908cbde9c5d35521bf5ffffc71a382a2de89613"
+    },
+    "assets/fonts/atkinson-hyperlegible-mono-OFL.txt": {
+      "bytes": 4436,
+      "sha256": "1ebb31cf7393164f20d10c1d48406cddb5314feff8465531cf1e4ba37e9dd740"
     },
     "assets/fonts/geist-mono-latin-400-normal.woff2": {
       "bytes": 14712,
@@ -63,13 +63,13 @@
       "bytes": 35484,
       "sha256": "3d59addfafec3452d44717aa0a18911d5c3812487ed06af47f2ef27192ea1eed"
     },
-    "assets/vendor/NOTICES.txt": {
-      "bytes": 17056,
-      "sha256": "fa575f785b3ac7fff32e4e75e338e52960e0f1b82c016fdc249252e839c7d9a5"
-    },
     "assets/vendor/js-yaml-4.1.0.45dc3dd03d.js": {
       "bytes": 39430,
       "sha256": "45dc3dd03dc07a06705a2c2989b8c7f709013f04bd5386e3279d4e447f07ebd7"
+    },
+    "assets/vendor/NOTICES.txt": {
+      "bytes": 17056,
+      "sha256": "fa575f785b3ac7fff32e4e75e338e52960e0f1b82c016fdc249252e839c7d9a5"
     },
     "assets/vendor/preact-htm-3.1.1.62c4ffea40.js": {
       "bytes": 13296,
@@ -77,7 +77,7 @@
     },
     "index.html": {
       "bytes": 1072,
-      "sha256": "36c0d1c3b48cc29951a36bc1835f362cb15154e4c0fef6071219a84d7929be61"
+      "sha256": "f9e7f4af74727a4cde87473c4f958fb2572d5814f8a810c04d7563824db0cd0a"
     },
     "replay/session.jsonl": {
       "bytes": 1724,

@@ -10,9 +10,9 @@ import (
 	"dxcluster/filter"
 )
 
-const booleanRuleSetUsage = "Usage: PASS RULE <expression>\n       PASS RULE <0..9> <expression>\n       REJECT RULE <0..9> <expression>"
-const booleanRejectRuleUsage = "Use REJECT RULE <0..9> <expression>.\nPick an empty rule number to keep your current rules."
-const booleanRuleResetUsage = "Usage: RESET FILTER RULE <0..9|ALL>\n       RESET FILTER"
+const booleanRuleSetUsage = "Usage: PASS RULE <expression>\n       PASS RULE <0..15> <expression>\n       REJECT RULE <0..15> <expression>"
+const booleanRejectRuleUsage = "Use REJECT RULE <0..15> <expression>.\nPick an empty rule number to keep your current rules."
+const booleanRuleResetUsage = "Usage: RESET FILTER RULE <0..15|ALL>\n       RESET FILTER"
 const booleanRuleDiscovery = "Use PASS RULE <expression> to set rule 0.\n" + booleanRuleSetUsage + "\nType HELP RULE for fields and examples."
 
 type booleanRuleEdit uint8
@@ -56,11 +56,12 @@ func parseBooleanRuleCommand(line string) (booleanRuleCommand, bool, string) {
 			return command, true, usage
 		}
 		if !omittedSlot {
-			slot, _ := takeCommentWord(rest)
-			if !booleanRuleSlot(slot) {
+			word, _ := takeCommentWord(rest)
+			slot, valid := parseBooleanRuleSlot(word)
+			if !valid {
 				return command, true, usage
 			}
-			command.slot = int(slot[0] - '0')
+			command.slot = slot
 		}
 		command.omittedSlot, command.expression = omittedSlot, line[start:]
 		return command, true, ""
@@ -85,8 +86,8 @@ func parseBooleanRuleCommand(line string) (booleanRuleCommand, bool, string) {
 		}
 		if slot == "ALL" {
 			command.edit = booleanRuleClear
-		} else if booleanRuleSlot(slot) {
-			command.edit, command.slot = booleanRuleRemove, int(slot[0]-'0')
+		} else if number, valid := parseBooleanRuleSlot(slot); valid {
+			command.edit, command.slot = booleanRuleRemove, number
 		} else {
 			return command, true, booleanRuleResetUsage
 		}
@@ -96,8 +97,19 @@ func parseBooleanRuleCommand(line string) (booleanRuleCommand, bool, string) {
 	}
 }
 
-func booleanRuleSlot(word string) bool {
-	return len(word) == 1 && word[0] >= '0' && word[0] <= '9'
+func parseBooleanRuleSlot(word string) (int, bool) {
+	if len(word) == 0 || len(word) > 2 || len(word) == 2 && word[0] == '0' {
+		return 0, false
+	}
+	slot := 0
+	for i := range len(word) {
+		digit := word[i]
+		if digit < '0' || digit > '9' {
+			return 0, false
+		}
+		slot = slot*10 + int(digit-'0')
+	}
+	return slot, slot < filter.MaxRuleSlots
 }
 
 func booleanRuleUsage(action filter.RuleAction) string {
@@ -186,7 +198,7 @@ func (e *filterCommandEngine) stageBooleanFilterCommand(c *Client, line string) 
 	}
 	cfg := filter.V6ConfigurationFromFilter(c.filter, c.configuredSettings)
 	cfg.Filters = cfg.Filters.WithRuleSet(next)
-	_, prepared, err := filter.PrepareV6Configuration(cfg)
+	_, prepared, err := filter.PrepareGOConfiguration(cfg)
 	if err != nil {
 		return booleanRuleRefusal("Cannot prepare personal filter: " + err.Error())
 	}

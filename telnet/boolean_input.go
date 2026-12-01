@@ -52,7 +52,7 @@ func (c *Client) allowsLongBooleanRule(line []byte, next byte, start int, omitte
 		_, pos := nextCommentInputWord(line, 0)
 		_, pos = nextCommentInputWord(line, pos)
 		slot, _ := nextCommentInputWord(line, pos)
-		if len(slot) != 1 || slot[0] < '0' || slot[0] > '9' {
+		if _, valid := parseBooleanRuleSlot(string(slot)); !valid {
 			return false
 		}
 	}

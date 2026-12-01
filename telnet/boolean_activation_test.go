@@ -13,9 +13,18 @@ import (
 )
 
 func TestBooleanActivationLiveAndHistoryUsePreparedRules(t *testing.T) {
+	testBooleanActivationLiveAndHistory(t, 0, 1)
+}
+
+func TestBooleanHigherSlotsLiveAndHistory(t *testing.T) {
+	testBooleanActivationLiveAndHistory(t, 10, 15)
+}
+
+func testBooleanActivationLiveAndHistory(t *testing.T, pass, reject int) {
+	t.Helper()
 	f := testRuleFilter(t,
-		filter.RuleDefinition{Slot: 0, Action: filter.RulePass, Expr: "BAND=ALL AND MODE=FT8"},
-		filter.RuleDefinition{Slot: 1, Action: filter.RuleReject, Expr: `BAND=ALL AND COMMENT="blocked"`},
+		filter.RuleDefinition{Slot: pass, Action: filter.RulePass, Expr: "BAND=ALL AND MODE=FT8"},
+		filter.RuleDefinition{Slot: reject, Action: filter.RuleReject, Expr: `BAND=ALL AND COMMENT="blocked"`},
 	)
 	c := &Client{sessionProfile: &sessionProfile{filter: f}, spotChan: make(chan *spotEnvelope, 1)}
 	c.setLoginCallsign("W1ABC")

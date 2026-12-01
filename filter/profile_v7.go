@@ -32,7 +32,7 @@ func PrepareV7Configuration(c V7Configuration) (V7Configuration, Filter, Filter,
 	if !v7SettingsMinimumFits(c.Settings, MaxV7ConfigurationBytes) {
 		return V7Configuration{}, Filter{}, Filter{}, storageAdmissionf("v7 configuration exceeds byte limit")
 	}
-	goConfig, goFilter, err := PrepareV6Configuration(V6Configuration{Filters: c.Filters.GO, Settings: c.Settings})
+	goConfig, goFilter, err := PrepareGOConfiguration(V6Configuration{Filters: c.Filters.GO, Settings: c.Settings})
 	if err != nil {
 		return V7Configuration{}, Filter{}, Filter{}, err
 	}

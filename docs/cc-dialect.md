@@ -171,6 +171,9 @@ available only while GO is effective; CONFIG proposals must remain in GO.
 SETTINGS and CAPABILITIES remain available in CC with compatibility guidance,
 without showing an empty or inactive GO filter as CC state. SETTINGS may switch
 banks. Schema six is not a complete backup and cannot edit the inactive bank.
+Schema six keeps GO slots 0–9. If the active GO bank uses 10–15, FILTER and
+CONFIG return `schema7_required` and SETTINGS and CAPABILITIES omit rule status.
+Schema seven CAPABILITIES reports current bounds under `go_rule_limits`.
 
 ## Presets, limits and recovery
 
