@@ -376,7 +376,7 @@ when evidence weakens. A successful `C` correction ends the hold. Check counts
 exclude queueing time and do not promise a wall-clock deadline.
 
 After an accepted literal call correction, a completed lookup for the new call
-selects location. A reported grid wins at its full locator precision. A stored
+selects location. A reported grid wins with up to six characters. A stored
 CTY-derived grid does not win: recompute from the same CTY snapshot used for that
 correction. Update provenance even when the grid text is equal. An incomplete,
 failed or timed-out lookup clears the old grid without direct CTY fallback;
@@ -387,8 +387,11 @@ geographic cell sizes together; DE facts remain intact.
 Country/zones/license classification refresh independently. Corrected fanout
 never writes the replacement's DX grid; lookup ownership handles persistence,
 and recomputing output does not rewrite an older stored estimate. DE writeback
-remains active. Earlier path learning is not relocated or repeated. Delayed
-lookup uses the existing cache-first asynchronous owner without waiting for
+follows existing admission rules. A shortened reported copy is eligible for
+ordinary writeback, including on terminal release after a second hold. A
+successful write can shorten the saved locator and refresh its retention age.
+Earlier path learning is not relocated or repeated. Delayed lookup uses the
+existing cache-first asynchronous owner without waiting for
 disk/worker replies; ordinary locks can still contend. A successful cache hit
 counts as a completed lookup, without requiring a fresh disk read. Store/cache
 provenance distinguishes reported from derived, not the individual input feed;

@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `20155952b9fad39e`
+- Source fingerprint: `6b897db5eb7f9ac3`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 64 | 232 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 64 | 233 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
 | `dxcluster/telnet` | `telnet` | 95 | 203 |
@@ -308,6 +308,7 @@ Test files:
 - `internal/cluster/grid_authority_test.go`
 - `internal/cluster/grid_hook_bench_test.go`
 - `internal/cluster/grid_lookup_test.go`
+- `internal/cluster/grid_precision_delivery_test.go`
 - `internal/cluster/grid_retirement_test.go`
 - `internal/cluster/grid_writer_test.go`
 - `internal/cluster/human_comment_delivery_test.go`
@@ -1113,6 +1114,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| ADR-0399 | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | `area:spot` |
 | ADR-0396 | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | `area:telnet` |
 | ADR-0389 | Accepted | 2026-11-29 | GO Telnet rule ingress and ordinary command limits | `area:telnet` |
 | ADR-0386 | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | `area:telnet` |

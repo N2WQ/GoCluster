@@ -7,7 +7,8 @@ This directory owns PSKReporter MQTT ingest and normalization into canonical spo
 - subscribes to the PSKReporter MQTT feed
 - routes modes according to the active spot taxonomy
 - converts JSON payloads into canonical spot records
-- preserves locator-based grids in metadata
+- retains up to six characters of each locator in spot metadata. A longer value
+  with an invalid six-character prefix supplies no grid.
 - can route selected modes into path reliability only
 
 ## Key Runtime Rules

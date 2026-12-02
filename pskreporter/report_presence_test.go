@@ -107,6 +107,50 @@ func TestHandlePayloadReportPresenceRoutes(t *testing.T) {
 	}
 }
 
+func TestHandlePayloadLimitsLocatorsOnBothRoutes(t *testing.T) {
+	observed := time.Now().Add(-time.Minute).Unix()
+	for _, mode := range []struct {
+		name      string
+		frequency int64
+		pathOnly  bool
+	}{{"FT8", 14074000, false}, {"WSPR", 14097000, true}} {
+		for _, tc := range []struct {
+			name, dx, de, wantDX, wantDE string
+			fast                         bool
+		}{
+			{"ascii", "kn15kv90", "em10ab1234", "KN15KV", "EM10AB", true},
+			{"compat", `fn42ab\u2601`, `em10cd\u0037??`, "FN42AB", "EM10CD", false},
+			{"invalid_long_and_exact_six", "FN42ZZ90", "EM10ZZ", "", "EM10ZZ", true},
+			{"unicode_prefix", `FN42A\u00e990`, "EM10", "", "EM10", false},
+		} {
+			t.Run(mode.name+"/"+tc.name, func(t *testing.T) {
+				payload := []byte(fmt.Sprintf(`{"f":%d,"md":%q,"rp":5,"t":%d,"sc":"K1ABC","sl":"%s","rc":"N0CALL","rl":"%s"}`,
+					mode.frequency, mode.name, observed, tc.dx, tc.de))
+				if _, fast := parsePSKRPayloadFast(payload); fast != tc.fast {
+					t.Fatalf("fast decoder used = %t, want %t", fast, tc.fast)
+				}
+				client := NewClient("localhost", 1883, nil, "", 1, 0, 0, 0, nil, nil, false, 2, 0)
+				client.handlePayload(payload)
+				out := client.spotChan
+				if mode.pathOnly {
+					out = client.pathOnlyChan
+				}
+				select {
+				case got := <-out:
+					if got.DXMetadata.Grid != tc.wantDX || got.DEMetadata.Grid != tc.wantDE {
+						t.Fatalf("locators = %q / %q, want %q / %q", got.DXMetadata.Grid, got.DEMetadata.Grid, tc.wantDX, tc.wantDE)
+					}
+				default:
+					t.Fatal("missing routed report")
+				}
+				if len(client.spotChan) != 0 || len(client.pathOnlyChan) != 0 {
+					t.Fatal("unexpected second route")
+				}
+			})
+		}
+	}
+}
+
 func TestHandlePayloadEscapedKnownKeyCompatibilityBoundary(t *testing.T) {
 	observed := time.Now().Add(-time.Minute).Unix()
 	for _, test := range []struct {

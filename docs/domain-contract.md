@@ -53,13 +53,20 @@ to be disabled. See [what the safeguards do](cw-call-correction-branch.md#what-t
   Correction does not reset it; accepted C ends the hold. No hard elapsed-time
   guarantee follows from checks because queueing and ordinary locks can delay.
 - For accepted literal correction, use a completed reported target-grid lookup
-  at full precision; derived positives permit recomputation from the correction's
-  captured CTY image. Missing/pending/failed lookups clear the old grid without
+  at up to six characters. Derived positives permit recomputation from the
+  correction's captured CTY image. Missing/pending/failed lookups clear the old grid without
   direct CTY fallback; unusable CTY clears too. Equal text must acquire the new
   provenance. Uncorrected grids/backfill retain their existing behavior.
   Corrected fanout cannot write DX location; lookup owns persistence. Preserve
   DE facts and rebuild normalized prefixes and fine/coarse cells together.
   Earlier path observations are not replayed or relocated.
+- New reported locators and effective location copies use up to six characters.
+  A longer locator with a malformed six-character prefix supplies no location.
+  An eligible ordinary writeback can replace a saved long locator with its
+  six-character value under the usual report and expiry rules. Historical
+  archives retain their original values. See
+  [ADR-0399](decisions/ADR-0399-six-character-live-locators.md) and
+  [ADR-0400](decisions/ADR-0400-shorten-saved-grids-on-ordinary-writeback.md).
 - Release-path location preparation uses existing cache-first asynchronous
   lookup only: no worker/disk response wait, new queue, timer or goroutine.
 - Grid worker replies and cache admission share the same authority selection.

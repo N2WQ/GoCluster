@@ -215,7 +215,7 @@ func (s *Server) resolveShowPropTarget(raw string) (showPropTarget, bool) {
 }
 
 func showPropTargetFromGrid(input string, grid string, source string) (showPropTarget, bool) {
-	grid = strutil.NormalizeUpper(grid)
+	grid = strutil.LimitNormalizedMaidenheadGrid(strutil.NormalizeUpper(grid))
 	cell := pathreliability.EncodeCell(grid)
 	if cell == pathreliability.InvalidCell || pathreliability.EncodeCoarseCell(grid) == pathreliability.InvalidCell {
 		return showPropTarget{}, false

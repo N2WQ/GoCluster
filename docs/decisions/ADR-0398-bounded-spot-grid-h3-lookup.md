@@ -21,8 +21,9 @@ Publishing over a different key replaces the slot. Publishing for the same
 key preserves the other resolution.
 
 Canonical four- and six-character grids use distinct keys. Spot normalization
-runs first. Inputs outside the lookup grammar use the original encoder with
-the full input. Zero results are never stored. The lookup relies on the H3
+runs first. [ADR-0399](ADR-0399-six-character-live-locators.md) caps new live
+locators before they reach hydration. Inputs outside the lookup grammar use
+the original encoder with the full input. Zero results are never stored. The lookup relies on the H3
 mappings installed once at startup. A process restart starts with an empty
 lookup.
 
@@ -44,8 +45,8 @@ The system-stats ticker reports cumulative hits, misses and bypasses.
 Hits count positive IDs found on the first read. Misses count eligible
 requests whose requested resolution is absent at that read. Bypasses count
 requests sent directly to the encoder for input outside the lookup's grid
-grammar. A populated spot-owned ID takes precedence over the shared lookup
-and contributes no request. See the [Grid To H3 Mapping section](../../pathreliability/README.md#grid-to-h3-mapping)
+grammar, including empty grids that reach it. A populated spot-owned ID takes
+precedence over the shared lookup and contributes no request. See the [Grid To H3 Mapping section](../../pathreliability/README.md#grid-to-h3-mapping)
 for interpreting the counters.
 
 ## Links

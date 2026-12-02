@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"dxcluster/filter"
-	"dxcluster/pathreliability"
 	"dxcluster/spot"
 )
 
@@ -474,20 +473,13 @@ func (s *Server) prepareConfigurationRuntime(c *Client, cfg filter.Configuration
 	}
 	policy := s.resolveDedupePolicy(requested)
 	prepared.setDedupePolicy(policy)
-	prepared.grid = cfg.Settings.Grid
 	preserveGrid = preserveGrid && c.configurationInitialized && c.configuredSettings.Grid == cfg.Settings.Grid
 	if preserveGrid {
 		state := c.pathSnapshot()
 		prepared.grid, prepared.gridDerived = state.grid, state.gridDerived
 		prepared.gridCell, prepared.gridCoarseCell = state.gridCell, state.gridCoarseCell
-	} else if prepared.grid == "" && s.gridLookup != nil {
-		if grid, derived, ok := s.gridLookup(c.callsign); ok {
-			prepared.grid, prepared.gridDerived = strings.ToUpper(strings.TrimSpace(grid)), derived
-		}
-	}
-	if !preserveGrid {
-		prepared.gridCell = pathreliability.EncodeCell(prepared.grid)
-		prepared.gridCoarseCell = pathreliability.EncodeCoarseCell(prepared.grid)
+	} else {
+		s.prepareUpdatedGrid(c, prepared, cfg.Settings.Grid)
 	}
 	prepared.noiseClass = cfg.Settings.NoiseClass
 	if prepared.noiseClass == "" {

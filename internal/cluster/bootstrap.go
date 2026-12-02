@@ -3065,7 +3065,7 @@ func startGridWriterWithOps(storeHandle *gridStoreHandle, flushInterval time.Dur
 			return
 		}
 		call = normalizeCallForMetadata(call)
-		grid = strings.TrimSpace(strings.ToUpper(grid))
+		grid = strutil.LimitNormalizedMaidenheadGrid(strutil.NormalizeUpper(grid))
 		if call == "" || len(grid) < 4 {
 			return
 		}

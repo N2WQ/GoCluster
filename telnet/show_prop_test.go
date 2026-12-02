@@ -89,12 +89,12 @@ func TestHandleShowPropSingleBandExplicitGrid(t *testing.T) {
 	}
 	client := testShowPropClient("FN31", "SUBURBAN")
 
-	resp, handled := server.handleShowPropCommand(client, "SHOW PROP FN32 20m FT8")
+	resp, handled := server.handleShowPropCommand(client, "SHOW PROP FN32ab12 20m FT8")
 	if !handled {
 		t.Fatalf("SHOW PROP not handled")
 	}
 	for _, want := range []string{
-		"PROP FN31 -> FN32 target=FN32 source=grid mode=FT8 band=20m noise=SUBURBAN ssn=112 hours=8",
+		"PROP FN31 -> FN32AB target=FN32ab12 source=grid mode=FT8 band=20m noise=SUBURBAN ssn=112 hours=8",
 		"UTC  EFF  RX  TX  REL",
 		"18Z  -    !   -   LOW",
 	} {
@@ -111,7 +111,7 @@ func TestHandleShowPropSingleBandExplicitGrid(t *testing.T) {
 		t.Fatalf("requests = %d, want 1", len(fallback.requests))
 	}
 	req := fallback.requests[0]
-	if req.UserGrid != "FN31" || req.DXGrid != "FN32" || req.Band != "20m" || req.Mode != "FT8" || req.ReceiveNoisePenaltyDB != noisePenalty {
+	if req.UserGrid != "FN31" || req.DXGrid != "FN32AB" || req.Band != "20m" || req.Mode != "FT8" || req.ReceiveNoisePenaltyDB != noisePenalty {
 		t.Fatalf("unexpected request: %+v", req)
 	}
 }
@@ -321,7 +321,7 @@ func TestHandleShowPropGridStoreAndCTYTargets(t *testing.T) {
 		nowFn:              func() time.Time { return now },
 		gridLookup: func(call string) (string, bool, bool) {
 			if call == "K1ABC" {
-				return "FN32", true, true
+				return "FN32AB12", true, true
 			}
 			return "", false, false
 		},
@@ -330,7 +330,8 @@ func TestHandleShowPropGridStoreAndCTYTargets(t *testing.T) {
 	client := testShowPropClient("FN31", "QUIET")
 
 	resp, handled := server.handleShowPropCommand(client, "SHOW PROP K1ABC 20m")
-	if !handled || !strings.Contains(resp, "source=gridstore-derived") {
+	if !handled || !strings.Contains(resp, "-> FN32AB target=K1ABC source=gridstore-derived") ||
+		len(fallback.requests) != 1 || fallback.requests[0].DXGrid != "FN32AB" {
 		t.Fatalf("expected gridstore-derived target, handled=%v response:\n%s", handled, resp)
 	}
 	resp, handled = server.handleShowPropCommand(client, "SHOW PROP IT9 20m")

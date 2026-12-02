@@ -90,7 +90,9 @@ interval. For two samples from the same process, divide the change in hits by
 the change in hits plus misses to measure reuse among attempted lookups.
 Including bypasses in the denominator measures reuse across all requests that
 reach the lookup boundary. Inputs outside the lookup's four- or six-character
-grammar bypass it and use the original encoder. A restart starts the counters
+grammar, including empty grids that reach it, bypass it and use the original
+encoder. New live locators are limited to six characters before hydration.
+A restart starts the counters
 and the lookup from empty. See
 [ADR-0398](../docs/decisions/ADR-0398-bounded-spot-grid-h3-lookup.md).
 

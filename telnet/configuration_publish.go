@@ -9,6 +9,7 @@ import (
 
 	"dxcluster/filter"
 	"dxcluster/pathreliability"
+	"dxcluster/strutil"
 )
 
 func (s *Server) prepareConfigurationUpdate(c *Client, before, next filter.Configuration, now time.Time) (*Client, string) {
@@ -59,6 +60,10 @@ func (s *Server) prepareUpdatedGrid(c, prepared *Client, configured string) {
 		if grid, derived, ok := s.gridLookup(c.callsign); ok {
 			prepared.grid, prepared.gridDerived = strings.ToUpper(strings.TrimSpace(grid)), derived
 		}
+	}
+	if len(prepared.grid) > 6 {
+		prepared.grid = strutil.LimitNormalizedMaidenheadGrid(strutil.NormalizeUpper(prepared.grid))
+		prepared.gridDerived = prepared.grid != "" && prepared.gridDerived
 	}
 	prepared.gridCell = pathreliability.EncodeCell(prepared.grid)
 	prepared.gridCoarseCell = pathreliability.EncodeCoarseCell(prepared.grid)

@@ -15,7 +15,35 @@ import (
 	"dxcluster/internal/testsupport"
 	"dxcluster/pathreliability"
 	"dxcluster/spot"
+	"dxcluster/strutil"
 )
+
+func TestLiveGridPrecisionPreservesH3Geometry(t *testing.T) {
+	requirePathReportH3Mappings(t)
+	for _, tc := range []struct{ input, want string }{
+		{"FN42", "FN42"}, {"FN42A", "FN42A"}, {"FN42ZZ", "FN42ZZ"}, {"fn42ab", "FN42AB"},
+		{" kn15kv90 ", "KN15KV"}, {"KN15KV90ax", "KN15KV"}, {"KN15KV00aa", "KN15KV"},
+		{"FN42ABgarbage/\xff☁", "FN42AB"}, {"FN42ZZ90", ""}, {"FN42Aé90", ""},
+		{"FN42 A90", ""}, {"FN42AB90", "FN42AB"}, {"", ""},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			got := strutil.LimitNormalizedMaidenheadGrid(strutil.NormalizeUpper(tc.input))
+			if got != tc.want {
+				t.Fatalf("limited locator = %q, want %q", got, tc.want)
+			}
+			lat, lon, valid := pathreliability.GridCenterLatLon(tc.input)
+			if gotLat, gotLon, gotValid := pathreliability.GridCenterLatLon(got); lat != gotLat || lon != gotLon || valid != gotValid {
+				t.Fatalf("locator center changed: %v %v %t -> %v %v %t", lat, lon, valid, gotLat, gotLon, gotValid)
+			}
+			for _, encode := range []func(string) pathreliability.CellID{pathreliability.EncodeCell, pathreliability.EncodeCoarseCell} {
+				before := encode(tc.input)
+				if after := encode(got); before != after || (valid && after == pathreliability.InvalidCell) {
+					t.Fatalf("encoded cell changed or unavailable: %v -> %v", before, after)
+				}
+			}
+		})
+	}
+}
 
 func TestPathGridLookupHydrationAndCounts(t *testing.T) {
 	requirePathReportH3Mappings(t)

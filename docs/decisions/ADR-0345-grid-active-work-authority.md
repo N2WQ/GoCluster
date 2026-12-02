@@ -6,6 +6,9 @@
 
 [ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) locates the four
 Grid work rows in periodic headless statistics.
+[ADR-0399](ADR-0399-six-character-live-locators.md) limits the precision of new
+reported inputs. Authority selection continues to carry the stored value and
+its provenance together.
 
 ## Context
 

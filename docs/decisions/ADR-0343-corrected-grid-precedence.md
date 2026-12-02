@@ -6,6 +6,9 @@
 
 [ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) updates the
 console placement of the missing-grid output counter.
+[ADR-0399](ADR-0399-six-character-live-locators.md) supersedes the precision
+of a grid copied into a new corrected spot. The replacement lookup and
+reported-versus-derived precedence still apply.
 
 ## Context
 

@@ -55,6 +55,43 @@ func TestGridHumanExactSyntaxAndMachineRoundTrip(t *testing.T) {
 	}
 }
 
+func TestLegacyGridLoginAndReturnToAutomatic(t *testing.T) {
+	requireH3Mappings(t)
+	for _, tc := range []struct{ stored, effective string }{{"FN31AB12", "FN31AB"}, {"FN31ZZ12", ""}} {
+		t.Run(tc.stored, func(t *testing.T) {
+			s := presetTestServer(t)
+			c := v7CurrentTestClient(t, s, "W1ABC-1")
+			calls := 0
+			s.gridLookup = func(string) (string, bool, bool) {
+				calls++
+				return "EM12AA3412", true, true
+			}
+			cfg := currentV7GOTestConfiguration(t, nil, filter.SettingsConfiguration{Dialect: "go", DedupePolicy: "FAST", Grid: tc.stored})
+			saveCurrentV7TestRecord(t, c.callsign, &filter.V7UserRecord{ConfigurationVersion: filter.V7ConfigurationVersion, Configuration: cfg})
+			login := s.restoreV7ClientRecordOwned(c, time.Now().UTC())
+			saved, err := filter.LoadV7UserRecord(c.callsign)
+			if login.abort || login.loadError != nil || err != nil || saved.Configuration.Settings.Grid != tc.stored ||
+				c.configuredSettings.Grid != tc.stored || calls != 0 {
+				t.Fatalf("legacy login altered raw settings or auto-selected: login=%+v saved=%+v calls=%d err=%v", login, saved, calls, err)
+			}
+			state := c.pathSnapshot()
+			if state.grid != tc.effective || state.gridDerived || state.gridCell != pathreliability.EncodeCell(tc.effective) ||
+				state.gridCoarseCell != pathreliability.EncodeCoarseCell(tc.effective) {
+				t.Fatalf("wrong effective legacy grid: %+v", state)
+			}
+			cmd, request := v7ProposalFixture(t, c, "PATCH", "SETTINGS", "grid: ''\n")
+			response := s.applyV7MachineRequest(c, cmd, request)
+			state = c.pathSnapshot()
+			saved, err = filter.LoadV7UserRecord(c.callsign)
+			if err != nil || saved.Configuration.Settings.Grid != "" || c.configuredSettings.Grid != "" ||
+				calls != 1 || state.grid != "EM12AA" || !state.gridDerived || state.gridCell != pathreliability.EncodeCell("EM12AA") ||
+				state.gridCoarseCell != pathreliability.EncodeCoarseCell("EM12AA") {
+				t.Fatalf("clearing manual grid did not select capped automatic location: state=%+v saved=%+v calls=%d err=%v response=%q", state, saved, calls, err, response)
+			}
+		})
+	}
+}
+
 func assertGridRefusalUnchanged(t *testing.T, s *Server, c *Client, command, message string) {
 	t.Helper()
 	before := c.captureV6Configuration()

@@ -1597,6 +1597,8 @@ still increase independently when otherwise eligible live spots arrive.
   normalizes uppercase, and requires ordinary fine mapping before publishing.
   Invalid syntax or unavailable mapping leaves the grid unchanged. NEARBY adds
   no requirement that both fine and coarse mappings exist.
+- New effective station grids and resolved `SHOW PROP` targets use up to six
+  characters. Saved settings retain their original values.
 - `SET NOISE` stores the receiving noise class.
 - `SET PATHSAMPLES` stores a stricter per-user path sample floor.
 - `SHOW PROP <call|prefix|grid> [band] [mode]` uses the saved grid and noise.

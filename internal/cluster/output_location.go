@@ -10,7 +10,20 @@ import (
 
 	"dxcluster/cty"
 	"dxcluster/spot"
+	"dxcluster/strutil"
 )
+
+// projectLookupGrid caps legacy values and keeps the provenance of usable grids.
+func projectLookupGrid(grid string, derived bool) (string, bool) {
+	if len(grid) <= 6 {
+		return grid, derived
+	}
+	grid = strutil.LimitNormalizedMaidenheadGrid(grid)
+	if grid == "" {
+		return "", false
+	}
+	return grid, derived
+}
 
 // resetCorrectedDXClassification drops facts belonging to the replaced call.
 // Location selection follows separately using the captured CTY image. The old
@@ -45,6 +58,8 @@ func (p *outputPipeline) prepareOutputLocation(ctx *outputSpotContext, delayed b
 			// immutable CTY image that validated this correction, not a reload.
 			grid, ok = cty.Grid4FromPrefixInfo(effectivePrefixInfo(ctx.ctyDB, p.metaCache, call))
 			derived = ok
+		} else {
+			grid, derived = projectLookupGrid(grid, derived)
 		}
 		if s.DXMetadata.Grid != grid || s.DXMetadata.GridDerived != derived {
 			s.DXMetadata.Grid, s.DXMetadata.GridDerived = grid, derived
@@ -52,10 +67,12 @@ func (p *outputPipeline) prepareOutputLocation(ctx *outputSpotContext, delayed b
 		}
 	} else if strings.TrimSpace(s.DXMetadata.Grid) == "" {
 		call := normalizeCallForMetadata(normalizedDXCall(s))
-		if grid, derived, ok := lookupGridUnified(call, syncLookup, p.gridLookup); ok &&
-			!strings.EqualFold(strings.TrimSpace(s.DXMetadata.Grid), strings.TrimSpace(grid)) {
-			s.DXMetadata.Grid, s.DXMetadata.GridDerived = grid, derived
-			changed = true
+		if grid, derived, ok := lookupGridUnified(call, syncLookup, p.gridLookup); ok {
+			grid, derived = projectLookupGrid(grid, derived)
+			if !strings.EqualFold(strings.TrimSpace(s.DXMetadata.Grid), strings.TrimSpace(grid)) {
+				s.DXMetadata.Grid, s.DXMetadata.GridDerived = grid, derived
+				changed = true
+			}
 		}
 	}
 	if strings.TrimSpace(s.DEMetadata.Grid) == "" {
@@ -64,6 +81,7 @@ func (p *outputPipeline) prepareOutputLocation(ctx *outputSpotContext, delayed b
 			call = s.DECall
 		}
 		if grid, derived, ok := lookupGridUnified(normalizeCallForMetadata(call), syncLookup, p.gridLookup); ok {
+			grid, derived = projectLookupGrid(grid, derived)
 			s.DEMetadata.Grid, s.DEMetadata.GridDerived = grid, derived
 			changed = true
 		}

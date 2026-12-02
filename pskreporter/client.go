@@ -15,6 +15,7 @@ import (
 	"dxcluster/internal/ratelimit"
 	"dxcluster/skew"
 	"dxcluster/spot"
+	"dxcluster/strutil"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	jsoniter "github.com/json-iterator/go"
@@ -653,8 +654,8 @@ func (c *Client) normalizePayload(msg *pskrPayload, senderCall, receiverCall str
 	}
 	dxCall := spot.NormalizeSpotDXCallsign(senderCall)
 	deCall := c.decorateSpotterCall(receiverCall)
-	dxGrid := msg.senderGridString()
-	deGrid := msg.receiverGridString()
+	dxGrid := strutil.LimitNormalizedMaidenheadGrid(msg.senderGridString())
+	deGrid := strutil.LimitNormalizedMaidenheadGrid(msg.receiverGridString())
 	return normalizedPSK{
 		modeUpper:       modeUpper,
 		displayMode:     displayMode,
