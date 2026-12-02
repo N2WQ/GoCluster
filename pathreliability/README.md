@@ -82,6 +82,18 @@ once and cannot reload from a second directory. Prediction disabled still
 disables ingestion, maintenance, display and SHOW PROP. See
 [ADR-0344](../docs/decisions/ADR-0344-required-shared-geography.md).
 
+Spot hydration reuses grid-to-cell conversions through a fixed-size lookup.
+The per-spot fields still take precedence. A lookup miss computes the requested
+resolution from the startup-owned mappings. The system log reports cumulative
+`H3 grid lookup` counts for hits, misses, and bypasses at the regular stats
+interval. For two samples from the same process, divide the change in hits by
+the change in hits plus misses to measure reuse among attempted lookups.
+Including bypasses in the denominator measures reuse across all requests that
+reach the lookup boundary. Inputs outside the lookup's four- or six-character
+grammar bypass it and use the original encoder. A restart starts the counters
+and the lookup from empty. See
+[ADR-0398](../docs/decisions/ADR-0398-bounded-spot-grid-h3-lookup.md).
+
 ## FT8-Equivalent Conversion
 
 Every accepted report is normalized to an FT8-equivalent dB value before entering the store.

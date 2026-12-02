@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `461c3e661c755dfd`
+- Source fingerprint: `20155952b9fad39e`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 63 | 231 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 64 | 232 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
 | `dxcluster/telnet` | `telnet` | 95 | 203 |
@@ -191,6 +191,7 @@ Source files:
 - `internal/cluster/output_pipeline_retirement.go`
 - `internal/cluster/output_pipeline_stages.go`
 - `internal/cluster/path_cells.go`
+- `internal/cluster/path_grid_lookup.go`
 - `internal/cluster/path_report_metrics.go`
 - `internal/cluster/path_reporting.go`
 - `internal/cluster/peer_publication.go`
@@ -344,6 +345,7 @@ Test files:
 - `internal/cluster/output_pipeline_ownership_test.go`
 - `internal/cluster/output_pipeline_toxicity_test.go`
 - `internal/cluster/path_cells_test.go`
+- `internal/cluster/path_grid_lookup_test.go`
 - `internal/cluster/path_report_metrics_bench_test.go`
 - `internal/cluster/path_report_metrics_test.go`
 - `internal/cluster/path_reporting_test.go`

@@ -3,6 +3,7 @@ package cluster
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -165,17 +166,19 @@ func TestSecondaryShadowReportingDoesNotRetainDedupeLock(t *testing.T) {
 }
 
 type shadowSummaryLogCapture struct {
-	mu   sync.Mutex
-	data bytes.Buffer
-	seen chan struct{}
-	once sync.Once
+	mu       sync.Mutex
+	data     bytes.Buffer
+	seen     chan struct{}
+	once     sync.Once
+	gridLine string
 }
 
 func (w *shadowSummaryLogCapture) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	n, err := w.data.Write(p)
-	if bytes.Contains(p, []byte("Dedupe shadow admissions")) {
+	if bytes.Contains(w.data.Bytes(), []byte("Dedupe shadow admissions")) &&
+		bytes.Contains(w.data.Bytes(), []byte(w.gridLine)) {
 		w.once.Do(func() { close(w.seen) })
 	}
 	return n, err
@@ -188,7 +191,26 @@ func TestSecondaryShadowSummaryFromActualStatsTicker(t *testing.T) {
 			name = "dashboard"
 		}
 		t.Run(name, func(t *testing.T) {
-			writer := &shadowSummaryLogCapture{seen: make(chan struct{})}
+			// Correction can hydrate cells with the predictor disabled.
+			// The ordinary system ticker must report those requests.
+			requirePathReportH3Mappings(t)
+			s := spotWithPathGrids("", "FN42AB")
+			pipeline := &outputPipeline{}
+			before := spotGridCells.counts()
+			pipeline.prepareOutputLocation(&outputSpotContext{spot: &s, dxIdentityChanged: true}, true)
+			if s.DECellID == 0 || s.DECoarseCellID == 0 {
+				t.Fatal("corrected spot did not reach H3 hydration")
+			}
+			counts := spotGridCells.counts()
+			eligible := (counts.hits - before.hits) + (counts.misses - before.misses)
+			if counts.bypasses-before.bypasses != 2 || eligible != 2 {
+				t.Fatalf("corrected hydration did not record its four requests: before=%+v after=%+v", before, counts)
+			}
+			writer := &shadowSummaryLogCapture{
+				seen: make(chan struct{}),
+				gridLine: fmt.Sprintf("H3 grid lookup: slots=%d hits=%d misses=%d bypasses=%d cumulative",
+					pathGridLookupSlots, counts.hits, counts.misses, counts.bypasses),
+			}
 			old := log.Writer()
 			log.SetOutput(writer)
 			defer log.SetOutput(old)
@@ -212,7 +234,7 @@ func TestSecondaryShadowSummaryFromActualStatsTicker(t *testing.T) {
 			case <-time.After(3 * time.Second):
 				cancel()
 				<-done
-				t.Fatal("stats ticker emitted no shadow summary")
+				t.Fatal("stats ticker omitted the shadow or H3 lookup summary")
 			}
 			cancel()
 			select {

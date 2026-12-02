@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0398 | Bounded Spot Grid H3 Lookup | Accepted | 2026-12-02 | H3 hydration, bounded lookup, cache stats | ADR-0146 process-wide retention boundary | none | [ADR-0398](decisions/ADR-0398-bounded-spot-grid-h3-lookup.md) |
 | ADR-0397 | Browser Band Map Visible Stations | Accepted | 2026-12-02 | Browser console, Band Map, 10 m range | none | none | [ADR-0397](decisions/ADR-0397-browser-band-map-visible-stations.md) |
 | ADR-0396 | Inbound TCP Accept Backoff | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | none | none | [ADR-0396](decisions/ADR-0396-inbound-tcp-accept-backoff.md) |
 | ADR-0395 | Console Overview Diagnostic Placement | Accepted | 2026-12-01 | native console, Overview, diagnostic placement | Display clauses of ADR-0040/0190/0200/0343/0345 | none | [ADR-0395](decisions/ADR-0395-console-overview-diagnostic-placement.md) |
@@ -274,7 +275,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0149 | Single-Window Archive Retention | Accepted | 2026-06-06 | archive, config, spot taxonomy, hot path | ADR-0069 archive retention class | - | `docs/decisions/ADR-0149-single-window-archive-retention.md` |
 | ADR-0148 | Post-Stabilizer Shared Secondary Fanout | Accepted | 2026-06-06 | internal/cluster, stabilizer, dedupe, archive, peer, hot path | ADR-0013 archive/peer side rail; ADR-0020 archive/peer unchanged clause; ADR-0029 archive/peer unchanged clause; ADR-0138 archive/peer MED side rail | ADR-0284 (peer content-sharing only; timing/gates preserved); ADR-0295 (telnet-only display thinning); ADR-0334 (optional frequency/mode admissions) | `docs/decisions/ADR-0148-post-stabilizer-shared-secondary-fanout.md` |
 | ADR-0147 | Generated Code Map Freshness Gate | Accepted | 2026-06-05 | workflow, docs/code-maps, scripts, CI, release | - | ADR-0229 (selected clauses) | `docs/decisions/ADR-0147-generated-code-map-freshness-gate.md` |
-| ADR-0146 | H3 Path Cell Duplicate Work Removal | Accepted | 2026-06-05 | spot, internal/cluster, pathreliability, hot path | - | - | `docs/decisions/ADR-0146-h3-path-cell-duplicate-work-removal.md` |
+| ADR-0146 | H3 Path Cell Duplicate Work Removal | Accepted | 2026-06-05 | spot, internal/cluster, pathreliability, hot path | - | ADR-0398 (bounded reuse across spots) | `docs/decisions/ADR-0146-h3-path-cell-duplicate-work-removal.md` |
 | ADR-0145 | PSKReporter Fast Payload Parser | Accepted | 2026-06-05 | pskreporter, mqtt, parser, hot path | - | - | `docs/decisions/ADR-0145-pskreporter-fast-payload-parser.md` |
 | ADR-0144 | Slice-Shaped Scope Ledgers | Superseded | 2026-06-05 | workflow, Codex, validation | - | ADR-0221 | `docs/decisions/ADR-0144-slice-shaped-scope-ledgers.md` |
 | ADR-0143 | Custom SCP Support Lookup Duplicate Work Removal | Accepted | 2026-06-05 | spot, internal/correctionflow, custom_scp, hot path | - | - | `docs/decisions/ADR-0143-custom-scp-support-lookup-duplicate-work-removal.md` |

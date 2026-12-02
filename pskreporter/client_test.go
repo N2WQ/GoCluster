@@ -49,9 +49,9 @@ func TestConvertToSpotOmitsCommentAndCarriesGrids(t *testing.T) {
 		Report:          intPtr(10),
 		Timestamp:       time.Now().Add(-time.Minute).Unix(),
 		SenderCall:      "K1ABC",
-		SenderLocator:   "fn42",
+		SenderLocator:   "FN42ab",
 		ReceiverCall:    "N0CALL",
-		ReceiverLocator: "em10",
+		ReceiverLocator: "eM10bc",
 	}
 
 	modeInfo, ok := parseModeInfo(msg.Mode)
@@ -65,11 +65,11 @@ func TestConvertToSpotOmitsCommentAndCarriesGrids(t *testing.T) {
 	if trimmed := strings.TrimSpace(spot.Comment); trimmed != "" {
 		t.Fatalf("expected empty comment, got %q", trimmed)
 	}
-	if spot.DXMetadata.Grid != "FN42" {
-		t.Fatalf("expected DX grid FN42, got %q", spot.DXMetadata.Grid)
+	if spot.DXMetadata.Grid != "FN42AB" {
+		t.Fatalf("expected DX grid FN42AB, got %q", spot.DXMetadata.Grid)
 	}
-	if spot.DEMetadata.Grid != "EM10" {
-		t.Fatalf("expected DE grid EM10, got %q", spot.DEMetadata.Grid)
+	if spot.DEMetadata.Grid != "EM10BC" {
+		t.Fatalf("expected DE grid EM10BC, got %q", spot.DEMetadata.Grid)
 	}
 }
 

@@ -9,14 +9,14 @@ import (
 func TestParsePSKRPayloadFastReorderedSkipsUnusedFields(t *testing.T) {
 	payload := []byte(`{
 		"ra":291,
-		"rl":"em10",
+		"rl":"em10bc",
 		"sc":"k1abc",
 		"sq":99,
 		"md":"ft8",
 		"x":{"nested":[true,null,{"a":"b"}]},
 		"t":1700000000,
 		"rp":-12,
-		"sl":"fn42",
+		"sl":"FN42ab",
 		"f":14074000,
 		"b":"20m",
 		"rc":"n0call"
@@ -35,7 +35,7 @@ func TestParsePSKRPayloadFastReorderedSkipsUnusedFields(t *testing.T) {
 	if got.senderCallString() != "k1abc" || got.receiverCallString() != "n0call" {
 		t.Fatalf("unexpected calls sender=%q receiver=%q", got.senderCallString(), got.receiverCallString())
 	}
-	if got.senderGridString() != "FN42" || got.receiverGridString() != "EM10" {
+	if got.senderGridString() != "FN42AB" || got.receiverGridString() != "EM10BC" {
 		t.Fatalf("unexpected grids sender=%q receiver=%q", got.senderGridString(), got.receiverGridString())
 	}
 }

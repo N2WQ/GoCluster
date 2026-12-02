@@ -21,15 +21,19 @@ type spotPathCells struct {
 // hydrateSpotFinePathCells preserves the existing output-pipeline contract that
 // fine path cells are available on fanout spots when path prediction is enabled.
 func hydrateSpotFinePathCells(s *spot.Spot) spotPathCells {
+	return spotGridCells.hydrateFine(s)
+}
+
+func (lookup *pathGridLookup) hydrateFine(s *spot.Spot) spotPathCells {
 	if s == nil {
 		return spotPathCells{}
 	}
 	s.EnsureNormalized()
 	if s.DXCellID == 0 {
-		s.DXCellID = uint16(pathreliability.EncodeCell(s.DXGridNorm))
+		s.DXCellID = uint16(lookup.cell(s.DXGridNorm, false))
 	}
 	if s.DECellID == 0 {
-		s.DECellID = uint16(pathreliability.EncodeCell(s.DEGridNorm))
+		s.DECellID = uint16(lookup.cell(s.DEGridNorm, false))
 	}
 	return spotPathCells{
 		dxFine: pathreliability.CellID(s.DXCellID),
@@ -37,19 +41,23 @@ func hydrateSpotFinePathCells(s *spot.Spot) spotPathCells {
 	}
 }
 
-// hydrateSpotPathCells computes the fine and coarse path cells at most once for
-// a mutable pipeline spot. The cache is spot-owned and is cleared by
-// Spot.InvalidateMetadataCache when metadata grids change.
+// hydrateSpotPathCells reuses the spot-owned fine and coarse IDs until
+// Spot.InvalidateMetadataCache clears them when metadata grids change.
+// Zero remains unresolved.
 func hydrateSpotPathCells(s *spot.Spot) spotPathCells {
-	cells := hydrateSpotFinePathCells(s)
+	return spotGridCells.hydrateBoth(s)
+}
+
+func (lookup *pathGridLookup) hydrateBoth(s *spot.Spot) spotPathCells {
+	cells := lookup.hydrateFine(s)
 	if s == nil {
 		return cells
 	}
 	if s.DXCoarseCellID == 0 {
-		s.DXCoarseCellID = uint16(pathreliability.EncodeCoarseCell(s.DXGridNorm))
+		s.DXCoarseCellID = uint16(lookup.cell(s.DXGridNorm, true))
 	}
 	if s.DECoarseCellID == 0 {
-		s.DECoarseCellID = uint16(pathreliability.EncodeCoarseCell(s.DEGridNorm))
+		s.DECoarseCellID = uint16(lookup.cell(s.DEGridNorm, true))
 	}
 	cells.dxCoarse = pathreliability.CellID(s.DXCoarseCellID)
 	cells.deCoarse = pathreliability.CellID(s.DECoarseCellID)

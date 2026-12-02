@@ -990,6 +990,11 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		shadowReporter.report(now, secondaryPolicyEngines{secondaryFast, secondaryMed, secondarySlow}, func(line string) { log.Print(line) })
 		// Use the shared system logger in both headless and console UI modes.
 		log.Printf("Telnet CW retention recovered offers: %d cumulative", tracker.CWRetentionRecoveredOffers())
+		gridCounts := spotGridCells.counts()
+		if gridCounts != (pathGridLookupCounts{}) {
+			log.Printf("H3 grid lookup: slots=%d hits=%d misses=%d bypasses=%d cumulative",
+				pathGridLookupSlots, gridCounts.hits, gridCounts.misses, gridCounts.bypasses)
+		}
 		if dash != nil {
 			dash.SetStats(lines)
 			dash.SetSnapshot(buildDashboardStatsSnapshot(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, voacapSSN, voacapFallback, modeAssigner, clusterCall,

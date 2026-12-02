@@ -65,4 +65,4 @@ operator configuration is added.
 - Related tests: `spot/spot_test.go`, `internal/cluster/path_cells_test.go`, `internal/cluster/path_report_metrics_test.go`, `internal/cluster/path_report_metrics_bench_test.go`
 - Related docs: `docs/decisions/ADR-0117-hot-path-duplicate-work-removal.md`, `docs/decisions/ADR-0121-pskreporter-trusted-spot-materialization.md`, `docs/decisions/ADR-0145-pskreporter-fast-payload-parser.md`
 - Related TSRs: none
-- Supersedes / superseded by: none
+- Later extension: [ADR-0398](ADR-0398-bounded-spot-grid-h3-lookup.md) adds bounded reuse across spots while retaining these spot-owned fields.
