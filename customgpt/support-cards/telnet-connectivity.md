@@ -20,6 +20,12 @@ rejection/disconnect log first; use the recovery contract in `telnet/README.md`.
 
 - Do not assume a default port when config may differ.
 - Verify the GoCluster process is running.
+- If new TCP connections fail while established sessions still work, check
+  the system log for an unexpected listener closure. It requires a process
+  restart to resume accepts. During a retry streak, Telnet uses the system
+  log and peer recovery diagnostics use the optional peer stream. A recovery
+  record means the listener accepted a socket. Check login separately. See
+  [inbound TCP listener errors](../../docs/OPERATOR_GUIDE.md#inbound-tcp-listener-errors).
 - Test host-local connectivity first, then remote connectivity.
 - If local works and remote fails, then firewall, bind address, or network path
   becomes more likely.

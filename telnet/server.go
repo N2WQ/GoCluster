@@ -3798,18 +3798,13 @@ func rejectConnWithBanner(conn net.Conn, addr, banner string, writeDeadline time
 // acceptConnections handles incoming connections
 func (s *Server) acceptConnections() {
 	for {
-		conn, err := s.listener.Accept()
+		conn, acceptedAt, err := netutil.AcceptWithBackoff(s.listener, s.shutdown, nil, reportTelnetAccept)
 		if err != nil {
-			select {
-			case <-s.shutdown:
-				// Server is shutting down
-				return
-			default:
-				log.Printf("Error accepting connection: %v", err)
-				continue
+			if !errors.Is(err, context.Canceled) {
+				log.Printf("Telnet listener stopped unexpectedly at %v: %v", s.listener.Addr(), err)
 			}
+			return
 		}
-		acceptedAt := time.Now()
 
 		ticket, rejectReason := s.tryAcquirePrelogin(conn.RemoteAddr())
 		if ticket == nil {
@@ -3825,6 +3820,14 @@ func (s *Server) acceptConnections() {
 		// Handle this client in a new goroutine
 		go s.handleAcceptedClient(conn, ticket, acceptedAt)
 	}
+}
+
+func reportTelnetAccept(failures int64, err error) {
+	if err != nil {
+		log.Printf("Error accepting Telnet connection (consecutive failures=%d): %v", failures, err)
+		return
+	}
+	log.Printf("Telnet listener recovered after %d accept failures", failures)
 }
 
 // handleClient manages a single client connection

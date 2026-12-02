@@ -973,6 +973,23 @@ remain discoverable.
 
 For config loader details, see `data/config/README.md`.
 
+### Inbound TCP listener errors
+
+If the Telnet or peer listener repeatedly fails to accept a connection,
+GoCluster backs off from 5 ms to a maximum of one second between retries.
+It submits a report on the first failure and on subsequent failures at
+most once a minute. The report includes the streak's failure count and
+latest error. A recovery report means the listener accepted a TCP socket.
+Admission and login still apply.
+
+Check the system log for Telnet retry and recovery messages. Peer retry and
+recovery messages appear in the optional peer diagnostics stream as
+`accept_failed` and `accept_recovered`. An unexpected closure of either
+listener is reported once to the system log. That listener stays closed
+until the process is restarted. Existing sessions can continue, so check
+the affected listening port from the host. For the policy, see
+[ADR-0396](decisions/ADR-0396-inbound-tcp-accept-backoff.md).
+
 ### Canonical DXCC filter and history inputs
 
 Use `PASS RULE 0 DXDXCC=K,VE,248`, `REJECT RULE 9 DXDXCC=IT9`, or

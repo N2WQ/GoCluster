@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"slices"
 	"sort"
@@ -57,6 +58,8 @@ type Manager struct {
 	ctx                 context.Context
 	cancel              context.CancelFunc
 	listener            net.Listener
+	// Stop closes acceptStop before withdrawal, while the context stays live.
+	acceptStop chan struct{}
 
 	legacyCh          chan legacyWork
 	rawBroadcast      func(string) // optional hook to emit raw lines (e.g., PC26) to telnet clients
@@ -165,6 +168,7 @@ func NewManager(cfg config.PeeringConfig, localCall string, ingress *SpotIngress
 		candidates:     newFixedIndex[*session, *candidateState](128),
 		blockedPeers:   newFixedIndex[string, bool](cfg.MaxPeers),
 		diagnostics:    diagnostics,
+		acceptStop:     make(chan struct{}),
 	}
 	m.admissionFailures = newFixedIndex[string, admissionFailure](cfg.MaxPeers)
 	m.pendingSlots = make(chan struct{}, 128)
@@ -247,6 +251,9 @@ func (m *Manager) Stop() {
 	m.stopOnce.Do(func() {
 		m.mu.Lock()
 		m.stopping = true
+		if m.acceptStop != nil {
+			close(m.acceptStop)
+		}
 		m.mu.Unlock()
 		if m.ingress != nil {
 			m.ingress.beginClose()
@@ -492,6 +499,10 @@ func (m *Manager) reportConnection(ev ConnectionEvent) {
 // reportDiagnostic accepts only borrowed primitive values. The peer producer
 // sanitizes them into bounded shared logger records without formatting errors.
 func (m *Manager) reportDiagnostic(action, peer, reason string) {
+	m.emitDiagnostic(peerdiag.Fields{Action: action, Peer: peer, Reason: reason})
+}
+
+func (m *Manager) emitDiagnostic(fields peerdiag.Fields) {
 	if m == nil {
 		return
 	}
@@ -500,7 +511,7 @@ func (m *Manager) reportDiagnostic(action, peer, reason string) {
 	if m.diagnostics == nil {
 		return
 	}
-	m.diagnostics.Emit(peerdiag.Diagnostic, peerdiag.Fields{Action: action, Peer: peer, Reason: reason})
+	m.diagnostics.Emit(peerdiag.Diagnostic, fields)
 }
 
 func (m *Manager) DiagnosticStats() peerdiag.Stats {
@@ -750,14 +761,17 @@ func (m *Manager) authorizeInbound(call string, addr net.Addr) (PeerEndpoint, er
 }
 
 func (m *Manager) acceptLoop() {
+	var canceled <-chan struct{}
+	if m.ctx != nil {
+		canceled = m.ctx.Done()
+	}
 	for {
-		conn, err := m.listener.Accept()
+		conn, _, err := netutil.AcceptWithBackoff(m.listener, m.acceptStop, canceled, m.reportInboundAccept)
 		if err != nil {
-			if errors.Is(err, net.ErrClosed) || (m.ctx != nil && m.ctx.Err() != nil) {
-				return
+			if !errors.Is(err, context.Canceled) {
+				log.Printf("Peer listener stopped unexpectedly at %v: %v", m.listener.Addr(), err)
 			}
-			m.reportDiagnostic("accept_failed", "", "network_error")
-			continue
+			return
 		}
 		if isTCP, enableErr, periodErr := netutil.EnableTCPKeepAlive(conn, 2*time.Minute); isTCP {
 			if enableErr != nil {
@@ -793,6 +807,14 @@ func (m *Manager) acceptLoop() {
 			}
 		}()
 	}
+}
+
+func (m *Manager) reportInboundAccept(failures int64, err error) {
+	if err != nil {
+		m.emitDiagnostic(peerdiag.Fields{Action: "accept_failed", Reason: "network_error", Count: failures, Detail: err.Error()})
+		return
+	}
+	m.emitDiagnostic(peerdiag.Fields{Action: "accept_recovered", Count: failures})
 }
 
 func (m *Manager) runOutbound(peer PeerEndpoint) {

@@ -443,6 +443,13 @@ does not display peer-log health or loss counters. A stalled or overloaded
 log can lose records without stopping peering or producing a loss or recovery
 warning.
 
+Inbound socket accept failures use bounded retry delays. The optional peer
+diagnostics stream reports `accept_failed` at the start of a failure streak
+and at most once a minute during the streak, then `accept_recovered` when a
+socket is accepted. An unexpected closure appears in the system log and
+requires a process restart to resume inbound accepts. See
+[listener diagnostics](../docs/OPERATOR_GUIDE.md#inbound-tcp-listener-errors).
+
 The optional topology store uses one serialized connection in the pinned local
 SQLite fork; other application databases keep their existing drivers. One
 process-wide reservation covers opening, active work and failed retirement, so

@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0396 | Inbound TCP Accept Backoff | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | none | none | [ADR-0396](decisions/ADR-0396-inbound-tcp-accept-backoff.md) |
 | ADR-0395 | Console Overview Diagnostic Placement | Accepted | 2026-12-01 | native console, Overview, diagnostic placement | Display clauses of ADR-0040/0190/0200/0343/0345 | none | [ADR-0395](decisions/ADR-0395-console-overview-diagnostic-placement.md) |
 | ADR-0394 | Console Network Transport Presence | Accepted | 2026-12-01 | native console, session counts, diagnostics | ADR-0040 Network content, ADR-0142 Network surface, ADR-0328 console pacing placement | none | [ADR-0394](decisions/ADR-0394-console-network-transport-presence.md) |
 | ADR-0393 | SondaML Live Cache Isolation | Accepted | 2026-12-01 | path reliability, live cache, SHOW PROP | ADR-0383 cache key and outlook cache usage | none | [ADR-0393](decisions/ADR-0393-sondaml-live-cache-isolation.md) |

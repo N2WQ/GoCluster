@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `913c6d0ee0c46a6c`
+- Source fingerprint: `461c3e661c755dfd`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -15,7 +15,7 @@
 | `dxcluster/internal/cluster` | `internal/cluster` | 63 | 231 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
-| `dxcluster/telnet` | `telnet` | 95 | 202 |
+| `dxcluster/telnet` | `telnet` | 95 | 203 |
 
 ## In-Scope Package Edges
 
@@ -903,6 +903,7 @@ Source files:
 - `telnet/writer_normalize.go`
 
 Test files:
+- `telnet/accept_backoff_test.go`
 - `telnet/base_session_quota_cleanup_test.go`
 - `telnet/base_session_quota_test.go`
 - `telnet/base_session_quota_wire_test.go`
@@ -1110,6 +1111,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| ADR-0396 | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | `area:telnet` |
 | ADR-0389 | Accepted | 2026-11-29 | GO Telnet rule ingress and ordinary command limits | `area:telnet` |
 | ADR-0386 | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | `area:telnet` |
 | ADR-0380 | Accepted | 2026-11-27 | Telnet and browser admission, rate accounting and tracker maintenance | `area:telnet` |
