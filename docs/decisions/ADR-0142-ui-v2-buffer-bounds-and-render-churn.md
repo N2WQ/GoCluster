@@ -74,4 +74,5 @@ when accepting a snapshot.
   - `docs/decisions/ADR-0040-overview-v2-observability-contract-refresh.md`
 - Related TSRs:
 - Supersedes / superseded by:
+  - Network delivery refined by [ADR-0394](ADR-0394-console-network-transport-presence.md).
   - Related: ADR-0002, ADR-0040

@@ -368,10 +368,11 @@ writer failure. Each connection has its own allowance, so reconnecting starts a
 new burst and several sessions do not share a rate.
 
 Operators set `telnet.command_rate_per_second` and `telnet.command_burst` in
-`runtime.yaml`; rate `0` disables pacing. The Telnet status display reports
-`Command pacing waits`, the cumulative number of attempts that began waiting,
-including waits later cancelled. The count resets when the server restarts; it
-does not count unique users, rejected commands, or total wait time.
+`runtime.yaml`. Rate `0` disables pacing. The Overview Network diagnostics
+and headless stats report `Command pacing waits`, the cumulative number of
+attempts that began waiting, including waits later cancelled. The count resets
+when the server restarts. It does not count unique users, rejected commands, or
+total wait time.
 
 ## Rejected Input And Recovery
 

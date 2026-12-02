@@ -10,6 +10,7 @@ import (
 	"dxcluster/pathreliability"
 	"dxcluster/pskreporter"
 	"dxcluster/spot"
+	"dxcluster/ui"
 )
 
 func TestStatsSnapshotLines(t *testing.T) {
@@ -96,8 +97,8 @@ func TestFormatIngestLineIncludesFT2AndCommaAwareWidths(t *testing.T) {
 }
 
 func TestBuildOverviewLinesIncludesFT2IngestRates(t *testing.T) {
-	lines := buildOverviewLines(
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+	snapshot := buildDashboardStatsSnapshot(
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		"N2WQ-2",
 		true, true, false,
 		nil,
@@ -105,35 +106,30 @@ func TestBuildOverviewLinesIncludesFT2IngestRates(t *testing.T) {
 		24711, 314, 0, 23651, 724, 336, 0, 0,
 		0,
 		0, 0, 0, 0,
-		"[yellow]Path[-]: n/a",
+		"[yellow]Path[-]: n/a", "[yellow]Path[-]: n/a", nil,
 		"",
 		nil,
 		"n/a",
 	)
-	joined := strings.Join(lines, "\n")
-	for _, want := range []string{
-		"[green]RBN[-]: 2,420  | [yellow]CW[-] 1,337 | [yellow]RTTY[-] 0     | [yellow]FT8[-] 981    | [yellow]FT4[-] 102    | [yellow]FT2[-] 18",
-		"[green]PSK[-]: 24,711 | [yellow]CW[-] 314   | [yellow]RTTY[-] 0     | [yellow]FT8[-] 23,651 | [yellow]FT4[-] 724    | [yellow]FT2[-] 336    | [yellow]MSK[-] 0    | [yellow]PSK[-] 0",
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("expected overview lines to include %q, got %v", want, lines)
+	for _, lines := range [][]string{snapshot.OverviewLines, snapshot.IngestLines} {
+		joined := strings.Join(lines, "\n")
+		for _, want := range []string{
+			"[green]RBN[-]: 2,420  | [yellow]CW[-] 1,337 | [yellow]RTTY[-] 0     | [yellow]FT8[-] 981    | [yellow]FT4[-] 102    | [yellow]FT2[-] 18",
+			"[green]PSK[-]: 24,711 | [yellow]CW[-] 314   | [yellow]RTTY[-] 0     | [yellow]FT8[-] 23,651 | [yellow]FT4[-] 724    | [yellow]FT2[-] 336    | [yellow]MSK[-] 0    | [yellow]PSK[-] 0",
+		} {
+			if !strings.Contains(joined, want) {
+				t.Fatalf("expected ingest rates to include %q, got %v", want, lines)
+			}
 		}
 	}
 }
 
-func TestBuildOverviewLinesIncludesVOACAPSSN(t *testing.T) {
-	lines := buildOverviewLinesForStatsTest(fixedOverviewSSNProvider{ssn: 112, ok: true})
-	joined := strings.Join(lines, "\n")
-	want := "[yellow]CTY[-]: n/a  [yellow]FCC[-]: n/a  [yellow]Skew[-]: n/a  [yellow]VOACAP SSN[-]: 112"
-	if !strings.Contains(joined, want) {
-		t.Fatalf("expected overview lines to include %q, got %v", want, lines)
-	}
-
-	lines = buildOverviewLinesForStatsTest(fixedOverviewSSNProvider{})
-	joined = strings.Join(lines, "\n")
-	want = "[yellow]CTY[-]: n/a  [yellow]FCC[-]: n/a  [yellow]Skew[-]: n/a  [yellow]VOACAP SSN[-]: n/a"
-	if !strings.Contains(joined, want) {
-		t.Fatalf("expected unavailable VOACAP SSN to render as %q, got %v", want, lines)
+func TestOverviewFreshnessFooterOmitsVOACAP(t *testing.T) {
+	snapshot := buildDashboardSnapshotForStatsTest(nil)
+	const want = "[yellow]CTY[-]: n/a  [yellow]FCC[-]: n/a  [yellow]Skew[-]: n/a\nPATH PREDICTIONS"
+	text := strings.Join(snapshot.OverviewLines, "\n")
+	if !strings.Contains(text, want) || strings.Contains(text, "VOACAP SSN") || strings.Contains(text, "VOACAP input") {
+		t.Fatalf("unexpected freshness footer or disabled VOACAP input: %s", text)
 	}
 }
 
@@ -154,13 +150,13 @@ func (p fixedOverviewVOACAPFallbackProvider) Snapshot() pathreliability.VOACAPCl
 	return p.snapshot
 }
 
-func buildOverviewLinesForStatsTest(voacapSSN pathreliability.VOACAPSSNProvider, caches ...voacapFallbackSnapshotProvider) []string {
+func buildDashboardSnapshotForStatsTest(voacapSSN pathreliability.VOACAPSSNProvider, caches ...voacapFallbackSnapshotProvider) ui.Snapshot {
 	var cache voacapFallbackSnapshotProvider
 	if len(caches) > 0 {
 		cache = caches[0]
 	}
-	return buildOverviewLines(
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, voacapSSN, cache, nil, nil,
+	return buildDashboardStatsSnapshot(
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, voacapSSN, cache, nil,
 		"N2WQ-2",
 		false, false, false,
 		nil,
@@ -168,7 +164,7 @@ func buildOverviewLinesForStatsTest(voacapSSN pathreliability.VOACAPSSNProvider,
 		0, 0, 0, 0, 0, 0, 0, 0,
 		0,
 		0, 0, 0, 0,
-		"[yellow]Path[-]: n/a",
+		"[yellow]Path[-]: n/a", "[yellow]Path[-]: n/a", formatStabilizerOutputSummary(nil),
 		"",
 		nil,
 		"n/a",

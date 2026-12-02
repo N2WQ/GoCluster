@@ -45,13 +45,17 @@ func TestStabilizerMatrixOneDecimalAndEmptyCells(t *testing.T) {
 }
 
 func TestStabilizerMatrixReplacesOverviewGlyphLine(t *testing.T) {
-	lines := buildOverviewLinesForStatsTest(fixedOverviewSSNProvider{})
-	joined := strings.Join(lines, "\n")
+	snapshot := buildDashboardSnapshotForStatsTest(nil)
+	joined := strings.Join(snapshot.OverviewLines, "\n")
 	if strings.Contains(joined, "Stabilizer Glyph") ||
 		!strings.Contains(joined, "Stabilizer: average turns per call (entered → ended)") ||
-		!strings.Contains(joined, "Stabilizer: age drops=0\nStabilizer: retained letter=0\nCorrected output: no grid=0") ||
+		strings.Contains(joined, "Stabilizer: age drops=") ||
 		strings.Count(joined, "—") < 18 {
 		t.Fatalf("overview did not replace old glyph summary with empty matrix: %s", joined)
+	}
+	if text := strings.Join(snapshot.PipelineLines, "\n"); !strings.Contains(text, "Stabilizer: average turns per call (entered → ended)") ||
+		!strings.HasSuffix(text, "Stabilizer: age drops=0\nStabilizer: retained letter=0\nCorrected output: no grid=0") {
+		t.Fatalf("dedicated pipeline lost matrix or counters: %s", text)
 	}
 }
 

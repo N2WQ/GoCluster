@@ -28,7 +28,7 @@ func (c *captureSurface) WaitReady() {}
 func (c *captureSurface) Stop()      {}
 func (c *captureSurface) SetStats(lines []string) {
 }
-func (c *captureSurface) UpdateNetworkStatus(summaryLine string, clientLines []string) {
+func (c *captureSurface) UpdateNetworkStatus(read ui.NetworkStatusReader) {
 }
 func (c *captureSurface) AppendDropped(line string) {
 }
@@ -2580,7 +2580,7 @@ func TestBuildOverviewLinesIncludesRecentSupportByBand(t *testing.T) {
 	recentBandStore.Record("K1ABC", "20m", "CW", "W2BBB", now.Add(-5*time.Minute))
 	recentBandStore.Record("N0XYZ", "40m", "CW", "W3CCC", now.Add(-6*time.Minute))
 
-	lines := buildOverviewLines(
+	snapshot := buildDashboardStatsSnapshot(
 		nil,
 		nil,
 		nil,
@@ -2588,7 +2588,6 @@ func TestBuildOverviewLinesIncludesRecentSupportByBand(t *testing.T) {
 		nil,
 		nil,
 		recentBandStore,
-		nil,
 		nil,
 		nil,
 		nil,
@@ -2621,12 +2620,13 @@ func TestBuildOverviewLinesIncludesRecentSupportByBand(t *testing.T) {
 		0,
 		0,
 		0,
-		"Path: n/a",
+		"Path: n/a", "Path: n/a", nil,
 		"",
 		nil,
 		"n/a",
 	)
 
+	lines := snapshot.OverviewLines
 	found := false
 	for _, line := range lines {
 		if strings.Contains(line, "[yellow]Recent support[-]: 2") {

@@ -53,17 +53,25 @@ func TestSharedSSIDSlotsAndPrivateRouting(t *testing.T) {
 			const call = "VE3EID"
 			s := newSessionCeilingServer(t, 2)
 			var peerChanges atomic.Int32
+			var dashboardChanges atomic.Int32
 			s.SetPeerMembershipListener(func() { peerChanges.Add(1) })
+			s.SetClientListListener(func() { dashboardChanges.Add(1) })
 			address := startSessionCeilingListener(t, s)
 			var first *websocket.Conn
 			var firstDone <-chan struct{}
 			if webFirst {
 				first, firstDone = connectSharedBrowser(t, s, call, "192.0.2.57")
+				requireRegisteredPresence(t, s, RegisteredCallsign{Callsign: call, Web: true})
 			}
 			logger := ceilingConnect(t, address, call)
 			ceilingReadThrough(t, logger, "READY\r\n")
 			if !webFirst {
+				requireRegisteredPresence(t, s, RegisteredCallsign{Callsign: call, Telnet: true})
 				first, firstDone = connectSharedBrowser(t, s, call, "192.0.2.57")
+			}
+			requireRegisteredPresence(t, s, RegisteredCallsign{Callsign: call, Telnet: true, Web: true})
+			if got := dashboardChanges.Load(); got != 2 {
+				t.Fatalf("dashboard received %d join notifications, want 2", got)
 			}
 			ceilingReadThrough(t, logger, "192.0.2.57 (unknown).")
 			// Direct SELF bypasses the ordinary fan-out when all lanes suppress
@@ -87,6 +95,10 @@ func TestSharedSSIDSlotsAndPrivateRouting(t *testing.T) {
 			ceilingReadThrough(t, logger, "192.0.2.58 (unknown).")
 			assertBrowserReplacementNotice(t, first, "Replaced by another login")
 			closeSharedBrowser(t, first, firstDone)
+			requireRegisteredPresence(t, s, RegisteredCallsign{Callsign: call, Telnet: true, Web: true})
+			if got := dashboardChanges.Load(); got != 3 {
+				t.Fatalf("dashboard received %d notifications after replacement and stale cleanup, want 3", got)
+			}
 			current := s.CurrentPeerMembership()
 			if current.Revision != snapshot.Revision || current.Users[0] != snapshot.Users[0] || peerChanges.Load() != initialPeerChanges {
 				t.Fatalf("browser flap invalidated the logger route: before=%+v after=%+v", snapshot, current)
@@ -101,8 +113,10 @@ func TestSharedSSIDSlotsAndPrivateRouting(t *testing.T) {
 			_ = logger.Close()
 			waitSessionCeiling(t, func() bool {
 				now := s.CurrentPeerMembership()
-				return now.RawCount == 1 && now.Users[0].IP == "192.0.2.58" && peerChanges.Load() == initialPeerChanges+1
+				return now.RawCount == 1 && now.Users[0].IP == "192.0.2.58" &&
+					peerChanges.Load() == initialPeerChanges+1 && dashboardChanges.Load() == 4
 			})
+			requireRegisteredPresence(t, s, RegisteredCallsign{Callsign: call, Web: true})
 			current = s.CurrentPeerMembership()
 			if s.SendCurrentDirectMessage(call, snapshot.Users[0].SessionID, snapshot.Revision, "stale") {
 				t.Fatal("retired logger recipient was accepted")
@@ -113,11 +127,23 @@ func TestSharedSSIDSlotsAndPrivateRouting(t *testing.T) {
 			for !strings.Contains(browserReceive(t, second), "private to browser") {
 			}
 			closeSharedBrowser(t, second, secondDone)
+			waitSessionCeiling(t, func() bool { return dashboardChanges.Load() == 5 })
+			if calls, ok := s.TryRegisteredCallsigns(); !ok || len(calls) != 0 {
+				t.Fatalf("presence after final departure: %+v (ok=%t)", calls, ok)
+			}
 			if current = s.CurrentPeerMembership(); current.RawCount != 0 || peerChanges.Load() != initialPeerChanges+2 {
 				t.Fatalf("final departure did not publish removal: %+v", current)
 			}
 		})
 	}
+}
+
+func requireRegisteredPresence(t *testing.T, s *Server, want RegisteredCallsign) {
+	t.Helper()
+	waitSessionCeiling(t, func() bool {
+		calls, ok := s.TryRegisteredCallsigns()
+		return ok && len(calls) == 1 && calls[0] == want
+	})
 }
 
 func TestBrowserReplacementNoticeWithBlankProse(t *testing.T) {

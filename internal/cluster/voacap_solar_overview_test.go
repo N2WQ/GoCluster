@@ -31,12 +31,15 @@ func (p *countedOverviewInventory) DedicatedDiagnosticSnapshot(_ time.Time, ssn 
 
 func TestOverviewUsesOneCoherentVOACAPPublication(t *testing.T) {
 	input, inventory := &changingOverviewSolarInput{}, &countedOverviewInventory{}
-	lines := buildOverviewLinesForStatsTest(input, inventory)
-	text := strings.Join(lines, "\n")
+	snapshot := buildDashboardSnapshotForStatsTest(input, inventory)
+	text := strings.Join(snapshot.OverviewLines, "\n")
 	if input.calls != 1 || inventory.calls != 1 || inventory.cheapCalls != 0 || inventory.input != 74 || !inventory.known {
 		t.Fatalf("input=%+v inventory=%+v", input, inventory)
 	}
-	for _, want := range []string{"VOACAP SSN[-]: 74", "SSN=74; differs=1/2 usable", "busy=3s; oldest waiting=2m0s", "2 completed; mean=2s; max=3s"} {
+	if strings.Contains(text, "VOACAP SSN") {
+		t.Fatalf("duplicate footer item remains in %s", text)
+	}
+	for _, want := range []string{"VOACAP input[-]: SSN=74; differs=1/2 usable", "busy=3s; oldest waiting=2m0s", "2 completed; mean=2s; max=3s"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in %s", want, text)
 		}
@@ -46,7 +49,8 @@ func TestOverviewUsesOneCoherentVOACAPPublication(t *testing.T) {
 func TestOverviewVOACAPZeroAndUnknownAreDistinct(t *testing.T) {
 	for _, known := range []bool{true, false} {
 		inventory := &countedOverviewInventory{}
-		text := strings.Join(buildOverviewLinesForStatsTest(fixedOverviewSSNProvider{ssn: 0, ok: known}, inventory), "\n")
+		snapshot := buildDashboardSnapshotForStatsTest(fixedOverviewSSNProvider{ssn: 0, ok: known}, inventory)
+		text := strings.Join(snapshot.OverviewLines, "\n")
 		want := "SSN=0; differs=1/2 usable"
 		if !known {
 			want = "SSN=n/a; differs=n/a/2 usable"

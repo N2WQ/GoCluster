@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	pprof "runtime/pprof"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -530,8 +531,8 @@ func formatStabilizerSummary(tracker *stats.Tracker) string {
 	)
 }
 
-// formatStabilizerOutputSummary exposes fixed terminal/drop counters in both
-// headless stats and the three console Pipeline Quality panes.
+// formatStabilizerOutputSummary exposes fixed terminal/drop counters in
+// headless stats and on the console's Pipeline page.
 func formatStabilizerOutputSummary(tracker *stats.Tracker) []string {
 	return []string{
 		fmt.Sprintf("Stabilizer: age drops=%s", humanize.Comma(int64(tracker.StabilizerAgeDropped()))),
@@ -896,6 +897,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		now := time.Now().UTC()
 		pskSnap := pskreporter.HealthSnapshot{}
 		pathOnlyLine := "[yellow]Path[-]: n/a"
+		pathOnlySummary := pathOnlyLine
 		if pskrClient != nil {
 			pskSnap = pskrClient.HealthSnapshot()
 			if pskSnap.PathOnlyQueueCap > 0 {
@@ -912,6 +914,10 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 					humanize.Comma(int64(delta.mode)),
 					humanize.Comma(int64(delta.badTime)),
 				)
+				if dash != nil {
+					pathOnlySummary = fmt.Sprintf("[yellow]Path[-]: %s updates / %s stale",
+						humanize.Comma(int64(delta.updates)), humanize.Comma(int64(delta.stale)))
+				}
 			}
 		}
 
@@ -959,6 +965,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		lines[4] += fmt.Sprintf(" / %s PSK", humanize.Comma(int64(psk31_63)))
 		lines = append(lines, formatGridAuthorityLines(gridStats)...)
 		lines = append(lines, pathOnlyLine)
+		stabilizerOutput := formatStabilizerOutputSummary(tracker)
 		lines = append(lines,
 			fmt.Sprintf("Calls: %d (C) / %d (U) / %d (F) / %d (H) / %d (R)", totalCorrections, totalUnlicensed, totalFreqCorrections, totalHarmonics, reputationTotal), // 6
 			corrDecisionLine,
@@ -968,7 +975,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 			"",
 			stabilizerLine,
 			stabilizerGlyphLine,
-			strings.Join(formatStabilizerOutputSummary(tracker), "\n"),
+			strings.Join(stabilizerOutput, "\n"),
 			"",
 			temporalLine,
 			toxicityLine,
@@ -985,24 +992,19 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		log.Printf("Telnet CW retention recovered offers: %d cumulative", tracker.CWRetentionRecoveredOffers())
 		if dash != nil {
 			dash.SetStats(lines)
-			overviewLines := buildOverviewLines(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, voacapSSN, voacapFallback, modeAssigner, telnetSrv, clusterCall,
+			dash.SetSnapshot(buildDashboardStatsSnapshot(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, voacapSSN, voacapFallback, modeAssigner, clusterCall,
 				rbnLive, pskLive, p92Live,
 				ingestSources,
 				combinedRBN, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2,
 				pskTotal, pskCW, pskRTTY, pskFT8, pskFT4, pskFT2, pskMSK144, psk31_63,
 				p92Total,
 				totalCorrections, totalUnlicensed, totalHarmonics, reputationTotal,
-				pathOnlyLine,
+				pathOnlySummary, pathOnlyLine, stabilizerOutput,
 				skewPath,
 				&mem,
 				gcP99Label,
 				propPriorFallback,
-			)
-			snapshot := ui.Snapshot{
-				GeneratedAt:   time.Now().UTC(),
-				OverviewLines: overviewLines,
-			}
-			dash.SetSnapshot(snapshot)
+			))
 		} else {
 			for _, line := range lines {
 				log.Print(line)
@@ -3930,7 +3932,7 @@ func buildBarSegment(start, end, filled int) string {
 	return b.String()
 }
 
-func buildOverviewLines(
+func buildDashboardStatsSnapshot(
 	tracker *stats.Tracker,
 	dedup *dedup.Deduplicator,
 	secondaryFast *dedup.SecondaryDeduper,
@@ -3946,7 +3948,6 @@ func buildOverviewLines(
 	voacapSSN pathreliability.VOACAPSSNProvider,
 	voacapFallback voacapFallbackSnapshotProvider,
 	modeAssigner *spot.ModeAssigner,
-	telnetSrv *telnet.Server,
 	clusterCall string,
 	rbnLive, pskLive, p92Live bool,
 	ingestSources []dashboardIngestSource,
@@ -3954,12 +3955,13 @@ func buildOverviewLines(
 	pskTotal, pskCW, pskRTTY, pskFT8, pskFT4, pskFT2, pskMSK144, psk31_63 uint64,
 	p92Total uint64,
 	totalCorrections, totalUnlicensed, totalHarmonics, reputationTotal uint64,
-	pathOnlyLine string,
+	pathOnlySummary, pathOnlyLine string,
+	stabilizerOutput []string,
 	skewPath string,
 	mem *runtime.MemStats,
 	gcP99Label string,
 	propPriorProviders ...propPriorFallbackSnapshotProvider,
-) []string {
+) ui.Snapshot {
 	now := time.Now().UTC()
 	if mem == nil {
 		mem = &runtime.MemStats{}
@@ -4015,7 +4017,6 @@ func buildOverviewLines(
 			formatPercentBarWithLabel(metaHitPct, 20, metaSizeLabel), formatPercentString(metaHitPct)),
 		formatModeCacheLine(modeAssigner),
 	)
-	cacheBars = append(cacheBars, formatGridAuthorityLines(gridStats)...)
 	cacheBars = append(cacheBars, "")
 	cacheBars = append(cacheBars, recentSupportLines...)
 	cacheBars = append(cacheBars, "")
@@ -4042,7 +4043,6 @@ func buildOverviewLines(
 	if voacapSSN != nil {
 		currentVOACAPSSN, currentVOACAPSSNKnown = voacapSSN.CurrentSSN(now)
 	}
-	voacapSSNLabel := formatVOACAPSSNLabel(currentVOACAPSSN, currentVOACAPSSNKnown)
 
 	primaryDupPct := "n/a"
 	if dedup != nil {
@@ -4060,11 +4060,6 @@ func buildOverviewLines(
 		)
 	}
 
-	var clientList []string
-	if telnetSrv != nil {
-		clientList = telnetSrv.ListClientCallsigns()
-	}
-
 	if strings.TrimSpace(clusterCall) == "" {
 		clusterCall = "unknown"
 	}
@@ -4072,16 +4067,23 @@ func buildOverviewLines(
 	lines := make([]string, 0, 16+len(cacheBars))
 	pskLine := formatIngestLine(withIngestStatusLabel("PSK", pskLive), pskTotal, pskCW, pskRTTY, pskFT8, pskFT4, pskFT2, pskMSK144, true)
 	pskLine += " | " + formatIngestField("[yellow]PSK[-]", psk31_63, ingestWidthPSK)
-	lines = append(lines,
-		fmt.Sprintf("[yellow]Cluster[-]: %s  [yellow]Version[-]: %s  [yellow]Uptime[-]: %s", clusterCall, currentBuildInfo.Version, formatUptimeShort(uptime)),
-		"MEMORY / GC",
-		fmt.Sprintf("[yellow]Heap[-]: %s  [yellow]Sys[-]: %s  [yellow]GC p99 (interval)[-]: %s  [yellow]Last GC[-]: %s ago  [yellow]Goroutines[-]: %d", heap, sys, gcP99Label, formatDurationShort(lastGC), runtime.NumGoroutine()),
-		"INGEST RATES (per min)",
+	ingestLines := [...]string{
 		formatIngestLine(withIngestStatusLabel("RBN", rbnLive), rbnTotal, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2, 0, false),
 		pskLine,
 		fmt.Sprintf("%s: %s", withIngestStatusLabel("P92", p92Live), humanize.Comma(int64(p92Total))),
-		pathOnlyLine,
-		"PIPELINE QUALITY",
+	}
+	memory := fmt.Sprintf("[yellow]Heap[-]: %s  [yellow]Sys[-]: %s", heap, sys)
+	goroutines := fmt.Sprintf("[yellow]Goroutines[-]: %d", runtime.NumGoroutine())
+	lines = append(lines,
+		fmt.Sprintf("[yellow]Cluster[-]: %s  [yellow]Version[-]: %s  [yellow]Uptime[-]: %s", clusterCall, currentBuildInfo.Version, formatUptimeShort(uptime)),
+		"MEMORY / GC",
+		memory+"  "+goroutines,
+		"INGEST RATES (per min)",
+	)
+	lines = append(lines, ingestLines[:]...)
+	lines = append(lines, pathOnlySummary, "PIPELINE QUALITY")
+	pipelineStart := len(lines)
+	lines = append(lines,
 		fmt.Sprintf("[yellow]Primary Dedupe[-]: %s | [yellow]Secondary[-]: %s", primaryDupPct, secondarySummary),
 		fmt.Sprintf("[yellow]Corrections[-]: %s | [yellow]Unlicensed[-]: %s | [yellow]Harmonics[-]: %s | [yellow]Reputation[-]: %s",
 			humanize.Comma(int64(totalCorrections)),
@@ -4093,14 +4095,14 @@ func buildOverviewLines(
 		"",
 	)
 	lines = append(lines, formatStabilizerMatrix(tracker)...)
-	lines = append(lines, formatStabilizerOutputSummary(tracker)...)
+	pipelineLines := slices.Concat(lines[pipelineStart:], stabilizerOutput)
 	lines = append(lines,
 		"CACHES & DATA FRESHNESS",
 	)
 	lines = append(lines, cacheBars...)
 	lines = append(lines,
 		"",
-		fmt.Sprintf("[yellow]CTY[-]: %s  [yellow]FCC[-]: %s  [yellow]Skew[-]: %s  [yellow]VOACAP SSN[-]: %s", ctyTime, fccTime, skewTime, voacapSSNLabel),
+		fmt.Sprintf("[yellow]CTY[-]: %s  [yellow]FCC[-]: %s  [yellow]Skew[-]: %s", ctyTime, fccTime, skewTime),
 		"PATH PREDICTIONS",
 	)
 	var propPriorFallback propPriorFallbackSnapshotProvider
@@ -4111,8 +4113,13 @@ func buildOverviewLines(
 	lines = append(lines, "INGEST SOURCES")
 	lines = append(lines, formatIngestSourceLines(ingestSources)...)
 	lines = append(lines, "NETWORK")
-	lines = append(lines, formatNetworkLines(telnetSrv, clientList)...)
-	return lines
+	return ui.Snapshot{
+		GeneratedAt:      time.Now().UTC(),
+		OverviewLines:    lines,
+		EventsMemoryLine: fmt.Sprintf("%s  [yellow]GC p99 (interval)[-]: %s  [yellow]Last GC[-]: %s ago  %s", memory, gcP99Label, formatDurationShort(lastGC), goroutines),
+		IngestLines:      append(ingestLines[:], pathOnlyLine),
+		PipelineLines:    pipelineLines,
+	}
 }
 
 func formatVOACAPSSNLabel(ssn int, known bool) string {
@@ -4268,36 +4275,6 @@ func formatIngestSourceListLines(entries []string) []string {
 	return lines
 }
 
-func formatNetworkSummaryLine(telnetSrv *telnet.Server) string {
-	if telnetSrv == nil {
-		return "[yellow]Telnet[-]: 0 clients   [yellow]Drops[-]: Q0 C0 W0   [yellow]Prelogin[-]: A0 G0 R0 C0 T0"
-	}
-	queueDrops, clientDrops, senderFailures := telnetSrv.BroadcastMetricSnapshot()
-	preloginActive, preloginRejectGlobal, preloginRejectRate, preloginRejectConcurrency, preloginTimeouts, _, _ := telnetSrv.PreloginMetricSnapshot()
-	clientCount := telnetSrv.GetClientCount()
-	return fmt.Sprintf("[yellow]Telnet[-]: %d clients   [yellow]Drops[-]: Q%d C%d W%d   [yellow]Prelogin[-]: A%d G%d R%d C%d T%d",
-		clientCount, queueDrops, clientDrops, senderFailures, preloginActive, preloginRejectGlobal, preloginRejectRate, preloginRejectConcurrency, preloginTimeouts,
-	)
-}
-
-func formatNetworkLines(telnetSrv *telnet.Server, clientList []string) []string {
-	clientLines := formatClientListLines(clientList)
-	lines := make([]string, 0, 2+len(clientLines))
-	lines = append(lines, formatNetworkSummaryLine(telnetSrv))
-	var commandPacingWaits uint64
-	if telnetSrv != nil {
-		commandPacingWaits = telnetSrv.CommandPacingWaits()
-	}
-	lines = append(lines, fmt.Sprintf("[yellow]Command pacing waits[-]: %d", commandPacingWaits))
-	var configurationInput, configurationOutput int64
-	if telnetSrv != nil {
-		configurationInput, configurationOutput = telnetSrv.ConfigurationTransferStats()
-	}
-	lines = append(lines, fmt.Sprintf("[yellow]Config transfer reserved bytes[-]: input %d/8388608 output %d/8388608", configurationInput, configurationOutput))
-	lines = append(lines, clientLines...)
-	return lines
-}
-
 func padRight(s string, width int) string {
 	if width <= 0 {
 		return s
@@ -4397,7 +4374,7 @@ func formatPathLinesWithPropPrior(predictor *pathreliability.Predictor, provider
 		available := provider != nil
 		if detailed, ok := provider.(voacapFallbackDiagnosticProvider); ok {
 			// Exactly one inventory pass. Every label below shares this publication
-			// and the same SSN captured for the overview's solar-input label.
+			// and the same SSN shown on the VOACAP input line.
 			snapshot = detailed.DedicatedDiagnosticSnapshot(now, ssn, ssnKnown)
 		} else if available {
 			snapshot = provider.Snapshot()
@@ -4469,14 +4446,13 @@ func formatPathSnapshotLines(lines []string, snapshot pathreliability.PredictorS
 	}
 	status := ""
 	if !snapshot.Available {
-		status = " (unavailable; cached)"
+		status = "(unavailable; cached)"
 	}
-	lines = append(lines, fmt.Sprintf("[yellow]H3 path pairs[-]: %s (L2) / %s (L1) as of %s%s",
+	lines = append(lines, fmt.Sprintf("[yellow]H3 path pairs[-]: %s (L2) / %s (L1) as of %s",
 		humanize.Comma(int64(snapshot.Stats.CombinedFine)),
 		humanize.Comma(int64(snapshot.Stats.CombinedCoarse)),
-		time.Unix(snapshot.AsOfUnix, 0).UTC().Format(time.RFC3339), status,
-	))
-	lines = append(lines, "")
+		time.Unix(snapshot.AsOfUnix, 0).UTC().Format(time.DateOnly),
+	), status)
 	bands := snapshot.Bands
 	if len(bands) == 0 {
 		return lines
@@ -4699,55 +4675,6 @@ func formatRecentSupportByBandLines(store spot.RecentSupportStore, now time.Time
 			}
 		}
 		lines = append(lines, b.String())
-	}
-	return lines
-}
-
-func formatClientListLines(calls []string) []string {
-	if len(calls) == 0 {
-		return []string{""}
-	}
-	const (
-		colWidth = 14
-		maxRows  = 10
-	)
-	colsPerRow := clientListColumnsPerRow(colWidth)
-	lines := make([]string, 0, 1)
-	lines = append(lines, "")
-	rows := (len(calls) + colsPerRow - 1) / colsPerRow
-	overflow := 0
-	maxItems := maxRows * colsPerRow
-	if len(calls) > maxItems {
-		overflow = len(calls) - maxItems
-	}
-	for r := 0; r < rows; r++ {
-		cols := make([]string, 0, colsPerRow)
-		for c := 0; c < colsPerRow; c++ {
-			idx := r*colsPerRow + c
-			if idx >= len(calls) {
-				continue
-			}
-			cols = append(cols, calls[idx])
-		}
-		if len(cols) == 0 {
-			continue
-		}
-		if len(cols) == 1 {
-			lines = append(lines, cols[0])
-			continue
-		}
-		var b strings.Builder
-		for i, col := range cols {
-			if i < len(cols)-1 {
-				b.WriteString(padRight(col, colWidth))
-			} else {
-				b.WriteString(col)
-			}
-		}
-		lines = append(lines, b.String())
-	}
-	if overflow > 0 {
-		lines = append(lines, fmt.Sprintf("... +%d more", overflow))
 	}
 	return lines
 }

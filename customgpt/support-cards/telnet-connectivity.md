@@ -33,7 +33,9 @@ rejection/disconnect log first; use the recovery contract in `telnet/README.md`.
   replaces the first browser. **Reconnect** takes it over manually.
 - A complete Telnet NOP has no command effect in either inbound transport.
   Older builds can log `unknown command: 241` when Ziutek receives one.
-  `Prelogin T` counts connections that did not finish login by their deadline.
+  On Overview, press **D** and check timeouts under **Login activity**.
+  Older console views and headless stats label this counter `T`. It counts
+  connections that did not finish login by their deadline.
 - For manual DX comments, ASCII letters, digits, spaces and `/ # @ - . , * ? _`
   are accepted. Other punctuation and non-ASCII input is refused. The whole
   edited command uses the node's byte limit (default 128), excluding its ending.

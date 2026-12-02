@@ -104,6 +104,35 @@ func (s *Server) activeConnectionCountLocked() int {
 	return len(s.clients) + len(s.browserCompanions)
 }
 
+// RegisteredCallsign is the transport presence of one full registered login.
+type RegisteredCallsign struct {
+	Callsign string
+	Telnet   bool
+	Web      bool
+}
+
+// TryRegisteredCallsigns copies the current primary and companion presence for
+// the dashboard. A contended registry reports no sample so drawing can continue
+// while registration waits on a retiring owner. The caller owns the slice.
+func (s *Server) TryRegisteredCallsigns() ([]RegisteredCallsign, bool) {
+	if s == nil {
+		return nil, true
+	}
+	if !s.clientsMutex.TryRLock() {
+		return nil, false
+	}
+	defer s.clientsMutex.RUnlock()
+	calls := make([]RegisteredCallsign, 0, len(s.clients))
+	for call, primary := range s.clients {
+		calls = append(calls, RegisteredCallsign{
+			Callsign: call,
+			Telnet:   primary.web == nil,
+			Web:      primary.web != nil || s.browserCompanions[call] != nil,
+		})
+	}
+	return calls, true
+}
+
 // Callers hold clientsMutex while iterating. Peer and operator views instead
 // walk the primary map, so a pair is exactly one SSID in those views.
 func (s *Server) activeConnectionsLocked(yield func(*Client) bool) {

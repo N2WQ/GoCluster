@@ -1,11 +1,10 @@
-// File role: Formats bounded grid-work diagnostics for headless and cache panes.
+// File role: Formats bounded grid-work diagnostics for headless stats.
 // Related decision: docs/decisions/ADR-0345-grid-active-work-authority.md.
 package cluster
 
 import "fmt"
 
-// Four fixed rows fit the 56-column interior of a 60-column cache pane even at
-// MaxUint64. Gauges describe owned coordination, never total process memory.
+// Gauges describe owned coordination, never total process memory.
 func formatGridAuthorityLines(metrics *gridMetrics) []string {
 	labels := []string{"active keys", "copied bytes", "pending reports", "superseded"}
 	values := []uint64{0, 0, 0, 0}

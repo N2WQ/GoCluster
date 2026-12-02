@@ -4,6 +4,9 @@
 - Date: 2026-11-11
 - Decision Origin: Troubleshooting chat; exact Approved v5
 
+[ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) updates the
+console placement of the missing-grid output counter.
+
 ## Context
 
 The v2 live repair retained an attached grid after equal/missing replacement

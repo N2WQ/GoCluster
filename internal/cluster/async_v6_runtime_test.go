@@ -138,6 +138,10 @@ func TestCWRetentionRecoveryFromStatsTicker(t *testing.T) {
 					nil, nil, nil, nil, nil, nil, nil, nil, "", "", dashboardIngestSourceConfig{})
 			}()
 			path := filepath.Join(dir, "system.log")
+			if name == "headless" {
+				waitForCWRetentionSystemLog(t, path, "Telnet: 0 clients. Drops: 0 (Q) / 0 (C) / 0 (W).", 1)
+				waitForCWRetentionSystemLog(t, path, "Telnet command pacing waits: 0", 1)
+			}
 			waitForCWRetentionSystemLog(t, path, "Telnet CW retention recovered offers: 0 cumulative", 1)
 			tracker.IncrementCWRetentionRecoveredOffer()
 			tracker.IncrementCWRetentionRecoveredOffer()

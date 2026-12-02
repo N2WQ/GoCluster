@@ -115,6 +115,8 @@ current source/tests.
   [ADR-0185](ADR-0185-shared-pebble-directory-open-helper.md),
   [ADR-0190](ADR-0190-voacap-ssn-overview-visibility.md), and
   [ADR-0191](ADR-0191-voacap-cache-overview-counters.md).
+- [ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) places current
+  SSN on the active VOACAP input line and shows H3 publication dates in UTC.
 - Persisted capacity ties and incremental maintenance refine that chain in
   [ADR-0303](ADR-0303-deterministic-persisted-forecast-retention.md) and
   [ADR-0304](ADR-0304-bounded-incremental-forecast-persistence.md).

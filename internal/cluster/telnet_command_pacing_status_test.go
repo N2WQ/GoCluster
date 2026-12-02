@@ -6,12 +6,30 @@ import (
 	"io"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"dxcluster/telnet"
+	"dxcluster/ui"
 )
+
+func TestNetworkStatusSortsFullLoginsWithTheirTransports(t *testing.T) {
+	calls := []telnet.RegisteredCallsign{
+		{Callsign: "VE3EID-1", Telnet: true, Web: true},
+		{Callsign: "VE3EID-01", Web: true},
+		{Callsign: "K1ABC", Telnet: true},
+	}
+	want := []ui.NetworkCallsign{
+		{Callsign: "K1ABC", Telnet: true},
+		{Callsign: "VE3EID-01", Web: true},
+		{Callsign: "VE3EID-1", Telnet: true, Web: true},
+	}
+	if got := sortedNetworkCallsigns(calls); !slices.Equal(got, want) {
+		t.Fatalf("Network callsigns: got %+v, want %+v", got, want)
+	}
+}
 
 func TestNetworkStatusIncludesCommandPacingWaits(t *testing.T) {
 	for name, server := range map[string]*telnet.Server{
@@ -19,10 +37,20 @@ func TestNetworkStatusIncludesCommandPacingWaits(t *testing.T) {
 		"server":    {},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := formatNetworkLines(server, nil)
-			if len(got) < 2 || got[0] != "[yellow]Telnet[-]: 0 clients   [yellow]Drops[-]: Q0 C0 W0   [yellow]Prelogin[-]: A0 G0 R0 C0 T0" ||
-				got[1] != "[yellow]Command pacing waits[-]: 0" {
-				t.Fatalf("network status missing original metrics or command pacing count: %q", got)
+			got, ok := readNetworkStatus(server)
+			if !ok || len(got.Callsigns) != 0 || len(got.Diagnostics) != 5 {
+				t.Fatalf("expected complete empty Network status: %+v (ok=%t)", got, ok)
+			}
+			for _, want := range []string{
+				"0 shared queue drops / 0 client queue drops / 0 write failures",
+				"0 in progress / 0 timeouts since startup",
+				"0 global capacity / 0 rate limit / 0 per-IP concurrency",
+				"Command pacing waits[-]: 0",
+				"input 0/8388608 output 0/8388608",
+			} {
+				if !strings.Contains(strings.Join(got.Diagnostics, "\n"), want) {
+					t.Fatalf("diagnostics missing %q in %q", want, got.Diagnostics)
+				}
 			}
 		})
 	}
@@ -85,10 +113,10 @@ func TestNetworkStatusShowsRealCommandPacingWait(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	got := formatNetworkLines(s, s.ListClientCallsigns())
-	if len(got) < 2 || !strings.Contains(got[0], "[yellow]Telnet[-]: 1 clients") ||
-		!strings.Contains(got[0], "[yellow]Drops[-]: Q0 C0 W0") || !strings.Contains(got[0], "[yellow]Prelogin[-]:") ||
-		!regexp.MustCompile(`^\[yellow\]Command pacing waits\[-\]: [1-9][0-9]*$`).MatchString(got[1]) {
-		t.Fatalf("network status missing original metrics or nonzero pacing count: %q", got)
+	got, ok := readNetworkStatus(s)
+	if !ok || len(got.Callsigns) != 1 || got.Callsigns[0].Callsign != "DL1ABC" ||
+		!got.Callsigns[0].Telnet || got.Callsigns[0].Web ||
+		!regexp.MustCompile(`(?m)^\[yellow\]Command pacing waits\[-\]: [1-9][0-9]*$`).MatchString(strings.Join(got.Diagnostics, "\n")) {
+		t.Fatalf("Network status missing the Telnet login or nonzero pacing count: %+v (ok=%t)", got, ok)
 	}
 }

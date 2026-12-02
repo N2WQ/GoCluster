@@ -4,6 +4,9 @@
 - Date: 2026-06-19
 - Decision Origin: Design
 
+[ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) updates the
+console's SSN placement. Runtime platform handling follows this decision.
+
 ## Context
 
 The production VOACAP fallback launches the Windows VOACAP engine through

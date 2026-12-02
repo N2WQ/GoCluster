@@ -652,9 +652,14 @@ func (s *Server) registerClientOwned(c *Client, reserved loginReservation, deadl
 func (s *Server) finishClientRegistration(c, evicted *Client, total int) {
 	s.clientsMutex.RLock()
 	representative := s.clients[c.callsign] == c
+	current := s.sameTransportSlotLocked(c) == c
 	s.clientsMutex.RUnlock()
 	if representative {
 		s.notifyPeerMembershipChange()
+	}
+	if current {
+		// A replacement can complete before the first owner of its slot does.
+		// Invalidate for the current slot even if this was a same-kind login.
 		s.notifyClientListChange()
 	}
 	if evicted != nil && evicted != c {
@@ -766,6 +771,8 @@ func (s *Server) unregisterClient(c *Client) {
 	release()
 	if removed && representative {
 		s.notifyPeerMembershipChange()
+	}
+	if removed {
 		s.notifyClientListChange()
 	}
 	log.Printf("Unregistered client: %s (total: %d)", c.callsign, total)

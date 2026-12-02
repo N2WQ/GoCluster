@@ -254,12 +254,30 @@ cd /opt/gocluster
 DXC_CONFIG_PATH=/opt/gocluster/data/config.local ./gocluster
 ```
 
-On the Overview page, the Caches & Data Freshness footer includes CTY, FCC, and
-skew dates plus `VOACAP SSN: <integer|n/a>`. The integer is the rounded current
-solar-derived input used for VOACAP decks; zero is valid, while `n/a` means
-the runtime has no initialized input. SSN is recorded with each forecast rather
-than included in the path cache key.
-The Path Predictions panel also shows the same fallback snapshot as
+On Overview, **Network** counts registered full callsigns and sessions. The
+alphabetical grid uses the same colors as the totals. White means Telnet only,
+blue means Web UI only, and green means both. A Telnet logger and a browser on
+the same full callsign and SSID use two sessions and share one grid entry.
+
+Press **D** on Overview to show or hide Network diagnostics. Delivery drops,
+write failures, login rejections and timeouts, and command pacing waits are
+cumulative since startup. Logins in progress and configuration transfer byte
+reservations show current usage. See the [dashboard keys](../ui/README.md).
+
+Overview shows a compact path row with updates and stale reports. Open **Ingest**
+for the full breakdown, **Events** for GC timing, or **Pipeline** for stabilizer
+and missing-grid output counters. Those details are available when their pages
+are enabled. Look for `Grid work:` in periodic headless statistics.
+
+The **Caches & Data Freshness** footer shows CTY, FCC, and skew dates. **Path
+Predictions** shows the H3 publication's UTC date. If a refresh fails and
+previous counts are available, the next line marks them `(unavailable; cached)`.
+The periodic path logs retain exact sample timestamps.
+
+With VOACAP active, `VOACAP input` shows the rounded solar-derived input used for
+VOACAP decks. Zero is valid and `n/a` means the runtime has no initialized input.
+Each forecast records its input SSN alongside the forecast.
+The panel also shows the fallback snapshot as
 `VOACAP cache: <cache> (C) / <delay> (D) / <inflight> (I) / <queue> (Q)`
 before the H3 path-pair counts. These are the existing in-memory fallback cache
 entries, delayed lookups, inflight jobs, and queued jobs from the current

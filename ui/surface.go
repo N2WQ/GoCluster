@@ -8,7 +8,7 @@ type Surface interface {
 	WaitReady()
 	Stop()
 	SetStats(lines []string)
-	UpdateNetworkStatus(summaryLine string, clientLines []string)
+	UpdateNetworkStatus(read NetworkStatusReader)
 	AppendDropped(line string)
 	AppendCall(line string)
 	AppendUnlicensed(line string)

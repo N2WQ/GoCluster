@@ -87,4 +87,4 @@ delays; the count alone cannot identify their cause or impact.
   [ADR-0325](ADR-0325-strict-telnet-session-ceiling.md),
   [ADR-0326](ADR-0326-per-base-callsign-session-ceiling.md),
   [ADR-0327](ADR-0327-per-ip-telnet-session-ceiling.md).
-- Supersedes / superseded by: none.
+- Console display placement refined by [ADR-0394](ADR-0394-console-network-transport-presence.md).

@@ -70,6 +70,8 @@ Tags: ui, observability, stats
 - PR(s): none
 - Commit(s): pending
 - Related ADR(s): ADR-0002, ADR-0013, ADR-0038, ADR-0039
+- Network content refined by [ADR-0394](ADR-0394-console-network-transport-presence.md).
+- Overview diagnostic placement refined by [ADR-0395](ADR-0395-console-overview-diagnostic-placement.md).
 - Troubleshooting Record(s): none
 - Docs:
   - `README.md`

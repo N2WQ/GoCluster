@@ -6757,7 +6757,8 @@ func (s *Server) GetClientCount() int {
 	return len(s.clients)
 }
 
-// SetClientListListener installs a callback invoked on client connect/disconnect.
+// SetClientListListener installs an invalidation callback for dashboard presence.
+// It runs outside membership locks and can cover either transport.
 func (s *Server) SetClientListListener(fn func()) {
 	if s == nil {
 		return

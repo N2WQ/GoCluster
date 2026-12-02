@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -24,45 +25,44 @@ const (
 )
 
 const (
-	placeholderHeader = "[lightgray]Cluster[-]: --  [lightgray]Version[-]: --  [lightgray]Uptime[-]: --:--"
-	placeholderMem    = "[lightgray]Heap[-]: --  [lightgray]Sys[-]: --  [lightgray]GC p99 (interval)[-]: --  [lightgray]Last GC[-]: --  [lightgray]Goroutines[-]: --"
-	placeholderIngest = "[lightgray]RBN[-]: -- | [lightgray]CW[-] -- | [lightgray]RTTY[-] -- | [lightgray]FT8[-] -- | [lightgray]FT4[-] -- | [lightgray]FT2[-] --\n" +
+	placeholderHeader    = "[lightgray]Cluster[-]: --  [lightgray]Version[-]: --  [lightgray]Uptime[-]: --:--"
+	placeholderMem       = "[lightgray]Heap[-]: --  [lightgray]Sys[-]: --  [lightgray]Goroutines[-]: --"
+	placeholderEventsMem = "[lightgray]Heap[-]: --  [lightgray]Sys[-]: --  [lightgray]GC p99 (interval)[-]: --  [lightgray]Last GC[-]: --  [lightgray]Goroutines[-]: --"
+	placeholderIngest    = "[lightgray]RBN[-]: -- | [lightgray]CW[-] -- | [lightgray]RTTY[-] -- | [lightgray]FT8[-] -- | [lightgray]FT4[-] -- | [lightgray]FT2[-] --\n" +
 		"[lightgray]PSK[-]: -- | [lightgray]CW[-] -- | [lightgray]RTTY[-] -- | [lightgray]FT8[-] -- | [lightgray]FT4[-] -- | [lightgray]FT2[-] -- | [lightgray]MSK[-] -- | [lightgray]PSK[-] --\n" +
-		"[lightgray]P92[-]: --\n" +
-		"[lightgray]Path[-]: -- (U) / -- (S) / -- (N) / -- (G) / -- (H) / -- (B) / -- (M)"
-	placeholderPipeline = "[lightgray]Primary Dedupe[-]: -- | [lightgray]Secondary[-]: F-- M-- S--\n" +
+		"[lightgray]P92[-]: --\n"
+	placeholderPathSummary = "[lightgray]Path[-]: -- updates / -- stale"
+	placeholderPathDetail  = "[lightgray]Path[-]: -- (U) / -- (S) / -- (N) / -- (G) / -- (H) / -- (B) / -- (M) / -- (T)"
+	placeholderPipeline    = "[lightgray]Primary Dedupe[-]: -- | [lightgray]Secondary[-]: F-- M-- S--\n" +
 		"[lightgray]Corrections[-]: -- | [lightgray]Unlicensed[-]: -- | [lightgray]Harmonics[-]: -- | [lightgray]Reputation[-]: --\n" +
 		"\n" +
 		"Stabilizer: average turns per call (entered → ended)\n" +
 		"Entered ↓ / Ended →       ?     S     P     V     C     B\n" +
 		"?                        —     —     —     —     —     —\n" +
 		"S                        —     —     —     —     —     —\n" +
-		"P                        —     —     —     —     —     —\n" +
-		"Stabilizer: age drops=--\n" +
+		"P                        —     —     —     —     —     —"
+	placeholderPipelineCounters = "\nStabilizer: age drops=--\n" +
 		"Stabilizer: retained letter=--\n" +
 		"Corrected output: no grid=--"
 	placeholderCaches = "[lightgray]Grid cache[-]:  [[white:white]   [black:white]326,629[-:-]   [-:-]░░░░] 98.5%  |  [lightgray]Meta[-]: [[white:white]  [black:white] 5,479[-:-]  [-:-]] 99.5%\n" +
-		"Grid work: active keys=--\n" +
-		"Grid work: copied bytes=--\n" +
-		"Grid work: pending reports=--\n" +
-		"Grid work: superseded=--\n" +
 		"\n" +
 		"[lightgray]Custom SCP[-]: -- (R) / -- (S)\n" +
 		"[lightgray]160m[-]: --  [lightgray]80m[-]: --  [lightgray]40m[-]: --  [lightgray]20m[-]: --\n" +
 		"\n" +
-		"[lightgray]CTY[-]: --  [lightgray]FCC[-]: --  [lightgray]Skew[-]: --  [lightgray]VOACAP SSN[-]: --"
+		"[lightgray]CTY[-]: --  [lightgray]FCC[-]: --  [lightgray]Skew[-]: --"
 	placeholderPath               = "[lightgray]VOACAP cache[-]: -- (C) / -- (D) / -- (I) / -- (Q)\n[lightgray]H3 path pairs[-]: -- (L2) / -- (L1)\n[lightgray]160m[-]: -- / --   [lightgray]80m[-]: -- / --"
 	placeholderIngestSources      = "[lightgray]Ingest[-]: -- / 4 connected\n\n(none)"
-	placeholderNetwork            = "[lightgray]Telnet[-]: -- clients   [lightgray]Drops[-]: Q-- C-- W--"
+	placeholderNetwork            = "[lightgray]Waiting for connection status[-]"
 	placeholderValidation         = "CTY drop: --"
 	placeholderUnlicensed         = "Unlicensed drop: --"
 	placeholderCorrected          = "Call decisions: --"
 	placeholderHarmonics          = "Harmonics: --"
 	placeholderEvents             = "No events yet."
 	streamPanelMaxLines           = 200
-	overviewPipelineDefaultHeight = 14
+	overviewPipelineDefaultHeight = 11
+	pipelineDetailHeight          = 14
 	overviewPipelineMinHeight     = 4
-	overviewCachesDefaultHeight   = 13
+	overviewCachesDefaultHeight   = 9
 	overviewCachesMinHeight       = 3
 	overviewPathMinHeight         = 3
 	overviewSourcesDefaultHeight  = 5
@@ -92,13 +92,22 @@ type DashboardV2 struct {
 	// runDone closes only when the application goroutine has actually returned.
 	// Stop may time out waiting for the scheduler, so its return alone is not a
 	// witness that a dashboard generation can safely be replaced.
-	runDone chan struct{}
+	runDone      chan struct{}
+	stopOnce     sync.Once
+	stopComplete chan struct{}
 
-	snapshot   atomic.Pointer[dashboardSnapshot]
-	statsMu    sync.Mutex
-	statsLines []string
-	networkMu  sync.RWMutex
-	network    string
+	snapshot      atomic.Pointer[dashboardSnapshot]
+	statsMu       sync.Mutex
+	statsLines    []string
+	networkMu     sync.RWMutex
+	networkReader NetworkStatusReader
+
+	// The app event loop owns the last complete Network sample and its layout.
+	networkStatus      NetworkStatus
+	networkReady       bool
+	networkWidth       int
+	networkDrawnWidth  int
+	networkDiagnostics bool
 
 	overviewRoot      *tview.Flex
 	overviewHdr       *tview.TextView
@@ -173,10 +182,6 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 	pages := tview.NewPages()
 	ready := make(chan struct{})
 	var once sync.Once
-	app.SetBeforeDrawFunc(func(screen tcell.Screen) bool {
-		once.Do(func() { close(ready) })
-		return false
-	})
 
 	metrics := NewMetrics()
 	d := &DashboardV2{
@@ -199,7 +204,7 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 	debugBufferOpts := streamPanelOptionsFromConfig(cfg.V2.DebugBuffer, streamPanelMaxLines)
 
 	d.overviewHdr = newBoxedTextView("Overview")
-	d.overviewMem = newBoxedTextView("Memory / GC")
+	d.overviewMem = newBoxedTextView("Memory")
 	d.overviewIngest = newBoxedTextView("Ingest Rates (per min)")
 	d.overviewPipeline = newBoxedTextView("Pipeline Quality")
 	d.overviewCaches = newBoxedTextView("Caches & Data Freshness")
@@ -207,7 +212,7 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 	d.overviewSources = newBoxedTextView("Ingest Sources")
 	d.overviewSources.SetScrollable(true)
 	d.overviewNetwork = newBoxedTextView("Network")
-	d.overviewNetwork.SetScrollable(true)
+	d.overviewNetwork.SetScrollable(true).SetWrap(true).SetWordWrap(true)
 	d.seedOverviewPlaceholders()
 	d.overviewRoot = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(d.overviewHdr, 3, 0, false).
@@ -248,7 +253,7 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 	d.pipelineRoot = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(d.pipelineHdr, 3, 0, false).
 		AddItem(newSpacer(), 1, 0, false).
-		AddItem(d.pipelineQuality, overviewPipelineDefaultHeight, 0, false).
+		AddItem(d.pipelineQuality, pipelineDetailHeight, 0, false).
 		AddItem(newSpacer(), 1, 0, false).
 		AddItem(d.pipelineCorrected.Primitive(), 28, 0, false).
 		AddItem(newSpacer(), 1, 0, false).
@@ -298,6 +303,16 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 	d.scheduler = newFrameScheduler(app, cfg.V2.TargetFPS, 100*time.Millisecond, metrics.ObserveRender)
 	d.scheduler.Start()
 
+	app.SetBeforeDrawFunc(func(screen tcell.Screen) bool {
+		// tview holds its application lock here. Only invalidate the layout.
+		width, _ := screen.Size()
+		if width != d.networkWidth {
+			d.networkWidth = width
+			d.scheduleNetworkRefresh()
+		}
+		once.Do(func() { close(ready) })
+		return false
+	})
 	d.installKeybindings()
 	d.installRoot()
 
@@ -394,13 +409,13 @@ func (d *DashboardV2) installKeybindings() {
 			}
 			return nil
 		case tcell.KeyCtrlC:
-			d.Stop()
+			d.requestStop()
 			return nil
 		}
 
 		switch event.Rune() {
 		case 'q', 'Q':
-			d.Stop()
+			d.requestStop()
 			return nil
 		case 'H', 'h', '?':
 			d.toggleHelp(!d.helpShown)
@@ -417,6 +432,11 @@ func (d *DashboardV2) installKeybindings() {
 		case 'e', 'E':
 			d.showPage("events")
 			return nil
+		case 'd', 'D':
+			if !d.helpShown && d.currentActivePage() == "overview" && d.overviewNetwork != nil {
+				d.toggleNetworkDiagnostics()
+				return nil
+			}
 		}
 
 		return event
@@ -591,7 +611,22 @@ func (d *DashboardV2) Stop() {
 	if d == nil {
 		return
 	}
-	d.cancel()
+	d.requestStop()
+	<-d.stopComplete
+}
+
+// requestStop leaves the event loop available to acknowledge a frame already
+// queued by the scheduler. Keyboard and runtime shutdown share one drain.
+func (d *DashboardV2) requestStop() {
+	d.stopOnce.Do(func() {
+		d.cancel()
+		d.stopComplete = make(chan struct{})
+		go d.finishStop()
+	})
+}
+
+func (d *DashboardV2) finishStop() {
+	defer close(d.stopComplete)
 	if d.scheduler != nil {
 		d.scheduler.Stop()
 	}
@@ -628,21 +663,6 @@ func (d *DashboardV2) SetSnapshot(snapshot Snapshot) {
 	d.scheduler.Schedule("snapshot", d.snapshotFrameFn)
 }
 
-func (d *DashboardV2) UpdateNetworkStatus(summaryLine string, clientLines []string) {
-	if d == nil || d.scheduler == nil {
-		return
-	}
-	lines := make([]string, 0, 1+len(clientLines))
-	if summaryLine != "" {
-		lines = append(lines, summaryLine)
-	}
-	lines = append(lines, clientLines...)
-	d.storeNetworkLines(lines)
-	if d.currentActivePage() == "overview" {
-		d.scheduler.Schedule("network", d.networkFrameFn)
-	}
-}
-
 func (d *DashboardV2) renderSnapshot() {
 	active := d.currentActivePage()
 	if active == "" {
@@ -660,12 +680,14 @@ type dashboardSnapshot struct {
 	HasContent     bool
 	Header         string
 	Memory         string
+	EventsMemory   string
 	Ingest         string
+	IngestDetail   string
 	Pipeline       string
+	PipelineDetail string
 	Caches         string
 	Path           string
 	Sources        string
-	Network        string
 	PipelineHeight int
 	CachesHeight   int
 	PathHeight     int
@@ -673,7 +695,13 @@ type dashboardSnapshot struct {
 }
 
 func cloneSnapshot(src Snapshot) *dashboardSnapshot {
-	return buildDashboardSnapshot(src.GeneratedAt, src.OverviewLines)
+	snap := buildDashboardSnapshot(src.GeneratedAt, src.OverviewLines)
+	if snap.HasContent {
+		snap.EventsMemory = src.EventsMemoryLine
+		snap.IngestDetail = strings.Join(src.IngestLines, "\n")
+		snap.PipelineDetail = strings.Join(src.PipelineLines, "\n")
+	}
+	return snap
 }
 
 func buildDashboardSnapshot(generatedAt time.Time, lines []string) *dashboardSnapshot {
@@ -685,7 +713,8 @@ func buildDashboardSnapshot(generatedAt time.Time, lines []string) *dashboardSna
 		return snap
 	}
 	snap.Header = lines[0]
-	if len(lines) > 2 {
+	// The legacy stats fallback has CTY data at index 2, not a memory row.
+	if len(lines) > 2 && lines[1] == "MEMORY / GC" {
 		snap.Memory = lines[2]
 	}
 	snap.Ingest = joinOverviewSection(lines, "INGEST RATES (per min)", "PIPELINE QUALITY")
@@ -724,9 +753,6 @@ func buildDashboardSnapshot(generatedAt time.Time, lines []string) *dashboardSna
 			// visible pane so a large upstream set cannot consume the overview.
 			snap.SourcesHeight = overviewSourcesMaxHeight
 		}
-	}
-	if networkIdx >= 0 && len(lines) > networkIdx+1 {
-		snap.Network = strings.Join(lines[networkIdx+1:], "\n")
 	}
 	return snap
 }
@@ -1048,9 +1074,6 @@ func (d *DashboardV2) updateOverviewSnapshot(snap *dashboardSnapshot) {
 	} else {
 		setBoxText(d.overviewSources, placeholderIngestSources)
 	}
-	if snap.Network != "" {
-		setBoxText(d.overviewNetwork, snap.Network)
-	}
 }
 
 func (d *DashboardV2) updateIngestSnapshot(snap *dashboardSnapshot) {
@@ -1059,8 +1082,8 @@ func (d *DashboardV2) updateIngestSnapshot(snap *dashboardSnapshot) {
 		return
 	}
 	setBoxText(d.ingestHdr, snap.Header)
-	if snap.Ingest != "" {
-		setBoxText(d.ingestIngest, snap.Ingest)
+	if ingest := cmp.Or(snap.IngestDetail, snap.Ingest); ingest != "" {
+		setBoxText(d.ingestIngest, ingest)
 	}
 }
 
@@ -1070,8 +1093,8 @@ func (d *DashboardV2) updatePipelineSnapshot(snap *dashboardSnapshot) {
 		return
 	}
 	setBoxText(d.pipelineHdr, snap.Header)
-	if snap.Pipeline != "" {
-		setBoxText(d.pipelineQuality, snap.Pipeline)
+	if pipeline := cmp.Or(snap.PipelineDetail, snap.Pipeline); pipeline != "" {
+		setBoxText(d.pipelineQuality, pipeline)
 	}
 }
 
@@ -1085,8 +1108,8 @@ func (d *DashboardV2) updateEventsOverviewSnapshot(snap *dashboardSnapshot) {
 		return
 	}
 	setBoxText(d.eventsHdr, snap.Header)
-	if snap.Memory != "" {
-		setBoxText(d.eventsMem, snap.Memory)
+	if memory := cmp.Or(snap.EventsMemory, snap.Memory); memory != "" {
+		setBoxText(d.eventsMem, memory)
 	}
 	if snap.Ingest != "" {
 		setBoxText(d.eventsIngest, snap.Ingest)
@@ -1099,12 +1122,14 @@ func (d *DashboardV2) updateEventsOverviewSnapshot(snap *dashboardSnapshot) {
 func (d *DashboardV2) seedOverviewPlaceholders() {
 	setBoxText(d.overviewHdr, placeholderHeader)
 	setBoxText(d.overviewMem, placeholderMem)
-	setBoxText(d.overviewIngest, placeholderIngest)
+	setBoxText(d.overviewIngest, placeholderIngest+placeholderPathSummary)
 	setBoxText(d.overviewPipeline, placeholderPipeline)
 	setBoxText(d.overviewCaches, placeholderCaches)
 	setBoxText(d.overviewPath, placeholderPath)
 	setBoxText(d.overviewSources, placeholderIngestSources)
-	setBoxText(d.overviewNetwork, placeholderNetwork)
+	if !d.networkReady {
+		setBoxText(d.overviewNetwork, placeholderNetwork)
+	}
 }
 
 func (d *DashboardV2) seedEventsPlaceholders() {
@@ -1112,8 +1137,8 @@ func (d *DashboardV2) seedEventsPlaceholders() {
 		return
 	}
 	setBoxText(d.eventsHdr, placeholderHeader)
-	setBoxText(d.eventsMem, placeholderMem)
-	setBoxText(d.eventsIngest, placeholderIngest)
+	setBoxText(d.eventsMem, placeholderEventsMem)
+	setBoxText(d.eventsIngest, placeholderIngest+placeholderPathSummary)
 	setBoxText(d.eventsPipeline, placeholderPipeline)
 	d.eventsStream.SetText(placeholderEvents)
 }
@@ -1123,7 +1148,7 @@ func (d *DashboardV2) seedIngestPlaceholders() {
 		return
 	}
 	setBoxText(d.ingestHdr, placeholderHeader)
-	setBoxText(d.ingestIngest, placeholderIngest)
+	setBoxText(d.ingestIngest, placeholderIngest+placeholderPathDetail)
 	d.ingestValidation.SetText(placeholderValidation)
 	d.ingestUnlicensed.SetText(placeholderUnlicensed)
 }
@@ -1133,7 +1158,7 @@ func (d *DashboardV2) seedPipelinePlaceholders() {
 		return
 	}
 	setBoxText(d.pipelineHdr, placeholderHeader)
-	setBoxText(d.pipelineQuality, placeholderPipeline)
+	setBoxText(d.pipelineQuality, placeholderPipeline+placeholderPipelineCounters)
 	d.pipelineCorrected.SetText(placeholderCorrected)
 	d.pipelineHarmonics.SetText(placeholderHarmonics)
 }
@@ -1185,7 +1210,7 @@ func (d *DashboardV2) refreshVisiblePage(page string) {
 	switch page {
 	case "overview":
 		d.updateOverviewSnapshot(snap)
-		d.renderOverviewNetwork()
+		d.scheduleNetworkRefresh()
 	case "ingest":
 		d.updateIngestSnapshot(snap)
 	case "pipeline":
@@ -1205,36 +1230,6 @@ func (d *DashboardV2) overviewSnapshot() *dashboardSnapshot {
 	d.statsMu.Lock()
 	defer d.statsMu.Unlock()
 	return buildDashboardSnapshot(time.Time{}, d.statsLines)
-}
-
-func (d *DashboardV2) storeNetworkLines(lines []string) {
-	if d == nil {
-		return
-	}
-	text := strings.Join(lines, "\n")
-	d.networkMu.Lock()
-	d.network = text
-	d.networkMu.Unlock()
-}
-
-func (d *DashboardV2) networkTextSnapshot() string {
-	if d == nil {
-		return ""
-	}
-	d.networkMu.RLock()
-	defer d.networkMu.RUnlock()
-	return d.network
-}
-
-func (d *DashboardV2) renderOverviewNetwork() {
-	if d == nil || d.overviewNetwork == nil {
-		return
-	}
-	text := d.networkTextSnapshot()
-	if text == "" {
-		return
-	}
-	setBoxText(d.overviewNetwork, text)
 }
 
 func addOverviewTopSections(root *tview.Flex, ingest *tview.TextView) {
@@ -1301,6 +1296,8 @@ KEYBOARD HELP
 NAVIGATION
   %sH%s Help   %sO%s Overview   %sI%s Ingest   %sP%s Pipeline   %sE%s Events
   Tab Next pane   Shift+Tab Previous pane   q / Ctrl+C Quit
+  D Toggle Network diagnostics on Overview
+  Ingest shows all path counts. Events shows GC timing.
 
 SCROLLING
   ↑/↓ or k/j Scroll   PageUp/Down Fast scroll   Home/End Top/Bottom
@@ -1317,6 +1314,7 @@ PIPELINE METRICS (PLAIN ENGLISH)
     Counts terminal release or timeout suppression, before output filtering.
     — means no observations. Refreshes with stats; reset clears the averages.
     Ordinary letters keep the strongest level reached for the unchanged call.
+  The following counters are on the Pipeline page:
   Age drops: held spots discarded because they became too old.
   Retained letter: terminal letter kept above fresh evidence; not retries.
   Corrected output: no grid means a changed call reached an ordinary output

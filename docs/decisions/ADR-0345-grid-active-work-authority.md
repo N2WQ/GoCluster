@@ -4,6 +4,9 @@
 - Date: 2026-11-11
 - Decision Origin: Troubleshooting chat; exact Approved v6
 
+[ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) locates the four
+Grid work rows in periodic headless statistics.
+
 ## Context
 
 ADR-0343 retained a known late-derived-hydration window. Cache rejection did not

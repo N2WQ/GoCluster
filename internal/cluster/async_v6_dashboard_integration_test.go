@@ -4,6 +4,9 @@ package cluster
 
 import (
 	"bytes"
+	"fmt"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +20,94 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 )
+
+func TestV6RealDashboardNetworkRegistrationAndShutdown(t *testing.T) {
+	t.Chdir(t.TempDir())
+	uiCfg := config.UIConfig{V2: config.UIV2Config{Pages: []string{"overview"}, TargetFPS: 60}}
+	screen := tcell.NewSimulationScreen("UTF-8")
+	var dashboard *ui.DashboardV2
+	surface, err := newV6SurfaceWithFactory(func() *ui.DashboardV2 {
+		dashboard = ui.IntegrationDashboard(uiCfg, screen)
+		return dashboard
+	}, uiCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := surface.Done()
+	t.Cleanup(func() {
+		surface.Stop()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			t.Error("Network dashboard generation did not retire")
+		}
+	})
+	surface.WaitReady()
+	screen.SetSize(110, 64)
+	if err := screen.PostEvent(tcell.NewEventResize(110, 64)); err != nil {
+		t.Fatal(err)
+	}
+	cfg := peerRuntimeTestConfig()
+	cfg.Telnet.Port = runtimeQualificationPort(t)
+	cfg.Telnet.LoginPrompt = "login: "
+	cfg.Telnet.LoginGreeting = "ready\n"
+	cfg.Telnet.SkipHandshake = config.TelnetHandshakeNone
+	cfg.Telnet.Transport = config.TelnetTransportNative
+	cfg.Telnet.EchoMode = "off"
+	r := &clusterRuntime{cfg: cfg, surface: surface}
+	if !r.initializeTelnetServer() {
+		t.Fatal("could not initialize Telnet")
+	}
+	waitForNetworkScreen(t, dashboard, screen, "0 connected callsigns", "Telnet only 0  Web UI only 0  Both 0")
+	if err := r.telnetServer.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.telnetServer.Stop)
+	conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", cfg.Telnet.Port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	prompt := make([]byte, len("login: "))
+	if _, err := io.ReadFull(conn, prompt); err != nil || string(prompt) != "login: " {
+		t.Fatalf("Telnet prompt %q: %v", prompt, err)
+	}
+	if _, err := io.WriteString(conn, "VE3EID-01\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	// Only the production registration callback can wake the dashboard here.
+	// This fixture has no stats ticker.
+	waitForNetworkScreen(t, dashboard, screen, "VE3EID-01", "1 Telnet, 0 Web UI")
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	waitForNetworkScreen(t, dashboard, screen, "0 connected callsigns", "Telnet only 0  Web UI only 0  Both 0")
+	if err := screen.PostEvent(tcell.NewEventKey(tcell.KeyRune, 'q', tcell.ModNone)); err != nil {
+		t.Fatal(err)
+	}
+	surface.Stop()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("runtime stop did not release the Network dashboard generation")
+	}
+}
+
+func waitForNetworkScreen(t *testing.T, dashboard *ui.DashboardV2, screen tcell.SimulationScreen, first, second string) {
+	t.Helper()
+	var display string
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
+		display = ui.IntegrationDashboardScreen(dashboard, screen)
+		if strings.Contains(display, first) && strings.Contains(display, second) {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("Network screen missing %q or %q:\n%s", first, second, display)
+}
 
 func TestV6RealDashboardKeepsConfiguredMessageLimit(t *testing.T) {
 	root := t.TempDir()

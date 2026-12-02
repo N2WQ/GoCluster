@@ -114,7 +114,7 @@ weight limit is applied.
 eligibility or receiver-cap admission. Its effective observation is authoritative
 for path-report metrics. `Path admission (5m)` reports bounded interval counters
 `future_clamped`, `rejected_time`, and `rejected_weight`; a report updating both
-fine and coarse buckets is counted once. The path-only dashboard's `T` counter
+fine and coarse buckets is counted once. The console's Ingest page `T` counter
 records timestamp drops. Hourly report-window rewinding on ordinary late reports
 remains a separate, deferred issue.
 
@@ -450,9 +450,8 @@ Valid generation-2 flux forecasts keep their original SFU provenance and expiry.
 New count forecasts store explicit raw and smoothed count provenance. Changing
 source without changing rounded SSN does not alone request replacement.
 
-The local Overview page displays the current rounded input as
-`VOACAP SSN: <integer|n/a>` when the interactive console is enabled.
-The Overview Path Predictions panel also displays
+When VOACAP is active, the local console's **Path Predictions** pane shows the
+current rounded input on its `VOACAP input` line. The pane also displays
 `VOACAP cache: <cache> (C) / <delay> (D) / <inflight> (I) / <queue> (Q)` using
 the existing in-memory fallback snapshot counters. A separate `VOACAP disk index`
 line reports persisted-cache bookkeeping: metadata entries `(M)`, retention-heap entries `(R)`
@@ -469,8 +468,8 @@ idle entries can differ without a replacement being requested. Worker lines
 show current busy time, oldest waiting age, and completed cycle count/mean/max.
 Busy time includes persistence. One bounded memory scan supplies the detailed
 inventory per overview; these reads do not enqueue work or wait for disk I/O.
-On non-Windows builds those Overview VOACAP values stay `n/a` because the
-fallback provider is not started.
+With no attached VOACAP provider, the pane uses the active fallback's details
+or the unavailable VOACAP cache summary.
 The separate live-cache campaign described in proposed
 [ADR-0310](../docs/decisions/ADR-0310-live-forecast-cache-retention.md)
 remains unaccepted: its later timing qualification was invalidated by short

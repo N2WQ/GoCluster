@@ -20,7 +20,8 @@ not infer meanings from other cluster software.
   and [TSR-0127](../../docs/troubleshooting/TSR-0127-stabilizer-live-output.md).
 - If a corrected call has no grid, consult the same live contract and
   [counter guide](../../ui/README.md#stabilizer-matrix). An incomplete replacement
-  lookup clears the old grid without CTY fallback. `Corrected output: no grid`
+  lookup clears the old grid without CTY fallback. Find `Corrected output: no grid`
+  on the console's Pipeline page and in headless stats. It
   counts ordinary output admissions once, including later queue refusal; it does
   not establish client receipt or the number of failed lookups.
 - For `P`, say it is a confidence glyph, not an external-cluster field or a

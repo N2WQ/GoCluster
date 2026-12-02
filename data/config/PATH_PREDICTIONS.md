@@ -43,7 +43,7 @@ ahead is clamped to arrival; a larger future offset is excluded from learning
 and path-report metrics. The original spot timestamp and other applicable spot
 processing are preserved. Operators can check `Path admission (5m)` for
 `future_clamped`, `rejected_time`, and `rejected_weight` interval counts. The
-path-only dashboard's `T` count means timestamp drops. This limit is a fixed
+`T` count on the console's Ingest page means timestamp drops. This limit is a fixed
 admission policy, not a new YAML setting.
 
 Reports age from their validated observation time. A late report can add aged

@@ -179,7 +179,5 @@ func benchmarkOverviewLines() []string {
 		"Ingest: 4 / 5 connected",
 		"RBN RBN-FT PSKReporter DXSummit",
 		"NETWORK",
-		"Telnet: 20 clients   Drops: Q0 C1 W2   Prelogin: A0 G0 R0 C0 T0",
-		"K1ABC N0CALL W1AW VE3XYZ JA1NUT",
 	}
 }

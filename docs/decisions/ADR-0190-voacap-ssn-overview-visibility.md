@@ -8,7 +8,9 @@
 
 Current-contract note: [ADR-0347](ADR-0347-voacap-flux-and-daily-forecast.md)
 refines this display with coherent solar-input capture, valid zero versus
-unknown input, and usable-cache SSN inventory. The original decision remains.
+unknown input, and usable-cache SSN inventory.
+[ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) replaces the
+footer placement with the existing VOACAP input line in Path Predictions.
 
 Runtime VOACAP fallback uses `SunspotMonitor` to maintain an EWMA SSN and expose
 the rounded current SSN generation used for VOACAP forecast cache keys and deck

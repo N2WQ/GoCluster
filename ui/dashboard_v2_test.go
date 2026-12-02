@@ -534,18 +534,25 @@ func TestDashboardDroppedAndReputationFilters(t *testing.T) {
 
 func TestNetworkUpdateDeferredUntilOverviewActive(t *testing.T) {
 	d := &DashboardV2{
+		ctx:             t.Context(),
 		overviewNetwork: newBoxedTextView("Network"),
 		scheduler:       newFrameScheduler(nil, 60, 50*time.Millisecond, nil),
 	}
 	d.networkFrameFn = d.renderOverviewNetwork
 	d.activePage.Store("pipeline")
 
-	d.UpdateNetworkStatus("Telnet: 2 clients", []string{"A", "B"})
+	d.UpdateNetworkStatus(func() (NetworkStatus, bool) {
+		return NetworkStatus{Callsigns: []NetworkCallsign{{
+			Callsign: "VE3EID", Telnet: true,
+		}}}, true
+	})
 	if batch := d.scheduler.collectBatch(); len(batch) != 0 {
 		t.Fatalf("expected no network draw while overview hidden, got %d callbacks", len(batch))
 	}
+	d.activePage.Store("overview")
 	d.refreshVisiblePage("overview")
-	if got := d.overviewNetwork.GetText(true); !strings.Contains(got, "Telnet: 2 clients") {
+	d.scheduler.flush()
+	if got := d.overviewNetwork.GetText(true); !strings.Contains(got, "1 connected callsign  1 session") {
 		t.Fatalf("expected deferred network state on overview activation, got %q", got)
 	}
 }
@@ -610,12 +617,17 @@ func TestSetStatsAndSetSnapshotCoalesceToOneFrame(t *testing.T) {
 		overviewNetwork:  newBoxedTextView("Network"),
 		scheduler:        newFrameScheduler(nil, 60, 50*time.Millisecond, nil),
 	}
-	d.snapshotFrameFn = func() {}
+	d.snapshotFrameFn = d.renderSnapshot
 
 	d.SetStats([]string{"legacy stats"})
 	d.SetSnapshot(Snapshot{OverviewLines: lines})
 
-	if batch := d.scheduler.collectBatch(); len(batch) != 1 {
+	batch := d.scheduler.collectBatch()
+	if len(batch) != 1 {
 		t.Fatalf("expected SetStats and SetSnapshot to coalesce into one frame, got %d", len(batch))
+	}
+	batch[0]()
+	if got := d.overviewHdr.GetText(true); !strings.Contains(got, "Cluster: test") {
+		t.Fatalf("coalesced refresh did not render the structured snapshot: %q", got)
 	}
 }

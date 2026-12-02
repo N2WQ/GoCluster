@@ -1318,16 +1318,13 @@ func (r *clusterRuntime) initializeArchiveWriter() {
 
 func (r *clusterRuntime) initializeTelnetServer() bool {
 	r.telnetServer = telnet.NewServer(r.buildTelnetServerOptions(), r.processor)
-	r.telnetServer.SetClientListListener(func() {
-		if r.surface == nil {
-			return
-		}
-		lines := formatNetworkLines(r.telnetServer, r.telnetServer.ListClientCallsigns())
-		if len(lines) == 0 {
-			return
-		}
-		r.surface.UpdateNetworkStatus(lines[0], lines[1:])
-	})
+	if surface := r.surface; surface != nil {
+		server := r.telnetServer
+		read := func() (ui.NetworkStatus, bool) { return readNetworkStatus(server) }
+		invalidate := func() { surface.UpdateNetworkStatus(read) }
+		server.SetClientListListener(invalidate)
+		invalidate()
+	}
 	if r.peerManager != nil {
 		r.peerManager.SetRawBroadcast(r.telnetServer.BroadcastRaw)
 		r.peerManager.SetBulletinDelivery(r.telnetServer.BroadcastSourcedBulletin, r.telnetServer.SendCurrentDirectMessageAt)

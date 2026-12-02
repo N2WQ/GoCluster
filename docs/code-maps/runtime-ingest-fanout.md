@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `d26c34a5184ec76c`
+- Source fingerprint: `913c6d0ee0c46a6c`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,10 +12,10 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 62 | 230 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 63 | 231 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
-| `dxcluster/telnet` | `telnet` | 95 | 201 |
+| `dxcluster/telnet` | `telnet` | 95 | 202 |
 
 ## In-Scope Package Edges
 
@@ -183,6 +183,7 @@ Source files:
 - `internal/cluster/log_record_framer.go`
 - `internal/cluster/logging.go`
 - `internal/cluster/main_runtime.go`
+- `internal/cluster/network_status.go`
 - `internal/cluster/output_age.go`
 - `internal/cluster/output_location.go`
 - `internal/cluster/output_pipeline.go`
@@ -243,6 +244,7 @@ Test files:
 - `internal/cluster/canadian_state_test.go`
 - `internal/cluster/confidence_attribution_controls_test.go`
 - `internal/cluster/confidence_attribution_delivery_test.go`
+- `internal/cluster/console_stats_test.go`
 - `internal/cluster/corrected_grid_bench_test.go`
 - `internal/cluster/corrected_grid_counter_test.go`
 - `internal/cluster/corrected_grid_delivery_test.go`
@@ -1059,6 +1061,7 @@ Test files:
 - `telnet/readback_pause_test.go`
 - `telnet/readback_writer_test.go`
 - `telnet/readline_test.go`
+- `telnet/registered_callsign_test.go`
 - `telnet/reputation_slots_test.go`
 - `telnet/reset_notice_v7_test.go`
 - `telnet/secondary_dedupe_diag_test.go`

@@ -369,7 +369,7 @@ Loader behavior:
   stored-row responses keep their existing freshness rule. No durable guarantee
   is added for queue overflow, unavailable storage or failed writes.
 - Four `Grid work:` rows show active keys, copied bytes, pending reports and
-  superseded candidates in headless stats and the cache pane. The first three
+  superseded candidates in periodic headless stats. The first three
   converge to zero after drain; the last counts superseded candidates for the
   grid component's lifetime. See [ADR-0345](../../docs/decisions/ADR-0345-grid-active-work-authority.md)
   and [TSR-0129](../../docs/troubleshooting/TSR-0129-grid-cache-authority.md).

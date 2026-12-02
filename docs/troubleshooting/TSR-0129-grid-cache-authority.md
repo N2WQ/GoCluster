@@ -21,7 +21,8 @@ Tags: grid, provenance, cache, epochs, bounded state
   epoch changes and cache loss have deterministic regression coverage.
 - Operator/support answer: reported grids retain full precision and provenance.
   Contested or incomplete corrections can still leave with unknown location.
-  Observe the four Grid work rows; this is not a durability or delivery guarantee.
+  Observe the four `Grid work:` rows in periodic headless statistics to track
+  active coordination and superseded candidates.
 
 ## Triggering Request
 - Request date: 2026-11-11.

@@ -49,7 +49,7 @@ inspect user-visible diagnostics:
   120-second future tolerance; `rejected_time` includes larger future offsets or
   missing arrival; `rejected_weight` counts nonfinite/nonpositive original
   weights. These are once-per-report counts, not fine/coarse write totals.
-  Path-only dashboard `T` means timestamp drops. Path-report metrics use the
+  On the console's Ingest page, path-only `T` means timestamp drops. Path-report metrics use the
   accepted effective observation, while the shared spot timestamp is unchanged.
   Ordinary late reports can still rewind the separate hourly metrics window.
   See `docs/decisions/ADR-0300-path-observation-time-accounting.md` and
@@ -150,8 +150,8 @@ inspect user-visible diagnostics:
   original expiry but new jobs wait for count input. Legacy flux forecasts retain
   their actual SSN and SFU provenance. See
   [ADR-0350](../../docs/decisions/ADR-0350-voacap-observation-count-input.md).
-  The local Overview page shows `VOACAP SSN: <integer|n/a>` for that rounded
-  generation when `tview-v2` is enabled. Its Path Predictions panel also shows
+  When VOACAP is active, the local console's **Path Predictions** panel shows
+  that rounded generation on the `VOACAP input` line. The panel also shows
   `VOACAP cache: <cache> (C) / <delay> (D) / <inflight> (I) / <queue> (Q)`
   from the existing fallback snapshot counters.
   The separate `VOACAP disk index` line reports cached metadata `(M)`, retention `(R)` and

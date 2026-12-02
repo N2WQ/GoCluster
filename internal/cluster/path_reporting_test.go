@@ -32,7 +32,7 @@ func TestPathReportingUnavailableAndEpoch(t *testing.T) {
 		t.Fatalf("cached values lost date/unavailability: %s", got)
 	}
 	lines := strings.Join(formatPathSnapshotLines(nil, cached), "\n")
-	if !strings.Contains(lines, "7 (L2) / 3 (L1) as of 1970-01-01T00:00:00Z (unavailable; cached)") || !strings.Contains(lines, "20m[-]: 7 / 3") {
+	if !strings.Contains(lines, "7 (L2) / 3 (L1) as of 1970-01-01\n(unavailable; cached)\n") || !strings.Contains(lines, "20m[-]: 7 / 3") {
 		t.Fatalf("overview mixed publication or relabeled cache: %s", lines)
 	}
 	if got := strings.Join(formatPathSnapshotLines(nil, initial), "\n"); got != "[yellow]H3 path pairs[-]: n/a (unavailable)" {
@@ -41,6 +41,16 @@ func TestPathReportingUnavailableAndEpoch(t *testing.T) {
 	cached.Available = true
 	if got := pathBucketLogLine(cached); !strings.Contains(got, "available=true has_asof=true asof_unix=0") {
 		t.Fatalf("valid epoch became missing: %s", got)
+	}
+	// Midnight UTC occurs on the previous evening in the node's local zone.
+	cached.AsOfUnix = time.Date(2026, time.November, 30, 19, 0, 0, 0, time.FixedZone("UTC-5", -5*3600)).Unix()
+	cached.Bands = nil
+	if got := strings.Join(formatPathSnapshotLines(nil, cached), "\n"); got != "[yellow]H3 path pairs[-]: 7 (L2) / 3 (L1) as of 2026-12-01\n" {
+		t.Fatalf("UTC date or available spacer changed: %q", got)
+	}
+	cached.AsOfUnix = time.Time{}.Unix()
+	if got := strings.Join(formatPathSnapshotLines(nil, cached), "\n"); got != "[yellow]H3 path pairs[-]: 7 (L2) / 3 (L1) as of 0001-01-01\n" {
+		t.Fatalf("valid publication date treated as missing: %q", got)
 	}
 	if got := pathWeightLogLine(reportingHistogram(0, 0)); !strings.Contains(got, "available=true has_asof=true asof_unix=0 20m t=0 <1=0 1-2=0 2-3=0 3-5=0 5-10=0 >=10=0") {
 		t.Fatalf("known empty epoch band lost: %s", got)

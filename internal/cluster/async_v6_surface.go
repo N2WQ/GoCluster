@@ -1,3 +1,5 @@
+// File role: Owns one native dashboard generation and bridges the cluster's
+// concurrent updates and asynchronous log panes to that dashboard.
 package cluster
 
 import (
@@ -246,10 +248,10 @@ func (s *v6Surface) SetStats(lines []string) {
 		t.SetStats(lines)
 	}
 }
-func (s *v6Surface) UpdateNetworkStatus(summary string, lines []string) {
+func (s *v6Surface) UpdateNetworkStatus(read ui.NetworkStatusReader) {
 	if t := s.beginUse(); t != nil {
 		defer s.endUse()
-		t.UpdateNetworkStatus(summary, lines)
+		t.UpdateNetworkStatus(read)
 	}
 }
 func (s *v6Surface) SetSnapshot(snapshot ui.Snapshot) {

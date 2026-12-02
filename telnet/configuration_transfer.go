@@ -37,6 +37,12 @@ func (s *Server) ConfigurationTransferStats() (inputBytes, outputBytes int64) {
 	return configurationTransferBudgetStats()
 }
 
+// ConfigurationTransferLimits reports the process-wide reservation limits
+// used by both transports.
+func ConfigurationTransferLimits() (inputBytes, outputBytes int64) {
+	return configurationInputBudget, configurationOutputBudget
+}
+
 func acquireConfigurationInput(c *Client) (func(), error) {
 	if configurationTransferClosed(c) {
 		return nil, errClientClosed
