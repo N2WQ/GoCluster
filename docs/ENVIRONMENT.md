@@ -122,6 +122,28 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify-codex-skills.ps1
 Credentials and connector/plugin setup remain machine-local; do not commit
 tokens, auth files, or personal plugin state.
 
+## Obsidian Closeout Pilot
+
+The [shared closeout pilot](change-workflow.md#obsidian-closeout-pilot) uses
+plain Markdown in an existing local vault. Set the vault root for your
+Windows user in PowerShell. Substitute your own absolute local path and keep
+it out of tracked workspace settings.
+
+```powershell
+[Environment]::SetEnvironmentVariable(
+    'GOCLUSTER_OBSIDIAN_VAULT_DIR', '<absolute-local-vault-path>', 'User')
+```
+
+Check `$env:GOCLUSTER_OBSIDIAN_VAULT_DIR` in the shell the agent actually
+uses, and confirm it can read the intended root. A running application or
+parent process may still have its previous environment. Start a fresh
+application process when practical, then verify the value from a new agent
+session. Each executor's filesystem access is separate from the locator.
+
+To opt out, stop enrolling items. To remove the User setting, use the same
+command with `$null` as the value, then verify the process value in a fresh
+session. Existing notes can stay in the vault.
+
 ## Development Tools And WSL
 
 The module requires Go 1.27.1. CI pins Staticcheck 2026.2.1 (`v0.8.1`) and

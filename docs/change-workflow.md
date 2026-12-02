@@ -409,3 +409,44 @@ Closeout contains only what is material:
 
 No numeric score, fixed headings, marker order, or visible list of irrelevant
 checks is required.
+
+### Obsidian Closeout Pilot
+
+The owner can enroll up to three Non-trivial implementations. Each item's
+approved Scope Ledger identifies its owner-allocated slot (1–3), unique work
+ID, and permitted local vault root for the note. Count slots when approved,
+including items that stop early, fail validation, or cannot reach the vault.
+Retries retain the same slot. Use the owner's enrollment record across
+worktrees and sessions. After three, report their outcomes and end enrollment.
+Reusing Standard Go pilot results does not enroll an item in that pilot.
+
+When the owner requests a relevant lookup, read the corresponding Markdown
+in `Closeouts/` as evidence. Repository approvals, decisions, and validation
+retain their authority. Treat recommendations in notes as proposals. Link
+later experiment results back from the authorized work that produced them.
+
+At an enrolled item's terminal closeout the lead alone records one note, using
+the results already available. Use the current process's
+`GOCLUSTER_OBSIDIAN_VAULT_DIR` as the locator and match it to the approved
+existing vault root. Follow the [local setup](ENVIRONMENT.md#obsidian-closeout-pilot).
+Use an absolute local drive path outside the checkout. Verify containment and
+reject device or UNC paths and junctions, symlinks, or other reparse points
+along the destination path before using it. Create the direct `Closeouts`
+folder if needed. Use `Closeouts/<work-id>.md` with a work ID of lowercase
+ASCII letters, digits, and hyphens.
+
+- Record the revision or approved ledger/worktree reference, the observed
+  review and validation outcome, evidence links where available, and a useful
+  follow-up test if the observations suggest one. A clean trial can be one
+  line plus its reference. Report hosted CI separately from local results,
+  and label it pending only when observed. Link any applicable ADR or TSR and
+  write only what the trial adds. Keep raw logs, diffs, and private details out.
+- Create the note exclusively and read it back before reporting it saved.
+  If the file exists, reference it only if prior closeout evidence establishes
+  that it belongs to the same item and its contents are unchanged. Preserve an
+  edited, conflicting, or unverifiable file. A retry can report new evidence in
+  the normal closeout.
+- With no enrolled and approved item, leave the vault untouched. If an enrolled
+  item cannot safely save or verify its note, include the observation and
+  reason in the normal closeout. Complete delivery with the existing
+  validation result and evidence.
