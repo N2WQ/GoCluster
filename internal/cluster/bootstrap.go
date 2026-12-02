@@ -3402,6 +3402,9 @@ func startGridIntegritySchedulerWithOps(ctx context.Context, storeHandle *gridSt
 				countNote = fmt.Sprintf("count_meta_err=%v", stats.CountMetaErr)
 			}
 			log.Printf("Gridstore: integrity scan ok (records=%d duration=%s %s)", stats.Records, stats.Duration, countNote)
+			if stats.RBNDirectoryErr != nil {
+				log.Printf("Gridstore: optional RBN directory check: %v", stats.RBNDirectoryErr)
+			}
 		}
 	}()
 	return done
@@ -3508,6 +3511,9 @@ func restoreGridStoreFromCheckpoint(ctx context.Context, dbPath string, opts gri
 		}
 		if stats.CountMetaErr != nil && !stats.CountMetaValid {
 			log.Printf("Gridstore: checkpoint %s count metadata warning: %v", checkpoint.Path, stats.CountMetaErr)
+		}
+		if stats.RBNDirectoryErr != nil {
+			log.Printf("Gridstore: checkpoint %s optional RBN directory check: %v", checkpoint.Path, stats.RBNDirectoryErr)
 		}
 		if err := restoreGridStoreFromPath(ctx, dbPath, checkpoint.Path); err != nil {
 			log.Printf("Gridstore: checkpoint restore failed (%s): %v", checkpoint.Path, err)

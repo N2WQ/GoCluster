@@ -159,6 +159,33 @@ broader than a per-user display preference. FAST/MED/SLOW commands remain the
 same. Counters alone cannot establish usefulness or review losses for harm;
 activation is a later decision. See [the decision and limits](decisions/ADR-0334-frequency-change-aware-secondary-dedupe.md).
 
+### RBN receiver directory
+
+Set `rbn_node_locations.enabled: true` in your private `data.yaml` and restart
+to collect the first-party Reverse Beacon Network node list. The job first
+runs at the next **01:17 UTC** slot and then daily. An older config that omits
+the section keeps the importer disabled.
+
+Check the system log for `RBN node directory: committed`. It shows imported,
+retained, expired, and rejected receiver counts plus the last successful import
+time. Failed, rejected, and skipped runs leave the prior directory in Pebble
+and wait for the next daily slot. If a failure persists, check access to the
+[RBN simple-list endpoint](https://www.reversebeacon.net/cont_includes/status.php?t=skt)
+from the service host. A directory listing time records when the site showed
+the receiver and grid. A stored grid can be older than 30 days if imports fail,
+because expiry runs on successful merges.
+
+The directory keeps full identities such as `KM3T-1` and `KM3T-2` and stores
+four- or six-character locators at source precision. Live path ratings use the
+existing predictor inputs until a separate integration is enabled.
+
+To stop collection, set `enabled: false` or remove the section and restart.
+The saved directory travels with grid-store checkpoints. An empty grid-store
+rebuild starts without directory data, which is repopulated by a subsequent
+successful import with the feature enabled. The earlier GoCluster build ignores
+the optional storage key. Remove the config section before a downgrade to avoid
+an unknown-setting warning.
+
 ## Run On Windows
 
 From the extracted `ready_to_run` directory:

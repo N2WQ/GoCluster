@@ -103,6 +103,9 @@ the production service or a particular prior executable.
 - Empty rebuild loses genuine locators too until relearned. Expect more lowercase
   estimates and reduced empirical path coverage. In-memory path buckets rebuild
   at restart. Recovery depends on traffic; learning admission/weights are unchanged.
+- An empty replacement also starts without the optional
+  [RBN receiver directory](../OPERATOR_GUIDE.md#rbn-receiver-directory). An
+  enabled importer repopulates it at the next successful daily refresh.
 - Persisted estimates are not regenerated automatically on every CTY refresh.
   Row age does not guarantee location freshness. Active lookup/report ownership
   now protects cache authority across Clear and successful report commits; see

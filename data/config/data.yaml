@@ -50,6 +50,10 @@ grid_l0_compaction_threshold: 4        # Files in L0 before triggering compactio
 grid_l0_stop_writes_threshold: 16      # Stop writes when L0 reaches this many files (burst tolerance)
 grid_write_queue_depth: 64             # Buffered channel feeding the single writer (higher for bursty ingest)
 
+# Optional first-party RBN receiver directory import at 01:17 UTC.
+rbn_node_locations:
+  enabled: false
+
 # RBN skew correction table
 skew:
   enabled: true

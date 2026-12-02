@@ -13,11 +13,12 @@ import (
 
 // IntegrityStats reports the outcome of a full key/value scan.
 type IntegrityStats struct {
-	Records        int64
-	Duration       time.Duration
-	CountMeta      int64
-	CountMetaValid bool
-	CountMetaErr   error
+	Records         int64
+	Duration        time.Duration
+	CountMeta       int64
+	CountMetaValid  bool
+	CountMetaErr    error
+	RBNDirectoryErr error
 }
 
 // Checkpoint creates a Pebble checkpoint on disk with a flushed WAL.
@@ -120,5 +121,15 @@ func verifyDB(ctx context.Context, db *pebble.DB, maxDuration time.Duration) (In
 		return stats, fmt.Errorf("gridstore: verify iterate: %w", err)
 	}
 	stats.Duration = time.Since(start)
+	// The bounded optional check cannot override the ordinary scan verdict.
+	if ctx != nil && ctx.Err() != nil {
+		stats.RBNDirectoryErr = ctx.Err()
+		return stats, nil
+	}
+	if !deadline.IsZero() && !time.Now().Before(deadline) {
+		stats.RBNDirectoryErr = context.DeadlineExceeded
+		return stats, nil
+	}
+	_, stats.RBNDirectoryErr = readRBNDirectory(db.Get)
 	return stats, nil
 }

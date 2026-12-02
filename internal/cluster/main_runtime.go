@@ -135,6 +135,7 @@ type clusterRuntime struct {
 	gridCheckpointDone <-chan struct{}
 	gridIntegrityDone  <-chan struct{}
 	gridRecoveryDone   <-chan struct{}
+	rbnDirectoryDone   <-chan struct{}
 	gridRetirement     sync.Once
 
 	skewStore *skew.Store
@@ -942,6 +943,10 @@ func (r *clusterRuntime) initializeWhoSpotsMeStore() {
 }
 
 func (r *clusterRuntime) initializeGridStore() bool {
+	return r.initializeGridStoreWithRBNDirectory(rbnDirectoryOps{})
+}
+
+func (r *clusterRuntime) initializeGridStoreWithRBNDirectory(ops rbnDirectoryOps) bool {
 	bindGridCoordinator(r.gridStoreHandle, r.metaCache)
 	gridOpts := gridstore.Options{
 		CacheSizeBytes:        int64(r.cfg.GridBlockCacheMB) << 20,
@@ -976,6 +981,7 @@ func (r *clusterRuntime) initializeGridStore() bool {
 		startGridWriter(r.gridStoreHandle, time.Duration(r.cfg.GridFlushSec)*time.Second, r.metaCache, gridTTL, r.gridDBCheckOnMiss, r.ctyLookup)
 	r.gridCheckpointDone = startGridCheckpointScheduler(gridCtx, r.gridStoreHandle, r.cfg.GridDBPath)
 	r.gridIntegrityDone = startGridIntegrityScheduler(gridCtx, r.gridStoreHandle)
+	r.rbnDirectoryDone = r.startRBNDirectoryScheduler(gridCtx, ops)
 	return true
 }
 
@@ -990,7 +996,7 @@ func (r *clusterRuntime) retireGridStore() {
 		if r.stopGridWriter != nil {
 			r.stopGridWriter()
 		}
-		for _, done := range []<-chan struct{}{r.gridCheckpointDone, r.gridIntegrityDone, r.gridRecoveryDone} {
+		for _, done := range []<-chan struct{}{r.gridCheckpointDone, r.gridIntegrityDone, r.gridRecoveryDone, r.rbnDirectoryDone} {
 			if done != nil {
 				<-done
 			}

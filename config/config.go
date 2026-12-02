@@ -162,6 +162,7 @@ type Config struct {
 	CTY                 CTYConfig             `yaml:"cty"`
 	Buffer              BufferConfig          `yaml:"buffer"`
 	Skew                SkewConfig            `yaml:"skew"`
+	RBNNodeLocations    RBNLocationConfig     `yaml:"rbn_node_locations,omitempty" json:"-"` // Live directory import does not participate in replay.
 	FCCULS              FCCULSConfig          `yaml:"fcc_uls"`
 	ISED                ISEDConfig            `yaml:"ised"`
 	Peering             PeeringConfig         `yaml:"peering"`
@@ -1400,6 +1401,11 @@ type SkewConfig struct {
 	File       string  `yaml:"file"`
 	MinAbsSkew float64 `yaml:"min_abs_skew"`
 	RefreshUTC string  `yaml:"refresh_utc"`
+}
+
+// RBNLocationConfig enables the optional daily receiver directory import.
+type RBNLocationConfig struct {
+	Enabled bool `yaml:"enabled"`
 }
 
 // FCCULSConfig configures the FCC reference data and optional license enforcement.

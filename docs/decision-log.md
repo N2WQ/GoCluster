@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0401 | RBN receiver directory | Accepted | 2026-12-02 | RBN reference import and grid-store persistence | none | none | [ADR-0401](decisions/ADR-0401-rbn-receiver-directory.md) |
 | ADR-0400 | Shorten saved grids on ordinary writeback | Accepted | 2026-12-02 | grid output writeback and retention | ADR-0399 legacy-copy writeback exclusion | none | [ADR-0400](decisions/ADR-0400-shorten-saved-grids-on-ordinary-writeback.md) |
 | ADR-0399 | Six-character live locators | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | New structured locator precision in ADR-0343 and ADR-0345 | ADR-0400 (legacy-copy writeback exclusion) | [ADR-0399](decisions/ADR-0399-six-character-live-locators.md) |
 | ADR-0398 | Bounded Spot Grid H3 Lookup | Accepted | 2026-12-02 | H3 hydration, bounded lookup, cache stats | ADR-0146 process-wide retention boundary | none | [ADR-0398](decisions/ADR-0398-bounded-spot-grid-h3-lookup.md) |

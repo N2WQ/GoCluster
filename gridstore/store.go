@@ -118,13 +118,15 @@ type writeKind int
 const (
 	writeUpsertBatch writeKind = iota
 	writePurge
+	writeRBNDirectory
 )
 
 type writeRequest struct {
-	kind   writeKind
-	recs   []Record
-	cutoff time.Time
-	resp   chan writeResult
+	kind      writeKind
+	recs      []Record
+	cutoff    time.Time
+	resp      chan writeResult
+	directory []byte
 }
 
 type writeResult struct {
@@ -404,6 +406,8 @@ func (s *Store) writeLoop() {
 			result.err = s.applyUpsertBatch(req.recs)
 		case writePurge:
 			result.removed, result.err = s.applyPurgeOlderThan(req.cutoff)
+		case writeRBNDirectory:
+			result.err = s.db.Set([]byte(rbnDirectoryKey), req.directory, pebble.Sync)
 		default:
 			result.err = fmt.Errorf("gridstore: unknown write request")
 		}

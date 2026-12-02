@@ -63,6 +63,7 @@ func configure(dir string, port, sinkPort int, prompt string) error {
 		{"toxicity", "", "enabled", false},
 		{"path_reliability", "native_160m_fallback", "enabled", false},
 		{"data", "skew", "enabled", false},
+		{"data", "rbn_node_locations", "enabled", false},
 		{"data", "cty", "url", localURL},
 		{"data", "fcc_uls", "url", localURL},
 		{"data", "ised", "url", localURL},
@@ -91,6 +92,9 @@ func configure(dir string, port, sinkPort int, prompt string) error {
 		}
 		section := doc
 		if f.section != "" {
+			if _, present := doc[f.section]; f.section == "rbn_node_locations" && !present {
+				continue // Older packages omit this opt-in section.
+			}
 			var err error
 			section, err = namedSection(doc, f.section)
 			if err != nil {

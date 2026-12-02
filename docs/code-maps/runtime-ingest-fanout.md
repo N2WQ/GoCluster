@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `6b897db5eb7f9ac3`
+- Source fingerprint: `811bd04aa904cef6`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 64 | 233 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 65 | 234 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
 | `dxcluster/telnet` | `telnet` | 95 | 203 |
@@ -65,6 +65,7 @@
 | `dxcluster/internal/cluster` | `dxcluster/internal/propreport` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/qualificationstage` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/ratelimit` |
+| `dxcluster/internal/cluster` | `dxcluster/internal/rbnlocation` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/schedule` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/toxicity` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/voacap` |
@@ -197,6 +198,7 @@ Source files:
 - `internal/cluster/peer_publication.go`
 - `internal/cluster/prop_capture.go`
 - `internal/cluster/prop_report_scheduler.go`
+- `internal/cluster/rbn_node_locations.go`
 - `internal/cluster/replacement_license.go`
 - `internal/cluster/resolver_correction_outcome.go`
 - `internal/cluster/root_open_linux.go`
@@ -401,6 +403,7 @@ Test files:
 - `internal/cluster/pskr_zero_connected_test.go`
 - `internal/cluster/pskr_zero_mqtt_retirement_test.go`
 - `internal/cluster/pskr_zero_protocol_test.go`
+- `internal/cluster/rbn_node_locations_test.go`
 - `internal/cluster/root_open_test.go`
 - `internal/cluster/runtime_output_listener_other_test.go`
 - `internal/cluster/runtime_output_listener_windows_test.go`

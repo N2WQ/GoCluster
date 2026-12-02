@@ -293,6 +293,11 @@ func mergedRuntimePresenceDiagnostics(raw map[string]any) []string {
 	collectStructPresenceDiagnostics(raw, reflect.TypeOf(Config{}), nil, &diagnostics)
 	diagnostics = append(diagnostics, humanTelnetPresenceDiagnostics(raw)...)
 	diagnostics = append(diagnostics, bayesBonusMaskPresenceDiagnostics(raw)...)
+	if value, present := yamlValueAt(raw, "rbn_node_locations", "enabled"); present {
+		if _, ok := value.(bool); !ok {
+			diagnostics = append(diagnostics, `invalid YAML setting "rbn_node_locations.enabled": must be a boolean, not null`)
+		}
+	}
 	for _, key := range []string{"selective_rescue_enabled", "cw_frequency_separation_enabled", "cw_burst_wpm_enabled"} {
 		if value, present := yamlValueAt(raw, "call_correction", key); present {
 			if _, ok := value.(bool); !ok {
@@ -418,9 +423,9 @@ func collectStructPresenceDiagnostics(raw map[string]any, t reflect.Type, prefix
 			continue
 		}
 		value, present := yamlValueAt(raw, path...)
-		// Pre-pilot installations have no web listener. Once the section is
-		// supplied its full operator contract is required, including enabled.
-		if joined == "web" && !present {
+		// These opt-in sections can be absent on older deployments. Supplied
+		// sections still require their complete operator contract.
+		if !present && (joined == "web" || joined == "rbn_node_locations") {
 			continue
 		}
 		if !present {

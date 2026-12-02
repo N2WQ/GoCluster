@@ -113,6 +113,11 @@ Configuration is split by concern so you only edit the relevant file:
 - If the bulletin snapshot cannot be loaded, the cluster preserves a recovery copy before replacing it. Check the storage warning and keep the recovery file for investigation. If preservation fails, new history stays in memory until the storage problem is resolved. See [bulletin history](../../telnet/README.md#wwv-and-wcy-bulletin-history) for recovery details.
 - Before rolling back to a bulletin-history executable limited to 24 records per type, back up the snapshot and restore a compatible copy. That older executable can reject and overwrite a snapshot containing 25–48 records. A pre-bulletin executable does not use the snapshot.
 - `data.yaml` - deployment/runtime settings for CTY/FCC/ISED/skew sources, grid/cache tuning, data paths, and H3 table path.
+
+  `rbn_node_locations.enabled` optionally imports the first-party RBN receiver
+  directory into the existing grid store. Omission and `false` disable the job.
+  A supplied section requires a boolean `enabled` value. Restart after changing
+  it. See the [operator guide](../../docs/OPERATOR_GUIDE.md#rbn-receiver-directory).
 - `prop_report.yaml` - deployment/runtime settings for scheduled propagation-report generation controls.
 - `openai.yaml` - optional secret-bearing tool config for LLM report generation.
 - `dedupe.yaml` - operator policy settings for primary/secondary dedupe windows and the default telnet dedupe policy for new users.
