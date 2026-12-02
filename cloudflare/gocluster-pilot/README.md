@@ -66,6 +66,18 @@ counts only when you preview a valid GO draft, which the preview notice labels a
 Replay shows activity from the capture and ages recorded timestamps against the
 current clock.
 
+## Read the Band Map
+
+The map places each station at its latest passing spot on the selected band
+from the last ten minutes of retained reports. A callsign counts once on
+each band, even when it was spotted in several modes. Under **All**, the map
+opens the band with the most stations it can draw in that band's opening
+range. Select a marker for its spot details.
+
+Select **10m** in the band strip to choose its frequency range. **Lower**
+opens at 28.000–28.700 MHz and includes 28.700 MHz. **Upper** shows frequencies
+above 28.700 through 29.700 MHz. **All** uses Lower when ranking 10 m.
+
 ## Read the Openings grid
 
 Openings shows the same bands as the band strip, including quiet bands. Each

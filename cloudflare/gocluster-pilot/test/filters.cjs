@@ -203,11 +203,11 @@ async function feedReports(page, reports) {
     const feed = record => cluster.session.feed(JSON.stringify(record) + "\n");
     records.filter(record => record[0] === "schema").forEach(feed);
     const sample = records.find(record => record[0] === "s");
-    for (const [index, [call, band, mode, age, beacon = false, dx = []]] of reports.entries()) {
+    for (const [index, [call, band, mode, age, beacon = false, dx = [], options = {}]] of reports.entries()) {
       const record = [...sample];
       record[1] = index + 1;
-      record[2] = String(BigInt(Date.now() - age) * 1_000_000n);
-      record[3] = { "160m": 1825, "80m": 3525, "20m": 14025 }[band] ?? 7025;
+      record[2] = options.timeNs === undefined ? String(BigInt(Date.now() - age) * 1_000_000n) : options.timeNs;
+      record[3] = options.freq ?? ({ "160m": 1825, "80m": 3525, "20m": 14025 }[band] ?? 7025);
       record[5] = band;
       record[6] = mode;
       record[15] = beacon;
@@ -220,6 +220,181 @@ async function feedReports(page, reports) {
 
 const bandNames = page => page.locator(".bandstrip .bl").allTextContents();
 const bandTile = (page, band) => page.locator(".bandstrip .bt").filter({ has: page.getByText(band, { exact: true }) });
+
+const mapReport = (call, band, freq, { mode = "USB", age = 1000, timeNs } = {}) =>
+  [call, band, mode, age, false, [], { freq, timeNs }];
+const bandMap = (page, band) => page.getByRole("region", { name: "Band map for " + band, exact: true });
+
+async function openBandMap(page) {
+  await page.getByRole("link", { name: "Band map", exact: true }).click();
+}
+
+async function expectMapMarkers(page, band, ...titles) {
+  const map = bandMap(page, band);
+  await map.waitFor();
+  await map.locator(".bm-head .muted").filter({ hasText: new RegExp(`^${titles.length} stations? passing`) }).waitFor();
+  for (const title of titles) await map.locator(".bm-spot").and(map.getByTitle(title, { exact: true })).waitFor();
+  assert.deepEqual(await map.locator(".bm-spot").evaluateAll(markers => markers.map(marker => marker.title)), titles);
+  return map;
+}
+
+test("Band map chooses drawable bands and reaches both sides of the compact 10m window", async t => {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z"));
+  await feedReports(page, [
+    mapReport("W1HIGH", "10m", 28750), mapReport("W1EDGE", "10m", 29700),
+    mapReport("W1SIX", "6m", 50500), mapReport("W2SIX", "6m", 50600),
+    mapReport("W1TWO", "2m", 144600), mapReport("W2TWO", "2m", 144700),
+    mapReport("W1UHF", "70cm", 432100), mapReport("W2UHF", "70cm", 432200),
+    mapReport("W1LOW", "20m", 14100),
+  ]);
+  await openBandMap(page);
+  await expectMapMarkers(page, "20m", "W1LOW 14100 USB · United States");
+  await bandTile(page, "10m").click();
+  const map = await expectMapMarkers(page, "10m");
+  const lower = button(map, "Lower"), upper = button(map, "Upper");
+  assert.equal(await lower.getAttribute("aria-pressed"), "true");
+  await feedReports(page, [
+    mapReport("W1MOVE", "10m", 28450),
+    mapReport("W1BOUND", "10m", 28700),
+  ]);
+  await expectMapMarkers(page, "10m", "W1MOVE 28450 USB · United States", "W1BOUND 28700 USB · United States");
+  const movePosition = await map.getByTitle("W1MOVE 28450 USB · United States", { exact: true }).evaluate(marker => parseFloat(marker.style.left));
+  assert.ok(Math.abs(movePosition - 64.2857) < 0.001);
+  assert.equal(await map.getByTitle("W1BOUND 28700 USB · United States", { exact: true }).evaluate(marker => marker.style.left), "100%");
+  await feedReports(page, [mapReport("W1MOVE", "10m", 28900, { age: 500 })]);
+  await expectMapMarkers(page, "10m", "W1BOUND 28700 USB · United States");
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await upper.focus();
+  await upper.press("Enter");
+  await expectMapMarkers(page, "10m", "W1HIGH 28750 USB · United States", "W1MOVE 28900 USB · United States", "W1EDGE 29700 USB · United States");
+  assert.equal(await upper.getAttribute("aria-pressed"), "true");
+  assert.equal(await upper.evaluate(el => el === document.activeElement), true);
+  assert.equal(await map.locator(".bm-segs > div").count(), 1);
+  assert.equal(await map.locator(".bm-segs > div").evaluate(el => el.style.width), "100%");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await map.getByTitle("W1EDGE 29700 USB · United States", { exact: true }).click();
+  const details = page.getByRole("dialog", { name: "Spot details for W1EDGE" });
+  await details.waitFor();
+  await button(details, "Close").click();
+  await lower.click();
+  await expectMapMarkers(page, "10m", "W1BOUND 28700 USB · United States");
+  await upper.click();
+  await page.getByRole("link", { name: "Spots", exact: true }).click();
+  await openBandMap(page);
+  await expectMapMarkers(page, "10m", "W1BOUND 28700 USB · United States");
+  assert.equal(await lower.getAttribute("aria-pressed"), "true");
+  await upper.click();
+  await bandTile(page, "20m").click();
+  await expectMapMarkers(page, "20m", "W1LOW 14100 USB · United States");
+  await bandTile(page, "10m").click();
+  await expectMapMarkers(page, "10m", "W1BOUND 28700 USB · United States");
+  assert.equal(await lower.getAttribute("aria-pressed"), "true");
+});
+
+test("Band map ranks distinct stations on each band and retains first eligible band on a tie", async t => {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z"));
+  await feedReports(page, [
+    mapReport("W1HIGH", "10m", 28800),
+    mapReport("W1SAME", "20m", 14100),
+    mapReport("W1SAME", "10m", 28400),
+  ]);
+  await openBandMap(page);
+  await expectMapMarkers(page, "10m", "W1SAME 28400 USB · United States");
+  await feedReports(page, [
+    mapReport("W1SAME", "10m", 28410), mapReport("W1SAME", "10m", 28420),
+    mapReport("W1OTHER", "20m", 14150),
+  ]);
+  await expectMapMarkers(page, "20m", "W1SAME 14100 USB · United States", "W1OTHER 14150 USB · United States");
+  await bandTile(page, "10m").click();
+  await expectMapMarkers(page, "10m", "W1SAME 28420 USB · United States");
+});
+
+test("Band map keeps another station's fresh marker after a delayed expired report", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=20M")] });
+  await button(page, "Close filters").click();
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z"));
+  await feedReports(page, [mapReport("W1FRESH", "20m", 14100)]);
+  await openBandMap(page);
+  await expectMapMarkers(page, "20m", "W1FRESH 14100 USB · United States");
+  const count = bandTile(page, "20m").locator(".bc");
+  assert.equal(await count.textContent(), "1");
+  await feedReports(page, [mapReport("W1OLD", "20m", 14125, { age: 600_001 })]);
+  await count.getByText("2", { exact: true }).waitFor();
+  await expectMapMarkers(page, "20m", "W1FRESH 14100 USB · United States");
+});
+
+test("Band map counts CW and USB once and orders reports within a millisecond by wire time", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=20M")] });
+  const now = new Date("2026-12-02T12:00:00Z");
+  const time = BigInt(Number(now) - 1000) * 1_000_000n;
+  await button(page, "Close filters").click();
+  await page.clock.setFixedTime(now);
+  await feedReports(page, [mapReport("W1MIX", "20m", 14060, { mode: "CW", age: 2000 })]);
+  await openBandMap(page);
+  await expectMapMarkers(page, "20m", "W1MIX 14060 CW · United States");
+  await feedReports(page, [mapReport("W1MIX", "20m", 14150, { timeNs: String(time + 900n) })]);
+  await expectMapMarkers(page, "20m", "W1MIX 14150 USB · United States");
+  await feedReports(page, [mapReport("W1MIX", "20m", 14125, { timeNs: String(time + 100n) })]);
+  await bandTile(page, "20m").locator(".bc").getByText("3", { exact: true }).waitFor();
+  await expectMapMarkers(page, "20m", "W1MIX 14150 USB · United States");
+  await feedReports(page, [mapReport("W1MIX", "20m", 14160, { timeNs: String(time + 900n) })]);
+  await expectMapMarkers(page, "20m", "W1MIX 14160 USB · United States");
+  await revise(page, { rules: [rule(1, "BAND=20M AND MODE=CW")] });
+  await expectMapMarkers(page, "20m", "W1MIX 14060 CW · United States");
+});
+
+test("Band map updates at capacity and ages independently of sample arrivals", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=20M")] });
+  const now = new Date("2026-12-02T12:00:00Z");
+  await button(page, "Close filters").click();
+  await page.clock.setFixedTime(now);
+  await feedReports(page, Array.from({ length: 4000 }, () => mapReport("W1LAST", "20m", 14050, { age: 600_000 })));
+  await openBandMap(page);
+  await expectMapMarkers(page, "20m", "W1LAST 14050 USB · United States");
+  await feedReports(page, [
+    mapReport("W1NOW", "20m", 14100, { timeNs: null }),
+    mapReport("W1NOW", "20m", 14150, { age: -1000 }),
+  ]);
+  assert.equal(await page.evaluate(() => cluster.sample.length), 4000);
+  await expectMapMarkers(page, "20m", "W1LAST 14050 USB · United States", "W1NOW 14100 USB · United States");
+  await page.clock.setFixedTime(new Date(Number(now) + 1));
+  await expectMapMarkers(page, "20m", "W1NOW 14100 USB · United States");
+  await page.clock.setFixedTime(new Date(Number(now) + 1000));
+  await expectMapMarkers(page, "20m", "W1NOW 14150 USB · United States");
+  await page.clock.setFixedTime(new Date(Number(now) + 601_001));
+  await expectMapMarkers(page, "20m");
+});
+
+test("Band map keeps its working filters and offers guidance only for available 10m tabs", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=20M")], allow_self: true });
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z"));
+  await feedReports(page, [mapReport("TEST", "10m", 28450)]);
+  await openBandMap(page);
+  const map = await expectMapMarkers(page, "10m", "TEST 28450 USB · United States");
+  assert.deepEqual(await bandNames(page), ["All", "20m"]);
+  assert.equal(await map.getByText(/reach the upper frequencies/).count(), 0);
+  assert.equal(await button(map, "Upper").count(), 0);
+  await page.locator("#q").fill("ZZZZ");
+  await expectMapMarkers(page, "20m");
+  await page.locator("#q").fill("");
+  await expectMapMarkers(page, "10m", "TEST 28450 USB · United States");
+
+  await editRule(page, 1, "BAND=10M");
+  await bandTile(page, "10m").waitFor();
+  await map.getByText(/reach the upper frequencies/).waitFor();
+  await card(page, 1).getByLabel("Expression", { exact: true }).fill("BAND=");
+  await expectMapMarkers(page, "20m");
+  assert.deepEqual(await bandNames(page), ["All", "20m"]);
+  await card(page, 1).getByLabel("Expression", { exact: true }).fill("BAND=10M");
+  await expectMapMarkers(page, "10m", "TEST 28450 USB · United States");
+  await page.evaluate(() => cluster.resetData());
+  await expectMapMarkers(page, "20m");
+});
 
 const groupedExpr = "BAND=160M AND DXDXCC=344 OR BAND=80M AND DXDXCC=150,170,212";
 const northKorea = [344, "DPR of Korea", "AS"];

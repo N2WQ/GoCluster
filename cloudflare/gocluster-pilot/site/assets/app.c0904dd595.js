@@ -4382,36 +4382,88 @@ function StreamView({ focusBand, preview }) {
 }
 
 // Apply the map views' rules and local focus to reports already received.
-function matchingMapSpots(sample, set, sw) {
-  const q = S.search.trim().toUpperCase();
-  return sample.filter(s => decideWith(set, sw, s).pass &&
-    (!S.focusCont || s.dxCont === S.focusCont) &&
-    (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q)));
+function matchingMapSpot(s, set, sw, focusCont, q) {
+  return decideWith(set, sw, s).pass &&
+    (!focusCont || s.dxCont === focusCont) &&
+    (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q));
 }
 
-const _passMemo = { key: "", val: [] };
-function passingSpots(minutes) {
-  const built = workingSet();
-  const sw = workingSwitches();
-  const key = `${minutes}|${_setMemo.key}|${JSON.stringify(sw)}|${cluster.sample.length}|${S.focusCont}|${S.search}`;
-  if (_passMemo.key === key) return _passMemo.val;
-  const val = built.error ? [] : matchingMapSpots(recentSample(minutes), built.set, sw);
-  _passMemo.key = key; _passMemo.val = val;
-  return val;
+function matchingMapSpots(sample, set, sw) {
+  const q = S.search.trim().toUpperCase();
+  return sample.filter(s => matchingMapSpot(s, set, sw, S.focusCont, q));
 }
 
 // ---------------------------------------------------------------- band map
-function BandMapView({ focusBand }) {
-  const counts = {};
-  const pass = passingSpots(10);
-  for (const s of pass) counts[s.band] = (counts[s.band] || 0) + 1;
-  const band = focusBand !== "ALL" ? focusBand : (Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || ["20m"])[0];
-  const [lo, hi] = DATA.BAND_PLAN[band] || [14000, 14350];
-  const span = Math.min(hi - lo, band === "10m" ? 700 : band === "6m" ? 400 : band === "2m" ? 500 : hi - lo);
-  const hiShown = lo + span;
+const BAND_MAP_AGE_MS = 600_000;
+const BAND_MAP_OPENING_SPAN = { "10m": 700, "6m": 400, "2m": 500 };
+
+function bandMapWindow(band, upper = false) {
+  const [lo, hi] = DATA.BAND_PLAN[band];
+  const openingEnd = Math.min(hi, lo + (BAND_MAP_OPENING_SPAN[band] ?? hi - lo));
+  return upper ? { lo: openingEnd, hi, upper } : { lo, hi: openingEnd, upper };
+}
+
+function inBandMapWindow(s, { lo, hi, upper }) {
+  return s.freq <= hi && (upper ? s.freq > lo : s.freq >= lo);
+}
+
+function bandMapSpotTime(s) {
+  // The decoder retains the wire string. Reports without a valid wire time
+  // receive a browser-arrival timestamp when added to the sample.
+  return GCP.nsToMs(s.timeNs) === s.t ? BigInt(s.timeNs) : BigInt(s.t) * 1_000_000n;
+}
+
+function BandMapView({ focusBand, bands }) {
+  const sample = cluster.sample, built = workingSet(), sw = workingSwitches();
+  const focusCont = S.focusCont, q = S.search.trim().toUpperCase();
+  const matches = useMemo(() => {
+    const decisions = new WeakMap();
+    return s => {
+      if (!decisions.has(s)) decisions.set(s, matchingMapSpot(s, built.set, sw, focusCont, q));
+      return decisions.get(s);
+    };
+  }, [sample, built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, focusCont, q]);
+  const now = Date.now();
   const latest = new Map();
-  for (const s of pass) if (s.band === band && s.freq >= lo && s.freq <= hiShown) latest.set(s.dxCall, s);
-  const spots = [...latest.values()].sort((a, b) => a.freq - b.freq);
+  for (const s of built.error ? [] : sample) {
+    // The buffer is in arrival order. A delayed report cannot end the age scan.
+    const age = now - s.t;
+    if (!(age >= 0 && age <= BAND_MAP_AGE_MS) || !Object.hasOwn(DATA.BAND_PLAN, s.band) ||
+        (focusBand !== "ALL" && focusBand !== s.band) || !matches(s)) continue;
+    let stations = latest.get(s.band);
+    if (!stations) latest.set(s.band, stations = new Map());
+    const previous = stations.get(s.dxCall);
+    if (!previous || s.t > previous.t || (s.t === previous.t &&
+        (s.timeNs === previous.timeNs || bandMapSpotTime(s) >= bandMapSpotTime(previous)))) {
+      stations.set(s.dxCall, s);
+    }
+  }
+  let band = focusBand;
+  if (focusBand === "ALL") {
+    band = "20m";
+    let most = 0;
+    for (const [candidate, stations] of latest) {
+      const range = bandMapWindow(candidate);
+      let count = 0;
+      for (const s of stations.values()) if (inBandMapWindow(s, range)) count++;
+      if (count > most) {
+        band = candidate;
+        most = count;
+      }
+    }
+  }
+  return html`<${BandMapPlot} key=${focusBand} band=${band} reports=${latest.get(band)} now=${now}
+    canSetRange=${focusBand === "10m"} showRangeHint=${focusBand === "ALL" && band === "10m" && bands.includes("10m")} />`;
+}
+
+function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
+  const [upper, setUpper] = useState(false);
+  const range = bandMapWindow(band, upper);
+  const { lo, hi } = range;
+  const span = hi - lo;
+  const spots = [...(reports?.values() ?? [])].filter(s => inBandMapWindow(s, range)).sort((a, b) => a.freq - b.freq);
+  const segments = (DATA.SEGMENTS[band] || []).map(([a, b, kind]) => [Math.max(a, lo), Math.min(b, hi), kind])
+    .filter(([a, b]) => a < b);
   const W = 1000, LABEL = 86;
   const lanes = [];
   const placed = spots.map(s => {
@@ -4423,26 +4475,30 @@ function BandMapView({ focusBand }) {
   });
   const step = span <= 60 ? 5 : span <= 150 ? 10 : span <= 400 ? 25 : 50;
   const ticks = [];
-  for (let f = Math.ceil(lo / step) * step; f <= hiShown; f += step) ticks.push(f);
+  for (let f = Math.ceil(lo / step) * step; f <= hi; f += step) ticks.push(f);
   return html`<section class="bandmap" aria-label=${"Band map for " + band}>
     <div class="bm-head">
-      <h2>${band}</h2><span class="muted">${plural(spots.length, "station")} passing your ${isDirty() ? "edited " : ""}filters in the last 10 minutes · ${lo}–${hiShown} kHz</span>
+      <h2>${band}</h2><span class="muted">${plural(spots.length, "station")} passing your ${isDirty() ? "edited " : ""}filters in the last 10 minutes · ${lo}–${hi} kHz</span>
       <span class="grow"></span>
       <div class="legend"><span class="lg cw">CW</span><span class="lg data">Digital</span><span class="lg phone">Phone</span></div>
+      ${canSetRange ? html`<div class="chips" role="group" aria-label="10 m frequency range">
+        <button type="button" class=${cls("chip", !upper && "on")} aria-pressed=${!upper ? "true" : "false"} onClick=${() => setUpper(false)}>Lower</button>
+        <button type="button" class=${cls("chip", upper && "on")} aria-pressed=${upper ? "true" : "false"} onClick=${() => setUpper(true)}>Upper</button>
+      </div>` : null}
     </div>
-    <div class="bm-scroll">
+    <div class="bm-scroll" key=${lo}>
       <div class="bm-canvas" style=${`--lanes:${Math.max(lanes.length, 6)}`}>
-        <div class="bm-segs">${(DATA.SEGMENTS[band] || []).filter(([a]) => a < hiShown).map(([a, b, k]) => html`<div class=${"seg-" + k} style=${`left:${((a - lo) / span) * 100}%;width:${((Math.min(b, hiShown) - a) / span) * 100}%`}><span>${k === "data" ? "digital" : k}</span></div>`)}</div>
+        <div class="bm-segs">${segments.map(([a, b, k]) => html`<div class=${"seg-" + k} style=${`left:${((a - lo) / span) * 100}%;width:${((b - a) / span) * 100}%`}><span>${k === "data" ? "digital" : k}</span></div>`)}</div>
         <div class="bm-axis">${ticks.map(f => html`<span style=${`left:${((f - lo) / span) * 100}%`}>${f}</span>`)}</div>
         <div class="bm-spots">${placed.map(({ s, x, lane }) => {
-          const age = (Date.now() - s.t) / 600e3;
+          const age = (now - s.t) / BAND_MAP_AGE_MS;
           return html`<button type="button" class=${cls("bm-spot", "m-" + (DATA.MODE_FAMILY[s.mode] || "unk"), watchHit(s.dxCall) && "watch", S.selSpot && S.selSpot.id === s.id && "sel")} style=${`left:${(x / W) * 100}%;top:${lane * 34}px;opacity:${effectiveContrast() === "high" ? 1 : Math.max(0.72, 1 - age * 0.4)}`}
             title=${`${s.dxCall} ${s.freq} ${s.mode} · ${s.dxEntity || ""}`} onClick=${() => set({ selSpot: s, drawer: "spot" })}>
             <b class="mono">${s.dxCall}</b><span>${s.mode}</span><${PathGlyph} cls=${s.path} size="sm" /></button>`;
         })}</div>
       </div>
     </div>
-    <p class="muted small bm-note">Choose a band in the strip above. Labels fade with age; color shows the mode family.</p>
+    <p class="muted small bm-note">${showRangeHint ? "Select 10m in the band strip to reach the upper frequencies. " : "Choose a band in the strip above. "}Labels fade with age; color shows the mode family.</p>
   </section>`;
 }
 
@@ -5108,7 +5164,7 @@ function App() {
       ${left ? html`<${FiltersDrawer} />` : null}
       <main class="main" id="main">
         <${ConnectionBanner} />
-        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
+        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} bands=${bands} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
       </main>
       ${S.drawer === "settings" ? html`<${SettingsDrawer} />` : S.drawer === "activity" ? html`<${ActivityDrawer} />` : S.drawer === "spot" ? html`<${SpotDrawer} key=${S.selSpot && S.selSpot.id} />` : null}
       ${(left || right) ? html`<button type="button" class="scrim" tabindex="-1" aria-hidden="true" onClick=${() => set({ drawer: null })}></button>` : null}

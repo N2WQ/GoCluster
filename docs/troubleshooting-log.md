@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0154 | Browser Band Map selection and stale markers | Monitoring | 2026-12-02 | Browser console, Band Map | ADR-0397 | `docs/troubleshooting/TSR-0154-browser-band-map-selection-and-stale-markers.md` |
 | TSR-0153 | SondaML cache interference | Monitoring | 2026-12-01 | Path reliability, SondaML, Telnet | ADR-0393 | `docs/troubleshooting/TSR-0153-sondaml-cache-interference.md` |
 | TSR-0152 | Complex rules in the browser and Telnet | Monitoring | 2026-11-29 | Visual rule editing and GO Telnet input | ADR-0388, ADR-0389 | `docs/troubleshooting/TSR-0152-single-slot-browser-and-telnet-rules.md` |
 | TSR-0151 | Propagation capture CPU spikes at hour rollover | Monitoring | 2026-11-29 | Propagation capture, gzip, runtime profiling | none | `docs/troubleshooting/TSR-0151-propagation-capture-hour-rollover.md` |
