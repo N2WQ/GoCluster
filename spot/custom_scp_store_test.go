@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"dxcluster/internal/testsupport"
+	"dxcluster/pathreliability"
 )
 
 func assertCustomSCPInternerInvariant(t *testing.T, store *CustomSCPStore) {
@@ -258,6 +261,51 @@ func TestCustomSCPStoreRecordSpotAdmitsVOnly(t *testing.T) {
 	}
 	if got := store.ActiveCallCount(now); got != 1 {
 		t.Fatalf("expected exactly one active call after V admission, got %d", got)
+	}
+}
+
+func TestCustomSCPStoreRecordSpotReusesOnlyNormalizedCoarseCell(t *testing.T) {
+	if err := pathreliability.InitH3MappingsFromDir(testsupport.H3TableDir(t)); err != nil {
+		t.Fatal(err)
+	}
+	fn20 := uint16(pathreliability.EncodeCoarseCell("FN20"))
+	qf56 := uint16(pathreliability.EncodeCoarseCell("QF56"))
+	if fn20 == 0 || qf56 == 0 || fn20 == qf56 {
+		t.Fatal("fixture needs two different mapped coarse cells")
+	}
+	for _, tc := range []struct {
+		name, norm, raw string
+		cached, want    uint16
+		invalidate      bool
+	}{
+		{"hydrated", "FN20", "FN20", fn20, fn20, false},
+		// A detached input with a distinct ID exposes whether reuse happened.
+		{"reuse_witness", "FN20", "", qf56, qf56, false},
+		{"zero_cached", "FN20", "QF56", 0, fn20, false},
+		{"raw_fallback", "", "FN20", qf56, fn20, false},
+		{"no_locator", "", "", qf56, 0, false},
+		{"metadata_changed", "FN20", "QF56", fn20, qf56, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := OpenCustomSCPStore(CustomSCPOptions{Path: filepath.Join(t.TempDir(), "scp")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = store.Close() })
+			sp := &Spot{DXCall: "K1ABC", DECall: "N0AAA", DEGridNorm: tc.norm, DECoarseCellID: tc.cached,
+				DEMetadata: CallMetadata{Grid: tc.raw}, Frequency: 7020, Band: "40m", Mode: "CW",
+				HasReport: true, Report: 12, Time: time.Now().UTC(), Confidence: "V"}
+			if tc.invalidate {
+				sp.InvalidateMetadataCache()
+				sp.EnsureNormalized()
+			}
+			store.RecordSpot(sp)
+			bucket, _ := customSCPBucketForMode("CW")
+			entry := store.entries[customSCPKey{call: "K1ABC", band: "40m", bucket: bucket}]
+			if observation, found := entrySpotterObs(entry, "N0AAA"); !found || observation.cellRes1 != tc.want {
+				t.Fatalf("recorded cell = %d, found=%t, want %d", observation.cellRes1, found, tc.want)
+			}
+		})
 	}
 }
 

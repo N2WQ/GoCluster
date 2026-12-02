@@ -528,10 +528,13 @@ func (s *CustomSCPStore) RecordSpot(sp *Spot) {
 	}
 	cell := uint16(0)
 	grid := strings.TrimSpace(sp.DEGridNorm)
-	if grid == "" {
+	if grid != "" {
+		// Both fields depend on the same metadata and are invalidated together.
+		cell = sp.DECoarseCellID
+	} else {
 		grid = strings.TrimSpace(sp.DEMetadata.Grid)
 	}
-	if grid != "" {
+	if cell == 0 && grid != "" {
 		cell = uint16(pathreliability.EncodeCoarseCell(grid))
 	}
 
