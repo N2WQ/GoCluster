@@ -87,6 +87,7 @@ type VOACAPClosedRequest struct {
 	DXGrid                string
 	Band                  string
 	Mode                  string
+	IsBeacon              bool
 	ReceiveNoisePenaltyDB float64
 }
 

@@ -4859,6 +4859,7 @@ func (s *Server) computePathPredictionForState(state pathState, sp *spot.Spot) (
 		DXGrid:                sp.DXMetadata.Grid,
 		Band:                  band,
 		Mode:                  mode,
+		IsBeacon:              sp.IsBeacon,
 		ReceiveNoisePenaltyDB: noisePenalty,
 	}, now)
 	return pathPrediction{
@@ -4954,6 +4955,9 @@ func withObservedSampling(base, replacement pathreliability.Result) pathreliabil
 func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, req pathreliability.VOACAPClosedRequest, now time.Time) (pathreliability.Result, sparseP50VOACAPTrace) {
 	if s == nil || s.pathPredictor == nil {
 		return res, sparseP50VOACAPTrace{}
+	}
+	if res.BeaconRX {
+		req.IsBeacon = true
 	}
 	cfg := s.pathPredictor.Config()
 	trace := sparseP50VOACAPTraceForResult(res, cfg)

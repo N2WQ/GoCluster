@@ -486,3 +486,100 @@ func TestDiagnosticSlicesNonPolarCliffAndHighBandRel(t *testing.T) {
 		}
 	}
 }
+
+func TestEvalPropPriorModeOffsetsBeaconAndOptionR3Parity(t *testing.T) {
+	pathCfg := pathreliability.DefaultConfig()
+	pathCfg.VOACAPFallback.Enabled = false
+	ppFB := pathreliability.DefaultPropPriorFallbackConfig()
+	pathCfg.PropPriorFallback = &ppFB
+
+	model, err := propprior.LoadEmbedded()
+	if err != nil {
+		t.Fatalf("LoadEmbedded: %v", err)
+	}
+	prodWeather := propprior.NewSpaceWeatherStore()
+	prodFB, err := pathreliability.NewPropPriorFallback(pathCfg, model, prodWeather)
+	if err != nil {
+		t.Fatalf("NewPropPriorFallback: %v", err)
+	}
+	eng, err := newLOROEngine(loroConfig{Folds: 5, Fold: 0}, pathCfg, model, &stubVOACAP{}, &swTimeline{})
+	if err != nil {
+		t.Fatalf("newLOROEngine: %v", err)
+	}
+
+	userLat, userLon, ok := pathreliability.GridCenterLatLon("FN20")
+	if !ok {
+		t.Fatal("FN20 parse failed")
+	}
+	dxLat, dxLon, ok := pathreliability.GridCenterLatLon("JO22")
+	if !ok {
+		t.Fatal("JO22 parse failed")
+	}
+	utc := time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC)
+	bandIdx, ok := hfBandIndex("20m")
+	if !ok {
+		t.Fatal("hfBandIndex(20m) failed")
+	}
+	f := prodWeather.Evaluate(utc).Features
+	sw := swSnapshot{
+		SFINow: f.SFINow, SFI72hMean: f.SFI72hMean,
+		Hp30Lag1: f.Hp30Lag1, Hp3012hMax: f.Hp3012hMax, Hp3024hMean: f.Hp3024hMean,
+		BzSouth3h: f.BzSouth3h, Vsw3h: f.Vsw3h, DstNow: f.DstNow, Dst24hMin: f.Dst24hMin,
+		Gen: 1,
+	}
+
+	cases := []struct {
+		mode     string
+		isBeacon bool
+	}{
+		{"FT8", false},
+		{"CW", false},
+		{"USB", false},
+		{"WSPR", false},
+		{"CW", true},
+		{"", false},
+	}
+
+	var ft8Eff, cwEff, bcnEff float64
+	for _, tc := range cases {
+		gotFC, _, ok := eng.evalPropPrior(100, 200, userLat, userLon, dxLat, dxLon, bandIdx, tc.mode, tc.isBeacon, utc, sw)
+		if !ok {
+			t.Fatalf("evalPropPrior(%q, beacon=%v) returned !ok", tc.mode, tc.isBeacon)
+		}
+		prodCheck := prodFB.CheckForecastDetailed(pathreliability.VOACAPClosedRequest{
+			UserCell: 100, DXCell: 200,
+			UserGrid: "FN20", DXGrid: "JO22",
+			Band: "20m", Mode: tc.mode, IsBeacon: tc.isBeacon,
+		}, utc)
+		if prodCheck.Status != pathreliability.VOACAPForecastCheckReady {
+			t.Fatalf("prod CheckForecastDetailed(%q, beacon=%v) status=%v", tc.mode, tc.isBeacon, prodCheck.Status)
+		}
+		if math.Abs(gotFC.EffectiveDB()-prodCheck.Forecast.EffectiveDB()) > 1e-6 {
+			t.Fatalf("mode=%q beacon=%v EffectiveDB mismatch: loro=%.6f prod=%.6f",
+				tc.mode, tc.isBeacon, gotFC.EffectiveDB(), prodCheck.Forecast.EffectiveDB())
+		}
+		loroRel, _ := gotFC.ReqSNRReliability()
+		prodRel, _ := prodCheck.Forecast.ReqSNRReliability()
+		if math.Abs(loroRel-prodRel) > 1e-6 {
+			t.Fatalf("mode=%q beacon=%v REL mismatch: loro=%.6f prod=%.6f",
+				tc.mode, tc.isBeacon, loroRel, prodRel)
+		}
+		switch {
+		case tc.mode == "FT8" && !tc.isBeacon:
+			ft8Eff = gotFC.EffectiveDB()
+		case tc.mode == "CW" && !tc.isBeacon:
+			cwEff = gotFC.EffectiveDB()
+		case tc.mode == "CW" && tc.isBeacon:
+			bcnEff = gotFC.EffectiveDB()
+		}
+	}
+	if math.Abs((cwEff-ft8Eff)-8.0) > 1e-6 {
+		t.Fatalf("loro CW - FT8 = %.6f, want 8.0", cwEff-ft8Eff)
+	}
+	if math.Abs(bcnEff-ft8Eff) > 1e-6 {
+		t.Fatalf("loro CW beacon - FT8 = %.6f, want 0.0", bcnEff-ft8Eff)
+	}
+	if len(eng.ppCache) != 1 {
+		t.Fatalf("ppCache entries = %d, want 1 shared raw entry across all modes/beacons", len(eng.ppCache))
+	}
+}

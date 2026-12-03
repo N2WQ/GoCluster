@@ -55,6 +55,23 @@ func TestCheckedInPublicConfigLoads(t *testing.T) {
 	if !cfg.PathReliability.PropPriorFallback.Enabled {
 		t.Fatalf("path_reliability.prop_prior_fallback.enabled = false, want enabled by default")
 	}
+	wantModeOffsets := map[string]float64{
+		"FT8":  0.0,
+		"FT4":  0.0,
+		"CW":   8.0,
+		"RTTY": 6.0,
+		"PSK":  0.0,
+		"USB":  6.0,
+		"LSB":  6.0,
+	}
+	for mode, want := range wantModeOffsets {
+		if got := cfg.PathReliability.PropPriorFallback.ModeSNROffsetDB(mode, false); got != want {
+			t.Fatalf("path_reliability.prop_prior_fallback.mode_snr_offsets_db.%s = %v, want %v", mode, got, want)
+		}
+	}
+	if got := cfg.PathReliability.PropPriorFallback.BeaconSNROffsetDB; got != 0.0 {
+		t.Fatalf("path_reliability.prop_prior_fallback.beacon_snr_offset_db = %v, want 0.0", got)
+	}
 	if cfg.PathReliability.PropPriorFeeds == nil {
 		t.Fatalf("path_reliability.prop_prior_feeds missing from public config")
 	}

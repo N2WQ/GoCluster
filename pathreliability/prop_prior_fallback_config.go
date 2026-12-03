@@ -29,30 +29,42 @@ const (
 // skywave fallback and SHOW PROP outlook settings. Omitting the section in YAML
 // keeps it disabled for backward compatibility with existing private configs.
 type PropPriorFallbackConfig struct {
-	Enabled                                bool      `yaml:"enabled"`
-	CacheBucketSeconds                     int       `yaml:"cache_bucket_seconds"`
-	CacheCapacity                          int       `yaml:"cache_capacity"`
-	ReqSNRDB                               float64   `yaml:"req_snr_db"`
-	SNROffsetDB                            float64   `yaml:"snr_offset_db"`
-	ForecastHours                          int       `yaml:"forecast_hours"`
-	CenterFrequenciesMHz                   []float64 `yaml:"center_frequencies_mhz"`
-	ReliabilityGatedOpenEnabled            bool      `yaml:"reliability_gated_open_enabled"`
-	ReliabilitySparseUpgradeEnabled        bool      `yaml:"reliability_sparse_upgrade_enabled"`
-	ReliabilityMinHigh                     float64   `yaml:"reliability_min_high"`
-	ReliabilityMinMedium                   float64   `yaml:"reliability_min_medium"`
-	ReliabilityMinLow                      float64   `yaml:"reliability_min_low"`
-	ReliabilityMinUnlikely                 float64   `yaml:"reliability_min_unlikely"`
-	SparseP50DiagnosticMaxObservationCount int       `yaml:"sparse_p50_diagnostic_max_observation_count"`
+	Enabled                                bool               `yaml:"enabled"`
+	CacheBucketSeconds                     int                `yaml:"cache_bucket_seconds"`
+	CacheCapacity                          int                `yaml:"cache_capacity"`
+	ReqSNRDB                               float64            `yaml:"req_snr_db"`
+	SNROffsetDB                            float64            `yaml:"snr_offset_db"`
+	ModeSNROffsetsDB                       map[string]float64 `yaml:"mode_snr_offsets_db"`
+	BeaconSNROffsetDB                      float64            `yaml:"beacon_snr_offset_db"`
+	ForecastHours                          int                `yaml:"forecast_hours"`
+	CenterFrequenciesMHz                   []float64          `yaml:"center_frequencies_mhz"`
+	ReliabilityGatedOpenEnabled            bool               `yaml:"reliability_gated_open_enabled"`
+	ReliabilitySparseUpgradeEnabled        bool               `yaml:"reliability_sparse_upgrade_enabled"`
+	ReliabilityMinHigh                     float64            `yaml:"reliability_min_high"`
+	ReliabilityMinMedium                   float64            `yaml:"reliability_min_medium"`
+	ReliabilityMinLow                      float64            `yaml:"reliability_min_low"`
+	ReliabilityMinUnlikely                 float64            `yaml:"reliability_min_unlikely"`
+	SparseP50DiagnosticMaxObservationCount int                `yaml:"sparse_p50_diagnostic_max_observation_count"`
 }
 
 // DefaultPropPriorFallbackConfig returns the shipped Phase 2B defaults.
 func DefaultPropPriorFallbackConfig() PropPriorFallbackConfig {
 	return PropPriorFallbackConfig{
-		Enabled:                                true,
-		CacheBucketSeconds:                     300,
-		CacheCapacity:                          16384,
-		ReqSNRDB:                               -24.0,
-		SNROffsetDB:                            0.0,
+		Enabled:            true,
+		CacheBucketSeconds: 300,
+		CacheCapacity:      16384,
+		ReqSNRDB:           -24.0,
+		SNROffsetDB:        0.0,
+		ModeSNROffsetsDB: map[string]float64{
+			"FT8":  0.0,
+			"FT4":  0.0,
+			"CW":   8.0,
+			"RTTY": 6.0,
+			"PSK":  0.0,
+			"USB":  6.0,
+			"LSB":  6.0,
+		},
+		BeaconSNROffsetDB:                      0.0,
 		ForecastHours:                          24,
 		CenterFrequenciesMHz:                   []float64{3.75, 5.37, 7.15, 10.13, 14.18, 18.12, 21.23, 24.94, 28.85},
 		ReliabilityGatedOpenEnabled:            true,
@@ -71,6 +83,8 @@ var propPriorFallbackRequiredPaths = []yamlconfig.Path{
 	{"prop_prior_fallback", "cache_capacity"},
 	{"prop_prior_fallback", "req_snr_db"},
 	{"prop_prior_fallback", "snr_offset_db"},
+	{"prop_prior_fallback", "mode_snr_offsets_db"},
+	{"prop_prior_fallback", "beacon_snr_offset_db"},
 	{"prop_prior_fallback", "forecast_hours"},
 	{"prop_prior_fallback", "center_frequencies_mhz"},
 	{"prop_prior_fallback", "reliability_gated_open_enabled"},
@@ -118,7 +132,71 @@ func propPriorFallbackPresenceDiagnostics(source string, bs []byte) ([]yamlconfi
 			Message:  `invalid YAML setting "prop_prior_fallback": must be a mapping`,
 		}}, nil
 	}
-	return yamlconfig.RequiredPathDiagnostics(source, bs, propPriorFallbackRequiredPaths)
+	diags, err := yamlconfig.RequiredPathDiagnostics(source, bs, propPriorFallbackRequiredPaths)
+	if err != nil {
+		return nil, err
+	}
+	for i := 0; i+1 < len(section.Content); i += 2 {
+		if strings.TrimSpace(section.Content[i].Value) != "mode_snr_offsets_db" {
+			continue
+		}
+		offsetsNode := section.Content[i+1]
+		if offsetsNode.Kind == yaml.ScalarNode && offsetsNode.Tag == "!!null" {
+			// Already reported by RequiredPathDiagnostics.
+			break
+		}
+		if offsetsNode.Kind != yaml.MappingNode {
+			diags = append(diags, yamlconfig.Diagnostic{
+				Severity: yamlconfig.DiagnosticError,
+				Source:   source,
+				Path:     "prop_prior_fallback.mode_snr_offsets_db",
+				Message:  `invalid YAML setting "prop_prior_fallback.mode_snr_offsets_db": must be a mapping`,
+			})
+			break
+		}
+		seen := make(map[string]string, len(offsetsNode.Content)/2)
+		for j := 0; j+1 < len(offsetsNode.Content); j += 2 {
+			rawKey := offsetsNode.Content[j].Value
+			key := strings.ToUpper(strings.TrimSpace(rawKey))
+			valNode := offsetsNode.Content[j+1]
+			if key == "" {
+				diags = append(diags, yamlconfig.Diagnostic{
+					Severity: yamlconfig.DiagnosticError,
+					Source:   source,
+					Path:     "prop_prior_fallback.mode_snr_offsets_db",
+					Message:  `invalid YAML setting "prop_prior_fallback.mode_snr_offsets_db": mode key must not be empty`,
+				})
+				continue
+			}
+			if prev, dup := seen[key]; dup {
+				diags = append(diags, yamlconfig.Diagnostic{
+					Severity: yamlconfig.DiagnosticError,
+					Source:   source,
+					Path:     "prop_prior_fallback.mode_snr_offsets_db." + rawKey,
+					Message:  fmt.Sprintf(`duplicate mode key %q (conflicts with %q) in "prop_prior_fallback.mode_snr_offsets_db"`, rawKey, prev),
+				})
+			} else {
+				seen[key] = rawKey
+			}
+			if valNode.Kind == yaml.ScalarNode && valNode.Tag == "!!null" {
+				diags = append(diags, yamlconfig.Diagnostic{
+					Severity: yamlconfig.DiagnosticError,
+					Source:   source,
+					Path:     "prop_prior_fallback.mode_snr_offsets_db." + rawKey,
+					Message:  fmt.Sprintf(`required YAML setting "prop_prior_fallback.mode_snr_offsets_db.%s" must not be null`, rawKey),
+				})
+			} else if valNode.Kind != yaml.ScalarNode {
+				diags = append(diags, yamlconfig.Diagnostic{
+					Severity: yamlconfig.DiagnosticError,
+					Source:   source,
+					Path:     "prop_prior_fallback.mode_snr_offsets_db." + rawKey,
+					Message:  fmt.Sprintf(`invalid YAML setting "prop_prior_fallback.mode_snr_offsets_db.%s": must be a number`, rawKey),
+				})
+			}
+		}
+		break
+	}
+	return diags, nil
 }
 
 func (c *PropPriorFallbackConfig) finalize() error {
@@ -136,6 +214,26 @@ func (c *PropPriorFallbackConfig) finalize() error {
 	}
 	if math.IsNaN(c.SNROffsetDB) || math.IsInf(c.SNROffsetDB, 0) || c.SNROffsetDB < propPriorMinSNROffsetDB || c.SNROffsetDB > propPriorMaxSNROffsetDB {
 		return fmt.Errorf("prop_prior_fallback.snr_offset_db must be between %.0f and %.0f", propPriorMinSNROffsetDB, propPriorMaxSNROffsetDB)
+	}
+	if math.IsNaN(c.BeaconSNROffsetDB) || math.IsInf(c.BeaconSNROffsetDB, 0) || c.BeaconSNROffsetDB < propPriorMinSNROffsetDB || c.BeaconSNROffsetDB > propPriorMaxSNROffsetDB {
+		return fmt.Errorf("prop_prior_fallback.beacon_snr_offset_db must be between %.0f and %.0f", propPriorMinSNROffsetDB, propPriorMaxSNROffsetDB)
+	}
+	if c.ModeSNROffsetsDB != nil {
+		normalized := make(map[string]float64, len(c.ModeSNROffsetsDB))
+		for rawMode, offset := range c.ModeSNROffsetsDB {
+			mode := strings.ToUpper(strings.TrimSpace(rawMode))
+			if mode == "" {
+				return fmt.Errorf("prop_prior_fallback.mode_snr_offsets_db must not contain empty mode keys")
+			}
+			if _, dup := normalized[mode]; dup {
+				return fmt.Errorf("prop_prior_fallback.mode_snr_offsets_db contains duplicate mode %q", mode)
+			}
+			if math.IsNaN(offset) || math.IsInf(offset, 0) || offset < propPriorMinSNROffsetDB || offset > propPriorMaxSNROffsetDB {
+				return fmt.Errorf("prop_prior_fallback.mode_snr_offsets_db.%s must be between %.0f and %.0f", mode, propPriorMinSNROffsetDB, propPriorMaxSNROffsetDB)
+			}
+			normalized[mode] = offset
+		}
+		c.ModeSNROffsetsDB = normalized
 	}
 	if c.ForecastHours <= 0 || c.ForecastHours > 24 {
 		return fmt.Errorf("prop_prior_fallback.forecast_hours must be between 1 and 24")
@@ -187,6 +285,54 @@ func (c *PropPriorFallbackConfig) finalize() error {
 // PropPriorFallbackActive reports whether prop_prior_fallback is configured and enabled.
 func (c Config) PropPriorFallbackActive() bool {
 	return c.PropPriorFallback != nil && c.PropPriorFallback.Enabled
+}
+
+// ModeSNROffsetDB returns the per-mode (or beacon) translation offset in dB
+// applied to SondaML's 100W WSPR reference scale. Beacons use
+// BeaconSNROffsetDB rather than inheriting a mode offset; unknown/omitted modes
+// default to 0.0 dB.
+func (c PropPriorFallbackConfig) ModeSNROffsetDB(mode string, isBeacon bool) float64 {
+	if isBeacon {
+		return c.BeaconSNROffsetDB
+	}
+	if len(c.ModeSNROffsetsDB) == 0 {
+		return 0
+	}
+	key := strings.ToUpper(strings.TrimSpace(mode))
+	if key == "" {
+		return 0
+	}
+	if offset, ok := c.ModeSNROffsetsDB[key]; ok {
+		return offset
+	}
+	for k, offset := range c.ModeSNROffsetsDB {
+		if strings.EqualFold(strings.TrimSpace(k), key) {
+			return offset
+		}
+	}
+	return 0
+}
+
+// EffectiveSNROffsetDB returns the total additive SNR offset (global
+// snr_offset_db + mode/beacon translation offset) in dB.
+func (c PropPriorFallbackConfig) EffectiveSNROffsetDB(mode string, isBeacon bool) float64 {
+	return c.SNROffsetDB + c.ModeSNROffsetDB(mode, isBeacon)
+}
+
+// PropPriorReqSNRDB returns the quiet-baseline REL threshold (Option R3) for
+// mode: mode_thresholds[mode].unlikely when present, falling back to
+// prop_prior_fallback.req_snr_db when the mode has no threshold entry.
+func (c Config) PropPriorReqSNRDB(mode string) float64 {
+	key := normalizeMode(mode)
+	if key != "" && c.ModeThresholds != nil {
+		if t, ok := c.ModeThresholds[key]; ok {
+			return t.Unlikely
+		}
+	}
+	if c.PropPriorFallback != nil {
+		return c.PropPriorFallback.ReqSNRDB
+	}
+	return DefaultPropPriorFallbackConfig().ReqSNRDB
 }
 
 // FallbackReliabilityGatedOpenEnabled returns the active fallback engine's

@@ -341,7 +341,10 @@ text class for the requested mode and merged path. With no band, it shows each
 configured fallback band (`80m`–`10m` for `prop_prior_fallback`). With no mode,
 it uses CW. Under `prop_prior_fallback`, single-band and all-band outlooks
 compute on demand in pure Go on Windows and Linux with `engine=propprior` in the
-header (no warm-up delay and no `ssn=`). The outlook uses the weather available
+header (no warm-up delay and no `ssn=`). SondaML applies configured per-mode
+SNR offsets (`mode_snr_offsets_db`, or `beacon_snr_offset_db` for beacons) and
+evaluates quiet-baseline `REL` against each mode's `unlikely` threshold (falling
+back to `req_snr_db`) outside the reciprocal cache. The outlook uses the weather available
 when requested and is independent of the live spot rating cache. Under legacy
 Windows `voacap_fallback`,
 empty or partial single-band lookups enqueue a refresh through the VOACAP worker

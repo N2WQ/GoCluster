@@ -65,7 +65,7 @@ func TestSondaMLPathFilterUsesEachExactGrid(t *testing.T) {
 	ab, _ := newSondaMLTestServer(t, now, nil)
 	ba, _ := newSondaMLTestServer(t, now, nil)
 	firstA, firstB := check(ab, a), check(ba, b)
-	if !firstA.match || firstA.class != filter.PathClassHigh || firstB.match || firstB.class != filter.PathClassUnlikely {
+	if !firstA.match || firstA.class != filter.PathClassHigh || firstB.match || firstB.class != filter.PathClassMedium {
 		t.Fatalf("fixture did not distinguish cold decisions: FN20=%+v FN31=%+v", firstA, firstB)
 	}
 	if afterA := check(ab, b); afterA != firstB {
@@ -239,5 +239,95 @@ func TestDiagPathTagsPropPriorDistinctFromVOACAP(t *testing.T) {
 				t.Fatalf("diagPathTag = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSondaMLModeOffsetsBeaconAndP50Compare(t *testing.T) {
+	requireH3Mappings(t)
+	now := time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC)
+	server, fallback := newSondaMLTestServer(t, func() time.Time { return now }, nil)
+	client := testShowPropClient("FN20", "QUIET")
+	state := client.pathSnapshot()
+
+	ft8Spot := spot.NewSpot("K1ABC", "W1AW", 14074, "FT8")
+	ft8Spot.DXMetadata.Grid = "JO22"
+	cwSpot := spot.NewSpot("K1ABC", "W1AW", 14035, "CW")
+	cwSpot.DXMetadata.Grid = "JO22"
+	bcnSpot := spot.NewSpot("K1ABC", "W1AW/B", 14100, "CW")
+	bcnSpot.DXMetadata.Grid = "JO22"
+	bcnSpot.IsBeacon = true
+
+	predFT8, ok := server.computePathPredictionForState(state, ft8Spot)
+	if !ok || !predFT8.result.PropPrior {
+		t.Fatalf("FT8 prediction did not reach SondaML: ok=%v res=%+v", ok, predFT8.result)
+	}
+	predCW, ok := server.computePathPredictionForState(state, cwSpot)
+	if !ok || !predCW.result.PropPrior {
+		t.Fatalf("CW prediction did not reach SondaML: ok=%v res=%+v", ok, predCW.result)
+	}
+	predBcn, ok := server.computePathPredictionForState(state, bcnSpot)
+	if !ok || !predBcn.result.PropPrior || !predBcn.result.BeaconRX {
+		t.Fatalf("Beacon prediction did not reach SondaML beacon RX path: ok=%v res=%+v", ok, predBcn.result)
+	}
+
+	if diff := predCW.result.VOACAPFT8SNRDB - predFT8.result.VOACAPFT8SNRDB; diff != 8 {
+		t.Fatalf("CW - FT8 SNR = %d dB, want 8 dB (cw=%d ft8=%d)", diff, predCW.result.VOACAPFT8SNRDB, predFT8.result.VOACAPFT8SNRDB)
+	}
+	if diff := predBcn.result.VOACAPFT8SNRDB - predFT8.result.VOACAPFT8SNRDB; diff != 0 {
+		t.Fatalf("CW beacon - FT8 SNR = %d dB, want 0 dB (beacons must not inherit T_cw; bcn=%d ft8=%d)", diff, predBcn.result.VOACAPFT8SNRDB, predFT8.result.VOACAPFT8SNRDB)
+	}
+
+	// Defensive propagation: direct pathResultWithClosedFallback caller with res.BeaconRX=true
+	// and req.IsBeacon=false must still use beacon_snr_offset_db (0 dB), not T_cw (+8 dB).
+	directRes := server.pathResultWithClosedFallback(
+		pathreliability.Result{Source: pathreliability.SourceInsufficient, BeaconRX: true},
+		pathreliability.VOACAPClosedRequest{
+			UserCell: client.gridCell,
+			DXCell:   pathreliability.EncodeCell("JO22"),
+			UserGrid: "FN20",
+			DXGrid:   "JO22",
+			Band:     "20m",
+			Mode:     "CW",
+			IsBeacon: false,
+		},
+		now,
+	)
+	if directRes.VOACAPFT8SNRDB != predBcn.result.VOACAPFT8SNRDB {
+		t.Fatalf("defensive BeaconRX propagation failed: got %d dB, want %d dB", directRes.VOACAPFT8SNRDB, predBcn.result.VOACAPFT8SNRDB)
+	}
+
+	// Reciprocal cache shared across FT8, CW, and CW beacon: only 1 cache miss.
+	snap := fallback.Snapshot(now)
+	if snap.CacheEntries != 1 || snap.CacheMisses != 1 {
+		t.Fatalf("expected 1 cache entry / 1 miss across FT8+CW+beacon, got %+v", snap)
+	}
+
+	// p50 compare uses the mode-shifted cached CW SNR (not raw FT8 SNR):
+	// choose a p50 equal to the exact CW forecast so equal_snr increments.
+	cwExact, hit := fallback.CheckCachedForecast(pathreliability.VOACAPClosedRequest{
+		UserCell: client.gridCell,
+		DXCell:   pathreliability.EncodeCell("JO22"),
+		UserGrid: "FN20",
+		DXGrid:   "JO22",
+		Band:     "20m",
+		Mode:     "CW",
+	}, now)
+	if !hit {
+		t.Fatal("expected cached SondaML entry for p50 compare")
+	}
+	server.recordVOACAPP50Compare(
+		pathreliability.Result{Source: pathreliability.SourceCombined, HasP50: true, P50DB: cwExact.EffectiveDB()},
+		pathreliability.VOACAPClosedRequest{
+			UserCell: client.gridCell,
+			DXCell:   pathreliability.EncodeCell("JO22"),
+			UserGrid: "FN20",
+			DXGrid:   "JO22",
+			Band:     "20m",
+			Mode:     "CW",
+		},
+		now,
+	)
+	if got := server.vP50CompareEqualSNR.Load(); got != 1 {
+		t.Fatalf("p50 compare equal_snr = %d, want 1 (must compare against CW-shifted forecast)", got)
 	}
 }

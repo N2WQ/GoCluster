@@ -63,6 +63,13 @@ current source/tests.
 - Both grid centers identify a live SondaML cache entry. `SHOW PROP` computes
   its outlook independently with weather available at request time. See
   [ADR-0393](ADR-0393-sondaml-live-cache-isolation.md).
+- Per-mode SondaML SNR translation offsets (`mode_snr_offsets_db`), separate
+  beacon offset (`beacon_snr_offset_db`), and Option R3 mode-floor `REL`
+  evaluation are in
+  [ADR-0402](ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md).
+- Embedded SondaML v4.4 weights cutover (`0x08ab5d77`, drop-in `format_version=4`)
+  and 12.34M-spot `v4.4 + T_mode` LORO benchmark evidence are in
+  [ADR-0403](ADR-0403-sondaml-v44-weights-cutover.md).
 - Bounded live GFZ/NOAA space-weather feed pollers (`prop_prior_feeds`),
   completed-bin causality, completed-bin-end primary staleness, and non-overwrite
   failover are in [ADR-0382](ADR-0382-propprior-live-space-weather-pollers.md).

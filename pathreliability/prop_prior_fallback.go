@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -215,16 +216,23 @@ func (c *propPriorReciprocalCache) store(key propPriorCacheKey, swGen uint64, sn
 	}
 }
 
+type propPriorModeCalibration struct {
+	mode     string
+	offsetDB float64
+	reqSNRDB float64
+}
+
 // PropPriorFallback implements GoCluster's sparse-path HF fallback and SHOW PROP
 // outlook interfaces using the embedded pure-Go internal/propprior MLP backed by
 // live SpaceWeatherStore snapshots. Only live ratings populate its
 // fixed-capacity reciprocal cache.
 type PropPriorFallback struct {
-	cfg      Config
-	fallback PropPriorFallbackConfig
-	model    *propprior.Model
-	weather  *propprior.SpaceWeatherStore
-	cache    *propPriorReciprocalCache
+	cfg              Config
+	fallback         PropPriorFallbackConfig
+	model            *propprior.Model
+	weather          *propprior.SpaceWeatherStore
+	cache            *propPriorReciprocalCache
+	modeCalibrations []propPriorModeCalibration
 
 	bandEnabled [propPriorBandCount]bool
 	bandFreqMHz [propPriorBandCount]float64
@@ -266,12 +274,13 @@ func NewPropPriorFallback(cfg Config, model *propprior.Model, weather *propprior
 	}
 
 	f := &PropPriorFallback{
-		cfg:       cfg,
-		fallback:  fbCfg,
-		model:     model,
-		weather:   weather,
-		cache:     newPropPriorReciprocalCache(fbCfg.CacheCapacity),
-		bucketSec: int64(fbCfg.CacheBucketSeconds),
+		cfg:              cfg,
+		fallback:         fbCfg,
+		model:            model,
+		weather:          weather,
+		cache:            newPropPriorReciprocalCache(fbCfg.CacheCapacity),
+		modeCalibrations: buildPropPriorModeCalibrations(cfg, fbCfg),
+		bucketSec:        int64(fbCfg.CacheBucketSeconds),
 	}
 	for _, freq := range fbCfg.CenterFrequenciesMHz {
 		idx, ok := propPriorBandIndex(bandForMHz(freq))
@@ -318,7 +327,7 @@ func (f *PropPriorFallback) CheckForecastDetailed(req VOACAPClosedRequest, now t
 		f.statsCacheHit.Add(1)
 		f.totalHits.Add(1)
 		return VOACAPForecastCheck{
-			Forecast: f.buildForecast(snr, sigma, freqMHz, req.ReceiveNoisePenaltyDB, utc),
+			Forecast: f.buildForecast(snr, sigma, freqMHz, req.ReceiveNoisePenaltyDB, req.Mode, req.IsBeacon, utc),
 			Status:   VOACAPForecastCheckReady,
 		}
 	}
@@ -345,7 +354,7 @@ func (f *PropPriorFallback) CheckForecastDetailed(req VOACAPClosedRequest, now t
 	f.statsRunSuccess.Add(1)
 	f.totalMisses.Add(1)
 	return VOACAPForecastCheck{
-		Forecast:  f.buildForecast(pred.SnrTotal, pred.SigmaTotal, freqMHz, req.ReceiveNoisePenaltyDB, utc),
+		Forecast:  f.buildForecast(pred.SnrTotal, pred.SigmaTotal, freqMHz, req.ReceiveNoisePenaltyDB, req.Mode, req.IsBeacon, utc),
 		Status:    VOACAPForecastCheckReady,
 		CacheMiss: true,
 	}
@@ -372,7 +381,7 @@ func (f *PropPriorFallback) CheckCachedForecast(req VOACAPClosedRequest, now tim
 	if !hit {
 		return VOACAPCachedForecast{}, false
 	}
-	return f.buildForecast(snr, sigma, freqMHz, req.ReceiveNoisePenaltyDB, utc), true
+	return f.buildForecast(snr, sigma, freqMHz, req.ReceiveNoisePenaltyDB, req.Mode, req.IsBeacon, utc), true
 }
 
 // CheckForecastWindow satisfies VOACAPForecastWindowProvider for SHOW PROP,
@@ -423,7 +432,7 @@ func (f *PropPriorFallback) CheckForecastWindowWait(req VOACAPClosedRequest, now
 			f.totalNonFinite.Add(1)
 			return VOACAPCachedForecastWindow{}, VOACAPForecastWindowFailed
 		}
-		records = append(records, f.buildForecast(pred.SnrTotal, pred.SigmaTotal, freqMHz, req.ReceiveNoisePenaltyDB, at))
+		records = append(records, f.buildForecast(pred.SnrTotal, pred.SigmaTotal, freqMHz, req.ReceiveNoisePenaltyDB, req.Mode, req.IsBeacon, at))
 	}
 	return VOACAPCachedForecastWindow{
 		WindowStartUTC: windowStart,
@@ -518,12 +527,75 @@ func (f *PropPriorFallback) validateRequest(req VOACAPClosedRequest) (bandIdx ui
 	return idx, f.bandFreqMHz[idx], tx, rx, VOACAPInvalidRequestReasonNone
 }
 
-func (f *PropPriorFallback) buildForecast(snrTotal, sigmaTotal, freqMHz, receiveNoisePenaltyDB float64, at time.Time) VOACAPCachedForecast {
-	snrAdj := snrTotal + f.fallback.SNROffsetDB
+func buildPropPriorModeCalibrations(cfg Config, fbCfg PropPriorFallbackConfig) []propPriorModeCalibration {
+	keys := make(map[string]struct{}, len(cfg.ModeThresholds)+len(fbCfg.ModeSNROffsetsDB))
+	for k := range cfg.ModeThresholds {
+		if norm := normalizeMode(k); norm != "" {
+			keys[norm] = struct{}{}
+		}
+	}
+	for k := range fbCfg.ModeSNROffsetsDB {
+		if norm := normalizeMode(k); norm != "" {
+			keys[norm] = struct{}{}
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	sorted := make([]string, 0, len(keys))
+	for k := range keys {
+		sorted = append(sorted, k)
+	}
+	sort.Strings(sorted)
+	out := make([]propPriorModeCalibration, 0, len(sorted))
+	cfgForReq := cfg
+	cfgForReq.PropPriorFallback = &fbCfg
+	for _, mode := range sorted {
+		out = append(out, propPriorModeCalibration{
+			mode:     mode,
+			offsetDB: fbCfg.ModeSNROffsetDB(mode, false),
+			reqSNRDB: cfgForReq.PropPriorReqSNRDB(mode),
+		})
+	}
+	return out
+}
+
+func matchASCIIUpperTrimmed(raw, upperTarget string) bool {
+	start, end := trimASCIIBounds(raw)
+	if end-start != len(upperTarget) {
+		return false
+	}
+	for i := range len(upperTarget) {
+		if asciiUpper(raw[start+i]) != upperTarget[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (f *PropPriorFallback) modeCalibration(mode string, isBeacon bool) (offsetDB, reqSNRDB float64) {
+	reqSNRDB = f.fallback.ReqSNRDB
+	for i := range f.modeCalibrations {
+		entry := &f.modeCalibrations[i]
+		if matchASCIIUpperTrimmed(mode, entry.mode) {
+			offsetDB = entry.offsetDB
+			reqSNRDB = entry.reqSNRDB
+			break
+		}
+	}
+	if isBeacon {
+		offsetDB = f.fallback.BeaconSNROffsetDB
+	}
+	return offsetDB, reqSNRDB
+}
+
+func (f *PropPriorFallback) buildForecast(snrTotal, sigmaTotal, freqMHz, receiveNoisePenaltyDB float64, mode string, isBeacon bool, at time.Time) VOACAPCachedForecast {
+	modeOffsetDB, reqSNRDB := f.modeCalibration(mode, isBeacon)
+	snrAdj := snrTotal + f.fallback.SNROffsetDB + modeOffsetDB
 	rel := (propprior.Prediction{
 		SnrTotal:   snrAdj,
 		SigmaTotal: sigmaTotal,
-	}).Rel(f.fallback.ReqSNRDB)
+	}).Rel(reqSNRDB)
 	penalty := receiveNoisePenaltyDB
 	if penalty < 0 || math.IsNaN(penalty) || math.IsInf(penalty, 0) {
 		penalty = 0

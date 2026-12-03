@@ -1,4 +1,4 @@
-// File role: Single-pass dual-prior LORO engine scoring v4.3 internal/propprior
+// File role: Single-pass dual-prior LORO engine scoring v4.4 internal/propprior
 // head-to-head against VOACAP over one captured weekend stream across Regime A
 // (pure prior) and Regime B (exact production live Predictor + fallback tree).
 package main
@@ -365,7 +365,7 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 		ssn = e.cfg.VOACAPSSNFixed
 	}
 
-	ppForecast, ppSigma, ppOK := e.evalPropPrior(deFine, dxFine, userLat, userLon, dxLat, dxLon, bandIdx, obsTime, sw)
+	ppForecast, ppSigma, ppOK := e.evalPropPrior(deFine, dxFine, userLat, userLon, dxLat, dxLon, bandIdx, rec.mode, rec.isBeacon, obsTime, sw)
 	voForecast, voOK, err := e.voacapEval.Forecast(ctx, deFine, dxFine, userLat, userLon, dxLat, dxLon, rec.band, obsTime, ssn, e.voacapCfg)
 	if err != nil {
 		// Individual VOACAP failure is tracked inside voacapEval.Stats(); keep scoring matched spots.
@@ -590,6 +590,8 @@ func (e *loroEngine) evalPropPrior(
 	userCell, dxCell pathreliability.CellID,
 	userLat, userLon, dxLat, dxLon float64,
 	bandIdx int,
+	mode string,
+	isBeacon bool,
 	utc time.Time,
 	sw swSnapshot,
 ) (pathreliability.VOACAPCachedForecast, float64, bool) {
@@ -631,8 +633,9 @@ func (e *loroEngine) evalPropPrior(
 	}
 
 	// Exact production calibration from pathreliability/prop_prior_fallback.go:buildForecast.
-	snrAdj := val.snrTotal + e.ppFB.SNROffsetDB
-	rel := (propprior.Prediction{SnrTotal: snrAdj, SigmaTotal: val.sigmaTotal}).Rel(e.ppFB.ReqSNRDB)
+	snrAdj := val.snrTotal + e.ppFB.EffectiveSNROffsetDB(mode, isBeacon)
+	reqSNR := e.ppCfg.PropPriorReqSNRDB(mode)
+	rel := (propprior.Prediction{SnrTotal: snrAdj, SigmaTotal: val.sigmaTotal}).Rel(reqSNR)
 	rounded := int(math.Round(snrAdj))
 	fc := pathreliability.VOACAPCachedForecast{
 		Record: pathreliability.VOACAPHourlyForecast{
@@ -660,7 +663,7 @@ func (e *loroEngine) evalPropPrior(
 }
 
 // applyFallbackDecision reproduces telnet/server.go:pathResultWithClosedFallbackTrace
-// identically for both v4.3 propprior (ppCfg) and VOACAP (voacapCfg).
+// identically for both v4.4 propprior (ppCfg) and VOACAP (voacapCfg).
 func applyFallbackDecision(
 	base pathreliability.Result,
 	mode string,
@@ -806,7 +809,8 @@ func (e *loroEngine) flushHour(ctx context.Context) error {
 			if _, wasHeard := act.heard[uint64(rx.cell)<<32|uint64(tx.cell)]; wasHeard {
 				continue
 			}
-			ppFC, _, ppOK := e.evalPropPrior(rx.cell, tx.cell, rx.lat, rx.lon, tx.lat, tx.lon, bIdx, at, act.lastSW)
+			// Band-level negative samples have no spot mode or beacon flag; evaluate on the quiet baseline.
+			ppFC, _, ppOK := e.evalPropPrior(rx.cell, tx.cell, rx.lat, rx.lon, tx.lat, tx.lon, bIdx, "", false, at, act.lastSW)
 			voFC, voOK, voErr := e.voacapEval.Forecast(ctx, rx.cell, tx.cell, rx.lat, rx.lon, tx.lat, tx.lon, band, at, ssn, e.voacapCfg)
 			if voErr != nil || !ppOK || !voOK {
 				continue

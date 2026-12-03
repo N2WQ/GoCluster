@@ -131,10 +131,23 @@ prop_prior_fallback:
   cache_bucket_seconds: 300
   # Fixed power-of-2 reciprocal cache capacity (256..262144; 16384 ≈ 1 MiB).
   cache_capacity: 16384
-  # Reference SNR floor (dB, 2500 Hz FT8 BW) used to evaluate REL = P(SNR >= req_snr_db).
+  # Fallback quiet-baseline SNR floor (dB, 2500 Hz BW) used for REL = P(SNR >= floor)
+  # when a mode has no mode_thresholds.<mode>.unlikely entry (e.g. wspr or unknown).
   req_snr_db: -24.0
-  # Optional global calibration offset (dB) added to predicted SNR before noise/thresholds.
+  # Optional global calibration offset (dB) added to predicted SNR before mode/beacon offsets and noise.
   snr_offset_db: 0.0
+  # Per-mode translation offsets (dB) mapping SondaML's 100W WSPR reference scale
+  # to everyday mode operating levels (unknown/omitted modes default to 0.0).
+  mode_snr_offsets_db:
+    ft8: 0.0
+    ft4: 0.0
+    cw: 8.0
+    rtty: 6.0
+    psk: 0.0
+    usb: 6.0
+    lsb: 6.0
+  # Separate translation offset (dB) for beacon spots (does not inherit cw).
+  beacon_snr_offset_db: 0.0
   # Rolling hourly horizon for SHOW PROP outlooks (1..24).
   forecast_hours: 24
   # Supported HF skywave bands (80m-10m). 160m stays owned by native_160m_fallback.

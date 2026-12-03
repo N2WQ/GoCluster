@@ -633,14 +633,14 @@ func TestPropPriorFallbackOutlookHoldsRequestWeather(t *testing.T) {
 	}
 	checkRow := func(row VOACAPCachedForecast, expected propprior.Prediction) {
 		t.Helper()
-		expected.SnrTotal += cfg.PropPriorFallback.SNROffsetDB
+		expected.SnrTotal += cfg.PropPriorFallback.EffectiveSNROffsetDB(req.Mode, req.IsBeacon)
 		effective := expected.SnrTotal - cfg.MergeReceiveWeight*req.ReceiveNoisePenaltyDB
+		wantRel := expected.Rel(cfg.PropPriorReqSNRDB(req.Mode))
 		rel, ok := row.ReqSNRReliability()
 		if !ok || row.Record.HourUTC != target.Hour() ||
-			math.Abs(rel-expected.Rel(cfg.PropPriorFallback.ReqSNRDB)) > 1e-12 ||
+			math.Abs(rel-wantRel) > 1e-12 ||
 			math.Abs(row.EffectiveDB()-effective) > 1e-12 {
-			t.Fatalf("outlook row=%+v, want hour=%d effective=%f REL=%g", row, target.Hour(), effective,
-				expected.Rel(cfg.PropPriorFallback.ReqSNRDB))
+			t.Fatalf("outlook row=%+v, want hour=%d effective=%f REL=%g", row, target.Hour(), effective, wantRel)
 		}
 	}
 	first, ok := fb.CheckForecastWindow(req, origin)
@@ -753,4 +753,321 @@ func BenchmarkPropPriorFallbackCacheMiss(b *testing.B) {
 		res = fb.CheckForecastDetailed(req, base.Add(time.Duration(i)*5*time.Minute))
 	}
 	benchPropPriorCheckSink = res
+}
+
+func TestPropPriorFallbackModeOffsetsAndOptionR3GoldenVectors(t *testing.T) {
+	model := loadTestPropPriorModel(t)
+	now := time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC)
+
+	type goldenCase struct {
+		name         string
+		mode         string
+		isBeacon     bool
+		snrTotal     float64
+		globalOffset float64
+		modeOffset   float64
+		beaconOffset float64
+		reqSNRFallbk float64
+		noisePenalty float64
+		sigma        float64
+		wantRx       float64
+		wantEff      float64
+		wantClosed   bool
+		wantClass    string
+		wantRel      float64
+	}
+	cases := []goldenCase{
+		{
+			name: "GV1_ft8_zero_offset_low_boundary",
+			mode: "FT8", snrTotal: -21.0, globalOffset: 0, modeOffset: 0, reqSNRFallbk: -24.0,
+			noisePenalty: 0, sigma: 8.0,
+			wantRx: -21.0, wantEff: -21.0, wantClosed: false, wantClass: "LOW", wantRel: 0.646170,
+		},
+		{
+			name: "GV2_cw_plus10_low_boundary_rejects_R2",
+			mode: "CW", snrTotal: -20.0, globalOffset: 0, modeOffset: 10, reqSNRFallbk: -24.0,
+			noisePenalty: 0, sigma: 8.0,
+			wantRx: -10.0, wantEff: -10.0, wantClosed: false, wantClass: "LOW", wantRel: 0.691462,
+		},
+		{
+			name: "GV3_cw_plus10_noise12_merge",
+			mode: "CW", snrTotal: -10.0, globalOffset: 0, modeOffset: 10, reqSNRFallbk: -24.0,
+			noisePenalty: 12, sigma: 8.0,
+			wantRx: -12.0, wantEff: -7.2, wantClosed: false, wantClass: "LOW", wantRel: 0.959941,
+		},
+		{
+			name: "GV4_cw_exact_closed_boundary",
+			mode: "CW", snrTotal: -29.0, globalOffset: 0, modeOffset: 10, reqSNRFallbk: -24.0,
+			noisePenalty: 0, sigma: 8.0,
+			wantRx: -19.0, wantEff: -19.0, wantClosed: true, wantClass: "UNLIKELY", wantRel: 0.265986,
+		},
+		{
+			name: "GV5_cw_just_above_closed_no_premature_round",
+			mode: "CW", snrTotal: -28.99, globalOffset: 0, modeOffset: 10, reqSNRFallbk: -24.0,
+			noisePenalty: 0, sigma: 8.0,
+			wantRx: -18.99, wantEff: -18.99, wantClosed: false, wantClass: "UNLIKELY", wantRel: 0.266396,
+		},
+		{
+			name: "GV6_usb_plus8_noise17_merge_no_round_to_low",
+			mode: "USB", snrTotal: 2.0, globalOffset: 0, modeOffset: 8, reqSNRFallbk: -24.0,
+			noisePenalty: 17, sigma: 6.0,
+			wantRx: -7.0, wantEff: -0.2, wantClosed: false, wantClass: "UNLIKELY", wantRel: 0.993790,
+		},
+		{
+			name: "GV7_cw_beacon_negative_offset_rx_only_closed",
+			mode: "CW", isBeacon: true, snrTotal: -2.0, globalOffset: 0, modeOffset: 8, beaconOffset: -10, reqSNRFallbk: -24.0,
+			noisePenalty: 12, sigma: 7.0,
+			wantRx: -24.0, wantEff: -19.2, wantClosed: true, wantClass: "UNLIKELY", wantRel: 0.612452,
+		},
+		{
+			name: "GV8_global_plus_mode_offset_composition",
+			mode: "CW", snrTotal: -18.0, globalOffset: 2, modeOffset: 6, reqSNRFallbk: -24.0,
+			noisePenalty: 4, sigma: 8.0,
+			wantRx: -14.0, wantEff: -12.4, wantClosed: false, wantClass: "UNLIKELY", wantRel: 0.691462,
+		},
+		{
+			name: "GV9_invalid_sigma_zero_and_negative_penalty_clamped",
+			mode: "CW", snrTotal: -20.0, globalOffset: 0, modeOffset: 5, reqSNRFallbk: -24.0,
+			noisePenalty: -5, sigma: 0.0,
+			wantRx: -15.0, wantEff: -15.0, wantClosed: false, wantClass: "UNLIKELY", wantRel: 0.0,
+		},
+		{
+			name: "R3_fallback_wspr_uses_req_snr_db_and_zero_offset",
+			mode: "WSPR", snrTotal: -22.0, globalOffset: 0, modeOffset: 0, reqSNRFallbk: -22.0,
+			noisePenalty: 0, sigma: 8.0,
+			wantRx: -22.0, wantEff: -22.0, wantClosed: false, wantClass: "UNLIKELY", wantRel: 0.5,
+		},
+		{
+			name: "R3_fallback_empty_mode_uses_req_snr_db",
+			mode: "", snrTotal: -24.0, globalOffset: 0, modeOffset: 0, reqSNRFallbk: -24.0,
+			noisePenalty: 0, sigma: 8.0,
+			wantRx: -24.0, wantEff: -24.0, wantClosed: false, wantClass: "UNLIKELY", wantRel: 0.5,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := testPropPriorConfig()
+			cfg.PropPriorFallback.SNROffsetDB = tc.globalOffset
+			cfg.PropPriorFallback.BeaconSNROffsetDB = tc.beaconOffset
+			cfg.PropPriorFallback.ReqSNRDB = tc.reqSNRFallbk
+			if tc.mode != "" && tc.mode != "WSPR" {
+				cfg.PropPriorFallback.ModeSNROffsetsDB[tc.mode] = tc.modeOffset
+			}
+			fb, err := NewPropPriorFallback(cfg, model, nil)
+			if err != nil {
+				t.Fatalf("NewPropPriorFallback: %v", err)
+			}
+			fc := fb.buildForecast(tc.snrTotal, tc.sigma, 14.18, tc.noisePenalty, tc.mode, tc.isBeacon, now)
+			if math.Abs(fc.ReceiveDB()-tc.wantRx) > 1e-9 {
+				t.Fatalf("ReceiveDB = %.9f, want %.9f", fc.ReceiveDB(), tc.wantRx)
+			}
+			if math.Abs(fc.EffectiveDB()-tc.wantEff) > 1e-9 {
+				t.Fatalf("EffectiveDB = %.9f, want %.9f", fc.EffectiveDB(), tc.wantEff)
+			}
+			evalDB := fc.EffectiveDB()
+			if tc.isBeacon {
+				evalDB = fc.ReceiveDB()
+			}
+			if gotClosed := ClosedForDB(evalDB, tc.mode, cfg); gotClosed != tc.wantClosed {
+				t.Fatalf("ClosedForDB(%.4f, %q) = %v, want %v", evalDB, tc.mode, gotClosed, tc.wantClosed)
+			}
+			if gotClass := ClassForDB(evalDB, tc.mode, cfg); gotClass != tc.wantClass {
+				t.Fatalf("ClassForDB(%.4f, %q) = %q, want %q", evalDB, tc.mode, gotClass, tc.wantClass)
+			}
+			rel, ok := fc.ReqSNRReliability()
+			if !ok {
+				t.Fatal("ReqSNRReliability missing")
+			}
+			if math.Abs(rel-tc.wantRel) > 1e-6 {
+				t.Fatalf("REL = %.6f, want %.6f", rel, tc.wantRel)
+			}
+		})
+	}
+}
+
+func TestPropPriorFallbackConfigModeOffsetsAndBeaconValidation(t *testing.T) {
+	// DefaultPropPriorFallbackConfig returns fresh maps without aliasing.
+	d1 := DefaultPropPriorFallbackConfig()
+	d2 := DefaultPropPriorFallbackConfig()
+	d1.ModeSNROffsetsDB["CW"] = 1.0
+	if d2.ModeSNROffsetsDB["CW"] != 8.0 {
+		t.Fatalf("DefaultPropPriorFallbackConfig aliased ModeSNROffsetsDB map: got %v, want 8.0", d2.ModeSNROffsetsDB["CW"])
+	}
+
+	// Programmatic nil ModeSNROffsetsDB finalizes cleanly (all modes default to 0.0).
+	nilCfg := testPropPriorConfig()
+	nilCfg.PropPriorFallback.ModeSNROffsetsDB = nil
+	if err := nilCfg.finalize(); err != nil {
+		t.Fatalf("finalize with nil ModeSNROffsetsDB failed: %v", err)
+	}
+	if got := nilCfg.PropPriorFallback.ModeSNROffsetDB("CW", false); got != 0 {
+		t.Fatalf("nil ModeSNROffsetsDB CW offset = %v, want 0", got)
+	}
+
+	// Explicit empty YAML map mode_snr_offsets_db: {} is valid (all modes default to 0.0).
+	noModeOffsetsPath := writeTempConfigWithoutKey(t, "prop_prior_fallback", "mode_snr_offsets_db")
+	noModeOffsetsRaw, err := os.ReadFile(noModeOffsetsPath)
+	if err != nil {
+		t.Fatalf("read temp config: %v", err)
+	}
+	var emptyLines []string
+	injectedEmpty := false
+	for _, line := range strings.Split(string(noModeOffsetsRaw), "\n") {
+		if strings.TrimSpace(line) == "beacon_snr_offset_db: 0" {
+			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+			emptyLines = append(emptyLines, indent+"mode_snr_offsets_db: {}")
+			injectedEmpty = true
+		}
+		emptyLines = append(emptyLines, line)
+	}
+	if !injectedEmpty {
+		t.Fatalf("failed to inject explicit empty mode_snr_offsets_db into temp config")
+	}
+	emptyMapPath := writeTempConfig(t, strings.Join(emptyLines, "\n"))
+	cfgEmpty, err := LoadFile(emptyMapPath)
+	if err != nil {
+		t.Fatalf("LoadFile with explicit empty mode_snr_offsets_db failed: %v", err)
+	}
+	if got := cfgEmpty.PropPriorFallback.ModeSNROffsetDB("CW", false); got != 0 {
+		t.Fatalf("empty map CW offset = %v, want 0", got)
+	}
+	if got := cfgEmpty.PropPriorFallback.BeaconSNROffsetDB; got != 0 {
+		t.Fatalf("explicit 0.0 beacon_snr_offset_db = %v, want 0", got)
+	}
+
+	// YAML negative cases: null mapping, entry-level null, non-mapping, duplicate case-insensitive keys.
+	badYAML := []struct {
+		name    string
+		overlay string
+	}{
+		{"mode_offsets_null", "prop_prior_fallback:\n  mode_snr_offsets_db: null\n"},
+		{"mode_offsets_entry_null", "prop_prior_fallback:\n  mode_snr_offsets_db:\n    cw: null\n"},
+		{"mode_offsets_sequence", "prop_prior_fallback:\n  mode_snr_offsets_db: []\n"},
+		{"mode_offsets_dup_case", "prop_prior_fallback:\n  mode_snr_offsets_db:\n    cw: 8.0\n    CW: 6.0\n"},
+		{"beacon_offset_null", "prop_prior_fallback:\n  beacon_snr_offset_db: null\n"},
+		{"mode_offsets_out_of_range", "prop_prior_fallback:\n  mode_snr_offsets_db:\n    cw: 25.0\n"},
+		{"beacon_offset_out_of_range", "prop_prior_fallback:\n  beacon_snr_offset_db: -25.0\n"},
+	}
+	for _, tc := range badYAML {
+		t.Run(tc.name, func(t *testing.T) {
+			p := writeTempConfigOverlay(t, tc.overlay)
+			if _, err := LoadFile(p); err == nil {
+				t.Fatalf("case %s unexpectedly succeeded", tc.name)
+			}
+		})
+	}
+
+	// Missing required keys inside prop_prior_fallback must fail.
+	for _, missing := range []string{"mode_snr_offsets_db", "beacon_snr_offset_db"} {
+		t.Run("missing_"+missing, func(t *testing.T) {
+			tmp := writeTempConfigWithoutKey(t, "prop_prior_fallback", missing)
+			if _, err := LoadFile(tmp); err == nil {
+				t.Fatalf("expected error when %s is omitted inside prop_prior_fallback", missing)
+			}
+		})
+	}
+
+	// Programmatic bounds/NaN/Inf checks.
+	badProgrammatic := []struct {
+		name   string
+		mutate func(*PropPriorFallbackConfig)
+	}{
+		{"beacon_nan", func(c *PropPriorFallbackConfig) { c.BeaconSNROffsetDB = math.NaN() }},
+		{"beacon_inf", func(c *PropPriorFallbackConfig) { c.BeaconSNROffsetDB = math.Inf(1) }},
+		{"beacon_too_high", func(c *PropPriorFallbackConfig) { c.BeaconSNROffsetDB = 21.0 }},
+		{"mode_nan", func(c *PropPriorFallbackConfig) { c.ModeSNROffsetsDB["CW"] = math.NaN() }},
+		{"mode_inf", func(c *PropPriorFallbackConfig) { c.ModeSNROffsetsDB["CW"] = math.Inf(-1) }},
+		{"mode_too_low", func(c *PropPriorFallbackConfig) { c.ModeSNROffsetsDB["CW"] = -21.0 }},
+		{"mode_empty_key", func(c *PropPriorFallbackConfig) { c.ModeSNROffsetsDB["  "] = 1.0 }},
+		{"mode_dup_case", func(c *PropPriorFallbackConfig) { c.ModeSNROffsetsDB["cw"] = 4.0 }},
+	}
+	for _, tc := range badProgrammatic {
+		t.Run(tc.name, func(t *testing.T) {
+			c := DefaultPropPriorFallbackConfig()
+			tc.mutate(&c)
+			if err := c.finalize(); err == nil {
+				t.Fatalf("case %s unexpectedly succeeded", tc.name)
+			}
+		})
+	}
+}
+
+func TestPropPriorFallbackSharedCacheAcrossModesAndBeacons(t *testing.T) {
+	model := loadTestPropPriorModel(t)
+	cfg := testPropPriorConfig()
+	fb, err := NewPropPriorFallback(cfg, model, nil)
+	if err != nil {
+		t.Fatalf("NewPropPriorFallback: %v", err)
+	}
+	now := time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC)
+	baseReq := VOACAPClosedRequest{
+		UserCell: testCellForGrid("FN20"),
+		DXCell:   testCellForGrid("JO22"),
+		UserGrid: "FN20",
+		DXGrid:   "JO22",
+		Band:     "20m",
+	}
+
+	ft8Req := baseReq
+	ft8Req.Mode = "FT8"
+	cwReq := baseReq
+	cwReq.Mode = "CW"
+	usbReq := baseReq
+	usbReq.Mode = "USB"
+	bcnReq := baseReq
+	bcnReq.Mode = "CW"
+	bcnReq.IsBeacon = true
+
+	gotFT8 := fb.CheckForecastDetailed(ft8Req, now)
+	gotCW := fb.CheckForecastDetailed(cwReq, now)
+	gotUSB := fb.CheckForecastDetailed(usbReq, now)
+	gotBcn := fb.CheckForecastDetailed(bcnReq, now)
+
+	for _, chk := range []VOACAPForecastCheck{gotFT8, gotCW, gotUSB, gotBcn} {
+		if chk.Status != VOACAPForecastCheckReady {
+			t.Fatalf("unexpected status: %+v", chk)
+		}
+	}
+	snap := fb.Snapshot(now)
+	if snap.CacheEntries != 1 || snap.CacheMisses != 1 || snap.CacheHits != 3 {
+		t.Fatalf("expected 1 entry / 1 miss / 3 hits across shared modes+beacon, got %+v", snap)
+	}
+	if diff := gotCW.Forecast.EffectiveDB() - gotFT8.Forecast.EffectiveDB(); math.Abs(diff-8.0) > 1e-6 {
+		t.Fatalf("CW - FT8 = %.6f dB, want 8.0", diff)
+	}
+	if diff := gotUSB.Forecast.EffectiveDB() - gotFT8.Forecast.EffectiveDB(); math.Abs(diff-6.0) > 1e-6 {
+		t.Fatalf("USB - FT8 = %.6f dB, want 6.0", diff)
+	}
+	if diff := gotBcn.Forecast.EffectiveDB() - gotFT8.Forecast.EffectiveDB(); math.Abs(diff) > 1e-6 {
+		t.Fatalf("Beacon - FT8 = %.6f dB, want 0.0 (beacons must not inherit T_cw)", diff)
+	}
+}
+
+func TestPropPriorFallbackModeAndBeaconZeroAllocs(t *testing.T) {
+	model := loadTestPropPriorModel(t)
+	cfg := testPropPriorConfig()
+	fb, err := NewPropPriorFallback(cfg, model, nil)
+	if err != nil {
+		t.Fatalf("NewPropPriorFallback: %v", err)
+	}
+	now := time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC)
+	reqs := []VOACAPClosedRequest{
+		{UserCell: testCellForGrid("FN20"), DXCell: testCellForGrid("JO22"), UserGrid: "FN20", DXGrid: "JO22", Band: "20m", Mode: " cw "},
+		{UserCell: testCellForGrid("FN20"), DXCell: testCellForGrid("JO22"), UserGrid: "FN20", DXGrid: "JO22", Band: "20m", Mode: "ft8"},
+		{UserCell: testCellForGrid("FN20"), DXCell: testCellForGrid("JO22"), UserGrid: "FN20", DXGrid: "JO22", Band: "20m", Mode: "unknown"},
+		{UserCell: testCellForGrid("FN20"), DXCell: testCellForGrid("JO22"), UserGrid: "FN20", DXGrid: "JO22", Band: "20m", Mode: "cw", IsBeacon: true},
+	}
+	// Warm the single reciprocal entry.
+	if chk := fb.CheckForecastDetailed(reqs[0], now); chk.Status != VOACAPForecastCheckReady {
+		t.Fatalf("warmup failed: %+v", chk)
+	}
+	for _, req := range reqs {
+		allocs := testing.AllocsPerRun(50, func() {
+			benchPropPriorCheckSink = fb.CheckForecastDetailed(req, now)
+		})
+		if allocs != 0 {
+			t.Fatalf("CheckForecastDetailed(mode=%q, isBeacon=%v) allocs = %v, want 0", req.Mode, req.IsBeacon, allocs)
+		}
+	}
 }

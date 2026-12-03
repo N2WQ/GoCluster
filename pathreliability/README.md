@@ -532,6 +532,11 @@ requested for its hourly outlook. The bounded reciprocal cache is for live
 spot ratings and uses both exact grid centers. Sufficient-observation p50
 diagnostics can compare against an exact prediction already cached by a live
 rating. See [ADR-0393](../docs/decisions/ADR-0393-sondaml-live-cache-isolation.md).
+Per-mode translation offsets (`mode_snr_offsets_db`), separate beacon offsets
+(`beacon_snr_offset_db`), and quiet-baseline Option R3 `REL` evaluation against
+`mode_thresholds.<mode>.unlikely` (falling back to `req_snr_db`) are applied
+outside the reciprocal cache across live fallback, `SHOW PROP`, and `p50`
+comparison. See [ADR-0402](../docs/decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md).
 With legacy `voacap_fallback`, empty or
 partial single-band lookups enqueue an immediate refresh through the VOACAP
 worker and wait up to `voacap_fallback.show_prop_wait_milliseconds`; all-band

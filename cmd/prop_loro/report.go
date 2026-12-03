@@ -40,7 +40,7 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 	m := sc.Manifest
 	vs := m.VOACAPStats
 
-	b.WriteString("# Head-to-Head LORO Scorecard: `v4.3 propprior` vs. `VOACAP`\n\n")
+	b.WriteString("# Head-to-Head LORO Scorecard: `v4.4 propprior` vs. `VOACAP`\n\n")
 
 	if vs.MaxPairsCap > 0 && vs.TruncatedByCap {
 		fmt.Fprintf(&b, "> **WARNING — PAIR CAP TRUNCATION ACTIVE (`-max-voacap-pairs=%d`):** "+
@@ -76,7 +76,7 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 	})
 
 	fmt.Fprintf(&b, "**Regime B Fallback Stage Outcomes (on `%d` insufficient held-out HF spots):**\n", sc.RegimeBPPOutcomes.Total)
-	fmt.Fprintf(&b, "- **`v4.3 propprior`:** open=`%d`, closed=`%d`, aligned=`%d`, sparse_upgrade=`%d`, still_insufficient=`%d`\n",
+	fmt.Fprintf(&b, "- **`v4.4 propprior`:** open=`%d`, closed=`%d`, aligned=`%d`, sparse_upgrade=`%d`, still_insufficient=`%d`\n",
 		sc.RegimeBPPOutcomes.Open, sc.RegimeBPPOutcomes.Closed, sc.RegimeBPPOutcomes.Aligned, sc.RegimeBPPOutcomes.SparseUpgrade, sc.RegimeBPPOutcomes.Insufficient)
 	fmt.Fprintf(&b, "- **`VOACAP`:** open=`%d`, closed=`%d`, aligned=`%d`, sparse_upgrade=`%d`, still_insufficient=`%d`\n\n",
 		sc.RegimeBVOOutcomes.Open, sc.RegimeBVOOutcomes.Closed, sc.RegimeBVOOutcomes.Aligned, sc.RegimeBVOOutcomes.SparseUpgrade, sc.RegimeBVOOutcomes.Insufficient)
@@ -163,7 +163,7 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 	b.WriteString("## 5. `Rel` Discrimination & Active-Pair False-Open Calibration\n\n")
 	b.WriteString("| Model | Positives | Negatives (Active Non-Heard) | ROC-AUC | Brier | Mean Rel (Pos) | Mean Rel (Neg) | False-Open (`Rel>=0.50`) | False-Open (`Rel>=0.70`) |\n")
 	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
-	fmt.Fprintf(&b, "| `v4.3 propprior` | %d | %d | %.4f | %.4f | %.4f | %.4f | %.2f%% | %.2f%% |\n",
+	fmt.Fprintf(&b, "| `v4.4 propprior` | %d | %d | %.4f | %.4f | %.4f | %.4f | %.2f%% | %.2f%% |\n",
 		sc.RelCalibrationPP.Positives, sc.RelCalibrationPP.Negatives, sc.RelCalibrationPP.ROCAUC, sc.RelCalibrationPP.BrierScore,
 		sc.RelCalibrationPP.MeanRelPos, sc.RelCalibrationPP.MeanRelNeg, 100*sc.RelCalibrationPP.FalseOpenGE50, 100*sc.RelCalibrationPP.FalseOpenGE70)
 	fmt.Fprintf(&b, "| `VOACAP` | %d | %d | %.4f | %.4f | %.4f | %.4f | %.2f%% | %.2f%% |\n\n",
@@ -202,7 +202,7 @@ func writeH2HTable(b *bytes.Buffer, rows []namedH2H) {
 		b.WriteString("*(No matched samples in this slice.)*\n\n")
 		return
 	}
-	b.WriteString("| Slice | Matched N | v4.3 MAE | VOACAP MAE | dMAE (v4.3-VO) | v4.3 Bias | VOACAP Bias | v4.3 FalseClosed | VOACAP FalseClosed | v4.3 +-1 Tier | VOACAP +-1 Tier | v4.3 |z|<=1 / <=2 |\n")
+	b.WriteString("| Slice | Matched N | v4.4 MAE | VOACAP MAE | dMAE (v4.4-VO) | v4.4 Bias | VOACAP Bias | v4.4 FalseClosed | VOACAP FalseClosed | v4.4 +-1 Tier | VOACAP +-1 Tier | v4.4 |z|<=1 / <=2 |\n")
 	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	for i := range rows {
 		r := &rows[i]
@@ -225,7 +225,7 @@ func writeModeTable(b *bytes.Buffer, title string, m map[string]headToHeadSummar
 		return
 	}
 	fmt.Fprintf(b, "### %s\n\n", title)
-	b.WriteString("| Mode | Matched N | v4.3 MAE | VOACAP MAE | v4.3 `ft8-pred` Mean/Med | VOACAP `ft8-pred` Mean/Med | v4.3 `raw-pred` Mean/Med | VOACAP `raw-pred` Mean/Med | v4.3 FC | VOACAP FC |\n")
+	b.WriteString("| Mode | Matched N | v4.4 MAE | VOACAP MAE | v4.4 `ft8-pred` Mean/Med | VOACAP `ft8-pred` Mean/Med | v4.4 `raw-pred` Mean/Med | VOACAP `raw-pred` Mean/Med | v4.4 FC | VOACAP FC |\n")
 	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -261,7 +261,7 @@ func writeRelBySliceTable(b *bytes.Buffer, title string, order []string, ppMap, 
 		return
 	}
 	fmt.Fprintf(b, "### %s\n\n", title)
-	b.WriteString("| Slice | Pos | Neg | v4.3 AUC | VOACAP AUC | v4.3 Rel Pos/Neg | VOACAP Rel Pos/Neg | v4.3 False-Open (>=0.50 / >=0.70) | VOACAP False-Open (>=0.50 / >=0.70) |\n")
+	b.WriteString("| Slice | Pos | Neg | v4.4 AUC | VOACAP AUC | v4.4 Rel Pos/Neg | VOACAP Rel Pos/Neg | v4.4 False-Open (>=0.50 / >=0.70) | VOACAP False-Open (>=0.50 / >=0.70) |\n")
 	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	for _, k := range rows {
 		p := ppMap[k]

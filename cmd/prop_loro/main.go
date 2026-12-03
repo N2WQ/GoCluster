@@ -1,5 +1,5 @@
 // File role: CLI entry point for cmd/prop_loro, an offline single-pass
-// head-to-head LORO evaluator comparing embedded v4.3 internal/propprior
+// head-to-head LORO evaluator comparing embedded v4.4 internal/propprior
 // against VOACAP on a captured live GoCluster spot + space-weather dataset.
 package main
 
@@ -95,7 +95,7 @@ func runCLI(opts cliOptions) error {
 	}
 	model, err := propprior.LoadEmbedded()
 	if err != nil {
-		return fmt.Errorf("load embedded v4.3 propprior: %w", err)
+		return fmt.Errorf("load embedded v4.4 propprior: %w", err)
 	}
 
 	timeline, swFiles, err := loadSpaceWeatherTimeline(opts.captureDir)

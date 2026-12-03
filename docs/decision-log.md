@@ -27,6 +27,8 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0403 | SondaML v4.4 weights cutover | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | updates embedded SondaML weights from ADR-0383 | none | [ADR-0403](decisions/ADR-0403-sondaml-v44-weights-cutover.md) |
+| ADR-0402 | SondaML per-mode SNR offsets and Option R3 REL | Accepted | 2026-12-02 | path reliability, SondaML, config, SHOW PROP | refines ADR-0383 SNR offset and REL floor | none | [ADR-0402](decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md) |
 | ADR-0401 | RBN receiver directory | Accepted | 2026-12-02 | RBN reference import and grid-store persistence | none | none | [ADR-0401](decisions/ADR-0401-rbn-receiver-directory.md) |
 | ADR-0400 | Shorten saved grids on ordinary writeback | Accepted | 2026-12-02 | grid output writeback and retention | ADR-0399 legacy-copy writeback exclusion | none | [ADR-0400](decisions/ADR-0400-shorten-saved-grids-on-ordinary-writeback.md) |
 | ADR-0399 | Six-character live locators | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | New structured locator precision in ADR-0343 and ADR-0345 | ADR-0400 (legacy-copy writeback exclusion) | [ADR-0399](decisions/ADR-0399-six-character-live-locators.md) |

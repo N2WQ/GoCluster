@@ -40,8 +40,8 @@ const (
 	// ActivationGELU selects exact erf-based GELU hidden activations in HFPR v4 binaries.
 	ActivationGELU uint32 = 2
 
-	// EmbeddedWeightsCRC32 is the pinned payload IEEE CRC-32 of the shipped v4.3 weights.
-	EmbeddedWeightsCRC32 uint32 = 0x857c390f
+	// EmbeddedWeightsCRC32 is the pinned payload IEEE CRC-32 of the shipped v4.4 weights.
+	EmbeddedWeightsCRC32 uint32 = 0x08ab5d77
 	// EmbeddedOceanMaskCRC32 is the pinned IEEE CRC-32 of the shipped 0.5-degree ocean mask.
 	EmbeddedOceanMaskCRC32 uint32 = 0xc380b37e
 
@@ -89,7 +89,7 @@ type Model struct {
 }
 
 // LoadEmbedded validates the pinned production asset checksums and constructs
-// a read-only Model from the embedded v4.3 binary assets.
+// a read-only Model from the embedded v4.4 binary assets.
 func LoadEmbedded() (*Model, error) {
 	if len(embeddedWeights) < minBinaryBytes {
 		return nil, fmt.Errorf("propprior: embedded weights truncated (%d bytes)", len(embeddedWeights))
