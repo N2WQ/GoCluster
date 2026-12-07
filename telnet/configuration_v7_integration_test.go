@@ -248,11 +248,11 @@ func TestV7NativeDeliveryBothSourcesAndOwnCallPaths(t *testing.T) {
 		negative := spot.NewSpot("K1NEG", "W1SPOT", 14074, "FT8")
 		negative.SourceType = source
 		spot.ApplySourceHumanFlag(negative)
-		s.deliverJob(broadcastJob{spot: positive, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+		s.deliverJob(newTestBroadcastJob(positive, []*Client{c}, true, true, true))
 		if len(c.spotChan) != 1 || (<-c.spotChan).spot.DXCall != "K1POS" {
 			t.Fatalf("no positive %s delivery", source)
 		}
-		s.deliverJob(broadcastJob{spot: negative, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+		s.deliverJob(newTestBroadcastJob(negative, []*Client{c}, true, true, true))
 		if len(c.spotChan) != 0 {
 			t.Fatalf("excluded FT8 reached %s consumer", source)
 		}
@@ -269,7 +269,7 @@ func TestV7NativeDeliveryBothSourcesAndOwnCallPaths(t *testing.T) {
 			if direct {
 				s.DeliverSelfSpotOwned("W1ABC", self)
 			} else {
-				s.deliverJob(broadcastJob{spot: self, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+				s.deliverJob(newTestBroadcastJob(self, []*Client{c}, true, true, true))
 			}
 			want := 0
 			if !toxic {
@@ -286,7 +286,7 @@ func TestV7NativeDeliveryBothSourcesAndOwnCallPaths(t *testing.T) {
 	_, _ = s.filterEngine.Handle(c, "SET/NOSELF")
 	self.ToxicityStatus = spot.ToxicitySafe
 	s.DeliverSelfSpotOwned("W1ABC", self)
-	s.deliverJob(broadcastJob{spot: self, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+	s.deliverJob(newTestBroadcastJob(self, []*Client{c}, true, true, true))
 	if len(c.spotChan) != 0 {
 		t.Fatal("SELF OFF did not gate both own-call paths")
 	}

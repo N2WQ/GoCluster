@@ -178,7 +178,7 @@ func TestMatchingSnapshotNearbyPreservesBooleanDelivery(t *testing.T) {
 			sp := spot.NewSpot("K1ABC", "W1ABC", 14020, "CW")
 			sp.DXCellID, sp.DECellID = uint16(tc.endpoint), uint16(tc.endpoint)
 			sp.DXMetadata.Continent = tc.continent
-			s.deliverJob(broadcastJob{spot: sp, clients: []*Client{c}, allowFast: true})
+			s.deliverJob(newTestBroadcastJob(sp, []*Client{c}, true, false, false))
 			if (len(c.spotChan) == 1) != tc.want || c.captureHistoryFilter().matches(s, sp) != tc.want {
 				t.Fatal("live/history wiring changed the ordinary Boolean result")
 			}

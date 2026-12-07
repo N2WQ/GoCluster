@@ -192,10 +192,7 @@ func TestBroadcastSelfRespectsSelfToggle(t *testing.T) {
 	block.setLoginCallsign("K1ABC-7")
 	block.filter.SetSelfEnabled(false)
 	server.clients[allow.callsign], server.clients[block.callsign] = allow, block
-	server.deliverJob(broadcastJob{
-		spot: spot.NewSpot("K1ABC", "W1XYZ", 14025, "CW"), clients: []*Client{allow, block},
-		allowFast: true, allowMed: true, allowSlow: true,
-	})
+	server.deliverJob(newTestBroadcastJob(spot.NewSpot("K1ABC", "W1XYZ", 14025, "CW"), []*Client{allow, block}, true, true, true))
 	if len(allow.spotChan) != 1 || len(block.spotChan) != 0 {
 		t.Fatal("self delivery ignored independent control")
 	}

@@ -67,7 +67,7 @@ func TestS6PopulationSelectionDisplayFilterAndDiag(t *testing.T) {
 				t.Fatalf("regional DIAG or fixed width changed: %q", line)
 			}
 			c.filter = passRuleTestFilter(t, "MODE=FT8 AND PATH=HIGH")
-			s.deliverJob(broadcastJob{spot: sp, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+			s.deliverJob(newTestBroadcastJob(sp, []*Client{c}, true, true, true))
 			select {
 			case rejected := <-c.spotChan:
 				t.Fatalf("PATH HIGH admitted regional LOW: %+v", rejected)

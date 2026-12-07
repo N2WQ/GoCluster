@@ -92,7 +92,7 @@ func TestOperatingGeographyAcrossLoginLiveHistoryAndPreset(t *testing.T) {
 			t.Fatalf("history for %s should select %s and exclude %s", client.callsign, accepts.DXCall, rejects.DXCall)
 		}
 		for _, value := range []*spot.Spot{rejects, accepts} {
-			s.deliverJob(broadcastJob{spot: value, clients: []*Client{client}, allowFast: true, allowMed: true, allowSlow: true})
+			s.deliverJob(newTestBroadcastJob(value, []*Client{client}, true, true, true))
 		}
 		if output := readUntilContains(t, conn, accepts.DXCall, 2*time.Second); strings.Contains(output, rejects.DXCall) {
 			t.Fatalf("live delivery leaked excluded spot: %q", output)

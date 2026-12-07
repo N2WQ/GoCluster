@@ -49,7 +49,7 @@ func testBooleanActivationLiveAndHistory(t *testing.T, pass, reject int) {
 				sp.Band, sp.BandNorm = "", ""
 			}
 			sp.Comment = test.comment
-			s.deliverJob(broadcastJob{spot: sp, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+			s.deliverJob(newTestBroadcastJob(sp, []*Client{c}, true, true, true))
 			delivered := false
 			select {
 			case <-c.spotChan:

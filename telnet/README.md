@@ -672,6 +672,14 @@ queue order when other clients connect or leave. Departures can leave worker
 load uneven; new sessions fill the shorter shards. Direct SELF delivery remains
 a separate immediate path and can overtake ordinary broadcasts. Filtering,
 pause and bounded-queue drops still apply. See [ADR-0339](../docs/decisions/ADR-0339-stable-broadcast-affinity.md).
+Each broadcast allocates one immutable `broadcastPayload` owning a shared
+read-only `spotEnvelope`; worker value jobs carry only the payload pointer and
+cached shard slice, and `dispatchSpotToWorkers` finalizes any shared CW line
+cache and optional publication pointer before the first worker send. Recipients
+without a personalized admission PATH prediction share that read-only envelope
+across shards, while PATH-filtered deliveries and zero-timestamp enqueues stamp
+private copies without mutating the shared or caller-supplied record. See
+[ADR-0404](../docs/decisions/ADR-0404-per-broadcast-shared-delivery-envelope.md).
 
 Rule limits apply before publication:
 

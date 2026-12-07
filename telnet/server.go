@@ -638,23 +638,26 @@ type spotPublication struct {
 	cw              *cwBroadcastLines
 }
 
+// broadcastPayload is the single immutable owner for one live broadcast offer.
+// TryBroadcastSpotOwned samples the ingress pause generation before the clock
+// timestamp; dispatchSpotToWorkers finalizes any shared CW line cache and
+// optional publication pointer on the embedded spotEnvelope before publishing
+// any worker job. After publication, only the synchronized cwBroadcastLines
+// cache may change. Never store client, shard, or job references here.
 type broadcastPayload struct {
 	spotPublication
-	spot      *spot.Spot
+	spotEnvelope
 	allowFast bool
 	allowMed  bool
 	allowSlow bool
-	enqueueAt time.Time
 }
 
+// broadcastJob is a value queued per non-empty worker shard (ADR-0118).
+// Carrying the immutable payload pointer plus the cached shard slice shrinks
+// worker queue slots without heap-allocating jobs.
 type broadcastJob struct {
-	publication *spotPublication
-	spot        *spot.Spot
-	allowFast   bool
-	allowMed    bool
-	allowSlow   bool
-	clients     []*Client
-	enqueueAt   time.Time
+	payload *broadcastPayload
+	clients []*Client
 }
 
 type clientShardSnapshot struct {
@@ -2626,13 +2629,17 @@ func (s *Server) TryBroadcastSpotOwned(snapshot *spot.Spot, allowFast, allowMed,
 	if s == nil || snapshot == nil {
 		return false
 	}
+	generation := s.jsonPauseGeneration.Load()
+	enqueueAt := s.now()
 	payload := &broadcastPayload{
-		spotPublication: spotPublication{pauseGeneration: s.jsonPauseGeneration.Load()},
-		spot:            snapshot,
-		allowFast:       allowFast,
-		allowMed:        allowMed,
-		allowSlow:       allowSlow,
-		enqueueAt:       s.now(),
+		spotPublication: spotPublication{pauseGeneration: generation},
+		spotEnvelope: spotEnvelope{
+			spot:      snapshot,
+			enqueueAt: enqueueAt,
+		},
+		allowFast: allowFast,
+		allowMed:  allowMed,
+		allowSlow: allowSlow,
 	}
 	qualificationstage.Observe(qualificationstage.BroadcastReady, snapshot.Comment, -1)
 	select {
@@ -2963,9 +2970,13 @@ func (s *Server) enqueueReject(conn net.Conn, addr, banner, reason string) {
 }
 
 func (s *Server) dispatchSpotToWorkers(payload *broadcastPayload, shards [][]*Client) {
+	if payload == nil || payload.spot == nil {
+		return
+	}
 	// This dispatcher owns the payload until the first job is published.
-	// Initialize only projected, potentially shared lines. Queued recipients
-	// demand each variant independently when their classic writer consumes it.
+	// Finalize any shared CW line cache and optional publication pointer on
+	// payload.spotEnvelope before sending to any worker queue; queued recipients
+	// demand CW variants independently through cwBroadcastLines' sync.Once.
 	if canShareCWLines(payload.spot) {
 		recipients := 0
 		for _, clients := range shards {
@@ -2976,22 +2987,18 @@ func (s *Server) dispatchSpotToWorkers(payload *broadcastPayload, shards [][]*Cl
 			}
 		}
 	}
-	var publication *spotPublication
 	if payload.cw != nil || payload.pauseGeneration != 0 {
-		publication = &payload.spotPublication
+		payload.publication = &payload.spotPublication
+	} else {
+		payload.publication = nil
 	}
 	for i, clients := range shards {
 		if len(clients) == 0 {
 			continue
 		}
 		job := broadcastJob{
-			publication: publication,
-			spot:        payload.spot,
-			allowFast:   payload.allowFast,
-			allowMed:    payload.allowMed,
-			allowSlow:   payload.allowSlow,
-			clients:     clients,
-			enqueueAt:   payload.enqueueAt,
+			payload: payload,
+			clients: clients,
 		}
 		qualificationstage.Observe(qualificationstage.WorkerDispatched, payload.spot.Comment, i)
 		select {
@@ -3066,7 +3073,7 @@ func (s *Server) broadcastWorker(id int, jobs <-chan broadcastJob) {
 				if !job.valid() {
 					continue
 				}
-				qualificationstage.Observe(qualificationstage.WorkerStarted, job.spot.Comment, id)
+				qualificationstage.Observe(qualificationstage.WorkerStarted, job.payload.spot.Comment, id)
 				s.deliverJob(job)
 			}
 		}
@@ -3083,11 +3090,11 @@ func (s *Server) broadcastWorker(id int, jobs <-chan broadcastJob) {
 			if !job.valid() {
 				continue
 			}
-			qualificationstage.Observe(qualificationstage.WorkerStarted, job.spot.Comment, id)
+			qualificationstage.Observe(qualificationstage.WorkerStarted, job.payload.spot.Comment, id)
 			s.deliverJob(job)
 		}
-		// Idle workers keep this backing array. Drop publication, spot and
-		// retired-client references as soon as the received jobs are delivered.
+		// Idle workers keep this backing array. Drop payload and retired-client
+		// references as soon as the received jobs are delivered.
 		clear(batch)
 		batch = batch[:0]
 	}
@@ -3135,7 +3142,7 @@ func (c *Client) matchesOwnCall(dxCall string) bool {
 }
 
 func (job broadcastJob) valid() bool {
-	return job.spot != nil && len(job.clients) != 0
+	return job.payload != nil && job.payload.spot != nil && len(job.clients) != 0
 }
 
 func (s *Server) deliverJob(job broadcastJob) {
@@ -3147,19 +3154,22 @@ func (s *Server) deliverJob(job broadcastJob) {
 	if !job.valid() {
 		return
 	}
-	dxCall := normalizedDXCall(job.spot)
+	payload := job.payload
+	sharedEnv := &payload.spotEnvelope
+	sp := sharedEnv.spot
+	dxCall := normalizedDXCall(sp)
 	for _, client := range job.clients {
 		if client == nil {
 			continue
 		}
 		var admissionPrediction pathPrediction
 		haveAdmissionPrediction := false
-		policyAllowed := job.allowFast
+		policyAllowed := payload.allowFast
 		switch s.effectiveDedupePolicyForClient(client) {
 		case dedupePolicyMed:
-			policyAllowed = job.allowMed
+			policyAllowed = payload.allowMed
 		case dedupePolicySlow:
-			policyAllowed = job.allowSlow
+			policyAllowed = payload.allowSlow
 		}
 		self := client.matchesOwnCall(dxCall)
 		if !policyAllowed && !self {
@@ -3167,22 +3177,24 @@ func (s *Server) deliverJob(job broadcastJob) {
 		}
 		matching := client.captureMatchingSnapshot()
 		if self {
-			if !matching.filter.SelfEnabled() || !matching.filter.AllowsToxicity(job.spot) {
+			if !matching.filter.SelfEnabled() || !matching.filter.AllowsToxicity(sp) {
 				continue
 			}
 		} else {
-			matches, prediction, predicted := s.matchSnapshot(matching, job.spot)
+			matches, prediction, predicted := s.matchSnapshot(matching, sp)
 			if !matches {
 				continue
 			}
 			admissionPrediction, haveAdmissionPrediction = prediction, predicted
 		}
-		env := &spotEnvelope{spot: job.spot, enqueueAt: job.enqueueAt, publication: job.publication}
-		if haveAdmissionPrediction {
-			prediction := admissionPrediction
-			env.pathPrediction = &prediction
+		if !haveAdmissionPrediction {
+			client.enqueueSpot(sharedEnv)
+			continue
 		}
-		client.enqueueSpot(env)
+		prediction := admissionPrediction
+		env := *sharedEnv
+		env.pathPrediction = &prediction
+		client.enqueueSpot(&env)
 	}
 }
 
@@ -6577,23 +6589,27 @@ func (c *Client) controlQueueFull() error {
 }
 
 // enqueueSpot queues a spot delivery and updates drop metrics + extreme drop detection.
+// Shared and caller-supplied envelopes are never mutated in place: zero-time offers
+// stamp a private copy preserving the clock-then-generation order and any CW cache.
 func (c *Client) enqueueSpot(env *spotEnvelope) {
 	if c == nil || env == nil || env.spot == nil {
 		return
 	}
 	now := c.server.now()
 	if env.enqueueAt.IsZero() {
+		stamped := *env
 		if c.server != nil {
 			generation := c.server.jsonPauseGeneration.Load()
-			if env.publication == nil {
+			if stamped.publication == nil {
 				if generation != 0 {
-					env.publication = &spotPublication{pauseGeneration: generation}
+					stamped.publication = &spotPublication{pauseGeneration: generation}
 				}
-			} else if generation != env.publication.pauseGeneration {
-				env.publication = &spotPublication{pauseGeneration: generation, cw: env.publication.cw}
+			} else if generation != stamped.publication.pauseGeneration {
+				stamped.publication = &spotPublication{pauseGeneration: generation, cw: stamped.publication.cw}
 			}
 		}
-		env.enqueueAt = now
+		stamped.enqueueAt = now
+		env = &stamped
 	}
 	select {
 	case <-c.retired:

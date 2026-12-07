@@ -45,8 +45,7 @@ func TestNearbyEndpointsLiveAndCapturedHistory(t *testing.T) {
 				if got := snapshot.matches(server, s); got != test.want {
 					t.Fatalf("captured history = %v, want %v", got, test.want)
 				}
-				server.deliverJob(broadcastJob{spot: s, clients: []*Client{client},
-					allowFast: true, allowMed: true, allowSlow: true})
+				server.deliverJob(newTestBroadcastJob(s, []*Client{client}, true, true, true))
 				select {
 				case envelope := <-client.spotChan:
 					if !test.want || envelope.spot != s {

@@ -17,8 +17,8 @@ func BenchmarkSelfDelivery(b *testing.B) {
 			s := NewServer(ServerOptions{ClientBuffer: 1}, nil)
 			dx := spot.NewSpot("K1AA/P", "W1AW", 14025, "CW").SealForAsync()
 			job := broadcastJob{
-				spot: dx, clients: make([]*Client, 300),
-				allowFast: true, allowMed: true, allowSlow: true,
+				payload: newTestBroadcastPayload(dx, time.Now(), true, true, true),
+				clients: make([]*Client, 300),
 			}
 			for i := range job.clients {
 				login := fmt.Sprintf("K1%c%c-7", 'A'+i/26, 'A'+i%26)
@@ -33,7 +33,7 @@ func BenchmarkSelfDelivery(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				if name == "ordinary-300" {
-					job.enqueueAt = time.Now()
+					job.payload.enqueueAt = time.Now()
 					s.deliverJob(job)
 				} else {
 					s.DeliverSelfSpotOwned(dx.DXCallNorm, dx)

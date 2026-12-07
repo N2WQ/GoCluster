@@ -182,7 +182,7 @@ func TestPathPredictionEnvelopeNonPathRejectionDoesNotCompute(t *testing.T) {
 	server, client, sp, fallback := newPathPredictionReuseFixture(t, 1, true, true)
 	client.filter = testRuleFilter(t, filter.RuleDefinition{Slot: 0, Action: filter.RuleReject, Expr: "BAND=20m"})
 
-	server.deliverJob(broadcastJob{spot: sp, clients: []*Client{client}, allowFast: true, allowMed: true, allowSlow: true})
+	server.deliverJob(newTestBroadcastJob(sp, []*Client{client}, true, true, true))
 
 	select {
 	case env := <-client.spotChan:
@@ -282,7 +282,7 @@ func TestPathPredictionEnvelopeDropDoesNotRecordDisplayCounters(t *testing.T) {
 	client.filter = testRuleFilter(t, filter.RuleDefinition{Slot: 0, Action: filter.RulePass, Expr: "MODE=FT8 AND PATH=HIGH"})
 	client.spotChan <- &spotEnvelope{spot: spot.NewSpot("FULL", "DE1AA", 14074, "FT8")}
 
-	server.deliverJob(broadcastJob{spot: sp, clients: []*Client{client}, allowFast: true, allowMed: true, allowSlow: true})
+	server.deliverJob(newTestBroadcastJob(sp, []*Client{client}, true, true, true))
 
 	stats := server.PathPredictionStatsSnapshot()
 	if stats.Total != 0 || stats.VOACAPP50CompareChecked != 1 {
@@ -380,9 +380,10 @@ func BenchmarkPathCoarseCellReuse(b *testing.B) {
 
 func BenchmarkPathPredictionEnvelopeNoFilterDisplay(b *testing.B) {
 	server, client, sp := newMappedPathPredictionFixture(b, false, true)
+	job := broadcastJob{payload: newTestBroadcastPayload(sp, server.now(), true, true, true), clients: []*Client{client}}
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		server.deliverJob(broadcastJob{spot: sp, clients: []*Client{client}, allowFast: true, allowMed: true, allowSlow: true})
+		server.deliverJob(job)
 		env := receivePathPredictionReuseEnvelope(b, client)
 		_ = server.formatSpotEnvelopeForClient(client, env)
 	}
@@ -390,9 +391,10 @@ func BenchmarkPathPredictionEnvelopeNoFilterDisplay(b *testing.B) {
 
 func BenchmarkPathPredictionEnvelopePathFilterDisplay(b *testing.B) {
 	server, client, sp := newMappedPathPredictionFixture(b, true, true)
+	job := broadcastJob{payload: newTestBroadcastPayload(sp, server.now(), true, true, true), clients: []*Client{client}}
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		server.deliverJob(broadcastJob{spot: sp, clients: []*Client{client}, allowFast: true, allowMed: true, allowSlow: true})
+		server.deliverJob(job)
 		env := receivePathPredictionReuseEnvelope(b, client)
 		_ = server.formatSpotEnvelopeForClient(client, env)
 	}
@@ -400,9 +402,10 @@ func BenchmarkPathPredictionEnvelopePathFilterDisplay(b *testing.B) {
 
 func BenchmarkPathPredictionEnvelopePathFilterNoDisplay(b *testing.B) {
 	server, client, sp := newMappedPathPredictionFixture(b, true, false)
+	job := broadcastJob{payload: newTestBroadcastPayload(sp, server.now(), true, true, true), clients: []*Client{client}}
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		server.deliverJob(broadcastJob{spot: sp, clients: []*Client{client}, allowFast: true, allowMed: true, allowSlow: true})
+		server.deliverJob(job)
 		env := receivePathPredictionReuseEnvelope(b, client)
 		_ = server.formatSpotEnvelopeForClient(client, env)
 	}
@@ -485,7 +488,7 @@ func newMappedPathPredictionFixture(t testing.TB, pathFilter, pathDisplay bool) 
 
 func deliverPathPredictionReuseSpot(t *testing.T, server *Server, client *Client, sp *spot.Spot) *spotEnvelope {
 	t.Helper()
-	server.deliverJob(broadcastJob{spot: sp, clients: []*Client{client}, allowFast: true, allowMed: true, allowSlow: true})
+	server.deliverJob(newTestBroadcastJob(sp, []*Client{client}, true, true, true))
 	return receivePathPredictionReuseEnvelope(t, client)
 }
 

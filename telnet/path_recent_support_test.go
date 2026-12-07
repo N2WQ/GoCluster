@@ -133,7 +133,7 @@ func TestPathRecentSupportPolicy(t *testing.T) {
 				if aged.ReceiverRequired != required || aged.CapWouldBlock != (mode == pathreliability.ReceiverContributionShadow) {
 					t.Fatalf("receiver baseline/shadow gate changed: %+v", aged)
 				}
-				s.deliverJob(broadcastJob{spot: sp, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+				s.deliverJob(newTestBroadcastJob(sp, []*Client{c}, true, true, true))
 				select {
 				case <-c.spotChan:
 					t.Fatal("PATH HIGH admitted insufficient aged support")

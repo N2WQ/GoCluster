@@ -69,7 +69,7 @@ func TestBroadcastOrderDuringMembershipChurn(t *testing.T) {
 			first.Comment = "older"
 			second := spot.NewSpot("N0CALL", "K1ABC", 14020, "CW")
 			second.Comment = "newer"
-			s.broadcastSpot(&broadcastPayload{spot: first, allowFast: true, allowMed: true, allowSlow: true})
+			s.broadcastSpot(newTestBroadcastPayload(first, time.Time{}, true, true, true))
 			s.clientsMutex.Lock()
 			for key, client := range s.clients {
 				if client == removed {
@@ -78,7 +78,7 @@ func TestBroadcastOrderDuringMembershipChurn(t *testing.T) {
 			}
 			s.shardsDirty.Store(true)
 			s.clientsMutex.Unlock()
-			s.broadcastSpot(&broadcastPayload{spot: second, allowFast: true, allowMed: true, allowSlow: true})
+			s.broadcastSpot(newTestBroadcastPayload(second, time.Time{}, true, true, true))
 			marker := newBroadcastWorkerTestClient(s, 8)
 			markerSpot := spot.NewSpot("N0CALL", "W1XYZ", 14020, "CW")
 			markers := 1
@@ -86,7 +86,7 @@ func TestBroadcastOrderDuringMembershipChurn(t *testing.T) {
 				markers = s.batchMax - len(s.workerQueues[0])%s.batchMax
 			}
 			for i := 0; i < markers; i++ {
-				s.workerQueues[0] <- broadcastJob{spot: markerSpot, clients: []*Client{marker}, allowFast: true}
+				s.workerQueues[0] <- newTestBroadcastJob(markerSpot, []*Client{marker}, true, false, false)
 			}
 			// A trailing sentinel also proves worker 1 completed every prior job.
 			// Exact fillers exercise batch flush without waiting for a real tick.
@@ -96,7 +96,7 @@ func TestBroadcastOrderDuringMembershipChurn(t *testing.T) {
 				workerOneMarkers = s.batchMax - len(s.workerQueues[1])%s.batchMax
 			}
 			for i := 0; i < workerOneMarkers; i++ {
-				s.workerQueues[1] <- broadcastJob{spot: markerSpot, clients: []*Client{workerOneMarker}, allowFast: true}
+				s.workerQueues[1] <- newTestBroadcastJob(markerSpot, []*Client{workerOneMarker}, true, false, false)
 			}
 			var workers sync.WaitGroup
 			start := func(id int) {

@@ -14,14 +14,8 @@ func TestDispatchSpotToWorkersDropsFullWorkerQueue(t *testing.T) {
 
 	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
 	client := newBroadcastWorkerTestClient(server, 1)
-	server.workerQueues[0] <- broadcastJob{spot: dxSpot, clients: []*Client{client}, allowFast: true}
-	payload := &broadcastPayload{
-		spot:      dxSpot,
-		allowFast: true,
-		allowMed:  true,
-		allowSlow: true,
-		enqueueAt: time.Unix(1700000000, 0).UTC(),
-	}
+	server.workerQueues[0] <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
+	payload := newTestBroadcastPayload(dxSpot, time.Unix(1700000000, 0).UTC(), true, true, true)
 
 	done := make(chan struct{})
 	go func() {
@@ -57,14 +51,14 @@ func TestBroadcastWorkerBatchMaxFlush(t *testing.T) {
 	t.Cleanup(func() { closeServerShutdown(server) })
 
 	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
-	jobs <- broadcastJob{spot: dxSpot, clients: []*Client{client}, allowFast: true}
+	jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	select {
 	case <-client.spotChan:
 		t.Fatal("unexpected spot before batch reached batchMax")
 	default:
 	}
 
-	jobs <- broadcastJob{spot: dxSpot, clients: []*Client{client}, allowFast: true}
+	jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	waitForSpotCount(t, client.spotChan, 2)
 }
 
@@ -81,7 +75,7 @@ func TestBroadcastWorkerTickerFlush(t *testing.T) {
 	t.Cleanup(func() { closeServerShutdown(server) })
 
 	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
-	jobs <- broadcastJob{spot: dxSpot, clients: []*Client{client}, allowFast: true}
+	jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	waitForSpotCount(t, client.spotChan, 1)
 }
 
@@ -99,7 +93,7 @@ func TestBroadcastWorkerShutdownFlushesReceivedBatchOnly(t *testing.T) {
 	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
 	sendDone := make(chan struct{})
 	go func() {
-		jobs <- broadcastJob{spot: dxSpot, clients: []*Client{client}, allowFast: true}
+		jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 		close(sendDone)
 	}()
 
@@ -125,7 +119,7 @@ func TestBroadcastWorkerIgnoresZeroValueJob(t *testing.T) {
 
 	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
 	jobs <- broadcastJob{}
-	jobs <- broadcastJob{spot: dxSpot, clients: []*Client{client}, allowFast: true}
+	jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	waitForSpotCount(t, client.spotChan, 1)
 	assertNoExtraBroadcastWorkerSpots(t, client.spotChan)
 }
@@ -137,10 +131,8 @@ func TestDeliverJobPreservesEnqueueAt(t *testing.T) {
 	enqueueAt := time.Unix(1700000000, 123).UTC()
 
 	server.deliverJob(broadcastJob{
-		spot:      dxSpot,
-		clients:   []*Client{client},
-		allowFast: true,
-		enqueueAt: enqueueAt,
+		payload: newTestBroadcastPayload(dxSpot, enqueueAt, true, false, false),
+		clients: []*Client{client},
 	})
 
 	select {
@@ -158,6 +150,11 @@ func TestBroadcastJobRetainedMemoryDeltaIsBounded(t *testing.T) {
 	pointerSize := unsafe.Sizeof((*broadcastJob)(nil))
 	if jobSize <= pointerSize {
 		t.Fatalf("broadcastJob size = %d, pointer size = %d; expected value job to be larger", jobSize, pointerSize)
+	}
+	// Scope Ledger v1 gate: fixed worker job slot storage must not grow past the
+	// pre-change 72-byte value job (and shrinks to 32 bytes on 64-bit).
+	if jobSize > 72 {
+		t.Fatalf("broadcastJob size = %d exceeds 72-byte ceiling", jobSize)
 	}
 
 	defaultSlots := uintptr(defaultBroadcastWorkers() * (defaultWorkerQueueSize + defaultBroadcastBatch))
@@ -179,13 +176,7 @@ func BenchmarkDispatchSpotToWorkersValueJobs(b *testing.B) {
 	}
 
 	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
-	payload := &broadcastPayload{
-		spot:      dxSpot,
-		allowFast: true,
-		allowMed:  true,
-		allowSlow: true,
-		enqueueAt: time.Unix(1700000000, 0).UTC(),
-	}
+	payload := newTestBroadcastPayload(dxSpot, time.Unix(1700000000, 0).UTC(), true, true, true)
 	shards := make([][]*Client, workers)
 	for i := range shards {
 		shards[i] = []*Client{newBroadcastWorkerTestClient(server, 1)}
@@ -239,6 +230,22 @@ func assertNoExtraBroadcastWorkerSpots(t *testing.T, ch <-chan *spotEnvelope) {
 func closeServerShutdown(server *Server) {
 	defer func() { _ = recover() }()
 	close(server.shutdown)
+}
+
+func newTestBroadcastPayload(sp *spot.Spot, enqueueAt time.Time, allowFast, allowMed, allowSlow bool) *broadcastPayload {
+	return &broadcastPayload{
+		spotEnvelope: spotEnvelope{spot: sp, enqueueAt: enqueueAt},
+		allowFast:    allowFast,
+		allowMed:     allowMed,
+		allowSlow:    allowSlow,
+	}
+}
+
+func newTestBroadcastJob(sp *spot.Spot, clients []*Client, allowFast, allowMed, allowSlow bool) broadcastJob {
+	return broadcastJob{
+		payload: newTestBroadcastPayload(sp, time.Time{}, allowFast, allowMed, allowSlow),
+		clients: clients,
+	}
 }
 
 func drainBroadcastJobQueues(queues []chan broadcastJob) {

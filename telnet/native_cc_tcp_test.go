@@ -95,7 +95,7 @@ func (w *nativeTCPWitness) makeSpot(mode string, source spot.SourceType) *spot.S
 }
 
 func (w *nativeTCPWitness) inject(sp *spot.Spot) {
-	w.server.deliverJob(broadcastJob{spot: sp, clients: []*Client{w.client}, allowFast: true, allowMed: true, allowSlow: true})
+	w.server.deliverJob(newTestBroadcastJob(sp, []*Client{w.client}, true, true, true))
 }
 
 func (w *nativeTCPWitness) positive(mode string, source spot.SourceType) string {

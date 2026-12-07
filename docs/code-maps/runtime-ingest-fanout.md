@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `811bd04aa904cef6`
+- Source fingerprint: `de5fc83dac5e4c28`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -15,7 +15,7 @@
 | `dxcluster/internal/cluster` | `internal/cluster` | 65 | 234 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
-| `dxcluster/telnet` | `telnet` | 95 | 203 |
+| `dxcluster/telnet` | `telnet` | 95 | 207 |
 
 ## In-Scope Package Edges
 
@@ -922,6 +922,8 @@ Test files:
 - `telnet/boolean_rule_commands_test.go`
 - `telnet/boolean_rule_readback_test.go`
 - `telnet/broadcast_affinity_test.go`
+- `telnet/broadcast_envelope_contract_test.go`
+- `telnet/broadcast_envelope_perf_test.go`
 - `telnet/bulletin_dedupe_test.go`
 - `telnet/bulletin_history_test.go`
 - `telnet/canadian_login_test.go`
@@ -1059,6 +1061,8 @@ Test files:
 - `telnet/preset_commands_test.go`
 - `telnet/preset_transaction_test.go`
 - `telnet/preset_v7_fallback_test.go`
+- `telnet/process_cpu_unix_test.go`
+- `telnet/process_cpu_windows_test.go`
 - `telnet/prop_prior_integration_test.go`
 - `telnet/pskr_zero_wire_test.go`
 - `telnet/qualification_observer_test.go`
@@ -1117,6 +1121,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| ADR-0404 | Accepted | 2026-12-07 | Telnet, live broadcast fanout, worker queues, retention | `area:telnet` |
 | ADR-0399 | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | `area:spot` |
 | ADR-0396 | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | `area:telnet` |
 | ADR-0389 | Accepted | 2026-11-29 | GO Telnet rule ingress and ordinary command limits | `area:telnet` |

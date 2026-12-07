@@ -62,10 +62,10 @@ func TestCommentFanout(t *testing.T) {
 				}
 			}
 			if tc.self {
-				job.clients[0].setLoginCallsign(job.spot.DXCall + "/P")
+				job.clients[0].setLoginCallsign(job.payload.spot.DXCall + "/P")
 				job.clients[0].filter.SetSelfEnabled(!tc.selfDisabled)
 			}
-			job.allowFast, job.allowMed, job.allowSlow = tc.policyAllowed, tc.policyAllowed, tc.policyAllowed
+			job.payload.allowFast, job.payload.allowMed, job.payload.allowSlow = tc.policyAllowed, tc.policyAllowed, tc.policyAllowed
 			expected := make([]bool, len(job.clients))
 			for i := range expected {
 				expected[i] = tc.want == 8 || tc.want == 1 && i == 0
@@ -84,8 +84,10 @@ func newCommentFanoutFixture(t testing.TB, count, commentBytes int) (*Server, br
 	server := NewServer(ServerOptions{ClientBuffer: 1}, nil)
 	s := spot.NewSpot("K1CMT", "W1SPT", 14025, "CW")
 	s.Comment = strings.Repeat("A", commentBytes)
-	job := broadcastJob{spot: s, clients: make([]*Client, count), allowFast: true,
-		allowMed: true, allowSlow: true, enqueueAt: time.Now().UTC()}
+	job := broadcastJob{
+		payload: newTestBroadcastPayload(s, time.Now().UTC(), true, true, true),
+		clients: make([]*Client, count),
+	}
 	var definitions []filter.RuleDefinition
 	for slot := range 4 {
 		var phrases []string
@@ -123,7 +125,7 @@ func drainCommentFanout(t testing.TB, server *Server, job broadcastJob, expected
 		}
 		if want {
 			env := <-client.spotChan
-			if env == nil || env.spot != job.spot || !env.enqueueAt.Equal(job.enqueueAt) || env.pathPrediction != nil {
+			if env == nil || env.spot != job.payload.spot || !env.enqueueAt.Equal(job.payload.enqueueAt) || env.pathPrediction != nil {
 				t.Fatalf("client %s received a changed spot or envelope", client.callsign)
 			}
 			delivered++

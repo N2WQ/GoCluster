@@ -680,7 +680,7 @@ func TestJSONHistoryNearbyParityAndOwnSpot(t *testing.T) {
 			var expected []string
 			for i, tc := range cases {
 				want := tc.own || userGrid != "" && tc.near
-				s.deliverJob(broadcastJob{spot: source[i], clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+				s.deliverJob(newTestBroadcastJob(source[i], []*Client{c}, true, true, true))
 				select {
 				case env := <-c.spotChan:
 					if !want || env.spot != source[i] {

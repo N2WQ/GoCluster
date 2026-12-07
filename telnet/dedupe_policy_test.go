@@ -197,7 +197,7 @@ func TestNearbyRuleUsesOrdinaryDedupeForBroadcast(t *testing.T) {
 			c.setDedupePolicy(policy)
 			sp := spot.NewSpot("DXAAA", "DEBBB", 14030, "CW")
 			sp.DXCellID, sp.DECellID = uint16(tc.cell), uint16(tc.cell)
-			s.deliverJob(broadcastJob{spot: sp, allowFast: true, allowMed: false, allowSlow: false, clients: []*Client{c}})
+			s.deliverJob(newTestBroadcastJob(sp, []*Client{c}, true, false, false))
 			want := 0
 			if policy == dedupePolicyFast {
 				want = 1

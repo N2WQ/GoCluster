@@ -56,7 +56,7 @@ func TestBroadcastCollisionDedupePolicies(t *testing.T) {
 				// Exercise the real admission consumer synchronously, so exact
 				// absence assertions do not depend on worker scheduling/sleeps.
 				payload := <-srv.broadcast
-				srv.deliverJob(broadcastJob{spot: payload.spot, allowFast: payload.allowFast, allowMed: payload.allowMed, allowSlow: payload.allowSlow, enqueueAt: payload.enqueueAt, clients: clients})
+				srv.deliverJob(broadcastJob{payload: payload, clients: clients})
 			}
 			for _, client := range clients {
 				for _, want := range []string{pair.First.Call, pair.Second.Call} {

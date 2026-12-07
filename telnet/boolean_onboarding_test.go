@@ -236,7 +236,7 @@ func TestBooleanOnboardingSourceConsumers(t *testing.T) {
 					c.captureHistoryFilter().matches(s, sp) != want {
 					t.Fatalf("saved/YAML/history mismatch human=%v want=%v", human, want)
 				}
-				s.deliverJob(broadcastJob{spot: sp, clients: []*Client{c}, allowFast: true, allowMed: true, allowSlow: true})
+				s.deliverJob(newTestBroadcastJob(sp, []*Client{c}, true, true, true))
 				select {
 				case <-c.spotChan:
 					if !want {
