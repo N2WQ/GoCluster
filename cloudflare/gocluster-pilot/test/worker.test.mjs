@@ -110,3 +110,39 @@ test("reports the current request's IPv4 without consulting the origin or assets
   assert.equal(post.headers.get("Allow"), "GET");
   assert.equal((await worker.fetch(request("/visitor-ip"), env)).status, 400);
 });
+
+test("caches only fingerprinted bundles and leaves other headers alone", async () => {
+  const long = "public, max-age=31536000, immutable";
+  const serve = (status, extra = {}) => ({ ASSETS: { fetch: () => new Response(status === 304 ? null : "body", {
+    status, headers: { "Cache-Control": "max-age=1", ETag: '"v1"', ...extra },
+  }) } });
+  const get = (path, env, init = {}, site = origin) => worker.fetch(new Request(site + path, init), env);
+  for (const path of [
+    "/assets/app.c0904dd595.js", "/assets/app.8d8ae15127.css",
+    "/assets/vendor/preact-htm-3.1.1.62c4ffea40.js", "/assets/vendor/js-yaml-4.1.0.45dc3dd03d.js",
+  ]) {
+    for (const [status, method] of [[200, "GET"], [304, "GET"], [200, "HEAD"]]) {
+      const response = await get(path, serve(status), { method });
+      assert.equal(response.status, status, path);
+      assert.equal(response.headers.get("Cache-Control"), long, path);
+      assert.equal(response.headers.get("ETag"), '"v1"', path);
+      assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+      assert.ok(response.headers.get("Content-Security-Policy").includes("default-src 'none'"));
+    }
+  }
+  assert.equal((await get("/assets/app.c0904dd595.js", serve(200), {}, privateOrigin)).headers.get("Cache-Control"), long);
+  for (const [path, status] of [
+    ["/assets/app.c0904dd595.js", 404], ["/assets/app.c0904dd595.js", 500],
+    ["/assets/app.c0904dd595.js", 302], ["/assets/app.c0904dd595.js", 206],
+    ["/", 200], ["/index.html", 200], ["/assets/app.js", 200],
+    ["/assets/fonts/geist-sans-latin-400-normal.woff2", 200], ["/assets/favicon.svg", 200],
+    ["/asset-manifest.json", 200], ["/replay/session.jsonl", 200],
+    ["/assets/fonts/x.0123456789.woff2", 200], ["/assets/x.0123456789.txt", 200],
+    ["/assets/app.c0904dd59.js", 200], ["/assets/app.c0904dd5950.js", 200],
+    ["/assets/%61pp.c0904dd595.js", 200], ["/assets/a/b.c0904dd595.js", 200],
+  ]) {
+    const response = await get(path, serve(status));
+    assert.equal(response.headers.get("Cache-Control"), "no-store", `${path} ${status}`);
+  }
+  assert.equal((await get("/assets/app.c0904dd595.js", serve(200), {}, "https://example.org")).headers.get("Cache-Control"), "no-store");
+});

@@ -1,6 +1,6 @@
 # Update the production browser console
 
-The public entry point is [GoCluster Console](https://gocluster-pilot.n2wq-api.workers.dev/). A change deployed to this Worker reaches real users. The production Worker is named `gocluster-pilot`.
+The public entry point is [GoCluster Console](https://ui.n2wq.com/). The `gocluster-pilot.n2wq-api.workers.dev` address stays enabled: the Worker accepts it and the private hop to GoCluster uses that hostname. A change deployed to this Worker reaches real users. The production Worker is named `gocluster-pilot`.
 
 ## Where a change belongs
 
@@ -10,7 +10,7 @@ The public entry point is [GoCluster Console](https://gocluster-pilot.n2wq-api.w
 | How the Worker serves assets or relays the socket | `src/worker.mjs` | The Worker handles requests at the edge. Its `/ws` route uses the private origin binding. |
 | Which Worker, assets or origin binding to deploy | `wrangler.toml` | `ASSETS` points to the uploaded `site/` directory. `CLUSTER_ORIGIN` identifies the private HTTP service. |
 | Spot calculation, cluster commands, protocol or origin listener | Go source in the repository, including `telnet/` | The GoCluster executable runs on the cluster host. A backend change has its own build, test and rollout. |
-| Who may sign in or which host runs the connector | Cloudflare Access and Tunnel settings | Cloudflare checks identity before requests reach the Worker. The connector reaches GoCluster at `127.0.0.1:8080` on the cluster host. |
+| Which host runs the connector | Tunnel settings | The console is public with no Cloudflare Access sign-in (see the README). Live use is gated by the callsign login. The connector reaches GoCluster at `127.0.0.1:8080` on the cluster host. |
 
 GitHub holds the versioned Worker and deployable console. GitHub Actions runs repository checks. A Git push does **not** publish the site. Wrangler publishes files from the directory on the machine running the command. A UI-only update requires neither an edit to production YAML nor a cluster restart. A fresh browser session and the replay fixture test different things. Replay can work while the real cluster is unavailable.
 
@@ -129,20 +129,24 @@ Record the new version ID reported by Wrangler. A dashboard edit or deployment f
 
 ## Verify what users actually received
 
-1. Follow the [live acceptance check](README.md#verify-the-live-session). A private window should encounter Access before it can load the app. After sign-in, verify a live spot and a History response.
-2. Hard-refresh the page with the browser Network panel open. Confirm the loaded app JS and CSS filenames match `site/index.html` at the release commit. In the same authenticated browser, open `/asset-manifest.json` on the production hostname and compare its hashes with the committed manifest. Exercise the actual changed control or view. A successful upload alone cannot establish this.
+1. Follow the [live acceptance check](README.md#verify-the-live-session). A private window should open the console without an Access prompt. After connecting with a test callsign, verify a live spot and a History response.
+2. Hard-refresh the page with the browser Network panel open. Confirm the loaded app JS and CSS filenames match `site/index.html` at the release commit. In the same browser, open `/asset-manifest.json` on the production hostname and compare its hashes with the committed manifest. Exercise the actual changed control or view. A successful upload alone cannot establish this.
 3. Keep a release receipt with the UTC time, hostname, Git SHA, CI result, previous and new Worker version IDs, observed asset filenames, and live result. An agent handing off the release should report which checks it observed and which are still pending. Keep authentication tokens, cookies and secret values out of receipts. If using a temporary interactive login, finish with `npx wrangler@4.167.0 logout`.
+
+### Browser caching of bundles
+
+The Worker sends `Cache-Control: public, max-age=31536000, immutable` only for the fingerprinted bundles (`assets/*.<10 hex>.js|css` and `assets/vendor/*.<10 hex>.js|css`) when they return 200 or 304. Everything else, including `index.html`, fonts and `/visitor-ip`, stays `no-store`. Browsers may keep a bundle for a year, so **every changed bundle, including a vendor file, must be renamed by its SHA-256 prefix**. The rebuild script above renames only `app.*` files; rename an edited vendor file by hand and update `index.html` and the manifest. After deploying, confirm in the Network panel that the four bundles show the long header and `index.html` shows `no-store`; a second load should serve them from cache.
 
 ## Rollback
 
-For a faulty site release, use the previous serving **version ID** recorded before deployment. From the Worker directory, run `npx wrangler@4.167.0 rollback <previous-version-id>`, substituting the actual ID. Check `deployments list`, refresh and repeat live acceptance and the asset comparison against the restored revision. Record the rollback and reconcile the Git change before the next deployment. A Worker rollback changes the serving version. Access policies, tunnel setup, cluster data and the Go binary have separate recovery procedures. [Cloudflare rollback behavior](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+For a faulty site release, use the previous serving **version ID** recorded before deployment. From the Worker directory, run `npx wrangler@4.167.0 rollback <previous-version-id>`, substituting the actual ID. Check `deployments list`, refresh and repeat live acceptance and the asset comparison against the restored revision. Record the rollback and reconcile the Git change before the next deployment. A Worker rollback changes the serving version. Tunnel setup, cluster data and the Go binary have separate recovery procedures. [Cloudflare rollback behavior](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 
 ## Recover from machine loss
 
 | What was lost | Recovery |
 |---|---|
-| Development PC | The deployed Worker and cluster operate independently of that PC. Sign in from another browser. For future edits, clone GitHub, install the tools above and authenticate to the correct Cloudflare account. Browser-local table preferences may need setting again. |
+| Development PC | The deployed Worker and cluster operate independently of that PC. Open the console from another browser. For future edits, clone GitHub, install the tools above and authenticate to the correct Cloudflare account. Browser-local table preferences may need setting again. |
 | Cluster host | Restore your private runtime configuration, user profiles, spot history, required data and service startup settings from an off-machine backup. Restore a compatible binary or build the tagged or committed source. Verify the chosen release actually includes the web listener. Restore the service environment and reconnect the tunnel on that host. Follow [origin setup and live verification](README.md#connect-the-production-node). |
-| Worker deployment or account configuration | Recover access to the owning Cloudflare account. Verify the hostname-wide Access policy, tunnel identity, connector health, VPC service and binding. Provision or restore the matching shared secret on both ends, deploy the known-good Git revision and repeat live verification. |
+| Worker deployment or account configuration | Recover access to the owning Cloudflare account. Verify that no Access policy is attached to the public hostname, and check tunnel identity, connector health, VPC service and binding. Provision or restore the matching shared secret on both ends, deploy the known-good Git revision and repeat live verification. |
 
 Keep off-machine copies of the release identity, production data backup, service configuration and account recovery information. Store secrets separately in the operator's credential store. A clone supplies the code and public defaults. Recoverability of private station data depends on the backups the operator has actually made and tested.

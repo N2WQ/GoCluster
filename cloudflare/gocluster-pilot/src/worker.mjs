@@ -90,6 +90,13 @@ export default {
     const asset = await env.ASSETS.fetch(new Request(url, request));
     const response = new Response(asset.body, asset);
     for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+    // Fingerprinted bundles get a new name when their content changes, so
+    // browsers may keep them. Only a successful or revalidated response is
+    // cached; ETag and every other asset header pass through unchanged.
+    const hashed = /^\/assets\/(?:vendor\/)?[A-Za-z0-9._-]+\.[0-9a-f]{10}\.(?:js|css)$/.test(url.pathname);
+    if (hashed && (asset.status === 200 || asset.status === 304)) {
+      response.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    }
     return response;
   },
 };
