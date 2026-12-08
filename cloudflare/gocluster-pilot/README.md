@@ -82,11 +82,16 @@ above 28.700 through 29.700 MHz. **All** uses Lower when ranking 10 m.
 
 Openings shows the same bands as the band strip, including quiet bands. Each
 cell covers one band and DX continent. The main number counts distinct spotted
-callsigns in the last 15 minutes. The prefixes underneath show up to five DXCC
-entities with the most matching reports still in the browser's recent buffer.
-Repeat reports count toward the ranking. Sicily (`IT9`) contributes to
-Italy (`I`) in Europe, and African Italy appears as `IG9` in Africa.
-Shading shows the average path class from your grid. Select a cell to open
+callsigns in the last 15 minutes that pass your filters, counting each callsign
+once at its latest passing spot on that band regardless of mode. The colored
+tags underneath show up to five rated DXCC entities (or CQ zones for `K`, `VE`,
+`UA9`, `VK`, and `PY` when a zone is known), ordered best-rated first and then
+by distinct station count, with `+N` when more rated groups exist. Each group's
+color uses the best path rating reached by at least two of its rated stations
+(or the single station's rating when only one is rated), on the same blue-to-red
+heat scale used by the Spots path tiles. Sicily (`IT9`) contributes to Italy
+(`I`) in Europe, and African Italy appears as `IG9` in Africa. Unrated stations
+appear in the `N not rated` footnote rather than as tags. Select a cell to open
 Spots focused on that band and DX continent. Select the **Spots** toolbar icon
 to return to **All** bands under your current rules and search. Leaving the
 cell view also clears its band and continent, so you can explore the rest of

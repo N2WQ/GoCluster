@@ -212,6 +212,7 @@ async function feedReports(page, reports) {
       record[6] = mode;
       record[15] = beacon;
       record[18] = [call, ...dx, ...sample[18].slice(1 + dx.length)];
+      if (options.path !== undefined) record[21] = options.path;
       feed(record);
     }
   }, { records: capture, reports });
@@ -840,46 +841,50 @@ test("Openings rows follow the band strip, including quiet bands and filter prev
   await page.getByText("No bands match your filters.", { exact: true }).waitFor();
 });
 
-test("Openings ranks up to five DXCC entities while keeping the station count and drill-down", async t => {
+test("Openings ranks up to five rated DXCC entities while keeping the station count and drill-down", async t => {
   const page = await editor(t, { rules: [rule(1, "BAND=20m AND MODE=CW")] });
   const italy = [248, "Italy", "EU"], sicily = [248, "Sicily", "EU"];
   const germany = [230, "Fed. Rep. of Germany", "EU"], france = [227, "France", "EU"], england = [223, "England", "EU"];
-  const report = (call, country, mode = "CW", band = "20m") => [call, band, mode, 1000, false, country];
+  const report = (call, country, path = "MEDIUM", mode = "CW", band = "20m") =>
+    [call, band, mode, 1000, false, country, { path }];
   await feedReports(page, [
-    report("G1AA", england), report("G2AA", england),
-    report("I1AA", italy), report("I1AA", italy), report("IT9AA", sicily), report("IT9AA", sicily),
-    report("DL1AA", germany), report("DL2AA", germany), report("DL3AA", germany),
-    report("F1AA", france), report("F2AA", france), report("ZZ1AA", [null, null, "EU"]),
-    report("PA1AA", [263, "Netherlands", "EU"]), report("ON1AA", [209, "Belgium", "EU"]),
-    report("M1AA", england, "FT8"), report("M1AA", england, "CW", "40m"),
-    report("IG9AA", [248, "African Italy", "AF"]),
-    report("3D2C", [489, "Conway Reef", "OC"]), report("E51AAA", [191, "North Cook Islands", "OC"]),
-    report("E51BBB", [234, "South Cook Islands", "OC"]),
-    report("KH8S", [515, "Swains Island", "OC"]), report("VK9W", [303, "Willis Island", "OC"]),
+    report("G1AA", england, "LOW"), report("G2AA", england, "LOW"),
+    report("I1AA", italy, "MEDIUM"), report("I1AA", italy, "MEDIUM"), report("IT9AA", sicily, "MEDIUM"), report("IT9AA", sicily, "MEDIUM"),
+    report("DL1AA", germany, "HIGH"), report("DL2AA", germany, "HIGH"), report("DL3AA", germany, "LOW"),
+    report("F1AA", france, "MEDIUM"), report("F2AA", france, "MEDIUM"), report("ZZ1AA", [null, null, "EU"], "INSUFFICIENT"),
+    report("PA1AA", [263, "Netherlands", "EU"], "UNLIKELY"), report("ON1AA", [209, "Belgium", "EU"], "CLOSED"),
+    report("M1AA", england, "HIGH", "FT8"), report("M1AA", england, "HIGH", "CW", "40m"),
+    report("IG9AA", [248, "African Italy", "AF"], "HIGH"),
+    report("3D2C", [489, "Conway Reef", "OC"], "HIGH"), report("E51AAA", [191, "North Cook Islands", "OC"], "MEDIUM"),
+    report("E51BBB", [234, "South Cook Islands", "OC"], "LOW"),
+    report("KH8S", [515, "Swains Island", "OC"], "UNLIKELY"), report("VK9W", [303, "Willis Island", "OC"], "CLOSED"),
   ]);
   await button(page, "Close filters").click();
   await openOpenings(page);
-  const europe = openingsCell(page, "20m to Europe: 12 stations. Top DX countries: I, DL, F, G, ON");
+  const europe = openingsCell(page, "20m to Europe: 12 stations. DL: Favorable, 3 stations; F: Workable, 2 stations; I: Workable, 2 stations; G: Weak, 2 stations; PA: Poor, 1 station; +1 more. 1 not rated");
   await europe.waitFor();
-  assert.deepEqual(await europe.locator(".op-prefixes > span").allTextContents(), ["I", "DL", "F", "G", "ON"]);
-  const africa = openingsCell(page, "20m to Africa: 1 station. Top DX countries: IG9");
+  assert.deepEqual(await europe.locator(".op-tags > .op-tag").allTextContents(), ["DL 3", "F 2", "I 2", "G 2", "PA 1"]);
+  assert.equal(await europe.locator(".op-more").textContent(), "+1");
+  assert.equal(await europe.locator(".op-unrated").textContent(), "1 not rated");
+  assert.equal(await europe.locator(".bar").count(), 0);
+  const africa = openingsCell(page, "20m to Africa: 1 station. IG9: Favorable, 1 station");
   await africa.waitFor();
-  assert.deepEqual(await africa.locator(".op-prefixes > span").allTextContents(), ["IG9"]);
+  assert.deepEqual(await africa.locator(".op-tags > .op-tag").allTextContents(), ["IG9 1"]);
 
-  const oceania = openingsCell(page, "20m to Oceania: 5 stations. Top DX countries: 3D2/C, E5/N, E5/S, KH8/S, VK9W");
+  const oceania = openingsCell(page, "20m to Oceania: 5 stations. 3D2/C: Favorable, 1 station; E5/N: Workable, 1 station; E5/S: Weak, 1 station; KH8/S: Poor, 1 station; VK9W: Closed, 1 station");
   for (const width of [1400, 320]) {
     await page.setViewportSize({ width, height: 920 });
     await oceania.scrollIntoViewIfNeeded();
     const boxes = await oceania.evaluate(cell => {
       const bounds = cell.getBoundingClientRect();
-      return [...cell.querySelectorAll(".op-prefixes > span")].map(prefix => {
-        const { left, right, top, bottom } = prefix.getBoundingClientRect();
+      return [...cell.querySelectorAll(".op-tags > .op-tag")].map(tag => {
+        const { left, right, top, bottom } = tag.getBoundingClientRect();
         return { top, fits: left >= bounds.left && right <= bounds.right && bottom <= bounds.bottom };
       });
     });
     assert.equal(boxes.length, 5);
-    assert(boxes.every(box => box.fits), `Prefixes fit inside the cell at ${width}px`);
-    if (width === 320) assert(boxes.at(-1).top > boxes[0].top, "Long labels wrap in the narrow grid");
+    assert(boxes.every(box => box.fits), `Tags fit inside the cell at ${width}px`);
+    if (width === 320) assert(boxes.at(-1).top > boxes[0].top, "Long tags wrap in the narrow grid");
   }
 
   await europe.click();
@@ -890,12 +895,12 @@ test("Openings ranks up to five DXCC entities while keeping the station count an
 
 test("leaving an Openings cell returns Spots to All and restores the full grid", async t => {
   const page = await editor(t);
-  const europe = [230, "Fed. Rep. of Germany", "EU"], northAmerica = [291, "United States", "NA"];
+  const europe = [230, "Fed. Rep. of Germany", "EU"], northAmerica = [291, "United States", "NA", 5];
   await feedReports(page, [
-    ["DL1AA", "20m", "CW", 1000, false, europe],
-    ["K1AA", "20m", "CW", 1000, false, northAmerica],
-    ["DL2AA", "40m", "CW", 1000, false, europe],
-    ["K3ZZ", "40m", "CW", 1000, false, northAmerica],
+    ["DL1AA", "20m", "CW", 1000, false, europe, { path: "HIGH" }],
+    ["K1AA", "20m", "CW", 1000, false, northAmerica, { path: "MEDIUM" }],
+    ["DL2AA", "40m", "CW", 1000, false, europe, { path: "HIGH" }],
+    ["K3ZZ", "40m", "CW", 1000, false, northAmerica, { path: "MEDIUM" }],
   ]);
   await button(page, "Close filters").click();
 
@@ -903,7 +908,7 @@ test("leaving an Openings cell returns Spots to All and restores the full grid",
   const search = page.getByRole("searchbox", { name: "Find a call, prefix or country", exact: true });
   const rows = page.locator(".stream .row .c-dx b");
   const continent = button(page, "DX in Europe");
-  const cell = openingsCell(page, "20m to Europe: 1 station. Top DX countries: DL");
+  const cell = openingsCell(page, "20m to Europe: 1 station. DL: Favorable, 1 station");
   async function expectCalls(band, ...calls) {
     await bandTile(page, band).and(page.locator('[aria-selected="true"]')).waitFor();
     for (const call of calls) await rows.getByText(call, { exact: true }).waitFor();
@@ -934,7 +939,7 @@ test("leaving an Openings cell returns Spots to All and restores the full grid",
   await continent.waitFor();
   await expectCalls("20m", "DL1AA");
   await page.goBack();
-  const otherCell = openingsCell(page, "20m to North America: 1 station. Top DX countries: K");
+  const otherCell = openingsCell(page, "20m to North America: 1 station. K·5: Workable, 1 station");
   await otherCell.waitFor();
   assert.equal(await otherCell.isEnabled(), true);
   await continent.waitFor({ state: "hidden" });
@@ -947,17 +952,242 @@ test("Openings picks up new reports at capacity and ages the ranking on a quiet 
   const now = new Date("2026-11-25T12:00:00Z");
   await page.clock.setFixedTime(now);
   await openOpenings(page);
-  await feedReports(page, Array.from({ length: 4000 }, () => ["I1AA", "20m", "CW", 899_000, false, [248, "Italy", "EU"]]));
-  await openingsCell(page, "20m to Europe: 1 station. Top DX countries: I").waitFor();
+  await feedReports(page, Array.from({ length: 4000 }, () => ["I1AA", "20m", "CW", 899_000, false, [248, "Italy", "EU"], { path: "HIGH" }]));
+  await openingsCell(page, "20m to Europe: 1 station. I: Favorable, 1 station").waitFor();
   await feedReports(page, [
-    ["DL1AA", "20m", "CW", 1000, false, [230, "Fed. Rep. of Germany", "EU"]],
-    ["G1FAST", "20m", "CW", -60_000, false, [223, "England", "EU"]],
-    ["F1OLD", "20m", "CW", 900_000, false, [227, "France", "EU"]],
+    ["DL1AA", "20m", "CW", 1000, false, [230, "Fed. Rep. of Germany", "EU"], { path: "MEDIUM" }],
+    ["G1FAST", "20m", "CW", -60_000, false, [223, "England", "EU"], { path: "HIGH" }],
+    ["F1OLD", "20m", "CW", 900_000, false, [227, "France", "EU"], { path: "HIGH" }],
   ]);
   assert.equal(await page.evaluate(() => cluster.sample.length), 4000);
-  await openingsCell(page, "20m to Europe: 2 stations. Top DX countries: I, DL").waitFor();
+  await openingsCell(page, "20m to Europe: 2 stations. I: Favorable, 1 station; DL: Workable, 1 station").waitFor();
   await page.clock.setFixedTime(new Date(Number(now) + 1000));
-  await openingsCell(page, "20m to Europe: 1 station. Top DX countries: DL").waitFor();
+  await openingsCell(page, "20m to Europe: 1 station. DL: Workable, 1 station").waitFor();
+});
+
+test("Openings applies timestamp/cross-mode deduplication, second-best ratings, CQ-zone splits, unrated cells, and heading states", async t => {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+
+  // Heading reflects explicit grid, derived grid, and missing grid.
+  const opHead = page.locator(".op-head .muted");
+  await page.evaluate(() => {
+    set({ snap: { ...S.snap, settings: { ...S.snap.settings, grid: "FN42" }, operatingGrid: "FN42", operatingGridDerived: false } });
+  });
+  await opHead.filter({ hasText: "Tag colors show path ratings from FN42." }).waitFor();
+  await page.evaluate(() => {
+    set({ snap: { ...S.snap, settings: { ...S.snap.settings, grid: "" }, operatingGrid: "EM73", operatingGridDerived: true } });
+  });
+  await opHead.filter({ hasText: "Tag colors show path ratings from your derived grid (EM73)." }).waitFor();
+  await page.evaluate(() => {
+    set({ snap: { ...S.snap, settings: { ...S.snap.settings, grid: "" }, operatingGrid: "", operatingGridDerived: false } });
+  });
+  await opHead.filter({ hasText: "Set your grid to see path ratings." }).waitFor();
+
+  const germany = [230, "Fed. Rep. of Germany", "EU", 14];
+  const england = [223, "England", "EU", 14];
+  const netherlands = [263, "Netherlands", "EU", 14];
+  await feedReports(page, [
+    // DL: 1 HIGH + 2 MEDIUM + 4 LOW => Workable (7 stations).
+    ["DL1A", "20m", "CW", 4000, false, germany, { path: "HIGH" }],
+    ["DL2A", "20m", "CW", 4000, false, germany, { path: "MEDIUM" }],
+    ["DL3A", "20m", "CW", 4000, false, germany, { path: "MEDIUM" }],
+    ["DL4A", "20m", "CW", 4000, false, germany, { path: "LOW" }],
+    ["DL5A", "20m", "CW", 4000, false, germany, { path: "LOW" }],
+    ["DL6A", "20m", "CW", 4000, false, germany, { path: "LOW" }],
+    ["DL7A", "20m", "CW", 4000, false, germany, { path: "LOW" }],
+    // Cross-mode + out-of-order: G1A newer FT8 (HIGH) beats delayed older CW (CLOSED).
+    ["G1A", "20m", "FT8", 2000, false, england, { path: "HIGH" }],
+    ["G1A", "20m", "CW", 8000, false, england, { path: "CLOSED" }],
+    // HIGH -> INSUFFICIENT moves G2A to "not rated" (not counted in G tag).
+    ["G2A", "20m", "CW", 6000, false, england, { path: "HIGH" }],
+    ["G2A", "20m", "FT8", 1000, false, england, { path: "INSUFFICIENT" }],
+    // All-unrated country appears only in footnote, not as a tag.
+    ["PA1A", "20m", "CW", 2000, false, netherlands, { path: "INSUFFICIENT" }],
+    ["PA2A", "20m", "CW", 2000, false, netherlands, { path: "INSUFFICIENT" }],
+    // CQ-zone split + zone 5 -> 0 fallback + other split entities.
+    ["K1A", "20m", "CW", 2000, false, [291, "United States", "NA", 5], { path: "HIGH" }],
+    ["K2A", "20m", "CW", 5000, false, [291, "United States", "NA", 5], { path: "HIGH" }],
+    ["K2A", "20m", "FT8", 1000, false, [291, "United States", "NA", 0], { path: "MEDIUM" }],
+    ["VE7A", "20m", "CW", 2000, false, [1, "Canada", "NA", 3], { path: "LOW" }],
+    ["UA9A", "20m", "CW", 2000, false, [15, "Asiatic Russia", "AS", 17], { path: "HIGH" }],
+    ["VK2A", "20m", "CW", 2000, false, [150, "Australia", "OC", 30], { path: "MEDIUM" }],
+    ["PY1A", "20m", "CW", 2000, false, [108, "Brazil", "SA", 11], { path: "UNLIKELY" }],
+    // 100%-unrated cell remains clickable.
+    ["JA1U", "40m", "CW", 2000, false, [339, "Japan", "AS", 25], { path: "INSUFFICIENT" }],
+  ]);
+
+  const eu = openingsCell(page, "20m to Europe: 11 stations. G: Favorable, 1 station; DL: Workable, 7 stations. 3 not rated");
+  await eu.waitFor();
+  assert.deepEqual(await eu.locator(".op-tags > .op-tag").allTextContents(), ["G 1", "DL 7"]);
+  assert.equal(await eu.locator(".op-unrated").textContent(), "3 not rated");
+
+  const na = openingsCell(page, "20m to North America: 3 stations. K·5: Favorable, 1 station; K: Workable, 1 station; VE·3: Weak, 1 station");
+  await na.waitFor();
+  await openingsCell(page, "20m to Asia: 1 station. UA9·17: Favorable, 1 station").waitFor();
+  await openingsCell(page, "20m to Oceania: 1 station. VK·30: Workable, 1 station").waitFor();
+  await openingsCell(page, "20m to South America: 1 station. PY·11: Poor, 1 station").waitFor();
+
+  // Check 320px fit for split tag UA9·17 1.
+  await page.setViewportSize({ width: 320, height: 920 });
+  const asia = openingsCell(page, "20m to Asia: 1 station. UA9·17: Favorable, 1 station");
+  await asia.scrollIntoViewIfNeeded();
+  assert.equal(await asia.evaluate(cell => {
+    const b = cell.getBoundingClientRect();
+    const t = cell.querySelector(".op-tag").getBoundingClientRect();
+    return t.left >= b.left && t.right <= b.right && t.bottom <= b.bottom;
+  }), true);
+
+  // 100%-unrated cell stays enabled and drills down.
+  const unratedCell = openingsCell(page, "40m to Asia: 1 station. 1 not rated");
+  assert.equal(await unratedCell.isEnabled(), true);
+  await unratedCell.click();
+  await page.getByRole("region", { name: "Spots", exact: true }).waitFor();
+});
+
+test("heat-scale PathGlyph and Openings tags meet computed-style contrast across all four themes, selected rows, filter chips, and faded Band Map labels", async t => {
+  const page = await editor(t, { rules: [rule(1, "PATH=HIGH,MEDIUM,LOW,UNLIKELY,CLOSED,INSUFFICIENT")] });
+  const classes = ["HIGH", "MEDIUM", "LOW", "UNLIKELY", "CLOSED", "INSUFFICIENT"];
+  const adifs = [230, 227, 223, 248, 263, 209];
+  const freqs = [14010, 14020, 14030, 14040, 14050, 14060];
+  await feedReports(page, classes.map((cls, i) => [
+    `DL${i + 1}AA`, "20m", "CW", 9 * 60_000, false, [adifs[i], "Entity " + i, "EU", 14], { path: cls, freq: freqs[i] },
+  ]));
+
+  const modes = [
+    { name: "light", ui: "light", contrast: "normal", minText: 4.5 },
+    { name: "dark", ui: "dark", contrast: "normal", minText: 4.5 },
+    { name: "hc-light", ui: "light", contrast: "high", minText: 7.0 },
+    { name: "hc-dark", ui: "dark", contrast: "high", minText: 7.0 },
+  ];
+
+  const checkContrast = `
+    function parseRgb(str) {
+      let m = str.match(/rgba?\\((\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?)(?:,\\s*(\\d+(?:\\.\\d+)?))?\\)/);
+      if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+      m = str.match(/color\\(srgb\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)(?:\\s*\\/\\s*([\\d.]+))?\\)/);
+      if (m) return [Number(m[1]) * 255, Number(m[2]) * 255, Number(m[3]) * 255, m[4] === undefined ? 1 : Number(m[4])];
+      return null;
+    }
+    function blend(fg, bg) {
+      const a = fg[3];
+      return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1];
+    }
+    function lum(c) {
+      const ch = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+    function cr(c1, c2) {
+      const l1 = lum(c1), l2 = lum(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+  `;
+
+  await openRule(page, 1);
+  for (const mode of modes) {
+    await page.evaluate(({ ui, contrast }) => {
+      document.documentElement.dataset.ui = ui;
+      document.documentElement.dataset.contrast = contrast;
+    }, mode);
+
+    // 1. Filter PATH chips (selected .chip.on).
+    await page.locator(".chip.on .pathg").first().waitFor();
+    const chipRes = await page.evaluate(({ fn }) => {
+      eval(fn);
+      const out = [];
+      let checked = 0;
+      for (const chip of document.querySelectorAll(".chip.on")) {
+        const pg = chip.querySelector(".pathg");
+        if (!pg) continue;
+        checked++;
+        const bg = parseRgb(getComputedStyle(chip).backgroundColor);
+        const s = getComputedStyle(pg);
+        const edge = blend(parseRgb(s.borderTopColor), bg);
+        const fill = blend(parseRgb(s.backgroundColor), bg);
+        if (Math.max(cr(edge, bg), cr(fill, bg)) < 3.0) out.push(pg.className);
+      }
+      return { checked, out };
+    }, { fn: checkContrast });
+    assert.equal(chipRes.checked, 6, `Checked all 6 PATH chips in ${mode.name}`);
+    assert.deepEqual(chipRes.out, [], `Filter .chip.on path contrast failed in ${mode.name}`);
+
+    // 2. Spots rows (normal and selected .row.sel).
+    await button(page, "Close filters").click();
+    await page.locator(".stream .row").first().waitFor();
+    await page.locator(".stream .row").first().click();
+    const rowRes = await page.evaluate(({ fn }) => {
+      eval(fn);
+      const out = [];
+      let checked = 0;
+      for (const row of document.querySelectorAll(".stream .row")) {
+        const pg = row.querySelector(".pathg");
+        if (!pg) continue;
+        checked++;
+        const surf = parseRgb(getComputedStyle(document.querySelector(".stream")).backgroundColor);
+        const bg = blend(parseRgb(getComputedStyle(row).backgroundColor), surf);
+        const s = getComputedStyle(pg);
+        const edge = blend(parseRgb(s.borderTopColor), bg);
+        const fill = blend(parseRgb(s.backgroundColor), bg);
+        if (Math.max(cr(edge, bg), cr(fill, bg)) < 3.0) out.push(pg.className);
+      }
+      return { checked, out };
+    }, { fn: checkContrast });
+    assert.equal(rowRes.checked, 6, `Checked all 6 Spots rows in ${mode.name}`);
+    assert.deepEqual(rowRes.out, [], `Spots row path contrast failed in ${mode.name}`);
+
+    // 3. Band Map aged/faded .bm-spot labels keep PathGlyph at full opacity >= 3:1.
+    await openBandMap(page);
+    await page.locator(".bm-spot .pathg").first().waitFor();
+    const bmRes = await page.evaluate(({ fn }) => {
+      eval(fn);
+      const out = [];
+      let checked = 0;
+      const surf = parseRgb(getComputedStyle(document.querySelector(".bandmap")).backgroundColor);
+      for (const spot of document.querySelectorAll(".bm-spot")) {
+        const pg = spot.querySelector(".pathg");
+        if (!pg) continue;
+        checked++;
+        const s = getComputedStyle(pg);
+        if (Number(s.opacity) !== 1) out.push(`opacity:${s.opacity}:${pg.className}`);
+        const bg = blend(parseRgb(getComputedStyle(spot).backgroundColor), surf);
+        const edge = blend(parseRgb(s.borderTopColor), bg);
+        const fill = blend(parseRgb(s.backgroundColor), bg);
+        if (Math.max(cr(edge, bg), cr(fill, bg)) < 3.0) out.push(`cr:${pg.className}`);
+      }
+      return { checked, out };
+    }, { fn: checkContrast });
+    assert.equal(bmRes.checked, 6, `Checked all 6 Band Map labels in ${mode.name}`);
+    assert.deepEqual(bmRes.out, [], `Band Map faded PathGlyph failed in ${mode.name}`);
+
+    // 4. Openings tags text/fill and shape/cell contrast.
+    await openOpenings(page);
+    await page.locator(".op-tag").first().waitFor();
+    const opRes = await page.evaluate(({ fn, minText }) => {
+      eval(fn);
+      const out = [];
+      let checked = 0;
+      for (const cell of document.querySelectorAll(".op-table .cell:not(.zero)")) {
+        const bg = parseRgb(getComputedStyle(cell).backgroundColor);
+        for (const tag of cell.querySelectorAll(".op-tag")) {
+          checked++;
+          const s = getComputedStyle(tag);
+          const fill = blend(parseRgb(s.backgroundColor), bg);
+          const ink = blend(parseRgb(s.color), fill);
+          const edge = blend(parseRgb(s.borderTopColor), bg);
+          if (cr(ink, fill) < minText) out.push(`text:${tag.className}:${cr(ink, fill).toFixed(2)}`);
+          if (Math.max(cr(edge, bg), cr(fill, bg)) < 3.0) out.push(`shape:${tag.className}`);
+        }
+      }
+      return { checked, out };
+    }, { fn: checkContrast, minText: mode.minText });
+    assert.equal(opRes.checked, 5, `Checked all 5 rated Openings tags in ${mode.name}`);
+    assert.deepEqual(opRes.out, [], `Openings tag contrast failed in ${mode.name}`);
+
+    // Return to Spots and reopen filters for next mode iteration.
+    await page.getByRole("link", { name: "Spots", exact: true }).click();
+    await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+  }
 });
 
 test("the summary displays one Show and one Hide with a count of remaining rules", async t => {
@@ -1030,7 +1260,7 @@ test("hiding the filter summary preserves draft notices and the continent clear 
   await statusLine.waitFor({ state: "detached" });
 
   await openOpenings(page);
-  await openingsCell(page, "20m to Europe: 1 station. Top DX countries: DL").click();
+  await openingsCell(page, "20m to Europe: 1 station. 1 not rated").click();
   const continent = button(statusLine, "DX in Europe");
   await continent.click();
   await statusLine.waitFor({ state: "detached" });

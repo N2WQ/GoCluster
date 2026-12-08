@@ -3002,7 +3002,7 @@ function PathGlyph({ cls: c, size = "md", reportedBy }) {
   const lvl = DATA.PATH[c] ? p[2] : 0;
   const label = `Path: ${DATA.PATH[c] ? p[1] : c} (${c})${reportedBy ? " · " + reportedBy : ""}`;
   return html`<span class=${"pathg p-" + (DATA.PATH[c] ? c : "INSUFFICIENT").toLowerCase() + " " + size} title=${label} role="img" aria-label=${label}>
-    ${[1, 2, 3, 4].map(i => html`<i class=${i <= lvl ? "on" : ""} style=${`height:${3 + i * 2.6}px`}></i>`)}
+    ${[1, 2, 3, 4].map(i => html`<i class=${i <= lvl ? "on" : ""}></i>`)}
   </span>`;
 }
 function ConfBadge({ conf, big, reportedBy }) {
@@ -4492,7 +4492,7 @@ function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
         <div class="bm-axis">${ticks.map(f => html`<span style=${`left:${((f - lo) / span) * 100}%`}>${f}</span>`)}</div>
         <div class="bm-spots">${placed.map(({ s, x, lane }) => {
           const age = (now - s.t) / BAND_MAP_AGE_MS;
-          return html`<button type="button" class=${cls("bm-spot", "m-" + (DATA.MODE_FAMILY[s.mode] || "unk"), watchHit(s.dxCall) && "watch", S.selSpot && S.selSpot.id === s.id && "sel")} style=${`left:${(x / W) * 100}%;top:${lane * 34}px;opacity:${effectiveContrast() === "high" ? 1 : Math.max(0.72, 1 - age * 0.4)}`}
+          return html`<button type="button" class=${cls("bm-spot", "m-" + (DATA.MODE_FAMILY[s.mode] || "unk"), watchHit(s.dxCall) && "watch", S.selSpot && S.selSpot.id === s.id && "sel")} style=${`left:${(x / W) * 100}%;top:${lane * 34}px;--bm-fade:${effectiveContrast() === "high" ? 1 : Math.max(0.72, 1 - age * 0.4)}`}
             title=${`${s.dxCall} ${s.freq} ${s.mode} · ${s.dxEntity || ""}`} onClick=${() => set({ selSpot: s, drawer: "spot" })}>
             <b class="mono">${s.dxCall}</b><span>${s.mode}</span><${PathGlyph} cls=${s.path} size="sm" /></button>`;
         })}</div>
@@ -4503,6 +4503,52 @@ function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
 }
 
 // ---------------------------------------------------------------- openings
+const OPENINGS_SPLIT_ADIF = new Set([291, 1, 15, 150, 108]);
+const OPENINGS_RANK = { HIGH: 4, MEDIUM: 3, LOW: 2, UNLIKELY: 1, CLOSED: 0 };
+const OPENINGS_CLASS = ["CLOSED", "UNLIKELY", "LOW", "MEDIUM", "HIGH"];
+
+function summarizeOpeningsCell(stations) {
+  if (!stations || !stations.size) return { n: 0, tags: [], more: 0, unrated: 0 };
+  const groups = new Map();
+  let unrated = 0;
+  for (const s of stations.values()) {
+    if (!Object.hasOwn(OPENINGS_RANK, s.path)) {
+      unrated++;
+      continue;
+    }
+    // CTY uses ADIF 248 for both Italy in Europe and African Italy.
+    const base = s.dxAdif === 248 && s.dxCont === "AF" ? "IG9" : RULES.ADIF_LABEL.get(s.dxAdif);
+    if (!base) continue;
+    const label = OPENINGS_SPLIT_ADIF.has(s.dxAdif) && s.dxZone > 0 ? `${base}·${s.dxZone}` : base;
+    let g = groups.get(label);
+    if (!g) groups.set(label, g = { label, count: 0, ranks: [0, 0, 0, 0, 0] });
+    g.count++;
+    g.ranks[OPENINGS_RANK[s.path]]++;
+  }
+  const ratedGroups = [];
+  for (const g of groups.values()) {
+    let ratingIdx = 0;
+    if (g.count === 1) {
+      ratingIdx = g.ranks.findIndex(c => c > 0);
+    } else {
+      let cum = 0;
+      for (let r = 4; r >= 0; r--) {
+        cum += g.ranks[r];
+        if (cum >= 2) { ratingIdx = r; break; }
+      }
+    }
+    const clsName = OPENINGS_CLASS[ratingIdx];
+    ratedGroups.push({ label: g.label, count: g.count, rank: ratingIdx, cls: clsName, word: DATA.PATH[clsName][1] });
+  }
+  ratedGroups.sort((a, b) => b.rank - a.rank || b.count - a.count || a.label.localeCompare(b.label, "en"));
+  return {
+    n: stations.size,
+    tags: ratedGroups.slice(0, 5),
+    more: Math.max(0, ratedGroups.length - 5),
+    unrated,
+  };
+}
+
 function OpeningsView({ bands }) {
   const conts = ["NA", "SA", "EU", "AF", "AS", "OC"];
   const bandSet = new Set(bands);
@@ -4512,40 +4558,47 @@ function OpeningsView({ bands }) {
   // Window membership is recomputed as time advances, including on idle feeds.
   const matches = useMemo(() => built.error ? [] : matchingMapSpots(sample, built.set, sw),
     [sample, sample.at(-1), built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, S.focusCont, S.search]);
-  const grid = {};
-  const rank = { HIGH: 4, MEDIUM: 3, LOW: 2, UNLIKELY: 1, CLOSED: 0 };
-  let max = 1;
+  const cells = new Map();
   for (const s of matches) {
     const age = now - s.t;
     if (!(age >= 0 && age < 15 * 60e3) || !bandSet.has(s.band) || !conts.includes(s.dxCont)) continue;
     const k = s.band + "|" + s.dxCont;
-    const g = grid[k] = grid[k] || { calls: new Set(), countries: new Map(), p: 0, pn: 0 };
-    g.calls.add(s.dxCall);
-    // CTY uses ADIF 248 for both Italy in Europe and African Italy.
-    const prefix = s.dxAdif === 248 && s.dxCont === "AF" ? "IG9" : RULES.ADIF_LABEL.get(s.dxAdif);
-    if (prefix) g.countries.set(prefix, (g.countries.get(prefix) || 0) + 1);
-    if (s.path in rank) { g.p += rank[s.path]; g.pn++; }
-    max = Math.max(max, g.calls.size);
+    let stations = cells.get(k);
+    if (!stations) cells.set(k, stations = new Map());
+    const prev = stations.get(s.dxCall);
+    if (!prev || s.t > prev.t || (s.t === prev.t &&
+        (s.timeNs === prev.timeNs || bandMapSpotTime(s) >= bandMapSpotTime(prev)))) {
+      stations.set(s.dxCall, s);
+    }
   }
+  const explicitGrid = S.snap.settings.grid;
+  const opGrid = S.snap.operatingGrid;
+  const gridNote = explicitGrid
+    ? `Tag colors show path ratings from ${explicitGrid}.`
+    : opGrid
+      ? `Tag colors show path ratings from your derived grid (${opGrid}).`
+      : "Set your grid to see path ratings.";
   return html`<section class="openings" aria-label="Openings">
-    <div class="op-head"><h2>Where the bands are open</h2><span class="muted">Stations that pass your ${isDirty() ? "edited " : ""}filters in the last 15 minutes, by band and DX continent. Shade shows the average path from ${S.snap.settings.grid || "your grid"}.</span></div>
+    <div class="op-head"><h2>Where the bands are open</h2><span class="muted">Stations that pass your ${isDirty() ? "edited " : ""}filters in the last 15 minutes, by band and DX continent. ${gridNote}</span></div>
     <div class="op-scroll">${bands.length ? html`<table class="op-table"><colgroup><col class="bandcol" />${conts.map(() => html`<col />`)}</colgroup>
       <thead><tr><th></th>${conts.map(c => html`<th scope="col">${DATA.CONT_NAME[c]}</th>`)}</tr></thead>
       <tbody>${bands.map(b => html`<tr><th scope="row"><span class="bdot" style=${`--bc:${BAND_COLOR[b]}`}></span>${b}</th>${conts.map(c => {
-        const g = grid[b + "|" + c];
-        const n = g ? g.calls.size : 0;
-        const avg = g && g.pn ? g.p / g.pn : -1;
-        const tone = avg < 0 ? "none" : avg >= 3.2 ? "high" : avg >= 2.4 ? "med" : avg >= 1.6 ? "low" : "poor";
-        const prefixes = g ? [...g.countries].sort(([a, ac], [b, bc]) => bc - ac || a.localeCompare(b, "en"))
-          .slice(0, 5).map(([prefix]) => prefix) : [];
-        const label = `${b} to ${DATA.CONT_NAME[c]}: ${plural(n, "station")}` + (prefixes.length ? `. Top DX countries: ${prefixes.join(", ")}` : "");
-        return html`<td><button type="button" class=${cls("cell", "t-" + tone, !n && "zero")} style=${`--fill:${(n / max).toFixed(2)}`} disabled=${!n}
+        const summary = summarizeOpeningsCell(cells.get(b + "|" + c));
+        const parts = [`${b} to ${DATA.CONT_NAME[c]}: ${plural(summary.n, "station")}`];
+        if (summary.tags.length) {
+          const tagText = summary.tags.map(t => `${t.label}: ${t.word}, ${plural(t.count, "station")}`).join("; ");
+          parts.push(tagText + (summary.more ? `; +${summary.more} more` : ""));
+        }
+        if (summary.unrated) parts.push(`${summary.unrated} not rated`);
+        const label = parts.join(". ");
+        return html`<td><button type="button" class=${cls("cell", !summary.n && "zero")} disabled=${!summary.n}
           aria-label=${label} onClick=${() => { location.hash = "stream"; showView("stream", { focusBand: b, focusCont: c, openingFocus: true }); }}>
-          <span class="n">${n || "·"}</span>${prefixes.length ? html`<span class="op-prefixes">${prefixes.map(prefix => html`<span>${prefix}</span>`)}</span>` : null}
-          ${n ? html`<span class="bar"><i style=${`width:${Math.round((n / max) * 100)}%`}></i></span>` : null}</button></td>`;
+          <span class="n">${summary.n || "·"}</span>
+          ${summary.tags.length ? html`<span class="op-tags">${summary.tags.map(t => html`<span class=${"op-tag p-" + t.cls.toLowerCase()} title=${`${t.label}: ${t.word} (${plural(t.count, "station")})`}>${t.label} ${t.count}</span>`)}${summary.more ? html`<span class="op-more">+${summary.more}</span>` : null}</span>` : null}
+          ${summary.unrated ? html`<span class="op-unrated">${summary.unrated} not rated</span>` : null}</button></td>`;
       })}</tr>`)}</tbody>
     </table>` : html`<p class="muted">No bands match your filters.</p>`}</div>
-    ${bands.length ? html`<div class="op-legend muted small"><span class="sw t-high"></span>favorable <span class="sw t-med"></span>workable <span class="sw t-low"></span>weak <span class="sw t-poor"></span>poor <span class="sw t-none"></span>not rated · Select a cell to see those spots.</div>` : null}
+    ${bands.length ? html`<div class="op-legend muted small"><div class="op-legend-row"><span><span class="sw p-closed"></span>Closed</span><span><span class="sw p-unlikely"></span>Poor</span><span><span class="sw p-low"></span>Weak</span><span><span class="sw p-medium"></span>Workable</span><span><span class="sw p-high"></span>Favorable</span><span><span class="sw p-insufficient"></span>Not rated</span></div><div>Big number: distinct stations heard in the last 15 minutes. Tags: stations per country or zone, colored by path rating. Select a cell to see those spots.</div></div>` : null}
   </section>`;
 }
 
