@@ -47,7 +47,8 @@ rules.
 During a valid draft preview, Spots automatically dims the received spots the
 draft would hide and labels each with the reason. Apply or discard the draft to
 return to the ordinary spots list. Replay previews work the same way using spots
-from the capture.
+from the capture. While Spots still shows an Openings cell's band and
+continent, it hides those spots instead (see [Read the Openings grid](#read-the-openings-grid)).
 
 The band strip hides a band when the Show/Hide rules rule out the entire band.
 Quiet bands and bands whose eligibility depends on an actual spot stay in the
@@ -92,7 +93,20 @@ color uses the best path rating reached by at least two of its rated stations
 heat scale used by the Spots path tiles. Sicily (`IT9`) contributes to Italy
 (`I`) in Europe, and African Italy appears as `IG9` in Africa. Unrated stations
 appear in the `N not rated` footnote rather than as tags. Select a cell to open
-Spots focused on that band and DX continent. Select the **Spots** toolbar icon
+Spots focused on that band and DX continent.
+
+While Spots shows exactly the selected cell's band and continent, it lists the
+stations that cell counted: one row per station at the same latest report,
+from the same retained reports, filters, search, and 15-minute window. Reports
+your filters reject are hidden rather than dimmed, rows age out with the grid,
+and **Group repeats** has no effect. As in the grid, an edited draft governs
+the list even when it is invalid, stale, or conflicting and the summary stays on
+the last confirmed rules; an invalid draft leaves the list empty. A native CC
+session applies the GO rules locally here. The footer says when any of these
+apply, and the list shows the newest 250 rows (the Spots row limit) when more stations count.
+Selecting another band or **All**, clearing the continent, or **Show all**
+returns the ordinary Spots list; selecting the cell's band again while its
+continent is still shown returns to the cell's stations. Select the **Spots** toolbar icon
 to return to **All** bands under your current rules and search. Leaving the
 cell view also clears its band and continent, so you can explore the rest of
 the grid when you return to **Openings**.

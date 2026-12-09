@@ -947,6 +947,194 @@ test("leaving an Openings cell returns Spots to All and restores the full grid",
   await expectCalls("All", "DL1AA", "K1AA", "DL2AA");
 });
 
+// The drill-down from an Openings cell lists exactly the stations it counted.
+const germanyDX = [230, "Fed. Rep. of Germany", "EU"], usaDX = [291, "United States", "NA", 5];
+const tenEU = (call, age, freq, options = {}) => [call, "10m", "CW", age, false, germanyDX, { freq, path: "HIGH", ...options }];
+const spotCalls = page => page.locator(".stream .row .c-dx b").allTextContents();
+const spotsFooter = page => page.locator(".stream .tfoot span").first();
+async function expectSpotRow(page, call, freq) {
+  await page.locator(".stream .row").filter({ has: page.locator(".c-dx b").getByText(call, { exact: true }) })
+    .locator(".c-freq").getByText(freq, { exact: true }).waitFor();
+}
+async function waitForSpotCalls(page, calls) {
+  await page.waitForFunction(calls => JSON.stringify([...document.querySelectorAll(".stream .row .c-dx b")].map(el => el.textContent)) === JSON.stringify(calls), calls);
+}
+
+test("an Openings cell lists its counted station after 1,500 newer reports elsewhere", async t => {
+  const page = await editor(t);
+  await feedReports(page, [tenEU("DL1AA", 120_000, 28055.6)]);
+  await feedReports(page, Array.from({ length: 1500 }, () => ["K1AA", "20m", "CW", 1000, false, usaDX, { path: "MEDIUM" }]));
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").click();
+  await expectSpotRow(page, "DL1AA", "28055.60");
+  assert.deepEqual(await spotCalls(page), ["DL1AA"]);
+  assert.equal(await spotsFooter(page).textContent(), "1 station in the last 15 minutes on 10m to Europe · latest spot per station · newest first");
+});
+
+test("an Openings drill-down under a draft hides rejected reports and survives 1,800 newer reports", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW OR MODE=FT8")] });
+  await feedReports(page, [tenEU("DL1AA", 120_000, 28055.6)]);
+  await feedReports(page, Array.from({ length: 1800 }, () => ["K1AA", "20m", "CW", 1000, false, usaDX, { path: "MEDIUM" }]));
+  await feedReports(page, [["DL9FT", "10m", "FT8", 1000, false, germanyDX, { freq: 28074, path: "HIGH" }]]);
+  await editRule(page, 1, "MODE=CW");
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").click();
+  await expectSpotRow(page, "DL1AA", "28055.60");
+  assert.deepEqual(await spotCalls(page), ["DL1AA"]);
+  assert.equal(await page.locator(".stream .row.hidden").count(), 0);
+  assert.match(await spotsFooter(page).textContent(), / · using your edited rules · newest first$/);
+});
+
+test("an Openings drill-down shows each counted station once at its latest report, beyond the row cap", async t => {
+  const page = await editor(t);
+  await feedReports(page, [tenEU("EARLY1", 800_000, 28001)]);
+  // The latest report by time arrives first.
+  await feedReports(page, [tenEU("DL1AA", 1000, 28030), tenEU("DL1AA", 5000, 28010), tenEU("DL1AA", 3000, 28020)]);
+  await feedReports(page, Array.from({ length: 300 }, (_, i) => tenEU(`DL${2 + i % 9}BB`, 2000, 28040 + (i % 9) * 2)));
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 11 stations. DL: Favorable, 11 stations").click();
+  await expectSpotRow(page, "DL1AA", "28030.00");
+  await expectSpotRow(page, "EARLY1", "28001.00");
+  const calls = await spotCalls(page);
+  assert.equal(calls.length, 11);
+  assert.equal(new Set(calls).size, 11);
+  assert.equal(await page.locator(".stream .repeat-group").count(), 0);
+  assert.match(await spotsFooter(page).textContent(), /^11 stations in the last 15 minutes on 10m to Europe · latest spot per station/);
+});
+
+test("an Openings drill-down orders stations by arrival and keeps the scroll freeze", async t => {
+  const page = await editor(t);
+  await page.setViewportSize({ width: 1400, height: 600 });
+  const others = Array.from({ length: 40 }, (_, i) => `DL${i}XX`);
+  await feedReports(page, [tenEU("DL1AA", 5000, 28010)]);
+  await feedReports(page, others.map((call, i) => tenEU(call, 4000, 28020 + i)));
+  await feedReports(page, [tenEU("DL1AA", 1000, 28011)]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 41 stations. DL: Favorable, 41 stations").click();
+  await expectSpotRow(page, "DL1AA", "28011.00");
+  // First seen earliest, but its kept report arrived last, so it is newest.
+  assert.deepEqual(await spotCalls(page), ["DL1AA", ...others.slice().reverse()]);
+
+  await page.locator(".spot-scroll").evaluate(el => { el.scrollTop = 300; });
+  await page.waitForFunction(() => S.freezeId > 0);
+  await feedReports(page, [tenEU("DL9NEW", 500, 28090)]);
+  await button(page, "1 newer spot").waitFor();
+  assert.equal((await spotCalls(page)).length, 41);
+  // A newer report replaces a shown station's row; the replacement waits as newer.
+  await feedReports(page, [tenEU("DL5XX", 400, 28091)]);
+  await button(page, "2 newer spots").waitFor();
+  const frozen = await spotCalls(page);
+  assert.equal(frozen.length, 40);
+  assert(!frozen.includes("DL5XX") && !frozen.includes("DL9NEW"));
+});
+
+test("an Openings drill-down uses the grid's 15-minute window and Show all returns ordinary Spots", async t => {
+  const page = await editor(t);
+  const now = new Date("2026-11-25T12:00:00Z");
+  await page.clock.setFixedTime(now);
+  await feedReports(page, [tenEU("DL1AA", 899_000, 28010), tenEU("F1OLD", 900_000, 28020), tenEU("G1FAST", -60_000, 28030)]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").click();
+  await waitForSpotCalls(page, ["DL1AA"]);
+  await page.clock.setFixedTime(new Date(Number(now) + 1000));
+  await waitForSpotCalls(page, []);
+  assert.match(await spotsFooter(page).textContent(), /^0 stations in the last 15 minutes on 10m to Europe/);
+  await button(page, "Show all").click();
+  for (const call of ["DL1AA", "F1OLD", "G1FAST"]) await page.locator(".stream .row .c-dx b").getByText(call, { exact: true }).waitFor();
+  assert.equal(await bandTile(page, "All").getAttribute("aria-selected"), "true");
+  await openOpenings(page);
+  assert.equal(await openingsCell(page, "10m to Europe: 0 stations").isDisabled(), true);
+});
+
+test("widening an Openings drill-down returns ordinary Spots and the cell's focus re-enters it", async t => {
+  const page = await editor(t);
+  await feedReports(page, [
+    tenEU("DL1AA", 1000, 28010), tenEU("DL2OLD", 1_200_000, 28020),
+    ["K1AA", "10m", "CW", 1000, false, usaDX, { freq: 28030, path: "MEDIUM" }],
+    ["DL3AA", "20m", "CW", 1000, false, germanyDX, { path: "HIGH" }],
+  ]);
+  await button(page, "Close filters").click();
+  const cell = openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station");
+  const continent = button(page, "DX in Europe");
+
+  await openOpenings(page);
+  await cell.click();
+  await waitForSpotCalls(page, ["DL1AA"]);
+  await bandTile(page, "All").click();
+  for (const call of ["DL1AA", "DL2OLD", "DL3AA"]) await page.locator(".stream .row .c-dx b").getByText(call, { exact: true }).waitFor();
+  assert.match(await spotsFooter(page).textContent(), /received/);
+  await bandTile(page, "10m").click();
+  await waitForSpotCalls(page, ["DL1AA"]);
+  await continent.click();
+  await page.locator(".stream .row .c-dx b").getByText("K1AA", { exact: true }).waitFor();
+  await page.locator(".stream .row .c-dx b").getByText("DL2OLD", { exact: true }).waitFor();
+
+  // A draft that drops the band falls back to All with the continent still set: ordinary preview with dimming.
+  await openOpenings(page);
+  await cell.click();
+  await waitForSpotCalls(page, ["DL1AA"]);
+  await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+  await editRule(page, 1, "BAND=20m AND MODE=CW");
+  await bandTile(page, "All").and(page.locator('[aria-selected="true"]')).waitFor();
+  await page.locator(".stream .row.hidden .c-dx b").getByText("DL1AA", { exact: true }).waitFor();
+  await page.locator(".stream .row:not(.hidden) .c-dx b").getByText("DL3AA", { exact: true }).waitFor();
+  assert.match(await spotsFooter(page).textContent(), /^Preview of /);
+});
+
+test("an Openings drill-down follows the grid for unreadable, stale and native CC rules", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW OR MODE=FT8")] });
+  await feedReports(page, [tenEU("DL1AA", 1000, 28010), ["DL9FT", "10m", "FT8", 1000, false, germanyDX, { freq: 28074, path: "HIGH" }]]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 2 stations. DL: Favorable, 2 stations").click();
+  await waitForSpotCalls(page, ["DL9FT", "DL1AA"]);
+
+  // Unreadable draft: the grid is empty, and so is the list.
+  await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+  await editRule(page, 1, "MODE=");
+  await waitForSpotCalls(page, []);
+  assert.match(await spotsFooter(page).textContent(), /Draft rules can't be read yet — fix them to see stations · newest first$/);
+
+  // A valid draft on a stale base: the status line shows applied rules, the list follows the draft.
+  await card(page, 1).getByLabel("Expression", { exact: true }).fill("MODE=CW");
+  await waitForSpotCalls(page, ["DL1AA"]);
+  await page.evaluate(async () => { peer.revision++; await cluster.refreshConfig(); });
+  await page.getByText("Showing applied rules", { exact: true }).waitFor();
+  await waitForSpotCalls(page, ["DL1AA"]);
+  assert.match(await spotsFooter(page).textContent(), / · using your edited rules · newest first$/);
+
+  // The CC note needs a loaded profile whose active dialect is not GO.
+  const footerFor = conn => page.evaluate(conn => {
+    const saved = S.snap;
+    S.snap = { ...saved, conn: { ...saved.conn, ...conn } };
+    try { return openingCellFooter({ band: "10m", cont: "EU" }, 1); } finally { S.snap = saved; }
+  }, conn);
+  assert.match(await footerFor({ configLoaded: true, activeDialect: "cc", mode: "live" }), / · GO rules applied locally here$/);
+  assert.doesNotMatch(await footerFor({ configLoaded: false, activeDialect: "cc", mode: "live" }), /GO rules applied/);
+  assert.doesNotMatch(await footerFor({ configLoaded: true, activeDialect: "go", mode: "live" }), /GO rules applied/);
+  assert.doesNotMatch(await footerFor({ configLoaded: true, activeDialect: "cc", mode: "replay" }), /GO rules applied/);
+});
+
+test("on a native CC login an Openings drill-down applies the GO rules locally, like its cell", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW")] });
+  await feedReports(page, [tenEU("DL1AA", 2000, 28010), ["DL9FT", "10m", "FT8", 1000, false, germanyDX, { freq: 28074, path: "HIGH" }]]);
+  await button(page, "Close filters").click();
+  await page.evaluate(async () => { peer.dialect = "cc"; peer.revision++; await cluster.refreshConfig(); });
+  await page.getByText("GO rules inactive · band counts unavailable", { exact: true }).waitFor();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").click();
+  await waitForSpotCalls(page, ["DL1AA"]);
+  assert.match(await spotsFooter(page).textContent(), / · GO rules applied locally here · newest first$/);
+  // Ordinary Spots shows what the node delivered under CC.
+  await button(page, "DX in Europe").click();
+  await waitForSpotCalls(page, ["DL9FT", "DL1AA"]);
+});
+
 test("Openings picks up new reports at capacity and ages the ranking on a quiet feed", async t => {
   const page = await editor(t, { rules: [rule(1, "BAND=20m")] });
   const now = new Date("2026-11-25T12:00:00Z");

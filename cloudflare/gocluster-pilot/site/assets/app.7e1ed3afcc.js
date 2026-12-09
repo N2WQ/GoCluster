@@ -2819,7 +2819,7 @@ const DEFAULT_PREFS = {
 // ---------------------------------------------------------------- the store
 const S = {
   snap: null, spots: [], messages: [], lines: [],
-  view: "stream", focusBand: "ALL", focusCont: "", openingFocus: false, search: "",
+  view: "stream", focusBand: "ALL", focusCont: "", openingFocus: null, search: "",
   drawer: null, consoleOpen: false, selSpot: null, postOpen: false,
   draft: null, filterTab: "rules", editing: null, connectOpen: false,
   freezeId: 0, prefs: { ...DEFAULT_PREFS, ...LS.get("gcui.prefs", {}) },
@@ -2843,7 +2843,7 @@ function notify(immediate) {
 function set(patch) { Object.assign(S, typeof patch === "function" ? patch(S) : patch); notify(true); }
 function showView(view, patch = {}) {
   // Navigating away from an Openings cell clears its focus with the view change.
-  const clearFocus = S.openingFocus ? { openingFocus: false, focusBand: "ALL", focusCont: "" } : {};
+  const clearFocus = S.openingFocus ? { openingFocus: null, focusBand: "ALL", focusCont: "" } : {};
   set({ ...clearFocus, view, ...patch });
 }
 function useStore() {
@@ -3850,6 +3850,9 @@ function spotsPerMinute() {
 
 // ---------------------------------------------------------------- derived lists
 function rowsForView(focusBand, preview) {
+  // An Openings drill-down lists exactly the stations its cell counted.
+  const cell = activeOpeningCell(focusBand);
+  if (cell) return openingCellRows(cell);
   let base;
   if (preview) {
     base = cluster.sample.slice(-1800).map(s => {
@@ -4360,6 +4363,7 @@ function StreamView({ focusBand, preview }) {
     if (ref.current.scrollTop <= 60) updatePause(false);
     ref.current.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const cell = activeOpeningCell(focusBand);
   const hiddenN = preview ? rows.filter(r => !r.pass).length : 0;
   const auto = mobile ? [] : colOrder().filter(k => colVisible(k) && COLUMNS[k].minW && w < COLUMNS[k].minW);
   return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, S.prefs.smallSpotRows === true && "small-spot-rows", drag && "is-dragging")} style=${layout} aria-label="Spots">
@@ -4376,7 +4380,7 @@ function StreamView({ focusBand, preview }) {
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "" } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
-    <footer class="tfoot muted small"><span>${preview ? `Preview of ${plural(Math.min(cluster.sample.length, 1800), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · newest first</span>
+    <footer class="tfoot muted small"><span>${cell ? openingCellFooter(cell, total) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, 1800), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · newest first</span>
       <span class="grow"></span><span>${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
   </section>`;
 }
@@ -4549,19 +4553,28 @@ function summarizeOpeningsCell(stations) {
   };
 }
 
-function OpeningsView({ bands }) {
-  const conts = ["NA", "SA", "EU", "AF", "AS", "OC"];
-  const bandSet = new Set(bands);
-  const now = Date.now();
+// Openings cells and their drill-down list select from the same retained
+// reports with the same rules, so a counted station is always listed.
+const OPENINGS_CONTS = ["NA", "SA", "EU", "AF", "AS", "OC"];
+const OPENINGS_WINDOW_MS = 15 * 60e3;
+let openingsMatchMemo = null;
+// Rule, focus and search decisions are memoized; age is not, so callers apply
+// the window on every render with the same clock.
+function openingsMatches() {
   const sample = cluster.sample, built = workingSet(), sw = workingSwitches();
   // Batches replace the last report even when the retained sample is full.
-  // Window membership is recomputed as time advances, including on idle feeds.
-  const matches = useMemo(() => built.error ? [] : matchingMapSpots(sample, built.set, sw),
-    [sample, sample.at(-1), built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, S.focusCont, S.search]);
+  const key = [sample, sample.at(-1), built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, S.focusCont, S.search];
+  const old = openingsMatchMemo;
+  if (old && old.key.every((v, i) => v === key[i])) return old;
+  return openingsMatchMemo = { key, error: built.error, matches: built.error ? [] : matchingMapSpots(sample, built.set, sw) };
+}
+// Distinct stations per band|continent within the window, keeping each
+// station's latest report.
+function openingsCells(matches, bandSet, now) {
   const cells = new Map();
   for (const s of matches) {
     const age = now - s.t;
-    if (!(age >= 0 && age < 15 * 60e3) || !bandSet.has(s.band) || !conts.includes(s.dxCont)) continue;
+    if (!(age >= 0 && age < OPENINGS_WINDOW_MS) || !bandSet.has(s.band) || !OPENINGS_CONTS.includes(s.dxCont)) continue;
     const k = s.band + "|" + s.dxCont;
     let stations = cells.get(k);
     if (!stations) cells.set(k, stations = new Map());
@@ -4571,6 +4584,38 @@ function OpeningsView({ bands }) {
       stations.set(s.dxCall, s);
     }
   }
+  return cells;
+}
+// The clicked cell, while Spots still shows exactly that band and continent.
+// Widening the focus returns ordinary Spots; narrowing back re-enters.
+function activeOpeningCell(focusBand) {
+  const cell = S.openingFocus;
+  return cell && focusBand === cell.band && S.focusCont === cell.cont ? cell : null;
+}
+// One row per counted station in arrival order, so newest-first display and
+// the scroll freeze by id behave as in ordinary Spots.
+function openingCellRows(cell) {
+  const { matches } = openingsMatches();
+  const stations = openingsCells(matches, new Set([cell.band]), Date.now()).get(cell.band + "|" + cell.cont);
+  return stations ? [...stations.values()].sort((a, b) => a.id - b.id).map(s => ({ s, pass: true, by: s.by })) : [];
+}
+// The drill-down follows the grid's rules, which can differ from the status line.
+function openingCellFooter(cell, n) {
+  const conn = S.snap.conn, replay = conn.mode === "replay", q = S.search.trim();
+  const parts = [`${plural(n, "station")}${q ? ` matching “${q}”` : ""} in the last 15 minutes on ${cell.band} to ${DATA.CONT_NAME[cell.cont]}${replay ? " from the capture" : ""}`,
+    "latest spot per station"];
+  if (n > S.prefs.rowCap) parts.push(`showing newest ${S.prefs.rowCap}`);
+  if (openingsMatches().error) parts.push(S.draft ? "Draft rules can't be read yet — fix them to see stations" : "Your rules can't be read here");
+  else if (isDirty()) parts.push("using your edited rules");
+  if (!replay && conn.configLoaded && conn.activeDialect && conn.activeDialect !== "go") parts.push("GO rules applied locally here");
+  return parts.join(" · ");
+}
+
+function OpeningsView({ bands }) {
+  const conts = OPENINGS_CONTS;
+  const now = Date.now();
+  // Window membership is recomputed as time advances, including on idle feeds.
+  const cells = openingsCells(openingsMatches().matches, new Set(bands), now);
   const explicitGrid = S.snap.settings.grid;
   const opGrid = S.snap.operatingGrid;
   const gridNote = explicitGrid
@@ -4592,7 +4637,7 @@ function OpeningsView({ bands }) {
         if (summary.unrated) parts.push(`${summary.unrated} not rated`);
         const label = parts.join(". ");
         return html`<td><button type="button" class=${cls("cell", !summary.n && "zero")} disabled=${!summary.n}
-          aria-label=${label} onClick=${() => { location.hash = "stream"; showView("stream", { focusBand: b, focusCont: c, openingFocus: true }); }}>
+          aria-label=${label} onClick=${() => { location.hash = "stream"; showView("stream", { focusBand: b, focusCont: c, openingFocus: { band: b, cont: c } }); }}>
           <span class="n">${summary.n || "·"}</span>
           ${summary.tags.length ? html`<span class="op-tags">${summary.tags.map(t => html`<span class=${"op-tag p-" + t.cls.toLowerCase()} title=${`${t.label}: ${t.word} (${plural(t.count, "station")})`}>${t.label} ${t.count}</span>`)}${summary.more ? html`<span class="op-more">+${summary.more}</span>` : null}</span>` : null}
           ${summary.unrated ? html`<span class="op-unrated">${summary.unrated} not rated</span>` : null}</button></td>`;
