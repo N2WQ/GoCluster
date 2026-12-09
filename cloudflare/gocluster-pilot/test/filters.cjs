@@ -22,10 +22,11 @@ after(async () => { await browser?.close(); });
 
 // Only the negotiated network peer is simulated. Load the shipped index and
 // vendor files, then drive the real editor, revision guard and YAML session.
-async function editor(t, filters = { rules: [cw], include_beacons: false }, advertisedSlot) {
+async function editor(t, filters = { rules: [cw], include_beacons: false }, advertisedSlot, beforeLoad) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   t.after(() => page.close());
   page.setDefaultTimeout(7000);
+  if (beforeLoad) await beforeLoad(page);
   await page.goto(site);
   await page.evaluate(async ({ initial, advertisedSlot }) => {
     const peer = window.peer = { filters: initial, revision: 1, patches: [], reads: 0 };
@@ -349,7 +350,7 @@ test("Band map counts CW and USB once and orders reports within a millisecond by
   await expectMapMarkers(page, "20m", "W1MIX 14060 CW · United States");
 });
 
-test("Band map updates at capacity and ages independently of sample arrivals", async t => {
+test("Band map updates at its newest-4,000 window and ages independently of sample arrivals", async t => {
   const page = await editor(t, { rules: [rule(1, "BAND=20M")] });
   const now = new Date("2026-12-02T12:00:00Z");
   await button(page, "Close filters").click();
@@ -361,7 +362,7 @@ test("Band map updates at capacity and ages independently of sample arrivals", a
     mapReport("W1NOW", "20m", 14100, { timeNs: null }),
     mapReport("W1NOW", "20m", 14150, { age: -1000 }),
   ]);
-  assert.equal(await page.evaluate(() => cluster.sample.length), 4000);
+  assert.equal(await page.evaluate(() => cluster.sample.length), 4002);
   await expectMapMarkers(page, "20m", "W1LAST 14050 USB · United States", "W1NOW 14100 USB · United States");
   await page.clock.setFixedTime(new Date(Number(now) + 1));
   await expectMapMarkers(page, "20m", "W1NOW 14100 USB · United States");
@@ -369,6 +370,17 @@ test("Band map updates at capacity and ages independently of sample arrivals", a
   await expectMapMarkers(page, "20m", "W1NOW 14150 USB · United States");
   await page.clock.setFixedTime(new Date(Number(now) + 601_001));
   await expectMapMarkers(page, "20m");
+});
+
+test("Band map reads only the newest 4,000 retained reports", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=20M")] });
+  await button(page, "Close filters").click();
+  await feedReports(page, [mapReport("W1OLD", "20m", 14010, { age: 60_000 })]);
+  await feedReports(page, Array.from({ length: 4000 }, () => mapReport("W1LAST", "20m", 14050, { age: 1000 })));
+  // W1OLD is still retained and within ten minutes, but older than the newest 4,000.
+  assert.equal(await page.evaluate(() => cluster.sample.some(s => s.dxCall === "W1OLD")), true);
+  await openBandMap(page);
+  await expectMapMarkers(page, "20m", "W1LAST 14050 USB · United States");
 });
 
 test("Band map keeps its working filters and offers guidance only for available 10m tabs", async t => {
@@ -1140,14 +1152,14 @@ test("Openings picks up new reports at capacity and ages the ranking on a quiet 
   const now = new Date("2026-11-25T12:00:00Z");
   await page.clock.setFixedTime(now);
   await openOpenings(page);
-  await feedReports(page, Array.from({ length: 4000 }, () => ["I1AA", "20m", "CW", 899_000, false, [248, "Italy", "EU"], { path: "HIGH" }]));
+  await feedReports(page, Array.from({ length: 30000 }, () => ["I1AA", "20m", "CW", 899_000, false, [248, "Italy", "EU"], { path: "HIGH" }]));
   await openingsCell(page, "20m to Europe: 1 station. I: Favorable, 1 station").waitFor();
   await feedReports(page, [
     ["DL1AA", "20m", "CW", 1000, false, [230, "Fed. Rep. of Germany", "EU"], { path: "MEDIUM" }],
     ["G1FAST", "20m", "CW", -60_000, false, [223, "England", "EU"], { path: "HIGH" }],
     ["F1OLD", "20m", "CW", 900_000, false, [227, "France", "EU"], { path: "HIGH" }],
   ]);
-  assert.equal(await page.evaluate(() => cluster.sample.length), 4000);
+  assert.equal(await page.evaluate(() => cluster.sample.length), 30000);
   await openingsCell(page, "20m to Europe: 2 stations. I: Favorable, 1 station; DL: Workable, 1 station").waitFor();
   await page.clock.setFixedTime(new Date(Number(now) + 1000));
   await openingsCell(page, "20m to Europe: 1 station. DL: Workable, 1 station").waitFor();
@@ -2045,4 +2057,263 @@ test("header antenna icon color-codes connection state, removes the node pill, a
   // Clicking the antenna icon opens the Connect / login dialog.
   await brandBtn.click();
   await page.getByRole("dialog", { name: "Connect to GoCluster", exact: true }).waitFor();
+});
+
+// ---------------------------------------------------------------- 30,000-report buffer
+const usaCW = (call, age = 1000, band = "20m") => [call, band, "CW", age, false, usaDX, { path: "MEDIUM" }];
+const fill = (n, age = 1000, band = "20m") => Array.from({ length: n }, (_, i) => usaCW(`K${i % 500}FILL`, age, band));
+const allSub = page => bandTile(page, "All").locator(".bt-sub");
+const opHead = page => page.locator(".op-head .muted");
+const opLegend = page => page.locator(".op-legend > div").last();
+// Stop natural time, then render; later steps advance it explicitly.
+async function pauseClock(page) {
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  await page.clock.runFor(1000);
+}
+
+test("band-strip counts cover the whole 15-minute buffer, beyond the newest 1,500 reports", async t => {
+  const page = await editor(t);
+  await feedReports(page, fill(2000));
+  await button(page, "Close filters").click();
+  await waitForAllCount(page, 2000);
+  assert.equal(await bandTile(page, "20m").locator(".bc").textContent(), "2000");
+});
+
+test("Openings counts and lists a station older than the newest 4,000 reports", async t => {
+  const page = await editor(t);
+  await feedReports(page, [tenEU("DL1AA", 120_000, 28055.6)]);
+  await feedReports(page, fill(4000));
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").click();
+  await expectSpotRow(page, "DL1AA", "28055.60");
+  assert.match(await spotsFooter(page).textContent(), /^1 station in the last 15 minutes on 10m to Europe/);
+});
+
+test("coverage follows the latest evicted report time, not the oldest retained one", async t => {
+  const page = await editor(t);
+  const now = new Date("2026-12-09T12:00:00Z");
+  await page.clock.setFixedTime(now);
+  await button(page, "Close filters").click();
+  // Evicted first: a 5-minute-old report. Retained: a later-arriving 12-minute-old one.
+  await feedReports(page, [usaCW("K1EVICT", 300_000)]);
+  await feedReports(page, [usaCW("K1LATE", 720_000), ...fill(29_999)]);
+  assert.equal(await page.evaluate(() => cluster.sample.some(s => s.dxCall === "K1EVICT")), false);
+  await allSub(page).getByText("5m", { exact: true }).waitFor();
+  assert.match(await bandTile(page, "All").getAttribute("title"), /spots in the last 5 minutes \(browser buffer full\)/);
+  assert.match(await bandTile(page, "20m").getAttribute("title"), /^20m: \d+ spots in the last 5 minutes \(browser buffer full\)$/);
+  await openOpenings(page);
+  await opHead(page).getByText(/The browser's buffer covers the last 5 min\./).waitFor();
+  assert.match(await opLegend(page).textContent(), /distinct stations heard in the last 5 minutes \(buffer full\)\./);
+  await openingsCell(page, /^20m to North America: /).click();
+  assert.match(await spotsFooter(page).textContent(), / in the last 5 minutes \(buffer full\) on 20m to North America/);
+  // A reset starts a complete window again.
+  await page.evaluate(() => cluster.resetData());
+  await allSub(page).getByText("15m", { exact: true }).waitFor();
+});
+
+test("coverage ignores evictions older than 15 minutes", async t => {
+  const page = await editor(t);
+  const now = new Date("2026-12-09T12:00:00Z");
+  await page.clock.setFixedTime(now);
+  await button(page, "Close filters").click();
+  await feedReports(page, [usaCW("K1STALE", 1_000_000), ...fill(30_000)]);
+  await waitForAllCount(page, "30k");
+  assert.equal(await allSub(page).textContent(), "15m");
+  assert.doesNotMatch(await bandTile(page, "All").getAttribute("title"), /buffer full/);
+});
+
+test("an evicted future-dated report does not pin the coverage note", async t => {
+  const page = await editor(t);
+  const now = new Date("2026-12-09T12:00:00Z");
+  await page.clock.setFixedTime(now);
+  await button(page, "Close filters").click();
+  // Dated an hour ahead, it counts as evicted at the time it is dropped.
+  await feedReports(page, [usaCW("K1FUTURE", -3_600_000), ...fill(30_000)]);
+  assert.equal(await page.evaluate(() => cluster.sample.some(s => s.dxCall === "K1FUTURE")), false);
+  await allSub(page).getByText("1m", { exact: true }).waitFor();
+  await page.clock.setFixedTime(new Date(Number(now) + 16 * 60e3));
+  await allSub(page).getByText("15m", { exact: true }).waitFor();
+});
+
+test("the band strip and Openings decide each retained report once, and search does not re-decide", async t => {
+  const page = await editor(t);
+  await feedReports(page, [...fill(200), tenEU("DL1AA", 1000, 28010)]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").waitFor();
+  await page.evaluate(() => {
+    const decide = GC.decideRules;
+    window.decideCalls = 0;
+    GC.decideRules = (...args) => { window.decideCalls++; return decide(...args); };
+  });
+  const calls = () => page.evaluate(() => window.decideCalls);
+  await feedReports(page, Array.from({ length: 10 }, (_, i) => tenEU(`DL${i}NEW`, 1000, 28020 + i)));
+  await openingsCell(page, "10m to Europe: 11 stations. DL: Favorable, 11 stations").waitFor();
+  await page.waitForTimeout(1200);
+  assert.equal(await calls(), 10, "new reports are decided once across the strip and Openings");
+
+  const search = page.getByRole("searchbox", { name: "Find a call, prefix or country", exact: true });
+  await search.fill("DL1AA");
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").waitFor();
+  await search.fill("");
+  await openingsCell(page, "10m to Europe: 11 stations. DL: Favorable, 11 stations").waitFor();
+  assert.equal(await calls(), 10, "search applies to cached decisions");
+
+  // A replaced buffer (reset, grid change) decides again.
+  const size = await page.evaluate(() => { cluster.sample = cluster.sample.slice(); notify(true); return cluster.sample.length; });
+  await page.waitForFunction(n => window.decideCalls >= 10 + n, size);
+  await page.waitForTimeout(1200);
+  assert.equal(await calls(), 10 + size);
+
+  // A draft keystroke during the pause re-decides nothing: counts keep the settled rules.
+  const held = await page.evaluate(() => {
+    const before = window.decideCalls;
+    editDraft(d => { d.switches = { ...d.switches, beacon: !switchOn(d.switches, "beacon") }; });
+    const dirty = isDirty(), preview = previewDraft(dirty), profile = stripProfile(preview, dirty);
+    stripActivity(profile, stripBands(profile.set), Date.now());
+    openingsMatches();
+    const delta = window.decideCalls - before;
+    discardDraft();
+    return delta;
+  });
+  assert.equal(held, 0);
+
+  // Cached passes reproduce decideWith for every switch setting, with and without SELF.
+  const mismatches = await page.evaluate(() => {
+    const base = cluster.sample.at(-1), set = workingSet().set, bad = [];
+    const spots = [false, true].flatMap(beacon => [false, true].flatMap(toxic => [false, true].map(self =>
+      ({ ...base, id: 1e9 + Math.random(), beacon, toxic, dxCall: self ? cluster.baseCall : base.dxCall }))));
+    for (const rules of [set, null]) {
+      const passes = rulePasses(rules);
+      for (const beacon of [true, false, "DEFAULT"]) for (const self of [true, false, "DEFAULT"]) for (const toxic of [true, false, "DEFAULT"]) {
+        const sw = { beacon, self, toxic };
+        for (const s of spots) for (const allowSelf of [true, false]) {
+          if (passesWith(passes, sw, s, allowSelf) !== decideWith(rules, sw, s, allowSelf).pass) bad.push({ sw, allowSelf, s: [s.beacon, s.toxic, s.dxCall] });
+        }
+      }
+    }
+    return bad;
+  });
+  assert.deepEqual(mismatches, []);
+});
+
+test("an unreadable draft neither reads nor fills the rule-decision cache", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW")] });
+  await feedReports(page, [tenEU("DL1AA", 1000, 28010)]);
+  await editRule(page, 1, "MODE=");
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 0 stations").waitFor();
+  assert.equal(await page.evaluate(() => ruleContexts.some(c => c.key === "")), false);
+});
+
+test("draft edits reach the band strip and Openings once typing pauses; other changes apply at once", async t => {
+  const page = await editor(t, undefined, undefined, page => page.clock.install({ time: new Date("2026-12-09T12:00:00Z") }));
+  await feedReports(page, [usaCW("K1AA"), usaCW("K2AA"), usaCW("K3AA"),
+    ["W1BCN", "20m", "CW", 1000, true, usaDX, { path: "MEDIUM" }], ["W2BCN", "20m", "CW", 1000, true, usaDX, { path: "MEDIUM" }]]);
+  await page.evaluate(() => set({ drawer: null }));
+  await pauseClock(page);
+  const all = () => bandTile(page, "All").locator(".bc").textContent();
+  const edit = sw => page.evaluate(sw => editDraft(d => { d.switches = { ...d.switches, ...sw }; }), sw);
+  // Renders are throttled; start each timed step with no frame already queued.
+  async function idle() {
+    for (let i = 0; i < 20 && await page.evaluate(() => renderQueued); i++) await page.clock.runFor(50);
+  }
+  // The pause plus at most one throttled frame.
+  const afterPause = () => page.clock.runFor(700);
+  assert.equal(await all(), "3");
+
+  // The first edit creates the draft and still waits for the pause.
+  await idle();
+  await edit({ beacon: true });
+  await page.clock.runFor(100);
+  assert.equal(await all(), "3");
+  await afterPause();
+  assert.equal(await all(), "5");
+
+  // Continued edits keep the previous counts until 0.3 s after the last one.
+  await idle();
+  await edit({ beacon: false });
+  await page.clock.runFor(200);
+  assert.equal(await all(), "5");
+  await edit({ toxic: true });
+  await page.clock.runFor(200);
+  assert.equal(await all(), "5");
+  await afterPause();
+  assert.equal(await all(), "3");
+
+  // Slow typing: each pause refreshes once.
+  await edit({ beacon: true });
+  await afterPause();
+  assert.equal(await all(), "5");
+
+  // Discard applies at once, even with an edit pending.
+  await idle();
+  await edit({ beacon: false });
+  await page.evaluate(() => discardDraft());
+  await page.clock.runFor(50);
+  assert.equal(await all(), "3");
+
+  // A server revision while an edit is pending applies at once (the stale draft no longer previews).
+  await edit({ beacon: true });
+  await afterPause();
+  assert.equal(await all(), "5");
+  await idle();
+  await edit({ toxic: true });
+  await page.evaluate(async () => { peer.revision++; await cluster.refreshConfig(); });
+  await page.clock.runFor(50);
+  assert.equal(await all(), "3");
+});
+
+test("the first keystroke of a new draft does not blank Openings before the pause", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW")] }, undefined, page => page.clock.install({ time: new Date("2026-12-09T12:00:00Z") }));
+  await feedReports(page, [tenEU("DL1AA", 1000, 28010)]);
+  await page.evaluate(() => { set({ drawer: null }); location.hash = "openings"; showView("openings"); });
+  await pauseClock(page);
+  const cell = openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station");
+  assert.equal(await cell.count(), 1);
+  await page.evaluate(() => editDraft(d => { d.cards = d.cards.map(c => ({ ...c, expert: true, expr: "MODE=" })); }));
+  await page.clock.runFor(100);
+  assert.equal(await cell.count(), 1);
+  await page.clock.runFor(700);
+  assert.equal(await cell.count(), 0);
+  assert.equal(await openingsCell(page, "10m to Europe: 0 stations").count(), 1);
+});
+
+test("the filter meter keeps reading the newest 4,000 reports and says so when capped", async t => {
+  const page = await editor(t);
+  const meter = page.getByRole("region", { name: "Rule preview", exact: true });
+  await feedReports(page, fill(100));
+  await meter.getByText("recent spots would reach you (last 15 minutes)", { exact: true }).waitFor();
+  await feedReports(page, fill(5000));
+  // The meter refreshes on a five-second cadence.
+  await meter.getByText("of the newest 4,000 spots in the last 15 minutes would reach you", { exact: true }).waitFor({ timeout: 15000 });
+  assert.match(await meter.locator(".big").textContent(), /of 4,000$/);
+});
+
+test("five-digit band counts show whole thousands, fit desktop tiles and are no wider than four digits", async t => {
+  const page = await editor(t);
+  await feedReports(page, fill(12_999, 1000, "160m"));
+  await button(page, "Close filters").click();
+  await waitForAllCount(page, "12k");
+  assert.equal(await bandTile(page, "160m").locator(".bc").textContent(), "12k");
+  assert.match(await bandTile(page, "160m").getAttribute("title"), /^160m: 12999 spots in 15 minutes$/);
+  assert.match(await bandTile(page, "All").getAttribute("title"), /^All bands: 12999 spots in 15 minutes/);
+  const overflow = await page.locator(".bandstrip .bt").evaluateAll(tiles => tiles.filter(tile => {
+    const box = tile.getBoundingClientRect(), label = tile.querySelector(".bl"), count = tile.querySelector(".bc");
+    const l = label.getBoundingClientRect(), c = count.getBoundingClientRect();
+    return c.right > box.right + 0.5 || (count.textContent && l.right > c.left + 0.5);
+  }).map(tile => tile.textContent));
+  assert.deepEqual(overflow, [], "tiles fit on the desktop");
+  // Narrow tiles already overflowed with four-digit counts; a compact count is never wider.
+  await page.setViewportSize({ width: 320, height: 900 });
+  const widths = await bandTile(page, "160m").locator(".bc").evaluate(count => {
+    const compact = count.getBoundingClientRect().width, text = count.textContent;
+    count.textContent = "1500";
+    const four = count.getBoundingClientRect().width;
+    count.textContent = text;
+    return { compact, four };
+  });
+  assert(widths.compact <= widths.four, JSON.stringify(widths));
 });

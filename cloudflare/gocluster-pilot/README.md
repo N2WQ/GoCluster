@@ -42,7 +42,8 @@ selection.
 
 A valid draft updates the summary and the band strip under **Previewing unapplied
 rules**. An invalid, stale, or conflicting draft leaves both on the last confirmed
-rules.
+rules. The rule preview meter in **Filters** checks at most the newest 4,000
+reports from the last 15 minutes and says so when more arrived.
 
 During a valid draft preview, Spots automatically dims the received spots the
 draft would hide and labels each with the reason. Apply or discard the draft to
@@ -52,10 +53,17 @@ continent, it hides those spots instead (see [Read the Openings grid](#read-the-
 
 The band strip hides a band when the Show/Hide rules rule out the entire band.
 Quiet bands and bands whose eligibility depends on an actual spot stay in the
-strip. A count represents matching reports still in the browser's recent buffer
-with timestamps in the last 15 minutes. **All** adds the displayed band counts
-and, while connected live, shows the live spots-per-minute arrival rate (or
-`paused` while delivery is paused).
+strip. A count represents matching reports in the browser's buffer with
+timestamps in the last 15 minutes. The buffer keeps the newest 30,000 received
+reports, enough for 15 minutes at about 1,400 spots per minute with headroom.
+**All** adds the displayed band counts and, while connected live, shows the
+live spots-per-minute arrival rate (or `paused` while delivery is paused).
+Counts of 10,000 or more show in whole thousands rounded down, such as `21k`;
+the tooltip has the exact number. When the buffer has had to drop reports from
+the last 15 minutes, **All** shows how many minutes it still covers, such as
+`9m` instead of `15m`, and the tooltips say the buffer is full. While you edit
+a draft, the counts follow it once you pause typing for 0.3 seconds; Apply,
+Discard, presets and profile changes update them at once.
 A spot that gets through solely because of **SELF** can still appear in Spots.
 Band counts use ordinary matching with SELF bypass disabled and count only
 matches even while Spots shows dimmed preview rows. When your selected band
@@ -70,7 +78,7 @@ current clock.
 ## Read the Band Map
 
 The map places each station at its latest passing spot on the selected band
-from the last ten minutes of retained reports. A callsign counts once on
+from the last ten minutes of the newest 4,000 retained reports. A callsign counts once on
 each band, even when it was spotted in several modes. Under **All**, the map
 opens the band with the most stations it can draw in that band's opening
 range. Select a marker for its spot details.
@@ -92,8 +100,10 @@ color uses the best path rating reached by at least two of its rated stations
 (or the single station's rating when only one is rated), on the same blue-to-red
 heat scale used by the Spots path tiles. Sicily (`IT9`) contributes to Italy
 (`I`) in Europe, and African Italy appears as `IG9` in Africa. Unrated stations
-appear in the `N not rated` footnote rather than as tags. Select a cell to open
-Spots focused on that band and DX continent.
+appear in the `N not rated` footnote rather than as tags. Draft edits reach
+the grid once you pause typing, as for band counts. When the browser's buffer
+covers less than 15 minutes, the heading, legend and cell lists say how many
+minutes it covers. Select a cell to open Spots focused on that band and DX continent.
 
 While Spots shows exactly the selected cell's band and continent, it lists the
 stations that cell counted: one row per station at the same latest report,

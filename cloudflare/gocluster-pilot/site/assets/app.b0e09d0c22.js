@@ -2097,7 +2097,7 @@ const CONN = (() => {
   }
   const RETRY_DELAYS = [1, 2, 5, 10, 20, 30, 60, 60]; // seconds, then stop and offer Retry
   const RETRY_RESET_MS = 60000;
-  const MAX_SAMPLE = 4000;     // received spots kept for previews and the drawer
+  const MAX_SAMPLE = 30000;    // received spots: 15 minutes at contest rates plus burst headroom
   const MAX_HISTORY_ROWS = 1000;
   const REPLAY_STEP_MS = 350;
   const FATAL = new Set(["evicted", "login-refused", "json-refused", "version"]);
@@ -2150,7 +2150,7 @@ const CONN = (() => {
       this.loggerConnected = false;
       this.cfg = null; this.cfgDoc = ""; this.cfgAt = 0; this.cfgError = "";
       this.presets = []; this.presetsLoaded = false;
-      this.sample = [];
+      this.sample = []; this.evictedT = -Infinity;
       this.session = null; this.ws = null;
       this.connectionAttempt = 0; this.liveSince = null;
       this.retry = { attempt: 0, timer: null, at: 0 };
@@ -2344,7 +2344,7 @@ const CONN = (() => {
     resetData() {
       this.clearConnectionViews();
       this.cfg = null; this.cfgDoc = ""; this.cfgError = ""; this.presets = []; this.presetsLoaded = false;
-      this.sample = []; this.stale = false; this.needsReview = false; this.pausedUntil = 0;
+      this.sample = []; this.evictedT = -Infinity; this.stale = false; this.needsReview = false; this.pausedUntil = 0;
       this.history = { status: "idle", note: "", command: "", pages: [], token: null, source: "" };
       this.solar = { sfi: null, a: null, k: null }; this.hello = null; this.nodeCall = "";
       this.emit("reset");
@@ -2477,10 +2477,17 @@ const CONN = (() => {
       if (!this.spotBuf.length) return;
       const batch = this.spotBuf; this.spotBuf = [];
       this.sample.push(...batch);
-      if (this.sample.length > MAX_SAMPLE) this.sample.splice(0, this.sample.length - MAX_SAMPLE);
+      if (this.sample.length > MAX_SAMPLE) {
+        // Every report newer than the latest evicted one is still retained. A
+        // future-dated report counts as evicted now, so it cannot pin coverage.
+        const now = Date.now();
+        for (const s of this.sample.splice(0, this.sample.length - MAX_SAMPLE)) this.evictedT = Math.max(this.evictedT, Math.min(s.t, now));
+      }
       this.emit("sample", batch);
       this.emit("spots", batch);
     }
+    // How far back the buffer is complete: Infinity until it evicts a report.
+    coveredMs(now) { return now - this.evictedT; }
     sampleFor(call) { return this.sample.filter(s => s.dxCall === call).slice(-30); }
     prop() { return null; }        // SHOW PROP has no structured form in JSON v1
     whoSpotsMe() { return null; }  // WHOSPOTSME replies are text; run it in the console
@@ -3043,7 +3050,7 @@ function startDraft() {
   if (!S.draft) S.draft = { base: filterBase(S.snap), cards: cloneCards(currentCards()), switches: { ...S.snap.switches }, conflicts: new Map() };
   return S.draft;
 }
-function editDraft(fn) { const d = startDraft(); fn(d); S.draft = { ...d, cards: RULES.sortCards(d.cards) }; notify(true); }
+function editDraft(fn) { const d = startDraft(); fn(d); S.draft = { ...d, cards: RULES.sortCards(d.cards) }; noteDraftEdit(); notify(true); }
 function updateCard(id, fn) { editDraft(d => { d.cards = d.cards.map(c => (c.id === id ? fn(c) : c)); }); }
 function cardRule(c) {
   const checked = RULES.checkCard(c);
@@ -3164,10 +3171,14 @@ function decideWith(set, sw, s, allowSelf = true) {
   if (allowSelf && SIM.baseCallOf(s.dxCall) === cluster.baseCall && switchOn(sw, "self")) return { pass: true, by: "SELF" };
   return GC.decideRules(set, s, { pathClass: s.path, nearby: cluster.nearby, operating: cluster.operating });
 }
+// The filter meter keeps today's input: at most the newest RECENT_WINDOW_REPORTS
+// reports of the window. `capped` says more in-window reports were left out.
 function recentSample(minutes = 15) {
-  const arr = cluster.sample, cutoff = Date.now() - minutes * 60e3;
-  let i = arr.length; while (i > 0 && arr[i - 1].t >= cutoff) i--;
-  return arr.slice(i);
+  const arr = cluster.sample, cutoff = Date.now() - minutes * 60e3, floor = Math.max(0, arr.length - RECENT_WINDOW_REPORTS);
+  let i = arr.length; while (i > floor && arr[i - 1].t >= cutoff) i--;
+  const list = arr.slice(i);
+  list.capped = i === floor && floor > 0 && arr[floor - 1].t >= cutoff;
+  return list;
 }
 const _setMemo = { key: null, val: null };
 const _appliedSetMemo = { key: null, val: null };
@@ -3188,7 +3199,7 @@ function previewStats() {
   const key = JSON.stringify([_setMemo.key, cards.map(c => c.id), sw, Math.floor(Date.now() / 5000), S.snap?.revision]);
   if (_prevMemo.key === key) return _prevMemo.val;
   const sample = recentSample();
-  const res = { total: sample.length, pass: 0, current: 0, per: {}, error: built.error };
+  const res = { total: sample.length, capped: sample.capped, pass: 0, current: 0, per: {}, error: built.error };
   // current applied rules
   let curSet = null;
   try { for (const r of S.snap.rules) curSet = GC.withRule(curSet, r, RULES.resolve); } catch (e) { /* keep null */ }
@@ -3550,7 +3561,7 @@ function PreviewMeter({ stats }) {
   return html`<section class="meter" aria-label="Rule preview">
     <div class="meter-top">
       <div><div class="big">${stats.error ? "—" : stats.pass.toLocaleString()}<span> of ${stats.total.toLocaleString()}</span></div>
-        <div class="muted small">recent spots would reach you (last 15 minutes)</div></div>
+        <div class="muted small">${stats.capped ? `of the newest ${RECENT_WINDOW_REPORTS.toLocaleString()} spots in the last 15 minutes would reach you` : "recent spots would reach you (last 15 minutes)"}</div></div>
       ${dirty && !stats.error ? html`<div class=${cls("delta", delta > 0 ? "up" : delta < 0 ? "down" : "")}>${delta > 0 ? "+" : ""}${delta.toLocaleString()}<span>vs applied</span></div>` : null}
     </div>
     <div class="bar"><i class="cur" style=${`width:${(cur * 100).toFixed(1)}%`}></i><i class="new" style=${`width:${(pct * 100).toFixed(1)}%`}></i></div>
@@ -3826,7 +3837,7 @@ function recordRate(count) {
   if (last && last.sec === sec) last.count += count;
   else S.rate.push({ sec, count });
 }
-cluster.on("reset", () => { S.spots = []; S.rate = []; S.selSpot = null; S.draft = null; S.editing = null; S.messages = []; if (S.drawer === "spot") S.drawer = null; notify(true); });
+cluster.on("reset", () => { openingsMatchMemo = null; S.spots = []; S.rate = []; S.selSpot = null; S.draft = null; S.editing = null; S.messages = []; if (S.drawer === "spot") S.drawer = null; notify(true); });
 cluster.on("spots", batch => {
   S.spots.push(...batch);
   if (S.spots.length > 1500) S.spots.splice(0, S.spots.length - 1500);
@@ -3973,31 +3984,97 @@ function stripBands(set) {
   return bands;
 }
 
-// Keep decisions for the current filter context only. The existing buffers
-// own the spot records, and the time window is recomputed even on a quiet feed.
-let stripDecisionMemo;
-function matchingStripReports({ kind, set, switches }) {
-  if (kind === "replay") return () => true;
-  const { beacon, toxic } = switches;
-  const { nearby, operating } = cluster;
-  const old = stripDecisionMemo;
-  if (!old || old.set !== set || old.beacon !== beacon || old.toxic !== toxic || old.nearby !== nearby || old.operating !== operating) {
-    stripDecisionMemo = { set, beacon, toxic, nearby, operating, decisions: new WeakMap() };
-  }
-  const { decisions } = stripDecisionMemo;
-  return spot => {
-    if (!decisions.has(spot)) decisions.set(spot, decideWith(set, switches, spot, false).pass);
-    return decisions.get(spot);
+// ---------------------------------------------------------------- retained-report helpers
+// The band map and the filter meter read only the newest reports, as before
+// the buffer grew to cover 15 minutes at contest rates.
+const RECENT_WINDOW_REPORTS = 4000;
+// Whole minutes the buffer still covers once it has dropped reports from the
+// 15-minute window; null while that window is complete.
+function bufferCoverageMin(now) {
+  const ms = cluster.coveredMs(now);
+  return ms < 15 * 60e3 ? Math.max(1, Math.floor(ms / 60e3)) : null;
+}
+const windowText = cov => cov ? `in the last ${plural(cov, "minute")} (buffer full)` : "in the last 15 minutes";
+// Counts from 10,000 up in whole thousands, rounded down, to fit a band tile.
+const fmtCount = n => n >= 10000 ? `${Math.floor(n / 1000)}k` : String(n);
+
+// One cached rule decision per report for each filter context, shared by the
+// band strip, Openings and its drill-down, so a batch decides only its new
+// reports. The applied rules come from two memos as equal sets, so contexts
+// are keyed by the compiled rules' content, the operating context and the
+// buffer array (replaced on reset and grid changes). At most two contexts
+// stay alive: the applied rules and a draft.
+const ruleKeyMemo = new WeakMap();
+function ruleContentKey(set) {
+  if (!set) return "";
+  let key = ruleKeyMemo.get(set);
+  if (key == null) ruleKeyMemo.set(set, key = JSON.stringify(set.map(r => [r.def.slot, r.def.action, r.def.expr])));
+  return key;
+}
+// Each cached value packs the rule decision (RULE_PASS) and whether the DX call
+// is the operator's own base call (SELF_CALL), so neither is recomputed.
+const RULE_PASS = 1, SELF_CALL = 2;
+let ruleContexts = [];
+function rulePasses(set) {
+  const key = ruleContentKey(set), { nearby, operating, sample, baseCall } = cluster;
+  let ctx = ruleContexts.find(c => c.key === key && c.nearby === nearby && c.operating === operating && c.sample === sample && c.baseCall === baseCall);
+  if (!ctx) ctx = { key, nearby, operating, sample, baseCall, decisions: new WeakMap() };
+  // Contexts for a replaced buffer or operating context can never match again;
+  // dropping them releases the old reports.
+  if (ruleContexts[0] !== ctx) ruleContexts = [ctx, ...ruleContexts.filter(c => c !== ctx && c.sample === sample &&
+    c.nearby === nearby && c.operating === operating && c.baseCall === baseCall)].slice(0, 2);
+  const { decisions } = ctx;
+  return s => {
+    let bits = decisions.get(s);
+    if (bits === undefined) {
+      bits = (GC.decideRules(set, s, { pathClass: s.path, nearby, operating }).pass ? RULE_PASS : 0) |
+        (SIM.baseCallOf(s.dxCall) === baseCall ? SELF_CALL : 0);
+      decisions.set(s, bits);
+    }
+    return bits;
   };
+}
+// decideWith(set, sw, s, allowSelf).pass with the decision cached.
+function passesWith(passes, sw, s, allowSelf) {
+  if (s.beacon && !switchOn(sw, "beacon")) return false;
+  if (s.toxic && !switchOn(sw, "toxic")) return false;
+  const bits = passes(s);
+  if (allowSelf && bits & SELF_CALL && switchOn(sw, "self")) return true;
+  return (bits & RULE_PASS) !== 0;
+}
+const switchValues = sw => ({ beacon: sw?.beacon, self: sw?.self, toxic: sw?.toxic });
+
+// Draft edits reach the band strip and Openings once typing pauses, so a
+// keystroke never re-decides the whole buffer. Any other change (apply,
+// discard, presets, server updates, reset) is adopted at once.
+// The pending timer, not a clock reading, marks the pause, so frozen clocks
+// in tests and replays behave the same.
+const DRAFT_SETTLE_MS = 300;
+let draftEdit = null, draftSettleTimer = 0;
+const settledRules = {};
+function noteDraftEdit() {
+  const conn = S.snap?.conn || {};
+  draftEdit = { draft: S.draft, revision: S.snap?.revision, needsReview: conn.needsReview, cfgError: conn.cfgError };
+  clearTimeout(draftSettleTimer);
+  draftSettleTimer = setTimeout(() => { draftEdit = null; notify(true); }, DRAFT_SETTLE_MS);
+}
+function settledFor(slot, live) {
+  const e = draftEdit, conn = S.snap?.conn || {};
+  const holding = e && S.draft && S.draft === e.draft &&
+    S.snap?.revision === e.revision && conn.needsReview === e.needsReview && conn.cfgError === e.cfgError;
+  if (!holding || !settledRules[slot]) settledRules[slot] = live;
+  return settledRules[slot];
 }
 
 function stripActivity(profile, bands, now) {
   if (profile.kind === "unknown") return null;
   const bins = 12, span = 15 * 60e3;
   const byBand = new Map(bands.map(band => [band, { count: 0, hist: new Array(bins).fill(0) }]));
-  const matches = matchingStripReports(profile);
+  const rules = settledFor("strip", { kind: profile.kind, set: profile.set, switches: switchValues(profile.switches) });
+  const passes = rules.kind === "replay" ? null : rulePasses(rules.set);
+  const matches = passes ? spot => passesWith(passes, rules.switches, spot, false) : () => true;
   let peak = 1, total = 0;
-  for (const spot of S.spots) {
+  for (const spot of cluster.sample) {
     const stat = byBand.get(spot.band), age = now - spot.t;
     if (!stat || !Number.isFinite(spot.t) || age < 0 || age >= span || !matches(spot)) continue;
     const bin = bins - 1 - Math.floor(age / (span / bins));
@@ -4035,25 +4112,27 @@ function FilterStatusLine({ profile, preview }) {
 }
 
 function SubBar({ profile, preview, bands, focusBand }) {
-  const activity = stripActivity(profile, bands, Date.now());
+  const now = Date.now();
+  const activity = stripActivity(profile, bands, now);
+  const cov = activity ? bufferCoverageMin(now) : null;
   const rate = spotsPerMinute();
   const live = S.snap.conn.phase === "live";
   const paused = live && S.snap.session.pausedUntil > Date.now();
   const allTitle = [
-    activity ? `All bands: ${activity.total} spots in 15 minutes` : "All bands: band count unavailable",
+    activity ? `All bands: ${activity.total} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : "All bands: band count unavailable",
     live ? (paused ? "live delivery paused" : `${rate} spots/min arriving`) : null,
   ].filter(Boolean).join(" · ");
   return html`<div class="subbar">
     <${FilterStatusLine} profile=${profile} preview=${preview} />
     <div class="bandstrip" role="tablist" aria-label="Focus on a band (display only)">
       <button type="button" role="tab" aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => set({ focusBand: "ALL" })}>
-        <span class="bt-top"><span class="bl">All</span><span class="bc mono">${activity?.total ?? ""}</span></span>
-        <span class="bt-bot"><span class="bt-sub">15m</span>${live ? html`<span class=${cls("bt-rate", "mono", paused && "paused")}>${paused ? "paused" : `${rate}/m`}</span>` : null}</span></button>
+        <span class="bt-top"><span class="bl">All</span><span class="bc mono">${activity ? fmtCount(activity.total) : ""}</span></span>
+        <span class="bt-bot"><span class="bt-sub">${cov || 15}m</span>${live ? html`<span class=${cls("bt-rate", "mono", paused && "paused")}>${paused ? "paused" : `${rate}/m`}</span>` : null}</span></button>
       ${bands.map(b => {
         const stat = activity?.byBand.get(b);
-        return html`<button type="button" role="tab" key=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${stat ? `${b}: ${stat.count} spots in 15 minutes` : `${b}: band count unavailable`}
+        return html`<button type="button" role="tab" key=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${stat ? `${b}: ${stat.count} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : `${b}: band count unavailable`}
             class=${cls("bt", focusBand === b && "on", !stat?.count && "quiet")} style=${`--bc:${BAND_COLOR[b]}`} onClick=${() => set({ focusBand: focusBand === b ? "ALL" : b })}>
-          <span class="bt-top"><span class="bl">${b}</span><span class="bc mono">${stat?.count || ""}</span></span>
+          <span class="bt-top"><span class="bl">${b}</span><span class="bc mono">${stat?.count ? fmtCount(stat.count) : ""}</span></span>
           ${stat ? html`<span class="bt-bars" aria-hidden="true">${stat.hist.map(v => html`<i style=${`height:${v ? 12 + (v / activity.peak) * 88 : 6}%`} class=${v ? "" : "z"}></i>`)}</span>` : null}</button>`;
       })}
     </div>
@@ -4392,11 +4471,6 @@ function matchingMapSpot(s, set, sw, focusCont, q) {
     (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q));
 }
 
-function matchingMapSpots(sample, set, sw) {
-  const q = S.search.trim().toUpperCase();
-  return sample.filter(s => matchingMapSpot(s, set, sw, S.focusCont, q));
-}
-
 // ---------------------------------------------------------------- band map
 const BAND_MAP_AGE_MS = 600_000;
 const BAND_MAP_OPENING_SPAN = { "10m": 700, "6m": 400, "2m": 500 };
@@ -4429,8 +4503,10 @@ function BandMapView({ focusBand, bands }) {
   }, [sample, built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, focusCont, q]);
   const now = Date.now();
   const latest = new Map();
-  for (const s of built.error ? [] : sample) {
-    // The buffer is in arrival order. A delayed report cannot end the age scan.
+  // Only the newest reports, as before the buffer grew. The buffer is in
+  // arrival order, so a delayed report cannot end the age scan.
+  for (let i = built.error ? sample.length : Math.max(0, sample.length - RECENT_WINDOW_REPORTS); i < sample.length; i++) {
+    const s = sample[i];
     const age = now - s.t;
     if (!(age >= 0 && age <= BAND_MAP_AGE_MS) || !Object.hasOwn(DATA.BAND_PLAN, s.band) ||
         (focusBand !== "ALL" && focusBand !== s.band) || !matches(s)) continue;
@@ -4556,34 +4632,47 @@ function summarizeOpeningsCell(stations) {
 // Openings cells and their drill-down list select from the same retained
 // reports with the same rules, so a counted station is always listed.
 const OPENINGS_CONTS = ["NA", "SA", "EU", "AF", "AS", "OC"];
+const OPENINGS_CONT_SET = new Set(OPENINGS_CONTS);
 const OPENINGS_WINDOW_MS = 15 * 60e3;
 let openingsMatchMemo = null;
 // Rule, focus and search decisions are memoized; age is not, so callers apply
 // the window on every render with the same clock.
 function openingsMatches() {
-  const sample = cluster.sample, built = workingSet(), sw = workingSwitches();
+  const sample = cluster.sample;
+  const { built, sw } = settledFor("openings", { built: workingSet(), sw: switchValues(workingSwitches()) });
   // Batches replace the last report even when the retained sample is full.
   const key = [sample, sample.at(-1), built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, S.focusCont, S.search];
   const old = openingsMatchMemo;
   if (old && old.key.every((v, i) => v === key[i])) return old;
-  return openingsMatchMemo = { key, error: built.error, matches: built.error ? [] : matchingMapSpots(sample, built.set, sw) };
+  let matches = [];
+  if (!built.error) {
+    // Rule decisions are cached per report; focus and search apply per pass.
+    const passes = rulePasses(built.set), focusCont = S.focusCont, q = S.search.trim().toUpperCase();
+    matches = sample.filter(s => passesWith(passes, sw, s, true) && (!focusCont || s.dxCont === focusCont) &&
+      (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q)));
+  }
+  return openingsMatchMemo = { key, error: built.error, matches };
 }
 // Distinct stations per band|continent within the window, keeping each
 // station's latest report.
 function openingsCells(matches, bandSet, now) {
-  const cells = new Map();
+  // Group by band, then continent, without building a key per report.
+  const byBand = new Map();
   for (const s of matches) {
     const age = now - s.t;
-    if (!(age >= 0 && age < OPENINGS_WINDOW_MS) || !bandSet.has(s.band) || !OPENINGS_CONTS.includes(s.dxCont)) continue;
-    const k = s.band + "|" + s.dxCont;
-    let stations = cells.get(k);
-    if (!stations) cells.set(k, stations = new Map());
+    if (!(age >= 0 && age < OPENINGS_WINDOW_MS) || !bandSet.has(s.band) || !OPENINGS_CONT_SET.has(s.dxCont)) continue;
+    let conts = byBand.get(s.band);
+    if (!conts) byBand.set(s.band, conts = new Map());
+    let stations = conts.get(s.dxCont);
+    if (!stations) conts.set(s.dxCont, stations = new Map());
     const prev = stations.get(s.dxCall);
     if (!prev || s.t > prev.t || (s.t === prev.t &&
         (s.timeNs === prev.timeNs || bandMapSpotTime(s) >= bandMapSpotTime(prev)))) {
       stations.set(s.dxCall, s);
     }
   }
+  const cells = new Map();
+  for (const [band, conts] of byBand) for (const [cont, stations] of conts) cells.set(band + "|" + cont, stations);
   return cells;
 }
 // The clicked cell, while Spots still shows exactly that band and continent.
@@ -4602,7 +4691,7 @@ function openingCellRows(cell) {
 // The drill-down follows the grid's rules, which can differ from the status line.
 function openingCellFooter(cell, n) {
   const conn = S.snap.conn, replay = conn.mode === "replay", q = S.search.trim();
-  const parts = [`${plural(n, "station")}${q ? ` matching “${q}”` : ""} in the last 15 minutes on ${cell.band} to ${DATA.CONT_NAME[cell.cont]}${replay ? " from the capture" : ""}`,
+  const parts = [`${plural(n, "station")}${q ? ` matching “${q}”` : ""} ${windowText(bufferCoverageMin(Date.now()))} on ${cell.band} to ${DATA.CONT_NAME[cell.cont]}${replay ? " from the capture" : ""}`,
     "latest spot per station"];
   if (n > S.prefs.rowCap) parts.push(`showing newest ${S.prefs.rowCap}`);
   if (openingsMatches().error) parts.push(S.draft ? "Draft rules can't be read yet — fix them to see stations" : "Your rules can't be read here");
@@ -4614,6 +4703,7 @@ function openingCellFooter(cell, n) {
 function OpeningsView({ bands }) {
   const conts = OPENINGS_CONTS;
   const now = Date.now();
+  const cov = bufferCoverageMin(now);
   // Window membership is recomputed as time advances, including on idle feeds.
   const cells = openingsCells(openingsMatches().matches, new Set(bands), now);
   const explicitGrid = S.snap.settings.grid;
@@ -4624,7 +4714,7 @@ function OpeningsView({ bands }) {
       ? `Tag colors show path ratings from your derived grid (${opGrid}).`
       : "Set your grid to see path ratings.";
   return html`<section class="openings" aria-label="Openings">
-    <div class="op-head"><h2>Where the bands are open</h2><span class="muted">Stations that pass your ${isDirty() ? "edited " : ""}filters in the last 15 minutes, by band and DX continent. ${gridNote}</span></div>
+    <div class="op-head"><h2>Where the bands are open</h2><span class="muted">Stations that pass your ${isDirty() ? "edited " : ""}filters in the last 15 minutes, by band and DX continent.${cov ? ` The browser's buffer covers the last ${cov} min.` : ""} ${gridNote}</span></div>
     <div class="op-scroll">${bands.length ? html`<table class="op-table"><colgroup><col class="bandcol" />${conts.map(() => html`<col />`)}</colgroup>
       <thead><tr><th></th>${conts.map(c => html`<th scope="col">${DATA.CONT_NAME[c]}</th>`)}</tr></thead>
       <tbody>${bands.map(b => html`<tr><th scope="row"><span class="bdot" style=${`--bc:${BAND_COLOR[b]}`}></span>${b}</th>${conts.map(c => {
@@ -4643,7 +4733,7 @@ function OpeningsView({ bands }) {
           ${summary.unrated ? html`<span class="op-unrated">${summary.unrated} not rated</span>` : null}</button></td>`;
       })}</tr>`)}</tbody>
     </table>` : html`<p class="muted">No bands match your filters.</p>`}</div>
-    ${bands.length ? html`<div class="op-legend muted small"><div class="op-legend-row"><span><span class="sw p-closed"></span>Closed</span><span><span class="sw p-unlikely"></span>Poor</span><span><span class="sw p-low"></span>Weak</span><span><span class="sw p-medium"></span>Workable</span><span><span class="sw p-high"></span>Favorable</span><span><span class="sw p-insufficient"></span>Not rated</span></div><div>Big number: distinct stations heard in the last 15 minutes. Tags: stations per country or zone, colored by path rating. Select a cell to see those spots.</div></div>` : null}
+    ${bands.length ? html`<div class="op-legend muted small"><div class="op-legend-row"><span><span class="sw p-closed"></span>Closed</span><span><span class="sw p-unlikely"></span>Poor</span><span><span class="sw p-low"></span>Weak</span><span><span class="sw p-medium"></span>Workable</span><span><span class="sw p-high"></span>Favorable</span><span><span class="sw p-insufficient"></span>Not rated</span></div><div>Big number: distinct stations heard ${windowText(cov)}. Tags: stations per country or zone, colored by path rating. Select a cell to see those spots.</div></div>` : null}
   </section>`;
 }
 
