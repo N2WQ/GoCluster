@@ -1924,22 +1924,40 @@ test("the current connection's IPv4 follows the version and a retired reply is i
   assert.equal(await address.count(), 0);
 });
 
-test("spotsPerMinute tracks browser arrival rate in bounded buckets regardless of remote spot timestamps", async t => {
+// ---------------------------------------------------------------- live arrival rate
+// Expected readings are computed here from the batches the test fed, by the
+// documented formula: a 60-second half-life sum of arrivals divided by the
+// weight observed since the epoch start (floored at 10 s).
+const RATE_L = Math.LN2 / 60_000;
+function expectedRate(batches, t0, T) {
+  let sum = 0;
+  for (const b of batches) if (b.t >= t0 && b.t <= T) sum += b.c * Math.exp(-RATE_L * (T - b.t));
+  return 60_000 * RATE_L * sum / (1 - Math.exp(-RATE_L * Math.max(T - t0, 10_000)));
+}
+function assertRate(read, batches, t0, label) {
+  const want = expectedRate(batches, t0, read.now);
+  assert.ok(Math.abs(read.r - want) <= 1, `${label}: read ${read.r}/m, expected ${want.toFixed(2)}/m`);
+  return want;
+}
+
+// A live session reached through setPhase, so liveSince is the clock time of
+// going live; the clock is paused and advanced explicitly.
+async function liveRatePage(t) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   t.after(() => page.close());
   page.setDefaultTimeout(7000);
   await page.clock.install({ time: new Date("2026-11-27T12:00:00Z") });
   await page.goto(site);
+  await pauseClock(page);
   await page.evaluate(records => {
     const session = cluster.session = new GCP.Session({
       send() {},
       emit(event, data) { cluster.onSession(session, event, data); },
       parseYaml: JSON.parse,
     });
-    session.state = cluster.mode = cluster.phase = "live";
+    session.state = cluster.mode = "live";
     session.mode = "json";
     cluster.loginCall = "TEST-1";
-    cluster.changed();
     records.filter(r => r[0] === "schema").forEach(r => session.feed(JSON.stringify(r) + "\n"));
     window.feedAges = ages => {
       const sample = records.find(r => r[0] === "s");
@@ -1950,69 +1968,151 @@ test("spotsPerMinute tracks browser arrival rate in bounded buckets regardless o
         session.feed(JSON.stringify(record) + "\n");
       }
       cluster.flushSpots();
+      return performance.now();
     };
+    // Remote timestamps range from an hour in the future to five minutes old;
+    // only the browser's arrival time counts.
+    window.feedCount = n => feedAges(Array.from({ length: n }, (_, i) => [-3_600_000, 300_000, 1_000][i % 3]));
     set({ connectOpen: false });
   }, capture);
+  const goLive = () => page.evaluate(() => { cluster.setPhase("live"); return cluster.liveSince; });
+  const batches = [];
+  const feed = async n => { batches.push({ t: await page.evaluate(n => feedCount(n), n), c: n }); };
+  // Steady 25 spots/s in 1-second batches: advance one second, then feed.
+  const steady = async seconds => { for (let i = 0; i < seconds; i++) { await page.clock.fastForward(1000); await feed(25); } };
+  const read = () => page.evaluate(() => ({ r: spotsPerMinute(), now: performance.now() }));
+  return { page, goLive, batches, feed, steady, read };
+}
 
+test("live rate starts fresh at going live, reads about right within seconds and keeps O(1) state", async t => {
+  const { page, goLive, batches, steady, read } = await liveRatePage(t);
   const allTile = page.locator(".bandstrip .bt.all");
-  const rateBadge = allTile.locator(".bt-rate");
-  const rateText = () => rateBadge.textContent();
-  await page.evaluate(() => feedAges([-3_600_000, -300_000, 120_000, 1_000]));
-  await page.clock.runFor(1000);
-  assert.equal(await allTile.locator(".bt-sub").textContent(), "15m");
-  assert.equal(await rateText(), "4/m");
-  assert.equal(await page.evaluate(() => S.rate.length), 1);
+  const rateText = () => allTile.locator(".bt-rate").textContent();
+  assert.equal(await page.evaluate(() => S.rate), null);
+  assert.equal(await page.evaluate(() => spotsPerMinute()), 0);
 
-  await page.clock.runFor(29_000);
-  await page.evaluate(() => feedAges([500, 500]));
+  const t0 = await goLive();
+  await steady(2);
+  const early = await read();
+  assert.equal(early.now - t0, 2000);
+  // The 10-second floor keeps the first seconds below the true 1500/m instead of spiking.
+  assert.ok(assertRate(early, batches, t0, "2 s") < 1500);
+
+  await steady(8);
+  await page.clock.fastForward(500);
+  const at10 = await read();
+  assertRate(at10, batches, t0, "10.5 s");
+  // Without the start-up correction the reading would be about 165.
+  assert.ok(at10.r > 1300, `10.5 s reads ${at10.r}`);
+  await page.clock.fastForward(500);
+  await steady(20);
+  await page.clock.fastForward(500);
+  assertRate(await read(), batches, t0, "30.5 s");
+  await page.clock.fastForward(500);
+  await steady(30);
+  await page.clock.fastForward(500);
+  assertRate(await read(), batches, t0, "60.5 s");
+  await page.clock.fastForward(500);
+  await steady(15);
+
+  // State stays O(1) after 75 s of sustained feed.
+  assert.deepEqual(await page.evaluate(() => Object.keys(S.rate).sort()), ["epoch", "held", "t", "t0", "v"]);
+  assert.equal(await page.evaluate(() => S.rate.t0), t0);
+
+  // Newly arriving spots never trigger a .row.fresh flash (TSR-0148).
   await page.clock.runFor(1000);
-  assert.equal(await rateText(), "6/m");
-  assert.equal(await page.evaluate(() => S.rate.length), 2);
-  // Newly arriving spots (including near :00 with 500 ms age) never trigger a .row.fresh flash.
   assert.equal(await page.locator(".tbody .row.fresh").count(), 0);
   assert.deepEqual(
     await page.locator(".tbody .row").evaluateAll(rows => [...new Set(rows.map(r => getComputedStyle(r).animationName))]),
     ["none"],
   );
+  // Four-digit contest rates fit the All tile.
+  assert.match(await rateText(), /^1\d{3}\/m$/);
+  assert.equal(await allTile.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
 
-  // At 60 s after the first batch, future-stamped spots expire on arrival time
-  // rather than pinning S.rate.
-  await page.clock.runFor(30_000);
-  assert.equal(await rateText(), "2/m");
-  assert.equal(await page.evaluate(() => S.rate.length), 1);
-
-  await page.clock.runFor(31_000);
-  assert.equal(await rateText(), "0/m");
-  assert.equal(await page.evaluate(() => S.rate.length), 0);
-
-  // Sustained multi-minute stream stays strictly bounded to <= 60 1-second buckets
-  // and 4-digit contest rates fit cleanly inside the All tile without clipping.
-  for (let sec = 0; sec < 75; sec++) {
-    await page.clock.runFor(1000);
-    await page.evaluate(() => feedAges(Array.from({ length: 25 }, (_, i) => (i === 0 ? -600_000 : 1_000))));
-  }
-  await page.clock.runFor(400);
-  const steady = await page.evaluate(() => ({ rate: spotsPerMinute(), buckets: S.rate.length }));
-  assert.equal(steady.rate, 60 * 25);
-  assert.equal(steady.buckets, 60);
-  assert.equal(await rateText(), "1500/m");
-  const fits = await allTile.evaluate(el => el.scrollWidth <= el.clientWidth + 1);
-  assert.equal(fits, true);
-
-  // Delivery paused shows "paused" in the All tile; offline/Replay hides the live rate.
-  await page.evaluate(() => { cluster.pausedUntil = Date.now() + 60_000; cluster.changed(); });
+  // Reset clears the rate.
+  await page.evaluate(() => { cluster.resetData(); cluster.changed(); });
   await page.clock.runFor(1000);
-  assert.equal(await rateText(), "paused");
+  assert.equal(await rateText(), "0/m");
+});
+
+test("live rate has a one-minute half-life and smooths a burst instead of dropping it a minute later", async t => {
+  const { page, goLive, batches, feed, steady, read } = await liveRatePage(t);
+  const t0 = await goLive();
+  await steady(240);
+  await feed(100);
+  const burst = batches[batches.length - 1].t;
+  await steady(59);
+  const before = await read();
+  assert.equal(before.now - burst, 59_000);
+  assertRate(before, batches, t0, "burst +59 s");
+  await steady(2);
+  const after = await read();
+  assertRate(after, batches, t0, "burst +61 s");
+  // A 60-second window drops the burst as a ~6% step here.
+  assert.ok(Math.abs(after.r - before.r) / before.r < 0.01, `burst +59 s ${before.r}/m, +61 s ${after.r}/m`);
+
+  await steady(600 - 240 - 61);
+  const stop = batches[batches.length - 1].t;
+  await page.clock.fastForward(60_000);
+  const half = await read();
+  assert.equal(half.now - stop, 60_000);
+  const halfWant = assertRate(half, batches, t0, "stop +60 s");
+  assert.ok(halfWant > 745 && halfWant < 765, `stop +60 s expected ${halfWant}`);
+  await page.clock.fastForward(60_000);
+  const quarterWant = assertRate(await read(), batches, t0, "stop +120 s");
+  assert.ok(quarterWant > 372 && quarterWant < 382, `stop +120 s expected ${quarterWant}`);
+});
+
+test("live rate starts fresh after a reconnect without a reset", async t => {
+  const { page, goLive, batches, steady, read } = await liveRatePage(t);
+  await goLive();
+  await steady(600);
+  await page.evaluate(() => cluster.setPhase("disconnected"));
+  await page.clock.fastForward(300_000);
+  assert.equal(await page.evaluate(() => spotsPerMinute()), 0);
+  const t1 = await goLive();
+  await steady(30);
+  const r = await read();
+  assert.equal(r.now - t1, 30_000);
+  assertRate(r, batches, t1, "reconnect +30 s");
+  // Keeping the faded history would read about 470 here.
+  assert.ok(r.r > 1400, `reconnect +30 s reads ${r.r}`);
+});
+
+test("live rate starts fresh when RESUME ends a pause and shows paused meanwhile", async t => {
+  const { page, goLive, batches, steady, read } = await liveRatePage(t);
+  const rateBadge = page.locator(".bandstrip .bt.all .bt-rate");
+  await goLive();
+  await steady(120);
+  await page.evaluate(() => { cluster.pause(60); return spotsPerMinute(); });
+  await page.clock.runFor(1000);
+  assert.equal(await rateBadge.textContent(), "paused");
   assert.equal(await rateBadge.evaluate(el => el.classList.contains("paused")), true);
+  await page.clock.fastForward(19_000);
+  const resumed = await page.evaluate(() => { cluster.resume(); spotsPerMinute(); return performance.now(); });
+  assert.equal(await page.evaluate(() => S.rate.t0), resumed);
+  await steady(30);
+  const r = await read();
+  assertRate(r, batches, resumed, "resume +30 s");
+  assert.ok(r.r > 1400, `resume +30 s reads ${r.r}`);
 
-  await page.evaluate(() => { cluster.pausedUntil = 0; cluster.resetData(); cluster.changed(); });
-  await page.clock.runFor(1000);
-  assert.equal(await rateText(), "0/m");
-  assert.equal(await page.evaluate(() => S.rate.length), 0);
-
+  // Replay hides the live rate.
   await page.evaluate(() => { cluster.mode = "replay"; cluster.setPhase("replaying"); });
   await page.clock.runFor(1000);
   assert.equal(await rateBadge.count(), 0);
+});
+
+test("live rate starts fresh at the moment a pause ran out, even when the page notices it later", async t => {
+  const { page, goLive, batches, steady, read } = await liveRatePage(t);
+  await goLive();
+  await steady(120);
+  const expiry = await page.evaluate(() => { cluster.pause(30); spotsPerMinute(); return performance.now() + (cluster.pausedUntil - Date.now()); });
+  // fastForward fires due timers once at the end, as a hidden tab would.
+  await page.clock.fastForward(45_000);
+  await steady(30);
+  assert.equal(await page.evaluate(() => S.rate.t0), expiry);
+  assertRate(await read(), batches, expiry, "expiry +75 s");
 });
 
 test("header antenna icon color-codes connection state, removes the node pill, and opens login", async t => {

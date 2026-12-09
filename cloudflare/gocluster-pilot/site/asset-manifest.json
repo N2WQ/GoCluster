@@ -11,9 +11,9 @@
       "bytes": 83620,
       "sha256": "3f47261fda4bd650d5e881487efd72046585edca257cf7ec50ff2b3f737a88bf"
     },
-    "assets/app.b0e09d0c22.js": {
-      "bytes": 335335,
-      "sha256": "b0e09d0c22d0913fa4f708f4ed7b05399d79ce0cd6c27359b5a386c6ff088a1d"
+    "assets/app.6c25b50df2.js": {
+      "bytes": 336343,
+      "sha256": "6c25b50df2becd54f3a6045d3f1558afb80191367d90b00824cd78b57f4a5f5b"
     },
     "assets/favicon.svg": {
       "bytes": 612,
@@ -77,7 +77,7 @@
     },
     "index.html": {
       "bytes": 1123,
-      "sha256": "21b759fc56df675e3606ba11708a46f3726cf312cb60984d73a87d5c804c48ac"
+      "sha256": "33781ec237530b1fcaa3956c55a3bd21bcc11973cdcbc1809702c72fb9b42830"
     },
     "replay/session.jsonl": {
       "bytes": 1724,

@@ -57,7 +57,11 @@ strip. A count represents matching reports in the browser's buffer with
 timestamps in the last 15 minutes. The buffer keeps the newest 30,000 received
 reports, enough for 15 minutes at about 1,400 spots per minute with headroom.
 **All** adds the displayed band counts and, while connected live, shows the
-live spots-per-minute arrival rate (or `paused` while delivery is paused).
+live spots-per-minute arrival rate (or `paused` while delivery is paused). The
+rate is an average with a one-minute half-life, so recent spots count most and
+it eases down rather than dropping when spots stop. It starts fresh when live
+delivery starts, reconnects or resumes after a pause, and reads about right
+within about 10 seconds.
 Counts of 10,000 or more show in whole thousands rounded down, such as `21k`;
 the tooltip has the exact number. When the buffer has had to drop reports from
 the last 15 minutes, **All** shows how many minutes it still covers, such as

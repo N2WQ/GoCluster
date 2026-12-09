@@ -2830,7 +2830,7 @@ const S = {
   drawer: null, consoleOpen: false, selSpot: null, postOpen: false,
   draft: null, filterTab: "rules", editing: null, connectOpen: false,
   freezeId: 0, prefs: { ...DEFAULT_PREFS, ...LS.get("gcui.prefs", {}) },
-  toasts: [], rate: [], now: Date.now(),
+  toasts: [], rate: null, now: Date.now(),
 };
 if (S.prefs.cols) { // v1 visibility keys
   const m = { comment: "cmt", spotter: "de", where: "where", report: "rep" };
@@ -3818,26 +3818,40 @@ function FiltersDrawer() {
 const cluster = new CONN.Cluster();
 
 // ---------------------------------------------------------------- live data plumbing
-const RATE_WINDOW_SEC = 60;
-const rateSec = () => Math.floor(performance.now() / 1000);
-// Arrival-rate buckets: up to RATE_WINDOW_SEC coalesced 1-second monotonic slots
-// ({ sec, count }), independent of remote spot timestamps and bounded in O(1).
-function pruneRate(nowSec) {
-  const last = S.rate[S.rate.length - 1];
-  if (last && nowSec < last.sec) { S.rate = []; return; }
-  let drop = 0;
-  while (drop < S.rate.length && nowSec - S.rate[drop].sec >= RATE_WINDOW_SEC) drop++;
-  if (drop) S.rate.splice(0, drop);
+// Arrival rate: an exponentially decaying count of live arrivals (half-life
+// RATE_HALF_LIFE_MS) on the browser's monotonic clock, independent of remote
+// spot timestamps, O(1) state { v, t, t0, epoch, held }. The reading divides by
+// the weight observed since the epoch start t0 (floored at RATE_FLOOR_MS), so it
+// reads about right within seconds of live delivery starting, reconnecting or
+// resuming, each of which starts a fresh epoch.
+const RATE_HALF_LIFE_MS = 60_000, RATE_FLOOR_MS = 10_000;
+const RATE_LAMBDA = Math.LN2 / RATE_HALF_LIFE_MS;
+function rateState(now) {
+  if (cluster.liveSince === null) return null;
+  const attempt = cluster.connectionAttempt, since = cluster.liveSince;
+  let r = S.rate, start = null;
+  if (!r || r.epoch.attempt !== attempt || r.epoch.since !== since) start = since;
+  else if (now < r.t) start = now;
+  else if (cluster.pausedUntil > Date.now()) { r.held = cluster.pausedUntil; return r; }
+  else if (r.held) {
+    // A pause that ran out starts the epoch at its expiry, even when it is
+    // first noticed later (a hidden tab); RESUME clears pausedUntil.
+    start = cluster.pausedUntil ? Math.min(now, Math.max(r.t, now - (Date.now() - r.held))) : now;
+  }
+  if (start !== null) {
+    r = S.rate = { v: 0, t: start, t0: start, epoch: { attempt, since }, held: 0 };
+    if (cluster.pausedUntil > Date.now()) r.held = cluster.pausedUntil;
+  }
+  return r;
 }
 function recordRate(count) {
-  if (!(count > 0)) return;
-  const sec = rateSec();
-  pruneRate(sec);
-  const last = S.rate[S.rate.length - 1];
-  if (last && last.sec === sec) last.count += count;
-  else S.rate.push({ sec, count });
+  const now = performance.now();
+  const r = rateState(now);
+  if (!r || !(count > 0)) return;
+  r.v = r.v * Math.exp(-RATE_LAMBDA * (now - r.t)) + count;
+  r.t = now;
 }
-cluster.on("reset", () => { openingsMatchMemo = null; S.spots = []; S.rate = []; S.selSpot = null; S.draft = null; S.editing = null; S.messages = []; if (S.drawer === "spot") S.drawer = null; notify(true); });
+cluster.on("reset", () => { openingsMatchMemo = null; S.spots = []; S.rate = null; S.selSpot = null; S.draft = null; S.editing = null; S.messages = []; if (S.drawer === "spot") S.drawer = null; notify(true); });
 cluster.on("spots", batch => {
   S.spots.push(...batch);
   if (S.spots.length > 1500) S.spots.splice(0, S.spots.length - 1500);
@@ -3853,10 +3867,11 @@ cluster.on("history", () => notify(true));
 cluster.on("show-history", () => { location.hash = "history"; showView("history"); });
 
 function spotsPerMinute() {
-  pruneRate(rateSec());
-  let total = 0;
-  for (const b of S.rate) total += b.count;
-  return total;
+  const now = performance.now();
+  const r = rateState(now);
+  if (!r) return 0;
+  const v = r.v * Math.exp(-RATE_LAMBDA * (now - r.t));
+  return Math.round(60_000 * RATE_LAMBDA * v / (1 - Math.exp(-RATE_LAMBDA * Math.max(now - r.t0, RATE_FLOOR_MS))));
 }
 
 // ---------------------------------------------------------------- derived lists
