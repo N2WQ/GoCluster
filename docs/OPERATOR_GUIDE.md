@@ -45,12 +45,25 @@ and records its file checksums. Keep the manifest or the ZIP so you can
 identify the baseline later. Changes you make to the private copy will
 naturally change its checksums.
 
+## Deployment Secrets
+
+Keep deployment credentials in `data/secrets/.env` when using the shipping
+`data/config` directory. Use one unquoted assignment per credential. Blank
+lines and lines starting with `#` are allowed. The file has a 4 KiB limit for
+the Club Log and IPinfo readers. Each reader selects its own key, so
+`CLUBLOG_TOKEN` and `IPINFO_DOWNLOAD_TOKEN` can share the file with other
+entries such as `OPENAI_API_KEY`. Tools that expect a process environment
+variable, including the [OpenAI support evaluator](support-agent-evals.md),
+still need that variable supplied to their process. Git ignores `.env` and
+release packages exclude `data/secrets`.
+
+For Club Log, set the token owner's base callsign and the private state
+directory in `data.yaml`. The [Club Log guide](clublog.md) covers activation
+and recovery.
+
 ## IPinfo Refresh And Recovery
 
-For the shipping `data/config` directory, create a local `data/secrets/.env`
-file with one unquoted assignment named `IPINFO_DOWNLOAD_TOKEN`. Blank lines
-and lines starting with `#` are allowed. Keep the file private. Git ignores
-`.env` and release packages exclude `data/secrets`.
+Add `IPINFO_DOWNLOAD_TOKEN` to the shared secrets file.
 
 The shipping `reputation.yaml` points to `file:../secrets/.env` relative to
 the selected config directory. Its `auto` mode downloads in the background

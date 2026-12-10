@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0406 | Club Log ranking snapshots and safe downgrade | Accepted | 2026-12-10 | Club Log fetch, rank rules, history, JSON and rollback | extends ADR-0330 and ADR-0374 | none | [ADR-0406](decisions/ADR-0406-club-log-rankings.md) |
 | ADR-0404 | Per-broadcast shared delivery envelope | Accepted | 2026-12-07 | Telnet, live broadcast fanout, worker queues, retention | refines ADR-0118 worker job layout | none | [ADR-0404](decisions/ADR-0404-per-broadcast-shared-delivery-envelope.md) |
 | ADR-0403 | SondaML v4.4 weights cutover | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | updates embedded SondaML weights from ADR-0383 | none | [ADR-0403](decisions/ADR-0403-sondaml-v44-weights-cutover.md) |
 | ADR-0402 | SondaML per-mode SNR offsets and Option R3 REL | Accepted | 2026-12-02 | path reliability, SondaML, config, SHOW PROP | refines ADR-0383 SNR offset and REL floor | none | [ADR-0402](decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md) |

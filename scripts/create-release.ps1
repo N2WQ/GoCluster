@@ -962,6 +962,9 @@ try {
         -SourceRelativePath "docs/OPERATOR_GUIDE.md" `
         -DestinationRelativePath "docs/OPERATOR_GUIDE.md"
     Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `
+        -SourceRelativePath "docs/clublog.md" `
+        -DestinationRelativePath "docs/clublog.md"
+    Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `
         -SourceRelativePath "third_party/go-sqlite3/LICENSE" `
         -DestinationRelativePath "licenses/go-sqlite3-LICENSE.txt"
     Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `

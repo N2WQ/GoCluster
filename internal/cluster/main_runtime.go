@@ -33,6 +33,7 @@ import (
 	"dxcluster/filter"
 	"dxcluster/floodcontrol"
 	"dxcluster/gridstore"
+	"dxcluster/internal/clublog"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/internal/peerdiag"
 	"dxcluster/internal/propprior"
@@ -78,6 +79,10 @@ type clusterRuntime struct {
 	cancel       context.CancelFunc
 	ulsDone      <-chan struct{}
 	canadianDone <-chan struct{}
+
+	clubLog       *clublog.Service
+	clubLogCancel context.CancelFunc
+	clubLogDone   <-chan struct{}
 
 	pathCfg           pathreliability.Config
 	pathPredictor     *pathreliability.Predictor
@@ -241,6 +246,7 @@ func (r *clusterRuntime) initialize() bool {
 	if !r.checkLoggingConflict() {
 		return false
 	}
+	r.startClubLog()
 	r.connectFeeds()
 	r.startMonitors()
 	r.logStartup()
@@ -1239,6 +1245,7 @@ func (r *clusterRuntime) initializeServices() bool {
 		commands.WithWhoSpotsMe(r.whoSpotsMeStore),
 		commands.WithBadCallReporter(r.reportBadCallDrop),
 	)
+	r.configureClubLog()
 	if !r.initializeTelnetServer() {
 		return false
 	}
@@ -1466,6 +1473,7 @@ func (r *clusterRuntime) buildTelnetServerOptions() telnet.ServerOptions {
 		LoginAttemptReporter:      r.logLoginAttemptEvent,
 		ConnectionReporter:        r.logTelnetConnectionEvent,
 		SolarWeather:              r.solarMgr,
+		ClubLog:                   r.clubLog,
 	}
 }
 
@@ -1518,6 +1526,9 @@ func (r *clusterRuntime) startOutputPipeline() {
 		r.outputPipeline.cwBursts = r.ingestValidator.cwBursts
 	}
 	r.outputPipeline.propCapture = r.propCapture
+	if r.clubLog != nil {
+		r.outputPipeline.clubLogRank = r.clubLog.Rank
+	}
 	go r.outputPipeline.run()
 	startPipelineHealthMonitor(r.ctx, r.deduplicator, &r.lastOutput, r.peerManager)
 }
@@ -1878,6 +1889,7 @@ func (r *clusterRuntime) waitForShutdown() error {
 }
 
 func (r *clusterRuntime) shutdown() {
+	r.stopClubLog()
 	r.stopPSKReporterFeed()
 	r.retireOutputPipeline()
 	// Withdraw while current local membership and the parent context still
@@ -1940,6 +1952,7 @@ func (r *clusterRuntime) stopIngestPipeline() {
 }
 
 func (r *clusterRuntime) close() {
+	r.stopClubLog()
 	r.stopPSKReporterFeed()
 	r.retireOutputPipeline()
 	r.stopSecondaryDedupers()

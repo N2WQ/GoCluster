@@ -18,6 +18,10 @@ import (
 )
 
 const historyRestart = "History settings or search changed. Start a fresh SHOW DX search.\n"
+const historyRankRestart = "Club Log rankings changed. Start a fresh SHOW DX search.\n"
+
+var errHistoryRankChanged = errors.New("rankings changed between Club Log history pages")
+
 const historyFailure = "History search failed or was canceled. Retry the search or continuation.\n"
 
 type historySearch struct {
@@ -26,6 +30,7 @@ type historySearch struct {
 	token      string
 	unreadable bool
 	hadMatches bool
+	rankDigest [32]byte
 }
 
 type historyRequest struct {
@@ -33,6 +38,7 @@ type historyRequest struct {
 	filter       historyFilterSnapshot
 	generation   uint64
 	older        bool
+	rankRestart  bool
 	cwSpeed      bool
 	diag         diagMode
 	presentation *historyPagePresentation // Request-local only; never retained by cursor or queue.
@@ -159,8 +165,14 @@ func (s *Server) handleHistoryCommand(c *Client, line string) (bool, bool) {
 		}
 		collect = func(sp *spot.Spot) error { return request.jsonPage.rows.collect(s, sp, request.cwSpeed) }
 	}
-	page, readErr := s.processor.CollectBorrowedHistoryPage(request.search.query, request.search.before,
-		func(sp *spot.Spot) bool { return request.filter.matches(s, sp) }, s.now(), c.done, collect)
+	page, readErr := s.collectRankedHistory(c, &request, collect)
+	if errors.Is(readErr, errHistoryRankChanged) {
+		request.rankRestart = true
+		if json {
+			request.jsonPage.empty("restart")
+		}
+		return true, s.publishHistory(c, request, nil, historyRankRestart, false)
+	}
 	request.filter = historyFilterSnapshot{}
 	var next *historySearch
 	response := historyFailure
@@ -209,6 +221,29 @@ func (s *Server) handleHistoryCommand(c *Client, line string) (bool, bool) {
 		}
 	}
 	return true, s.publishHistory(c, request, next, response, readErr == nil)
+}
+
+// collectRankedHistory owns the lease only during selection and projection.
+// The cursor retains the content digest; queued rows carry scalar rank values.
+func (s *Server) collectRankedHistory(c *Client, request *historyRequest, collect func(*spot.Spot) error) (archive.HistoryPage, error) {
+	query := request.search.query
+	dependent := request.filter.matching.filter.ClubLogFilterActive()
+	if s.clubLog != nil && (dependent || collect != nil) {
+		snapshot, release := s.clubLog.Acquire()
+		defer release()
+		if dependent {
+			digest := snapshot.Digest()
+			if request.older && digest != request.search.rankDigest {
+				return archive.HistoryPage{}, errHistoryRankChanged
+			}
+			request.search.rankDigest = digest
+		}
+		if snapshot != nil {
+			query = query.WithClubLogRank(snapshot.Rank)
+		}
+	}
+	return s.processor.CollectBorrowedHistoryPage(query, request.search.before,
+		func(sp *spot.Spot) bool { return request.filter.matches(s, sp) }, s.now(), c.done, collect)
 }
 
 // publishHistory retains the configuration lease through format preparation and

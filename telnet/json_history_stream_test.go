@@ -134,7 +134,7 @@ func TestJSONHistoryCountsOrderAndLiveOpportunity(t *testing.T) {
 			live := 0
 			for _, line := range lines[1 : len(lines)-1] {
 				var record []any
-				if err := json.Unmarshal([]byte(line), &record); err != nil || len(record) != 23 {
+				if err := json.Unmarshal([]byte(line), &record); err != nil || len(record) != 25 {
 					t.Fatalf("invalid record %q: %v", line, err)
 				}
 				switch record[0] {
@@ -526,7 +526,7 @@ func TestJSONHistoryNativeVersionsThroughWriter(t *testing.T) {
 	}
 	for v := 2; v <= 7; v++ {
 		var row []any
-		if err := json.Unmarshal([]byte(readLine()), &row); err != nil || len(row) != 23 || row[0] != "h" || row[1] != nil {
+		if err := json.Unmarshal([]byte(readLine()), &row); err != nil || len(row) != 25 || row[0] != "h" || row[1] != nil {
 			t.Fatalf("v%d: bad record %v err=%v", v, row, err)
 		}
 		wantComment, event, speeds := `POTA-1234 "trail"`, "POTA", 0

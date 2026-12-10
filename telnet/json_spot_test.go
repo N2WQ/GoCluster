@@ -31,8 +31,8 @@ func decodeJSONSpot(t testing.TB, wire []byte) []any {
 		t.Fatalf("invalid line framing (%d bytes)", len(wire))
 	}
 	var record []any
-	if err := json.Unmarshal(wire, &record); err != nil || len(record) != 23 {
-		t.Fatalf("invalid v1 record: fields=%d err=%v", len(record), err)
+	if err := json.Unmarshal(wire, &record); err != nil || len(record) != 25 {
+		t.Fatalf("invalid spot layout 2: fields=%d err=%v", len(record), err)
 	}
 	for _, index := range []int{18, 19} {
 		if station, ok := record[index].([]any); !ok || len(station) != 11 {
@@ -74,7 +74,7 @@ func TestJSONSpotPublicRecords(t *testing.T) {
 	if err := e.writeLive(&buf, c, &spotEnvelope{spot: s}); err != nil {
 		t.Fatal(err)
 	}
-	const want = `["s",9007199254740991,"1234567890123456789",14116.19,14116.125,"20m","USB","comment_explicit",null,"雪\n\"trail\"\\path",[],["POTA"],"PEER","W3LPL-2",true,false,"S",42,["N2SZ",291,"United States","NA",3,7,"WA","CN87",true,"CN",2],["VE9JWW-#",1,"Canada","NA",5,11,"ON","FN25",false,"FN",2],true,null,null]` + "\n"
+	const want = `["s",9007199254740991,"1234567890123456789",14116.19,14116.125,"20m","USB","comment_explicit",null,"雪\n\"trail\"\\path",[],["POTA"],"PEER","W3LPL-2",true,false,"S",42,["N2SZ",291,"United States","NA",3,7,"WA","CN87",true,"CN",2],["VE9JWW-#",1,"Canada","NA",5,11,"ON","FN25",false,"FN",2],true,null,null,null,null]` + "\n"
 	if buf.String() != want {
 		t.Fatalf("live record:\n got %s want %s", buf.String(), want)
 	}
@@ -102,6 +102,45 @@ func TestJSONSpotPublicRecords(t *testing.T) {
 	r = writeTestJSONLive(t, c, s)
 	if r[9] != "" || !reflect.DeepEqual(r[18], []any{"N2SZ", nil, nil, nil, nil, nil, nil, nil, false, nil, nil}) {
 		t.Fatal(r)
+	}
+}
+
+func TestJSONSpotClubLogRankAndScope(t *testing.T) {
+	c := &Client{sessionProfile: &sessionProfile{}, server: &Server{}}
+	s := spot.NewSpot("K1ABC", "W1XYZ", 14030, "CW")
+	for _, tc := range []struct {
+		name                string
+		rank                uint16
+		world               bool
+		wantRank, wantScope any
+	}{
+		{"unknown", 0, true, nil, nil},
+		{"band and mode", 65535, false, float64(65535), "band_mode"},
+		{"world", 10, true, float64(10), "world"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s.ClubLogRank, s.ClubLogWorld = tc.rank, tc.world
+			live := writeTestJSONLive(t, c, s)
+			var page jsonHistoryRows
+			defer page.release()
+			if err := page.collect(c.server, s, false); err != nil {
+				t.Fatal(err)
+			}
+			// The decoder can reuse its spot after projection. The history row
+			// must hold the rank values it selected.
+			s.ClubLogRank, s.ClubLogWorld = 0, false
+			var wire bytes.Buffer
+			var encoder jsonSpotEncoder
+			if err := encoder.writeHistory(&wire, c, page.first); err != nil {
+				t.Fatal(err)
+			}
+			history := decodeJSONSpot(t, wire.Bytes())
+			for _, row := range [][]any{live, history} {
+				if row[23] != tc.wantRank || row[24] != tc.wantScope {
+					t.Fatalf("%s row rank/scope = %v, want %v, %v", row[0], row[23:], tc.wantRank, tc.wantScope)
+				}
+			}
+		})
 	}
 }
 
@@ -248,7 +287,17 @@ func TestJSONSpotNativeArchiveRecords(t *testing.T) {
 }
 
 func TestJSONSpotRecipientPathMatchesText(t *testing.T) {
+	unranked := checkJSONSpotRecipientPath(t, 0)
+	ranked := checkJSONSpotRecipientPath(t, 10)
+	if ranked != unranked {
+		t.Fatalf("ranking changed the recipient paths: ranked=%v unranked=%v", ranked, unranked)
+	}
+}
+
+func checkJSONSpotRecipientPath(t *testing.T, rank uint16) [2]string {
+	t.Helper()
 	s, c, sp, _ := newPathPredictionReuseFixture(t, 1, true, true)
+	sp.ClubLogRank = rank
 	c.server = s
 	c.filter = testRuleFilter(t, filter.RuleDefinition{Slot: 0, Action: filter.RulePass, Expr: "MODE=FT8 AND PATH=HIGH"})
 	env := deliverPathPredictionReuseSpot(t, s, c, sp)
@@ -276,7 +325,14 @@ func TestJSONSpotRecipientPathMatchesText(t *testing.T) {
 		if !ok || len(glyph) != 1 || len(textLine) <= column || glyph[0] != textLine[column] {
 			t.Fatalf("glyph=%v text=%q", r[22], textLine)
 		}
-		return r[21].(string)
+		if rank == 0 {
+			if r[23] != nil || r[24] != nil {
+				t.Fatalf("unranked spot emitted rank fields: %s", wire.String())
+			}
+		} else if r[23] != float64(rank) || r[24] != "band_mode" {
+			t.Fatalf("ranked spot lost rank fields: %s", wire.String())
+		}
+		return r[21].(string) + "/" + glyph
 	}
 	before := check(c)
 	originalGlyph := env.pathPrediction.result.Glyph
@@ -295,6 +351,7 @@ func TestJSONSpotRecipientPathMatchesText(t *testing.T) {
 	if check(c) != after {
 		t.Fatal("stale queued grid reused")
 	}
+	return [2]string{before, after}
 }
 
 type jsonTestWriteSink struct {

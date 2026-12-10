@@ -184,7 +184,17 @@ func mixedJSONWire(tb testing.TB) [][]byte {
 	if len(rows) != 8 || len(rows[7]) != 0 {
 		tb.Fatal("expected seven wire fixtures")
 	}
-	return rows[:7]
+	// Keep the original capture for legacy readers. This schema appends two
+	// nullable columns to those captured spots, which have no rank data.
+	rows = rows[:7]
+	for i, row := range rows {
+		prefix, ok := bytes.CutSuffix(row, []byte("]\n"))
+		if !ok {
+			tb.Fatalf("fixture %d is not a JSON array followed by LF", i)
+		}
+		rows[i] = append(bytes.Clone(prefix), []byte(",null,null]\n")...)
+	}
+	return rows
 }
 
 func (q *jsonQualificationSession) verify(count int, expected [][]byte) <-chan error {

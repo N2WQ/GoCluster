@@ -21,7 +21,7 @@ func TestJSONHistoryMaximumPageAndRelease(t *testing.T) {
 	defer p.release()
 	for i := range 250 {
 		row := &jsonHistoryRow{band: field, mode: field, source: field, comment: field,
-			node: country, speeds: labels, timeNS: int64(250 - i),
+			node: country, speeds: labels, timeNS: int64(250 - i), clubLogRank: 65535, clubLogWorld: true,
 			dx: jsonHistoryStation{call: dx, country: country, continent: "NA", state: "MA", grid: "FN42AB", grid2: "FN"},
 			de: jsonHistoryStation{call: field, country: country, continent: "EU", grid: "JO21AB", grid2: "JO"},
 		}
@@ -34,7 +34,7 @@ func TestJSONHistoryMaximumPageAndRelease(t *testing.T) {
 	}
 	t.Logf("250 maximal projection rows: %d charged bytes of %d", p.charged, jsonHistoryBudgetBytes)
 	for i, row := 1, p.first; row != nil; i, row = i+1, row.next {
-		if row.timeNS != int64(i) || len(row.comment) != len(field) || len(row.speeds) != 170 || row.speeds[169] != "0 WPM" {
+		if row.timeNS != int64(i) || len(row.comment) != len(field) || len(row.speeds) != 170 || row.speeds[169] != "0 WPM" || row.clubLogRank != 65535 || !row.clubLogWorld {
 			t.Fatalf("damaged row at %d", i)
 		}
 	}

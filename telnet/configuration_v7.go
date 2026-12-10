@@ -107,6 +107,9 @@ func (s *Server) prepareV7ConfigurationRecord(c *Client, cfg filter.V7Configurat
 		// state. This is not the login upgrader and installs no new-user defaults.
 		record = &filter.V7UserRecord{LastLoginUTC: c.lastLoginUTC, Notice: c.v7Notice}
 	}
+	if err := c.checkClubLogEdit(record.Configuration.Filters.GO, cfg.Filters.GO); err != nil {
+		return nil, err
+	}
 	record.ConfigurationVersion = filter.V7ConfigurationVersion
 	record.Configuration, record.Presets = cfg, refs
 	record.RecentIPs = filter.MergeRecentIPs(c.recentIPs, record.RecentIPs)

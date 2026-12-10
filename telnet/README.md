@@ -66,10 +66,15 @@ versions. The following opening illustrates a node using the shipped
 taxonomy with DXSummit disabled and the ordinary command limit.
 
 ```jsonl
-["hello",1,{"node":"W1ABC-2","login":"K1ABC-1","server":"GoCluster","time":"1700000000000000000","limits":{"spotBytes":4726748,"nodeBytes":256,"dxCountryBytes":256,"deCountryBytes":256}}]
-["schema","s",1,["type","id","time","freq","obsFreq","band","mode","modeProv","report","comment","cwSpeeds","events","source","node","human","beacon","conf","confPct","dx","de","toxic","path","glyph"]]
+["hello",1,{"node":"W1ABC-2","login":"K1ABC-1","server":"GoCluster","time":"1700000000000000000","limits":{"spotBytes":4726766,"nodeBytes":256,"dxCountryBytes":256,"deCountryBytes":256}}]
+["schema","s",2,["type","id","time","freq","obsFreq","band","mode","modeProv","report","comment","cwSpeeds","events","source","node","human","beacon","conf","confPct","dx","de","toxic","path","glyph","clubRank","clubScope"]]
 ["schema","station",1,["call","adif","country","cont","cq","itu","state","grid","gridDerived","grid2","iaru"]]
 ```
+
+Spot layout 2 appends `clubRank` and `clubScope` to live and history rows.
+Rank is a positive integer or `null`. Scope is `band_mode`, `world` or `null`. A browser WebSocket hello carries
+`clubLog: true` if it supports rank rules. After JSON negotiation, the browser
+sends `SET CLIENT CLUBLOG` before reading or editing configurations and presets.
 
 `spotBytes` bounds a single encoded spot line including its LF. Read the
 node's advertised value. Supported feed limits, command size, configured
@@ -92,9 +97,9 @@ current CTY and the stored ADIF. Path and glyph reflect live recipient
 settings and are `null` in history.
 
 ```jsonl
-["s",42,"1700000000000000000",14025.00,null,"20m","CW",null,18,"CQ",["24 WPM"],[],"RBN",null,false,false,null,null,["W1AW",291,"United States","NA",5,8,"CT","FN31",false,"FN",2],["K1ABC",291,"United States","NA",5,8,"MA","FN42",false,"FN",2],false,null,null]
+["s",42,"1700000000000000000",14025.00,null,"20m","CW",null,18,"CQ",["24 WPM"],[],"RBN",null,false,false,null,null,["W1AW",291,"United States","NA",5,8,"CT","FN31",false,"FN",2],["K1ABC",291,"United States","NA",5,8,"MA","FN42",false,"FN",2],false,null,null,null,null]
 ["hb",{"count":1,"older":false}]
-["h",null,"1700000000000000000",14025.00,null,"20m","CW",null,18,"CQ",["24 WPM"],[],"RBN",null,false,false,null,null,["W1AW",291,"United States","NA",5,8,"CT","FN31",false,"FN",2],["K1ABC",291,"United States","NA",5,8,"MA","FN42",false,"FN",2],false,null,null]
+["h",null,"1700000000000000000",14025.00,null,"20m","CW",null,18,"CQ",["24 WPM"],[],"RBN",null,false,false,null,null,["W1AW",291,"United States","NA",5,8,"CT","FN31",false,"FN",2],["K1ABC",291,"United States","NA",5,8,"MA","FN42",false,"FN",2],false,null,null,null,null]
 ["he","exhausted",null,{"unreadable":false,"hadMatches":true}]
 ```
 
@@ -630,13 +635,14 @@ searches for the text `all`. Quote a literal catalog value named ALL, such as
 | `DXSTATE`, `DESTATE` | Canonical observed US/Canadian registered mailing codes; missing/invalid metadata is unknown. |
 | `DXGRID2`, `DEGRID2` | Two-letter Maidenhead fields, `AA` through `RR`. |
 | `FREQ` | Finite nonnegative operands in kHz; `=`/`<>` also accept inclusive low-high ranges. Spot frequency is known only when finite and positive. No extra rounding or epsilon is added. |
+| `CLUBLOG` | Club Log Most Wanted rank. `CLUBLOG<=50` selects the top 50. A missing list uses the world list. `SHOW CLUBLOG` displays local ranking status. See the [Club Log guide](../docs/clublog.md). |
 | `SNR` | Integral report whenever `Spot.HasReport` is true, including zero and human reports. |
 | `CONF` | `?`, `S`, `C`, `P`, `V`, `B`; unknown for confidence-exempt modes, with no expression bypass. Otherwise blank confidence becomes known `?`. `CONFIDENCE` is not a field alias. |
 | `PATH` | Exact `HIGH`, `MEDIUM`, `LOW`, `UNLIKELY`, `CLOSED`, `INSUFFICIENT`; absent/invalid prediction is `INSUFFICIENT`. |
 | `COMMENT` | ASCII case-insensitive literal substring of the stored cleaned comment; see below. |
 | `NEARBY` | Bare predicate with no operator or operands; either endpoint shares the user's band-selected H3 cell. |
 
-Only FREQ, SNR, DXZONE and DEZONE accept `<`, `<=`, `>` and `>=`; ordered
+Only FREQ, SNR, DXZONE, DEZONE and CLUBLOG accept `<`, `<=`, `>` and `>=`; ordered
 comparisons require one value. `PATH=UNLIKELY` does not include CLOSED; use
 `PATH=UNLIKELY,CLOSED` to select both. EVENT remains family-level: POTA and
 POTA-1234 set the same family bit, while the reference stays in the comment.

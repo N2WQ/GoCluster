@@ -66,11 +66,11 @@ func renderV6YAMLReadback(cfg filter.V6Configuration, set *filter.PreparedRuleSe
 		return "", errReadbackTooLarge
 	}
 	view := v6ReadbackStatus{configurationReadbackStatus: status}
-	if cfg.Filters.FitsLegacyRuleSlots() {
+	if cfg.Filters.FitsLegacyRuleSlots() && !cfg.Filters.UsesClubLog() {
 		rules := v6RuleReadback(set)
 		view.Rules = &rules
 	} else if resource != "SETTINGS" && resource != "CAPABILITIES" {
-		return "", fmt.Errorf("%s", legacyV6ExpandedGOWarning)
+		return "", fmt.Errorf("%s", legacyV6RuleWarning(cfg.Filters))
 	}
 	return encodeBoundedYAML(struct {
 		SchemaVersion        int              `yaml:"schema_version"`

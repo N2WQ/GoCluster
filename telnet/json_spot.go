@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	jsonSpotSchemaLine    = `["schema","s",1,["type","id","time","freq","obsFreq","band","mode","modeProv","report","comment","cwSpeeds","events","source","node","human","beacon","conf","confPct","dx","de","toxic","path","glyph"]]` + "\n"
+	jsonSpotSchemaLine    = `["schema","s",2,["type","id","time","freq","obsFreq","band","mode","modeProv","report","comment","cwSpeeds","events","source","node","human","beacon","conf","confPct","dx","de","toxic","path","glyph","clubRank","clubScope"]]` + "\n"
 	jsonStationSchemaLine = `["schema","station",1,["call","adif","country","cont","cq","itu","state","grid","gridDerived","grid2","iaru"]]` + "\n"
 )
 
@@ -275,7 +275,17 @@ func (e *jsonSpotEncoder) write(w io.Writer, c *Client, row *jsonHistoryRow, liv
 	e.nullableText(path)
 	e.literal(",")
 	e.nullableText(glyph)
-	e.literal("]\n")
+	if row.clubLogRank == 0 {
+		e.literal(",null,null]\n")
+	} else {
+		e.literal(",")
+		e.integer(int64(row.clubLogRank), true)
+		if row.clubLogWorld {
+			e.literal(",\"world\"]\n")
+		} else {
+			e.literal(",\"band_mode\"]\n")
+		}
+	}
 	e.flush()
 	e.w = nil
 	if e.err == nil && c.server != nil {

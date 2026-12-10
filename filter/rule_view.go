@@ -152,6 +152,8 @@ func (v *ruleView) integerValue(field ruleField) (int, bool) {
 	switch field {
 	case ruleFieldSNR:
 		return s.Report, s.HasReport
+	case ruleFieldClubLog:
+		return int(s.ClubLogRank), s.ClubLogRank != 0
 	case ruleFieldDXZone:
 		return s.DXMetadata.CQZone, IsSupportedZone(s.DXMetadata.CQZone)
 	case ruleFieldDEZone:

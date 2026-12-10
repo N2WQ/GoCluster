@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `de5fc83dac5e4c28`
+- Source fingerprint: `fcd8be0d872ecd9d`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,10 +12,10 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 65 | 234 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 66 | 236 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
-| `dxcluster/telnet` | `telnet` | 95 | 207 |
+| `dxcluster/telnet` | `telnet` | 96 | 208 |
 
 ## In-Scope Package Edges
 
@@ -53,6 +53,7 @@
 | `dxcluster/internal/cluster` | `dxcluster/floodcontrol` |
 | `dxcluster/internal/cluster` | `dxcluster/gridstore` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/asynclog` |
+| `dxcluster/internal/cluster` | `dxcluster/internal/clublog` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/correctionflow` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/linebuffer` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/logfiles` |
@@ -93,6 +94,7 @@
 | `dxcluster/telnet` | `dxcluster/cty` |
 | `dxcluster/telnet` | `dxcluster/filter` |
 | `dxcluster/telnet` | `dxcluster/filter/expr` |
+| `dxcluster/telnet` | `dxcluster/internal/clublog` |
 | `dxcluster/telnet` | `dxcluster/internal/netutil` |
 | `dxcluster/telnet` | `dxcluster/internal/qualificationstage` |
 | `dxcluster/telnet` | `dxcluster/internal/ratelimit` |
@@ -162,6 +164,7 @@ Source files:
 - `internal/cluster/async_v7_identity.go`
 - `internal/cluster/bootstrap.go`
 - `internal/cluster/call_meta_cache.go`
+- `internal/cluster/clublog.go`
 - `internal/cluster/correction_decision_diagnostics.go`
 - `internal/cluster/cty_filters.go`
 - `internal/cluster/cw_decay_retention.go`
@@ -245,6 +248,8 @@ Test files:
 - `internal/cluster/call_correction_v2_harmonic_delivery_test.go`
 - `internal/cluster/call_correction_v2_neighborhood_delivery_test.go`
 - `internal/cluster/canadian_state_test.go`
+- `internal/cluster/clublog_credentials_test.go`
+- `internal/cluster/clublog_delivery_test.go`
 - `internal/cluster/confidence_attribution_controls_test.go`
 - `internal/cluster/confidence_attribution_delivery_test.go`
 - `internal/cluster/console_stats_test.go`
@@ -818,6 +823,7 @@ Source files:
 - `telnet/boolean_rule_readback.go`
 - `telnet/bulletin_dedupe.go`
 - `telnet/bulletin_history.go`
+- `telnet/clublog.go`
 - `telnet/command_pacing.go`
 - `telnet/comment_commands.go`
 - `telnet/comment_input.go`
@@ -928,6 +934,7 @@ Test files:
 - `telnet/bulletin_history_test.go`
 - `telnet/canadian_login_test.go`
 - `telnet/cc_filter_help_contract_test.go`
+- `telnet/clublog_history_test.go`
 - `telnet/command_fixture_options_test.go`
 - `telnet/command_fixture_resources_test.go`
 - `telnet/command_fixture_test.go`

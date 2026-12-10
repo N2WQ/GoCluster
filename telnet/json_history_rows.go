@@ -1,3 +1,5 @@
+// File role: Owns bounded JSON history rows and their reserved backing memory.
+// Archive borrows are copied before the scratch row or ranking lease is released.
 package telnet
 
 import (
@@ -39,6 +41,8 @@ type jsonHistoryRow struct {
 	frequency, observed                             float64
 	timeNS                                          int64
 	report                                          int
+	clubLogRank                                     uint16
+	clubLogWorld                                    bool
 	confidence                                      byte
 	human, beacon, toxic, hasReport                 bool
 	omittedNode, omittedDXCountry, omittedDECountry bool
@@ -106,6 +110,7 @@ func jsonProjectSpot(s *Server, sp *spot.Spot, showSpeeds, historical bool) json
 		band: sp.Band, mode: sp.Mode, source: string(sp.SourceType), comment: sp.Comment,
 		events: sp.Events, frequency: sp.Frequency, observed: sp.ObservedFrequency,
 		timeNS: sp.Time.UnixNano(), report: sp.Report, hasReport: sp.HasReport,
+		clubLogRank: sp.ClubLogRank, clubLogWorld: sp.ClubLogWorld,
 		human: sp.IsHuman, beacon: sp.IsBeacon, toxic: sp.ToxicityStatus == spot.ToxicityToxic,
 	}
 	if sp.CWDisplayAvailable {

@@ -17,6 +17,8 @@ The shipping `reputation.yaml` selects `auto` and points to
 credential enables the existing refresh worker. A missing file leaves it idle.
 A malformed or unreadable file produces a startup warning and also leaves the
 worker idle. The loader reads a regular file of at most 4 KiB once at startup.
+It selects the `IPINFO_DOWNLOAD_TOKEN` assignment from the shared file, so
+companion keys such as `CLUBLOG_TOKEN` can coexist.
 
 Preserve explicit boolean settings and existing inline credentials. Remove the
 compiled fallback. The release carries the reference and excludes local secrets.

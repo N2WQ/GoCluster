@@ -240,6 +240,40 @@ test("replacement records in Replay do not schedule or stop a Live connection", 
   assert.deepEqual(await page.evaluate(() => [window.sockets.length, cluster.phase, cluster.snapshot().conn.error]), [1, "replay-done", null]);
 });
 
+test("Club Log columns preserve alignment on old rows and label ranked spots at narrow widths", async t => {
+  const page = await openPage(t, { width: 1440, height: 900 }, false);
+  await simulatedNode(page, 1);
+  const sample = capture.find(record => record[0] === "s");
+  const columns = capture.find(record => record[0] === "schema" && record[1] === "s")[3];
+  await page.evaluate(({ sample, columns }) => {
+    const send = record => cluster.session.onJsonLine(JSON.stringify(record));
+    send(["schema", "s", 2, [...columns, "clubRank", "clubScope"]]);
+    const row = [...sample, 27, "world"];
+    row[1] = 100;
+    row[2] = String(BigInt(Date.now()) * 1000000n);
+    row[18] = ["K1RANK", ...row[18].slice(1)];
+    send(row);
+    setPrefs({ colOrder: ["dx", "clubRank", "freq"], colShow: { clubRank: true } });
+  }, { sample, columns });
+
+  const spots = page.getByRole("region", { name: "Spots" });
+  const legacy = spots.getByRole("row").filter({ hasText: "W1A01" });
+  const ranked = spots.getByRole("row").filter({ hasText: "K1RANK" });
+  const rankCell = ranked.locator(".c-clubrank");
+  await rankCell.getByText("27 world", { exact: true }).waitFor();
+  assert.equal(await rankCell.getAttribute("title"), "World list");
+  assert.equal(await legacy.locator(".c-clubrank").textContent(), "");
+  const frequencyX = row => row.locator(".c-freq").evaluate(el => el.getBoundingClientRect().x);
+  assert.equal(await frequencyX(legacy), await frequencyX(ranked));
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await rankCell.getByText("Club Log", { exact: true }).waitFor();
+  assert.equal(await legacy.locator(".c-clubrank").isVisible(), false);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await ranked.getByText("K1RANK", { exact: true }).click();
+  await page.getByRole("dialog", { name: "Spot details for K1RANK" }).getByText("27 · World list", { exact: true }).waitFor();
+});
+
 test("Spotter and Via keep independent preferences and identify the same report", async t => {
   const page = await openPage(t, { width: 1440, height: 900 }, false);
   await page.evaluate(() => localStorage.setItem("gcui.prefs", JSON.stringify({
@@ -257,6 +291,7 @@ test("Spotter and Via keep independent preferences and identify the same report"
   assert.equal(await toggle("Show Via").getAttribute("aria-checked"), "true");
   await toggle("Show Spotter").click();
   await button(settings, "Close settings").click();
+  await spots.locator(".th-de").waitFor();
   assert.deepEqual((await columns()).slice(0, 4), ["dx", "de", "via", "freq"]);
   assert.equal((await spots.locator(".th-de").boundingBox()).width, 143);
   const confidence = spots.locator(".th-conf .col-label");
@@ -320,7 +355,7 @@ test("Spotter and Via keep independent preferences and identify the same report"
   await toggle("Show Via").click();
   await button(settings, "Move Via left").click();
   await button(settings, "Close settings").click();
-  assert.equal((await columns()).includes("via"), false);
+  await spots.locator(".th-via").waitFor({ state: "detached" });
   assert.equal((await columns()).includes("de"), true);
 
   await page.reload();
@@ -335,6 +370,7 @@ test("Spotter and Via keep independent preferences and identify the same report"
   assert.equal(await toggle("Show Via").getAttribute("aria-checked"), "false");
   await toggle("Show Via").click();
   await button(settings, "Close settings").click();
+  await history.locator(".th-via").waitFor();
   assert.deepEqual(await history.locator(".th").evaluateAll(cells => cells.slice(0, 4).map(cell => cell.dataset.column)),
     ["dx", "via", "de", "freq"]);
   await cells(archived, "K9XYZ", "Local");
@@ -381,7 +417,7 @@ test("spot geometry shares column preferences and the current grid across Spots 
   await toggle("Show Azimuth").click();
   await button(settings, "Close settings").click();
   await w1aw.getByText("≈69 mi", { exact: true }).waitFor();
-  assert.equal(await history.locator(".c-azimuth").count(), 0);
+  await history.locator(".c-azimuth").first().waitFor({ state: "detached" });
 
   await view(page, "Spots").click();
   await page.reload();

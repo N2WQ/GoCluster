@@ -23,7 +23,7 @@ var publicTextSettings = map[string]string{
 	"app.yaml":     `server.name server.node_id ui.mode ui.v2.pages`,
 	"archive.yaml": `archive.synchronous`,
 	"data.yaml": `cty.url cty.refresh_utc fcc_uls.url fcc_uls.refresh_utc
-		ised.url ised.special_url ised.refresh_utc skew.url skew.refresh_utc`,
+		ised.url ised.special_url ised.refresh_utc skew.url skew.refresh_utc clublog.callsign`,
 	"dedupe.yaml": `dedup.default_policy dedup.secondary_frequency_changes.state`,
 	"floodcontrol.yaml": `flood_control.partition_mode flood_control.rails.decall.action
 		flood_control.rails.dxcall.action flood_control.rails.dxcall.active_mode
@@ -75,7 +75,7 @@ var localSettings = map[string]string{
 		logging.peer_connections.dir logging.propagation.dir logging.reputation_drops.dir logging.telnet_connections.dir`,
 	"archive.yaml": `archive.db_path bulletin_archive.path`,
 	"data.yaml": `fcc_uls.archive_path fcc_uls.db_path fcc_uls.temp_dir grid_db
-		ised.archive_path ised.db_path ised.special_archive_path ised.temp_dir`,
+		ised.archive_path ised.db_path ised.special_archive_path ised.temp_dir clublog.state_dir`,
 	"path_reliability.yaml": `voacap_fallback.forecast_cache_db_path voacap_fallback.ssn_state_path voacap_fallback.voacap_home`,
 	"pipeline.yaml":         `call_correction.custom_scp.path`,
 	"reputation.yaml": `reputation.ipinfo_api_token reputation.ipinfo_download_token reputation.ipinfo_download_path
@@ -184,6 +184,10 @@ func checkClassification(file string, data []byte, inputs []input, smoke bool) e
 	var effective map[string]any
 	if err := yaml.Unmarshal(data, &effective); err != nil {
 		return fmt.Errorf("%s: %w", file, err)
+	}
+	// Every fragment contributes to the merged runtime configuration.
+	if clubLog, ok := effective["clublog"].(map[string]any); ok && clubLog["enabled"] == true {
+		return fmt.Errorf("%s: clublog.enabled must be false for public and smoke configuration", file)
 	}
 	var document yaml.Node
 	if err := document.Encode(effective); err != nil {

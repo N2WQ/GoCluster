@@ -935,12 +935,12 @@ func decodeRecord(raw []byte) (archiveRecord, error) {
 }
 
 func decodeSpot(ts int64, raw []byte) (*spot.Spot, error) {
-	return decodeSpotInto(ts, raw, nil)
+	return decodeSpotInto(ts, raw, nil, nil)
 }
 
 // decodeSpotInto uses caller-owned storage when supplied. Field strings still
 // own their decoded bytes, including calls passed to the normalization cache.
-func decodeSpotInto(ts int64, raw []byte, s *spot.Spot) (*spot.Spot, error) {
+func decodeSpotInto(ts int64, raw []byte, s *spot.Spot, rank HistoryRank) (*spot.Spot, error) {
 	rec, err := decodeRecord(raw)
 	if err != nil {
 		return nil, err
@@ -1000,6 +1000,9 @@ func decodeSpotInto(ts int64, raw []byte, s *spot.Spot) (*spot.Spot, error) {
 	}
 	s.EnsureNormalized()
 	s.RefreshBeaconFlag()
+	if rank != nil {
+		s.ClubLogRank, s.ClubLogWorld = rank(rec.dxADIF, rec.band, rec.mode)
+	}
 	return s, nil
 }
 

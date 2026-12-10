@@ -350,10 +350,11 @@ const GC = (() => {
 
   // ---------------------------------------------------------------- compile
   const FIELDS = ["BAND", "MODE", "SOURCE", "EVENT", "DXCALL", "DECALL", "DXCONT", "DECONT", "DXZONE", "DEZONE", "DXDXCC", "DEDXCC",
-    "DXSTATE", "DESTATE", "DXGRID2", "DEGRID2", "FREQ", "SNR", "CONF", "PATH", "COMMENT"];
+    "DXSTATE", "DESTATE", "DXGRID2", "DEGRID2", "FREQ", "SNR", "CONF", "PATH", "COMMENT", "CLUBLOG"];
   const GEO = new Set(["DXCONT", "DECONT", "DXZONE", "DEZONE", "DXDXCC", "DEDXCC", "DXSTATE", "DESTATE", "DXGRID2", "DEGRID2"]);
-  const ORDERED = new Set(["FREQ", "SNR", "DXZONE", "DEZONE"]);
-  const INTEGRAL = new Set(["SNR", "DXZONE", "DEZONE", "DXDXCC", "DEDXCC"]);
+  const ORDERED = new Set(["FREQ", "SNR", "DXZONE", "DEZONE", "CLUBLOG"]);
+  const INTEGRAL = new Set(["SNR", "DXZONE", "DEZONE", "DXDXCC", "DEDXCC", "CLUBLOG"]);
+  const isClubLogRank = n => Number.isInteger(n) && n >= 1 && n <= 65535;
   const ruleErr = (col, msg) => synErr(col, msg);
 
   // resolve: canonical CTY label -> ADIF (telnet edits); null = numeric only (defaults).
@@ -478,6 +479,7 @@ const GC = (() => {
       const r = goAtoi(v.text);
       if (r.err) throw ruleErr(v.col, `expected a strictly integral value for ${goQuote(v.text)}: ${r.err}`);
       if ((p.field === "DXZONE" || p.field === "DEZONE") && !isSupportedZone(r.value)) throw ruleErr(v.col, "CQ zone must be 1..40");
+      if (p.field === "CLUBLOG" && !isClubLogRank(r.value)) throw ruleErr(v.col, "Club Log rank must be 1..65535");
       p.ints.push(r.value);
       return String(r.value);
     }
@@ -547,6 +549,7 @@ const GC = (() => {
     if (!s) return { known: false };
     switch (field) {
       case "SNR": return { n: s.snr, known: s.snr !== undefined && s.snr !== null };
+      case "CLUBLOG": return { n: s.clubRank, known: isClubLogRank(s.clubRank) };
       case "DXZONE": return { n: s.dxZone, known: isSupportedZone(s.dxZone) };
       case "DEZONE": return { n: s.deZone, known: isSupportedZone(s.deZone) };
       case "DXDXCC": return { n: s.dxAdif, known: s.dxAdif > 0 };
@@ -1158,6 +1161,7 @@ const RULES = (() => {
     CONF: { label: "Call confidence", group: "Quality", kind: "enum", noun: "level" },
     PATH: { label: "Path to me", group: "Quality", kind: "enum", noun: "class" },
     SNR: { label: "Signal report (dB)", group: "Quality", kind: "number", noun: "dB", ordered: true },
+    CLUBLOG: { label: "Club Log rank", group: "DX location", kind: "rank", noun: "rank", ordered: true },
   };
   const GROUPS = ["What", "Who", "DX location", "Spotter location", "Quality"];
 
@@ -1425,6 +1429,7 @@ const RULES = (() => {
       case "CONF": return "confidence " + (neg ? "not " : "") + listWords(vals);
       case "PATH": return "path " + (neg ? "not " : "") + listWords(words).toLowerCase();
       case "SNR": return c.op === "=" ? `report ${listWords(vals)} dB` : c.op === "<>" ? `report not ${listWords(vals)} dB` : `report ${OPS[c.op].short} ${vals[0]} dB`;
+      case "CLUBLOG": return vals.includes("ALL") ? (neg ? "no Club Log rank matches" : "any Club Log rank, including unavailable") : `Club Log rank ${OPS[c.op].short} ${listWords(vals)}`;
       case "FREQ": return c.op === "=" || c.op === "<>" ? (neg ? "outside " : "within ") + listWords(words) : `${OPS[c.op].short} ${vals[0]} kHz`;
       case "DXZONE": case "DEZONE": return `${c.field === "DXZONE" ? "DX" : "spotter"} in CQ zone ${c.op === "=" ? "" : OPS[c.op].short + " "}${listWords(vals)}`.replace("zone is not", "zone not");
       default: return `${F[c.field].label.toLowerCase()} ${OPS[c.op].short} ${listWords(words)}`;
@@ -1582,12 +1587,15 @@ const GCP = (() => {
     const cwSpeeds = strArr(field(rec, sIdx, "cwSpeeds"));
     const wpm = cwSpeeds.length ? parseInt(cwSpeeds[0], 10) || 0 : 0;
     const t = nsToMs(timeNs);
+    const rank = field(rec, sIdx, "clubRank"), scope = field(rec, sIdx, "clubScope");
+    const clubRank = Number.isInteger(rank) && rank > 0 && rank <= 65535 ? rank : null;
+    const clubScope = clubRank !== null && (scope === "world" || scope === "band_mode") ? scope : null;
     return {
       id: key, kind: type === "h" ? "history" : "live", wireId: num(field(rec, sIdx, "id")),
       timeNs, t: t == null ? null : t,
       freq, obsFreq: num(field(rec, sIdx, "obsFreq")),
       band: str(field(rec, sIdx, "band")) || "", mode: str(field(rec, sIdx, "mode")) || "UNKNOWN",
-      modeProv: str(field(rec, sIdx, "modeProv")), snr: num(field(rec, sIdx, "report")),
+      modeProv: str(field(rec, sIdx, "modeProv")), snr: num(field(rec, sIdx, "report")), clubRank, clubScope,
       comment: str(field(rec, sIdx, "comment")) || "", cwSpeeds, wpm,
       events: strArr(field(rec, sIdx, "events")), source, feed: SOURCE_LABEL[source] || source || "",
       node: str(field(rec, sIdx, "node")), human: human === true, automated: human === false, beacon: bool(field(rec, sIdx, "beacon")),
@@ -1826,7 +1834,7 @@ const GCP = (() => {
       const version = rec[1], info = rec[2] && typeof rec[2] === "object" ? rec[2] : {};
       if (version !== 1) { this.fail("version", `Unsupported JSON version ${version}.`); return; }
       this.hello = { node: str(info.node), login: str(info.login), server: str(info.server), timeNs: str(info.time), limits: info.limits || {},
-        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null };
+        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null, clubLog: info.clubLog === true };
       this.emit("hello", this.hello);
       this.checkReady();
     }
@@ -1841,6 +1849,10 @@ const GCP = (() => {
     checkReady() {
       if (this.state === "await-hello" && this.hello && this.sIdx && this.stIdx) {
         this.clear("hello");
+        if (this.o.ackClubLog && this.hello.clubLog) {
+          try { this.send("SET CLIENT CLUBLOG"); }
+          catch { this.fail("socket", "Connection closed while enabling Club Log rule support."); return; }
+        }
         this.setState("live", { hello: this.hello, schemas: this.schemas });
       }
     }
@@ -2234,6 +2246,7 @@ const CONN = (() => {
       this.ws = ws;
       let opened = false;
       const session = this.session = new GCP.Session({
+        ackClubLog: true,
         send: t => { if (ws.readyState !== 1) throw new Error("Not connected"); ws.send(t); },
         emit: (ev, d) => this.onSession(session, ev, d),
         parseYaml: t => jsyaml.load(t, { schema: jsyaml.CORE_SCHEMA }),
@@ -2397,7 +2410,7 @@ const CONN = (() => {
         case "history-begin": return;
         case "history-page": return this.onHistoryPage(d);
         case "history-busy": return this.historyState("retrying", `The node is busy. Retrying (${d.attempt} of ${d.of})…`);
-        case "history-restart": return this.historyState("loading", "Your settings changed, so the search started again.");
+        case "history-restart": return this.historyState("loading", "History restarted because the settings or rankings changed.");
         case "history-failed": return this.historyState("failed", d.reason + (d.discarded ? ` ${d.discarded} partial row${d.discarded === 1 ? "" : "s"} discarded.` : ""), d.request);
         case "history-interrupted": if (this.history.status === "loading" || this.history.status === "retrying") this.historyState("interrupted", "The page was interrupted and its rows were discarded."); return;
         case "protocol-error": if (this.errorLines++ < 20) this.line("sys", "Ignored a malformed record: " + d.reason); return;
@@ -2514,6 +2527,10 @@ const CONN = (() => {
       return this.live && !this.cfgError && hello && hello === this.profileHello && hello.goRuleMaxSlot === GC.LIM.Slots - 1
         ? GC.LIM.Slots : GC.LIM.LegacySlots;
     }
+    get clubLogRules() {
+      const hello = this.session?.hello;
+      return this.live && !this.cfgError && hello === this.profileHello && hello?.clubLog === true;
+    }
     async readProfile(session) {
       const hello = session.hello;
       try {
@@ -2600,6 +2617,9 @@ const CONN = (() => {
       if (!baseRev || this.cfgError) throw new Error("Reload the profile before applying filter changes.");
       if (this.cfg.activeDialect && this.cfg.activeDialect !== "go") throw new Error("This login uses the CC dialect. Switch it to GO in Settings before editing rules here.");
       const cur = this.cfg;
+      if (!this.clubLogRules && rules?.some(r => hasClubLogField(GC.parseExpr(r.expr)))) {
+        throw new Error("This node has not announced support for Club Log rules. Your draft is still available.");
+      }
       // Drafts can survive reconnects. Validate new higher slots at submission,
       // while allowing edits to every slot in the latest complete profile.
       if (rules?.some(r => r.slot >= this.ruleSlotCapacity && !cur.rules.some(saved => saved.slot === r.slot))) {
@@ -3078,7 +3098,17 @@ function draftChanges() {
   return { changes: changes.sort((a, b) => a.slot - b.slot), sw, count: changes.length + sw.length };
 }
 function isDirty() { const d = draftChanges(); return !!d && (d.count > 0 || S.draft.conflicts.size > 0); }
-function draftErrors() { return S.draft ? S.draft.cards.map(c => ({ c, r: RULES.checkCard(c) })).filter(x => !x.r.ok) : []; }
+function hasClubLogField(syntax) {
+  return syntax.nodes.some(node => node.atom?.field === "CLUBLOG");
+}
+function checkEditorCard(card) {
+  const checked = RULES.checkCard(card);
+  if (checked.ok && !cluster.clubLogRules && hasClubLogField(checked.prog.syntax)) {
+    return { ok: false, error: "This node has not announced support for Club Log rules." };
+  }
+  return checked;
+}
+function draftErrors() { return S.draft ? S.draft.cards.map(c => ({ c, r: checkEditorCard(c) })).filter(x => !x.r.ok) : []; }
 function discardDraft() { S.draft = null; S.editing = null; notify(true); }
 
 function filterPatch(draft, changes) {
@@ -3298,6 +3328,7 @@ const TAG_RULES = {
   grid2: { ph: "FN, JO, PM", test: v => /^[A-R]{2}$/.test(v), up: true, err: "Use two letters from AA to RR." },
   text: { ph: "Type a phrase, press Enter", test: v => v.length >= 1 && v.length <= 64 && /^[\x20-\x7e]+$/.test(v) && v.trim() !== "", up: false, err: "1 to 64 printable ASCII characters." },
   number: { ph: "-10, 0, 15", test: v => /^-?\d+$/.test(v), up: false, err: "Whole numbers only." },
+  rank: { ph: "1, 10, ALL", test: v => v === "ALL" || /^\+?\d+$/.test(v) && +v >= 1 && +v <= 65535, up: true, err: "Enter a positive whole-number rank or ALL." },
   freq: { ph: "14000-14070 or 7030", test: v => /^\d+(\.\d+)?(-\d+(\.\d+)?)?$/.test(v) && (!v.includes("-") || Number(v.split("-")[0]) <= Number(v.split("-")[1])), up: false, err: "A frequency in kHz or a range low-high, such as 14000-14070." },
   zone: { ph: "", test: v => /^\d+$/.test(v) && +v >= 1 && +v <= 40, up: false, err: "CQ zones run from 1 to 40." },
 };
@@ -3341,7 +3372,7 @@ function ZoneEditor({ cond, onChange }) {
 }
 function NumberEditor({ cond, onChange, unit }) {
   return html`<div class="ved num"><input type="number" class="num-in" value=${cond.values[0] || ""} aria-label=${RULES.F[cond.field].label}
-    onInput=${e => onChange({ ...cond, values: e.target.value === "" ? [] : [String(Math.round(Number(e.target.value) * (cond.field === "FREQ" ? 10 : 1)) / (cond.field === "FREQ" ? 10 : 1))] })} /><span class="unit">${unit}</span></div>`;
+    onInput=${e => onChange({ ...cond, values: e.target.value === "" ? [] : [cond.field === "CLUBLOG" ? e.target.value : String(Math.round(Number(e.target.value) * (cond.field === "FREQ" ? 10 : 1)) / (cond.field === "FREQ" ? 10 : 1))] })} /><span class="unit">${unit}</span></div>`;
 }
 function EntityEditor({ cond, onChange }) {
   const [q, setQ] = useState("");
@@ -3373,6 +3404,7 @@ function ValueEditor({ cond, onChange }) {
   if (k === "entity") return html`<${EntityEditor} cond=${cond} onChange=${onChange} />`;
   if (k === "zone") return ordered ? html`<${NumberEditor} cond=${cond} onChange=${onChange} unit="zone" />` : html`<${ZoneEditor} cond=${cond} onChange=${onChange} />`;
   if (k === "number") return ordered ? html`<${NumberEditor} cond=${cond} onChange=${onChange} unit="dB" />` : html`<${TagEditor} cond=${cond} onChange=${onChange} kind="number" />`;
+  if (k === "rank") return ordered ? html`<${NumberEditor} cond=${cond} onChange=${onChange} unit="rank" />` : html`<${TagEditor} cond=${cond} onChange=${onChange} kind="rank" />`;
   if (k === "freq") return ordered ? html`<${NumberEditor} cond=${cond} onChange=${onChange} unit="kHz" />` : html`<${TagEditor} cond=${cond} onChange=${onChange} kind="freq" />`;
   return html`<${TagEditor} cond=${cond} onChange=${onChange} kind=${k} />`;
 }
@@ -3409,7 +3441,7 @@ function FieldPicker({ onPick, onClose, allowPred = true }) {
   return html`<div class="field-picker" role="menu">
     <div class="fp-head"><span>Choose what to check</span><button type="button" class="icon-btn sm" aria-label="Close" onClick=${onClose}><${Icon} name="close" size=${14} /></button></div>
     ${RULES.GROUPS.map(g => html`<div class="fp-group"><h5>${g}</h5><div class="fp-items">
-      ${Object.entries(RULES.F).filter(([k, f]) => f.group === g && (allowPred || f.kind !== "pred")).map(([k, f]) => html`<button type="button" role="menuitem" onClick=${() => onPick(k)}>${f.label}</button>`)}
+      ${Object.entries(RULES.F).filter(([k, f]) => f.group === g && (allowPred || f.kind !== "pred") && (k !== "CLUBLOG" || cluster.clubLogRules)).map(([k, f]) => html`<button type="button" role="menuitem" onClick=${() => onPick(k)}>${f.label}</button>`)}
     </div></div>`)}
   </div>`;
 }
@@ -3457,7 +3489,7 @@ function GroupEditor({ group, changeGroup, removeGroup, picker, setPicker }) {
 
 function RuleCard({ card, stats, snapCards }) {
   const editing = S.editing === card.id;
-  const check = RULES.checkCard(card);
+  const check = checkEditorCard(card);
   const lints = check.ok ? RULES.lintCard(card, { grid: S.snap.settings.grid }) : [];
   const [picker, setPicker] = useState(null); // null | "and" | group or alternative ID
   const [menu, setMenu] = useState(false);
@@ -3547,7 +3579,7 @@ function ExpertEditor({ card, editing, check }) {
     <label class="lbl" for=${"ex-" + card.id}>Expression</label>
     <textarea id=${"ex-" + card.id} class="expr" spellcheck="false" rows="3" value=${card.expr} onInput=${e => upd(e.target.value)}></textarea>
     ${check.ok && check.canonical !== card.expr.trim() ? html`<div class="canon"><span>The node will store</span><code>${check.canonical}</code></div>` : null}
-    <p class="hint">Fields: BAND MODE SOURCE EVENT DXCALL DECALL DXCONT DECONT DXZONE DEZONE DXDXCC DEDXCC DXSTATE DESTATE DXGRID2 DEGRID2 FREQ SNR CONF PATH COMMENT NEARBY. Combine with AND, OR, NOT and parentheses; NOT binds first, then AND, then OR.</p>
+    <p class="hint">Fields: BAND MODE SOURCE EVENT DXCALL DECALL DXCONT DECONT DXZONE DEZONE DXDXCC DEDXCC DXSTATE DESTATE DXGRID2 DEGRID2 FREQ SNR CONF PATH COMMENT NEARBY${cluster.clubLogRules ? " CLUBLOG" : ""}. Combine with AND, OR, NOT and parentheses; NOT binds first, then AND, then OR.</p>
   </div>`;
 }
 
@@ -3712,7 +3744,7 @@ const describeSwitch = v => v === "DEFAULT" ? "Node default" : v ? "On" : "Off";
 function RuleConflict({ slot, mine, node }) {
   const [expr, setExpr] = useState("");
   const [action, setAction] = useState(node?.action || mine?.action || "pass");
-  const checked = RULES.checkCard({ expert: true, expr, action });
+  const checked = checkEditorCard({ expert: true, expr, action });
   function finish(remove) {
     resolveConflict(slot, d => {
       d.cards = d.cards.filter(c => c.slot !== slot);
@@ -4209,6 +4241,9 @@ function viaLabel(s) {
   }
 }
 
+function clubRankSource(s) {
+  return s.clubScope === "world" ? "World list" : s.clubScope === "band_mode" ? "Band and mode list" : "";
+}
 const COLUMNS = {
   time: { label: "UTC", tpl: "58px", minW: 0, cell: s => html`<span class="c-time mono" title=${s.t != null ? new Date(s.t).toUTCString() : "No time"}>${fmtTime(s.t)}<i class="age">${fmtAge(s.t)}</i></span>` },
   dx: { label: "DX", tpl: "minmax(104px,148px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
@@ -4216,6 +4251,8 @@ const COLUMNS = {
     ${x.group && !x.showSpotter ? repeatCount(s.dxCall, x) : null}${x.watch ? html`<span class="wtag" title="On your watch list">watch</span>` : null}${x.own ? html`<span class="wtag own">you</span>` : null}${!r.pass ? html`<span class="why" title=${reasonWords(r.by, workingCards())}><${Icon} name="eyeOff" size=${12} />${r.by && r.by.startsWith("REJECT") ? "Hide #" + r.by.slice(7) : r.by === "no PASS matched" ? "no Show" : r.by}</span>` : null}${x.member && !x.showSpotter ? html`<span class="repeat-member-call mono" title=${"Heard by " + s.deCall}>${s.deCall}</span>` : null}</span>` },
   freq: { label: "kHz", tpl: "94px", align: "r", cell: s => html`<span class="c-freq mono">${fmtFreq(s.freq)}</span>` },
   mode: { label: "Mode", align: "c", tpl: "62px", cell: s => html`<span class="c-mode"><${ModeBadge} mode=${s.mode} /></span>` },
+  clubRank: { label: "Club Log", tpl: "110px", align: "r", defaultHidden: true, title: "Club Log rank", cell: s =>
+    html`<span class="c-clubrank" title=${clubRankSource(s) || undefined}>${s.clubRank == null ? null : html`<span class="metric-label">Club Log </span><span class="mono">${s.clubRank}${s.clubScope === "world" ? " world" : ""}</span>`}</span>` },
   rep: { label: "SNR", align: "c", tpl: "72px", minW: 720, cell: (s, r, x) => html`<span class="c-rep" title=${x.best?.snr ? `Best SNR: ${fmtReport(x.best.snr)} dB · ${x.best.snr.deCall}` : undefined}>${s.snr != null ? html`<span class="mono">${fmtReport(s)}</span><span class="meter-s"><i style=${`width:${Math.round(snrMeter(s) * 100)}%`}></i></span>` : null}</span>` },
   where: { label: "Where", tpl: "minmax(150px,1.3fr)", minW: 600, cell: s => html`<span class="c-where"><span class="cont" style=${`--ch:${CONT_HUE[s.dxCont] || "#94a3b8"}`}>${s.dxCont || "?"}</span><span class="ent">${s.dxEntity || ""}</span><span class="grid mono">${s.dxGrid || ""}</span>${s.events.map(e => html`<span class="ev">${e}</span>`)}</span>` },
   azimuth: { label: "Azimuth", tpl: "74px", align: "r", title: "Initial short-path bearing from true north", cell: (s, r, x) =>
@@ -4234,7 +4271,7 @@ const COLUMNS = {
   path: { label: "Path", tpl: "44px", align: "c", title: "Path to your grid", cell: (s, r, x) => html`<span class="c-path"><${PathGlyph} cls=${x.group ? x.best.path?.path : s.path} reportedBy=${x.best?.path?.deCall} /></span>` },
   conf: { label: "CONF", tpl: "48px", align: "c", title: "Callsign confidence", cell: (s, r, x) => html`<span class="c-conf"><${ConfBadge} conf=${x.group ? x.best.conf?.conf : s.conf} reportedBy=${x.best?.conf?.deCall} /></span>` },
 };
-const DEFAULT_ORDER = ["time", "dx", "freq", "mode", "rep", "where", "cmt", "de", "via", "path", "conf", "azimuth", "distance"];
+const DEFAULT_ORDER = ["time", "dx", "freq", "mode", "rep", "where", "cmt", "de", "via", "path", "conf", "azimuth", "distance", "clubRank"];
 function colOrder() {
   const o = (S.prefs.colOrder || []).filter(k => COLUMNS[k]);
   for (const k of DEFAULT_ORDER) {
@@ -4273,7 +4310,7 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle }) {
   };
   return html`<div role="row" tabindex=${group ? undefined : "0"} class=${cls("row", group && "repeat-summary", member && "repeat-member", !r.pass && "hidden", sel && "sel", x.own && "own", x.watch && "watch", s.beacon && "beacon")} style=${`--bc:${BAND_COLOR[s.band] || "var(--line)"}`}
       onClick=${group ? undefined : openDetails} onKeyDown=${group ? undefined : e => { if (e.key === "Enter") openDetails(); }}>
-    ${cols.map(k => COLUMNS[k].cell(k === "freq" || k === "rep" || k === "de" || k === "via" ? reported : s, r, x))}
+    ${cols.map(k => COLUMNS[k].cell(k === "clubRank" || k === "freq" || k === "rep" || k === "de" || k === "via" ? reported : s, r, x))}
   </div>`;
 }
 
@@ -4778,6 +4815,7 @@ function SpotDrawer() {
 
       <dl class="facts">
         <div><dt>Heard by</dt><dd><span class="mono">${s.deCall}</span>${s.deEntity ? ` · ${s.deEntity}` : ""}${s.deCont ? ` (${s.deCont})` : ""}${s.deGrid ? html` · <span class="mono">${s.deGrid}</span>` : null}</dd></div>
+        ${s.clubRank != null ? html`<div><dt>Club Log rank</dt><dd><span class="mono">${s.clubRank}</span>${clubRankSource(s) ? " · " + clubRankSource(s) : ""}</dd></div>` : null}
         <div><dt>Source</dt><dd>${s.feed || "Unknown"}${s.human ? ", posted by a person" : ", automated skimmer"}${s.beacon ? ", beacon" : ""}${s.node ? ` · node ${s.node}` : ""}</dd></div>
         <div><dt>Time</dt><dd class="mono" title=${s.timeNs ? s.timeNs + " ns" : ""}>${fmtTime(s.t, "utc")} · ${fmtAge(s.t)} ago</dd></div>
         <div><dt>Grid</dt><dd class="mono">${s.dxGrid ? s.dxGrid + (s.dx && s.dx.gridDerived ? " (derived)" : "") : "unknown"}${s.dx && s.dx.iaru ? html` <span class="muted">· IARU ${s.dx.iaru}</span>` : null}</dd></div>

@@ -4,7 +4,7 @@
 
 Key facts:
 - Filters (GO dialect): numbered rules 0–15 on updated nodes, e.g. `PASS RULE 0 BAND=HFCONTEST AND MODE=CW` and `REJECT RULE 9 MODE=FT8`. Any matching REJECT wins; otherwise any matching PASS qualifies. `PASS RULE <expr>` without a number sets rule 0.
-- Rule fields: BAND MODE SOURCE EVENT DXCALL DECALL DXCONT DECONT DXZONE DEZONE DXDXCC DEDXCC DXSTATE DESTATE DXGRID2 DEGRID2 FREQ SNR CONF PATH COMMENT, plus the NEARBY predicate; MYCONT and MYDXCC mean the user's own continent and DXCC entity.
+- Rule fields: BAND MODE SOURCE EVENT DXCALL DECALL DXCONT DECONT DXZONE DEZONE DXDXCC DEDXCC DXSTATE DESTATE DXGRID2 DEGRID2 FREQ SNR CONF PATH COMMENT, plus the NEARBY predicate; MYCONT and MYDXCC mean the user's own continent and DXCC entity. Supported nodes also offer the CLUBLOG rank field from Club Log Most Wanted. CLUBLOG<=50 selects known ranks 1 through 50.
 - Meta bands: WARC, HFCONTEST, HF, VHF, UHF, VHFUP.
 - A CC Cluster-style dialect (`DIALECT CC`, `SET/FILTER ...`) keeps separate filters; `SET/VE7CC` gives CC11 output and `SET JSON ON` gives JSON output for the session.
 - Filters, settings and presets are stored on the server per callsign and SSID; one telnet and one browser session can share an SSID.

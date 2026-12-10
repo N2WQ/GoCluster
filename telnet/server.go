@@ -55,6 +55,7 @@ import (
 	"dxcluster/commands"
 	"dxcluster/cty"
 	"dxcluster/filter"
+	"dxcluster/internal/clublog"
 	"dxcluster/internal/netutil"
 	"dxcluster/internal/qualificationstage"
 	"dxcluster/internal/ratelimit"
@@ -156,6 +157,7 @@ func dedupeKeyLabel(policy dedupePolicy) string {
 //   - BroadcastSpot() is thread-safe (uses mutex)
 //   - Each client goroutine operates independently
 type Server struct {
+	clubLog                             *clublog.Service
 	presetNoticeVersion                 atomic.Uint64
 	port                                int                                        // TCP port to listen on
 	welcomeMessage                      string                                     // Welcome message for new connections
@@ -399,6 +401,7 @@ type Server struct {
 //
 // The client remains active until they type BYE or their connection drops.
 type Client struct {
+	clubLogEditor           atomic.Bool // Per WebSocket; shared profiles never share editor capabilities.
 	notices                 sessionNotices
 	browserCountry          string              // Validated before registration; display only.
 	web                     *webSessionConn     // Non-nil only on the authenticated browser transport.
@@ -2069,6 +2072,7 @@ func rejectFilterUsageMsg() string {
 
 // ServerOptions configures the telnet server instance.
 type ServerOptions struct {
+	ClubLog                   *clublog.Service
 	Port                      int
 	WelcomeMessage            string
 	DuplicateLoginMsg         string
@@ -2156,6 +2160,7 @@ func NewServer(opts ServerOptions, processor *commands.Processor) *Server {
 	config := normalizeServerOptions(opts)
 	useZiutek := strings.EqualFold(config.Transport, "ziutek")
 	server := &Server{
+		clubLog:                opts.ClubLog,
 		port:                   config.Port,
 		welcomeMessage:         config.WelcomeMessage,
 		maxConnections:         config.MaxConnections,
@@ -4319,6 +4324,16 @@ func (s *Server) handleAcceptedClient(conn net.Conn, ticket *preloginTicket, acc
 
 		if handled, proceed := s.handleJSONCommand(client, line); handled {
 			if !proceed {
+				return
+			}
+			continue
+		}
+		if client.web != nil && client.jsonRequested.Load() && strings.EqualFold(strings.TrimSpace(line), "SET CLIENT CLUBLOG") {
+			client.clubLogEditor.Store(true)
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(line), "SHOW CLUBLOG") {
+			if !s.sendCommandResponse(client, s.clubLogStatus(), "Club Log status") {
 				return
 			}
 			continue

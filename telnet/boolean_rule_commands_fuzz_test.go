@@ -11,6 +11,7 @@ func FuzzBooleanRuleCommand(f *testing.F) {
 	for _, line := range []string{
 		"PASS RULE 0 NEARBY", "PASS RULE 0 NOT NEARBY OR MODE=CW",
 		"PASS RULE 0 DECONT=MYCONT AND DXDXCC<>MYDXCC",
+		"PASS RULE 0 CLUBLOG<=50", "REJECT RULE 1 CLUBLOG<>50,ALL", "PASS RULE 0 CLUBLOG>ALL",
 		"PASS RULE 0 MODE=CW", `REJECT RULE 9 COMMENT="MiXeD ""quote"""`,
 		`PASS RULE 9 COMMENT="No changes applied."`, "RESET FILTER RULE ALL",
 		"PASS RULE 10 BAND=20M", "REJECT RULE 15 MODE=CW", "PASS RULE 16 BAND=20M", "RESET FILTER RULE 15",
@@ -30,13 +31,14 @@ func FuzzBooleanRuleCommand(f *testing.F) {
 		switch line {
 		case "PASS RULE 0 NEARBY", "PASS RULE 0 NOT NEARBY OR MODE=CW",
 			"PASS RULE 0 DECONT=MYCONT AND DXDXCC<>MYDXCC", "PASS RULE (NEARBY OR MODE=CW)",
-			"PASS RULE 10 BAND=20M", "REJECT RULE 15 MODE=CW":
+			"PASS RULE 10 BAND=20M", "REJECT RULE 15 MODE=CW",
+			"PASS RULE 0 CLUBLOG<=50", "REJECT RULE 1 CLUBLOG<>50,ALL":
 			if !outcome.publish {
 				t.Fatal("positive Boolean corpus input was refused")
 			}
-		case "PASS RULE 16 BAND=20M":
+		case "PASS RULE 16 BAND=20M", "PASS RULE 0 CLUBLOG>ALL":
 			if outcome.publish {
-				t.Fatal("invalid upper slot was accepted")
+				t.Fatal("negative Boolean corpus input was accepted")
 			}
 		}
 		live.assertUnchanged(t, source)

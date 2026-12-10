@@ -194,6 +194,7 @@ func removedRuntimeKeyMessage(path string) string {
 }
 
 var runtimePresenceExemptPaths = map[string]struct{}{
+	"clublog": {}, // Optional and validated by validateRawClubLog.
 	// These fields are shared by the flood rail struct but are intentionally
 	// absent from simple rails that are validated by normalizeFloodControlConfig.
 	"flood_control.rails.decall.active_mode":                {},

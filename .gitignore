@@ -27,6 +27,7 @@ data/prop_loro*/
 data/reports/*
 data/ipinfo/*
 data/reputation/*
+/data/clublog/
 data/scp/*
 data/skm_correction/*
 data/users/*

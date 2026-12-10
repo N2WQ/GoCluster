@@ -3,17 +3,17 @@ package config
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"dxcluster/internal/secretfile"
 )
 
 const (
 	ipinfoTokenFilePrefix = "file:"
 	ipinfoTokenFileKey    = "IPINFO_DOWNLOAD_TOKEN"
-	maxIPInfoTokenFile    = 4 << 10
 )
 
 var ipinfoFileTokenPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
@@ -60,7 +60,7 @@ func resolveIPInfoDownloadToken(cfg *Config, automatic bool, diagnostics *LoadDi
 	if !filepath.IsAbs(name) {
 		name = filepath.Join(cfg.LoadedFrom, name)
 	}
-	token, err := readIPInfoDownloadToken(name)
+	token, err := secretfile.ReadAssignment(name, ipinfoTokenFileKey, ipinfoFileTokenPattern.MatchString)
 	if err != nil {
 		if !automatic || !errors.Is(err, os.ErrNotExist) {
 			diagnostics.addWarning(fmt.Sprintf("IPinfo download disabled for credential file %q: %s", name, err))
@@ -69,50 +69,4 @@ func resolveIPInfoDownloadToken(cfg *Config, automatic bool, diagnostics *LoadDi
 	}
 	reputation.IPInfoDownloadEnabled = true
 	reputation.IPInfoDownloadToken = token
-}
-
-// The optional file contains assignments for this feature only. Read a bounded
-// regular file and keep its contents out of errors.
-func readIPInfoDownloadToken(path string) (string, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return "", os.ErrNotExist
-		}
-		return "", errors.New("could not inspect the file")
-	}
-	if !info.Mode().IsRegular() || info.Size() > maxIPInfoTokenFile {
-		return "", errors.New("expected a regular file no larger than 4 KiB")
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return "", os.ErrNotExist
-		}
-		return "", errors.New("could not open the file")
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxIPInfoTokenFile+1))
-	if err != nil || len(data) > maxIPInfoTokenFile {
-		return "", errors.New("could not read the file within the 4 KiB limit")
-	}
-
-	var token string
-	for line := range strings.SplitSeq(strings.TrimPrefix(string(data), "\ufeff"), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		key, value, ok := strings.Cut(line, "=")
-		value = strings.TrimSpace(value)
-		if !ok || strings.TrimSpace(key) != ipinfoTokenFileKey ||
-			token != "" || !ipinfoFileTokenPattern.MatchString(value) {
-			return "", errors.New("expected one unquoted IPINFO_DOWNLOAD_TOKEN assignment")
-		}
-		token = value
-	}
-	if token == "" {
-		return "", errors.New("IPINFO_DOWNLOAD_TOKEN is missing")
-	}
-	return token, nil
 }

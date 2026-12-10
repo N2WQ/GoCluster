@@ -11,6 +11,12 @@ cty:
   file: "data/cty/cty.plist"           # Path to the CTY prefix database (cty.plist)
   refresh_utc: "00:10"                 # Daily download time in HH:MM UTC
 
+# Club Log Most Wanted rankings. Set CLUBLOG_TOKEN in data/secrets/.env.
+clublog:
+  enabled: false
+  callsign: ""
+  state_dir: "data/clublog"           # Private cache, quota journal, and stop state.
+
 # FCC ULS reference data: refresh and state enrichment always remain active.
 fcc_uls:
   enabled: true # License enforcement only; false still downloads and enriches state.

@@ -63,12 +63,17 @@ const (
 	HistoryBudgetReached
 )
 
+// HistoryRank receives the original archive band and mode, before any fallback
+// band derivation or query-local reclassification. The callback owns no row.
+type HistoryRank func(adif int, storedBand, storedMode string) (rank uint16, world bool)
+
 // HistoryRequest owns no persistent archive resources. Before is a copied full
 // primary key, and Done cancels this request independently of Writer.Stop.
 type HistoryRequest struct {
 	Limit  int
 	Before []byte
 	Match  func(*spot.Spot) bool
+	Rank   HistoryRank // Optional page-owned lookup, evaluated before Match or Collect.
 	// BorrowMatch permits a reader to reuse the candidate after Match returns.
 	// Set only for a synchronous matcher that neither mutates nor retains the
 	// Spot. Readers may always supply owned candidates. Selected Spots in a
@@ -203,7 +208,7 @@ func (w *Writer) scanHistoryPage(iter *pebble.Iterator, request HistoryRequest) 
 			page.Unreadable++
 		} else {
 			page.Before = append(page.Before, iter.Key()...)
-			row, decodeErr := decodeHistorySpot(ts, iter, scratch)
+			row, decodeErr := decodeHistorySpot(ts, iter, scratch, request.Rank)
 			if decodeErr != nil {
 				page.Unreadable++
 			} else if request.Match == nil || request.Match(row) {
@@ -252,7 +257,7 @@ func (w *Writer) scanHistoryPage(iter *pebble.Iterator, request HistoryRequest) 
 	return page, nil
 }
 
-func decodeHistorySpot(ts int64, iter *pebble.Iterator, scratch *spot.Spot) (*spot.Spot, error) {
+func decodeHistorySpot(ts int64, iter *pebble.Iterator, scratch *spot.Spot, rank HistoryRank) (*spot.Spot, error) {
 	// The length of an external Pebble value is available before fetching it.
 	// An oversized value was already unreadable in decodeRecord. Skip it
 	// without materializing a potentially oversized iterator value buffer.
@@ -260,5 +265,5 @@ func decodeHistorySpot(ts int64, iter *pebble.Iterator, scratch *spot.Spot) (*sp
 	if value.Len() > MaxHistoryRecordBytes {
 		return nil, errInvalidRecord
 	}
-	return decodeSpotInto(ts, iter.Value(), scratch)
+	return decodeSpotInto(ts, iter.Value(), scratch, rank)
 }

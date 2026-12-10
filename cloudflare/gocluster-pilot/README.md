@@ -131,6 +131,8 @@ On a desktop, drag the vertical separator at the right edge of a column heading 
 
 **Spotter** is the callsign that reported the spot. **Via** shows where GoCluster got the report, such as **RBN**, **PSKr** (PSK Reporter), **DXs** (DX Summit), a peer node's callsign, or **Local**. Use **Settings → Display → Columns** to show or hide each column independently.
 
+The optional **Club Log** column shows a spot’s Most Wanted rank. A world rank uses the overall list when the band and mode have no separate list. The spot details identify which list supplied the rank. On nodes that advertise support, use a rule such as `CLUBLOG<=50` to show ranked spots in the top 50.
+
 Under **Settings → Display → Columns**, show or hide **Azimuth** and **Distance** independently. Azimuth is on by default and shows the initial short-path bearing clockwise from true north. Distance is off by default. Use **Distance units** to switch between kilometers and miles. Both columns estimate the short path between your operating grid and the DX grid, using the center of each four- or six-character locator. A dash indicates an unavailable value, and `≈` marks an estimate that uses a derived locator.
 
 On a short screen, scroll the page to move between the views and the command console. You can also scroll within the Spots list to read older rows. If new spots arrive while that list is paused, select the **newer spots** button to resume. Scroll within an open drawer or dialog to reach its actions.

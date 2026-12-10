@@ -81,6 +81,27 @@ func TestPublicAssetClassification(t *testing.T) {
 	}
 }
 
+func TestClubLogPublicAndSmokeInputs(t *testing.T) {
+	for _, smoke := range []bool{false, true} {
+		if err := checkClassification("runtime.yaml", []byte("clublog: {enabled: true}"), nil, smoke); err == nil || !strings.Contains(err.Error(), "clublog.enabled") {
+			t.Errorf("smoke=%t: another config fragment enabled Club Log: %v", smoke, err)
+		}
+		for _, tt := range []struct{ value, rejected string }{
+			{`{enabled: false, callsign: "", state_dir: data/clublog}`, ""},
+			{`{enabled: true, callsign: W1ABC, state_dir: data/clublog}`, "clublog.enabled"},
+			{`{enabled: false, state_dir: data/clublog, token_file: ""}`, "unclassified public setting clublog.token_file"},
+			{`{enabled: false, state_dir: ../clublog}`, "clublog.state_dir"},
+		} {
+			input := []byte("clublog: " + tt.value)
+			err := checkClassification("data.yaml", input, nil, smoke)
+			if tt.rejected == "" && err != nil ||
+				tt.rejected != "" && (err == nil || !strings.Contains(err.Error(), tt.rejected)) {
+				t.Errorf("smoke=%t, %s: expected %q, got %v", smoke, input, tt.rejected, err)
+			}
+		}
+	}
+}
+
 func TestRejectPrivateOrEscapingAsset(t *testing.T) {
 	for _, tc := range []input{
 		{"pipeline.yaml", "call_correction.spotter_reliability_file", "../secrets/weights.txt"},
