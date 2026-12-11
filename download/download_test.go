@@ -27,7 +27,7 @@ func TestDownloadUpdated(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	dest := filepath.Join(dir, "cty.plist")
+	dest := filepath.Join(dir, "data", "cty", "cty.plist")
 
 	res, err := Download(testContext(t), Request{
 		URL:         server.URL,

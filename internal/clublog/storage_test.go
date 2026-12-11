@@ -3,6 +3,7 @@ package clublog
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -96,7 +97,7 @@ func TestClubLogCacheReaderLeavesJournalForFetcher(t *testing.T) {
 }
 
 func TestClubLogCacheReaderDoesNotCreateStateOnEmptyStartup(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "missing", "clublog")
 	reader, err := Open(Options{Directory: dir, Callsign: "N2WQ"})
 	if err != nil {
 		t.Fatal(err)
@@ -104,9 +105,8 @@ func TestClubLogCacheReaderDoesNotCreateStateOnEmptyStartup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	reader.Run(ctx)
-	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 0 || ctx.Err() != nil {
-		t.Fatalf("empty cache-only startup created state or waited: %v, %v", entries, err)
+	if _, err := os.Stat(filepath.Dir(dir)); !errors.Is(err, os.ErrNotExist) || ctx.Err() != nil {
+		t.Fatalf("empty cache-only startup created state or waited: %v, %v", err, ctx.Err())
 	}
 	if rank, _ := reader.Rank(1, "20m", "CW"); rank != 0 {
 		t.Fatal("empty cache unexpectedly supplied a rank")

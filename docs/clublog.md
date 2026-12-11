@@ -11,11 +11,18 @@ Set `clublog.enabled` in the private `data.yaml`. Set `callsign` to the token
 owner's uppercase base call without an SSID. Add one unquoted
 `CLUBLOG_TOKEN=<your-token>` assignment to the shared `data/secrets/.env` file.
 With a custom configuration directory, GoCluster resolves `../secrets/.env`
-from that directory. Restart to apply a token change. Before enabling the
-feature, create `state_dir` on durable local storage with access limited to
-the service and its operator. It holds the cache and request journal.
+from that directory. Restart to apply a token change. On startup, an enabled
+fetcher with a valid token creates a missing `state_dir` and any missing parent
+directories. Choose durable local storage with access limited to the service
+and its operator. On Windows, new directories inherit permissions from their
+parent. The directory holds the rankings cache and the request journal.
 Run only one fetcher for the account. Other clients on the account share its
 quota. Leave the public example disabled.
+
+Keep the state directory across restarts. If the entire directory is lost,
+the next start creates it and checks the provider quota before fetching. Local
+counters, refusals, and stops in the lost directory are gone. If the ownership
+record survives but the journal is missing or invalid, fetching pauses.
 
 `SHOW CLUBLOG` displays fetch status, the number of cached lists, and the age
 of the oldest list. If credentials are unavailable or malformed at startup,

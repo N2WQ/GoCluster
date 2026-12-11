@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"dxcluster/internal/byteutil"
+	"dxcluster/internal/fsutil"
 	"dxcluster/internal/numutil"
 	"dxcluster/strutil"
 
@@ -209,8 +210,8 @@ func Open(path string, opts Options) (*Store, error) {
 		return nil, fmt.Errorf("gridstore: stat path: %w", err)
 	}
 
-	if err := os.MkdirAll(path, 0o755); err != nil {
-		return nil, fmt.Errorf("gridstore: ensure directory: %w", err)
+	if err := fsutil.EnsureDir(path, 0o755, "gridstore: ensure directory"); err != nil {
+		return nil, err
 	}
 
 	pebbleOpts := &pebble.Options{

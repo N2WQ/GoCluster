@@ -756,12 +756,15 @@ func TestClubLogConcurrentLookupsAndLeasedSnapshotsAcrossPublications(t *testing
 }
 
 func TestClubLogWorkerCancelsRequestAndReleasesLock(t *testing.T) {
-	attempt := make(chan struct{})
+	attempt := make(chan struct{}, 1)
 	p := newFixtureProvider(t, func(_ http.ResponseWriter, r *http.Request, _ int) {
-		close(attempt)
+		select {
+		case attempt <- struct{}{}:
+		default:
+		}
 		<-r.Context().Done()
 	})
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "missing", "clublog")
 	s := fixtureOpen(t, p, dir)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -778,6 +781,15 @@ func TestClubLogWorkerCancelsRequestAndReleasesLock(t *testing.T) {
 	if competing, err := lockDirectory(dir); err == nil {
 		_ = competing.Close()
 		t.Fatal("an active fetch worker did not own the state lock")
+	}
+	contender := fixtureOpen(t, p, dir)
+	contenderCtx, stopContender := context.WithCancel(t.Context())
+	defer stopContender()
+	contenderDone := make(chan struct{})
+	go func() { defer close(contenderDone); contender.Run(contenderCtx) }()
+	waitForStartupPause(t, contender, stopContender, contenderDone)
+	if status := contender.Status(); status.Reason != "state directory unavailable or another fetcher owns it" || len(p.calls()) != 1 {
+		t.Fatalf("competing worker status=%+v, requests=%d", status, len(p.calls()))
 	}
 	cancel()
 	select {

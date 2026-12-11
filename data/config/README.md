@@ -642,7 +642,8 @@ and [backup operations](../../docs/ENVIRONMENT.md#user-configuration-backups-and
 ## Club Log rankings
 
 `data.yaml` owns the optional `clublog` block. The public example is disabled.
-Enabled nodes need the token owner's base call and a private state directory.
+Enabled nodes need the token owner's base call and a private state path. The
+fetcher creates a missing directory when it starts with a valid token.
 The credential is the `CLUBLOG_TOKEN` assignment in `../secrets/.env` relative
 to the active configuration directory. See the [Club Log operator guide](../../docs/clublog.md) for token security,
 quota and stop recovery, and offline downgrade preparation.

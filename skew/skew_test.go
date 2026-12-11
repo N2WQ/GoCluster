@@ -1,6 +1,23 @@
 package skew
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestWriteJSONCreatesMissingParent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data", "skew", "skew.json")
+	entries := []Entry{{Callsign: "N2WQ", CorrectionFactor: 1}}
+	if err := WriteJSON(entries, path); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(data), `"callsign": "N2WQ"`) {
+		t.Fatalf("skew JSON missing fixture entry: %v, %s", err, data)
+	}
+}
 
 // Purpose: Ensure filtering keeps entries whose absolute skew meets threshold.
 // Key aspects: Inclusive threshold behavior and negative skew handling.

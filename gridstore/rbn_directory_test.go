@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,6 +17,23 @@ import (
 	"dxcluster/internal/rbnlocation"
 	"github.com/cockroachdb/pebble"
 )
+
+func TestOpenReportsDirectorySetupFailure(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(parent, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(filepath.Join(parent, "nested", "grids"), Options{})
+	if store != nil {
+		_ = store.Close()
+		t.Fatal("unexpected store under a regular file")
+	}
+	// Some platforms report the non-directory ancestor in Stat, before MkdirAll.
+	if err == nil || (!strings.HasPrefix(err.Error(), "gridstore: ensure directory:") &&
+		!strings.HasPrefix(err.Error(), "gridstore: stat path:")) {
+		t.Fatalf("expected a directory setup error, got %v", err)
+	}
+}
 
 func rbnStoreFixture(t *testing.T) rbnlocation.Directory {
 	t.Helper()

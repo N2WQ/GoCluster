@@ -13,7 +13,12 @@ func EnsureParentDir(path string, errPrefix string) error {
 	if dir == "" || dir == "." {
 		return nil
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	return EnsureDir(dir, 0o755, errPrefix)
+}
+
+// EnsureDir creates a directory and any missing parents with the requested permissions.
+func EnsureDir(dir string, mode os.FileMode, errPrefix string) error {
+	if err := os.MkdirAll(dir, mode); err != nil {
 		if errPrefix == "" {
 			return err
 		}

@@ -5,7 +5,6 @@ package skew
 import (
 	"bytes"
 	"context"
-	"dxcluster/strutil"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -19,6 +18,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"dxcluster/internal/fsutil"
+	"dxcluster/strutil"
 )
 
 // Entry describes a single published skew correction entry.
@@ -243,10 +245,8 @@ func WriteJSON(entries []Entry, path string) error {
 		return fmt.Errorf("skew: marshal json: %w", err)
 	}
 	dir := filepath.Dir(path)
-	if dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("skew: mkdir %s: %w", dir, err)
-		}
+	if err := fsutil.EnsureParentDir(path, "skew: mkdir "+dir); err != nil {
+		return err
 	}
 	if err := os.WriteFile(path, payload, 0o644); err != nil {
 		return fmt.Errorf("skew: write file: %w", err)

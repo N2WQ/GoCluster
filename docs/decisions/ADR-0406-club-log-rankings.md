@@ -40,6 +40,10 @@ and rule-level ownership in the manifest.
 
 ## Consequences
 
+An authenticated fetch worker creates a missing state directory at startup.
+Loss of the entire directory starts a fresh fetch with a provider quota check.
+A surviving ownership record requires a valid request journal before any send.
+
 Rank freshness and provider availability remain separate from a user's saved
 filter. Public release uses synthetic fixtures and requires clearance for
 redistributing provider data. Downgrade operators rehearse on staged profiles

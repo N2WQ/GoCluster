@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"dxcluster/internal/fsutil"
 	"dxcluster/internal/secretfile"
 )
 
@@ -358,10 +359,8 @@ func (s *Service) Run(ctx context.Context) {
 		return
 	}
 	defer s.transport.CloseIdleConnections()
-	// The operator creates the private durable directory in advance. Syncing
-	// files inside an uncommitted parent directory cannot protect a charge
-	// across machine failure.
-	if info, err := os.Stat(s.options.Directory); err != nil || !info.IsDir() {
+	// Filesystem setup must finish before taking ownership or reserving quota.
+	if err := fsutil.EnsureDir(s.options.Directory, 0o700, ""); err != nil {
 		s.pauseUnavailable(ctx, "state directory unavailable")
 		return
 	}
