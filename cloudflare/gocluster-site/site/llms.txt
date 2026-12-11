@@ -1,6 +1,6 @@
 # GoCluster
 
-> GoCluster is a free amateur radio DX cluster written in Go by N2WQ. It merges spots from peer clusters (DXSpider-family and CC Cluster), the Reverse Beacon Network, PSKReporter and DXSummit into one feed, corrects busted callsigns, tags each spot with a callsign confidence letter (V, P, S, ?, C, B) and can add a path hint (> = < - #) for the user's own grid, from recent reports and, when those are too thin, SondaML, a machine learning propagation model trained on more than an 11-year solar cycle of on-air reception data ; VOACAP, still used on some nodes, is being retired in the coming weeks. Connect any telnet client or logger to cluster.n2wq.com port 8300 and log in with a callsign, or use the web console at https://ui.n2wq.com/.
+> GoCluster is a free amateur radio DX cluster written in Go by N2WQ. It merges spots from peer clusters (DXSpider-family and CC Cluster), the Reverse Beacon Network, PSKReporter and DXSummit into one feed, corrects busted callsigns, tags each spot with a callsign confidence letter (V, P, S, ?, C, B) and can add a path tag (> = < - #) for the user's own grid, from live reception reports, Bayesian fusion with SondaML on sparse HF paths (80m-10m), and SondaML forecasts on quiet paths. SondaML is an embedded machine learning propagation model trained on 154 months of on-air WSPR reception data and fed live GFZ and NOAA space weather; it has replaced VOACAP. Connect any telnet client or logger to cluster.n2wq.com port 8300 and log in with a callsign, or use the web console at https://ui.n2wq.com/.
 
 Key facts:
 - Filters (GO dialect): numbered rules 0–15 on updated nodes, e.g. `PASS RULE 0 BAND=HFCONTEST AND MODE=CW` and `REJECT RULE 9 MODE=FT8`. Any matching REJECT wins; otherwise any matching PASS qualifies. `PASS RULE <expr>` without a number sets rule 0.
@@ -20,6 +20,7 @@ Key facts:
 - [AR-Cluster filter commands](https://www.n2wq.com/learn/ar-cluster-filter-commands/): SET DX FILTER examples, with GoCluster equivalents
 - [Filter recipes](https://www.n2wq.com/filter-recipes/): examples and steps for replacing, editing or adding GO filter rules
 - [Spot symbols](https://www.n2wq.com/symbols/): confidence letters and path symbols
+- [SondaML propagation model](https://www.n2wq.com/sondaml/): how SondaML, live space weather, and Bayesian sparse-path fusion work
 - [FAQ](https://www.n2wq.com/faq/): common questions
 - [Filter Lab](https://www.n2wq.com/filter-lab/): the web console's filter builder on sample spots
 
