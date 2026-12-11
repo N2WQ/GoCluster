@@ -1603,7 +1603,7 @@ const GCP = (() => {
       toxic: bool(field(rec, sIdx, "toxic")), path: str(field(rec, sIdx, "path")), glyph: str(field(rec, sIdx, "glyph")),
       dx, de,
       // flattened names the existing views and rule preview already use
-      dxCall: dx.call, dxAdif: dx.adif, dxEntity: dx.country, dxCont: dx.cont, dxZone: dx.cq, dxState: dx.state, dxGrid: dx.grid,
+      dxCall: dx.call, dxAdif: dx.adif, dxEntity: dx.country, dxCont: dx.cont, dxZone: dx.cq, dxItu: dx.itu, dxState: dx.state, dxGrid: dx.grid,
       deCall: de.call, deCallStripped: de.call.replace(/-#$/, ""), deAdif: de.adif, deEntity: de.country, deCont: de.cont, deZone: de.cq, deState: de.state, deGrid: de.grid,
     };
   }
@@ -2840,7 +2840,7 @@ const LS = {
 const DEFAULT_PREFS = {
   theme: "system", contrast: "system", textSize: "normal", density: "comfortable", timeMode: "utc", rowCap: 250, watch: ["VP8", "ZD7", "T32"],
   groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false,
-  distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {},
+  distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {}, openingsTags: "country",
 };
 
 // ---------------------------------------------------------------- the store
@@ -4638,8 +4638,29 @@ function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
 const OPENINGS_SPLIT_ADIF = new Set([291, 1, 15, 150, 108]);
 const OPENINGS_RANK = { HIGH: 4, MEDIUM: 3, LOW: 2, UNLIKELY: 1, CLOSED: 0 };
 const OPENINGS_CLASS = ["CLOSED", "UNLIKELY", "LOW", "MEDIUM", "HIGH"];
+// Tag grouping chosen above the grid. A stored value from another version or
+// a hand edit falls back to Country.
+const OPENINGS_TAG_MODES = [["country", "Country"], ["cq", "CQ zone"], ["itu", "ITU zone"]];
+const OPENINGS_ZONE = { cq: { prefix: "CQ", max: 40, noun: "CQ zone" }, itu: { prefix: "ITU", max: 90, noun: "ITU zone" } };
+function openingsTagMode() {
+  const m = S.prefs.openingsTags;
+  return typeof m === "string" && Object.hasOwn(OPENINGS_ZONE, m) ? m : "country";
+}
+// A station's tag in the given grouping, or null when it gets none. Zone tags
+// need a whole-number zone in range; zone is 0 for country tags.
+function openingsTag(s, mode) {
+  const zt = OPENINGS_ZONE[mode];
+  if (zt) {
+    const z = mode === "cq" ? s.dxZone : s.dxItu;
+    return Number.isInteger(z) && z >= 1 && z <= zt.max ? { label: zt.prefix + z, zone: z } : null;
+  }
+  // CTY uses ADIF 248 for both Italy in Europe and African Italy.
+  const base = s.dxAdif === 248 && s.dxCont === "AF" ? "IG9" : RULES.ADIF_LABEL.get(s.dxAdif);
+  if (!base) return null;
+  return { label: OPENINGS_SPLIT_ADIF.has(s.dxAdif) && s.dxZone > 0 ? `${base}·${s.dxZone}` : base, zone: 0 };
+}
 
-function summarizeOpeningsCell(stations) {
+function summarizeOpeningsCell(stations, mode) {
   if (!stations || !stations.size) return { n: 0, tags: [], more: 0, unrated: 0 };
   const groups = new Map();
   let unrated = 0;
@@ -4648,12 +4669,11 @@ function summarizeOpeningsCell(stations) {
       unrated++;
       continue;
     }
-    // CTY uses ADIF 248 for both Italy in Europe and African Italy.
-    const base = s.dxAdif === 248 && s.dxCont === "AF" ? "IG9" : RULES.ADIF_LABEL.get(s.dxAdif);
-    if (!base) continue;
-    const label = OPENINGS_SPLIT_ADIF.has(s.dxAdif) && s.dxZone > 0 ? `${base}·${s.dxZone}` : base;
-    let g = groups.get(label);
-    if (!g) groups.set(label, g = { label, count: 0, ranks: [0, 0, 0, 0, 0] });
+    // A rated station without a tag still counts in the cell's total.
+    const tag = openingsTag(s, mode);
+    if (!tag) continue;
+    let g = groups.get(tag.label);
+    if (!g) groups.set(tag.label, g = { label: tag.label, zone: tag.zone, count: 0, ranks: [0, 0, 0, 0, 0] });
     g.count++;
     g.ranks[OPENINGS_RANK[s.path]]++;
   }
@@ -4670,9 +4690,10 @@ function summarizeOpeningsCell(stations) {
       }
     }
     const clsName = OPENINGS_CLASS[ratingIdx];
-    ratedGroups.push({ label: g.label, count: g.count, rank: ratingIdx, cls: clsName, word: DATA.PATH[clsName][1] });
+    ratedGroups.push({ label: g.label, zone: g.zone, count: g.count, rank: ratingIdx, cls: clsName, word: DATA.PATH[clsName][1] });
   }
-  ratedGroups.sort((a, b) => b.rank - a.rank || b.count - a.count || a.label.localeCompare(b.label, "en"));
+  // Zone tags tie-break by zone number (CQ9 before CQ11); country tags by label.
+  ratedGroups.sort((a, b) => b.rank - a.rank || b.count - a.count || a.zone - b.zone || a.label.localeCompare(b.label, "en"));
   return {
     n: stations.size,
     tags: ratedGroups.slice(0, 5),
@@ -4757,20 +4778,26 @@ function OpeningsView({ bands }) {
   const now = Date.now();
   const cov = bufferCoverageMin(now);
   // Window membership is recomputed as time advances, including on idle feeds.
-  const cells = openingsCells(openingsMatches().matches, new Set(bands), now);
+  const { matches, error } = openingsMatches();
+  const cells = openingsCells(matches, new Set(bands), now);
+  const mode = openingsTagMode();
   const explicitGrid = S.snap.settings.grid;
   const opGrid = S.snap.operatingGrid;
   const gridNote = explicitGrid
-    ? `Tag colors show path ratings from ${explicitGrid}.`
+    ? `Path ratings from ${explicitGrid}`
     : opGrid
-      ? `Tag colors show path ratings from your derived grid (${opGrid}).`
-      : "Set your grid to see path ratings.";
+      ? `Path ratings from your derived grid (${opGrid})`
+      : "Set your grid to see path ratings";
+  // The grid follows unapplied edits even when the status line shows the
+  // applied rules, so say so here; the error is the grid's own settled one.
+  const draftCue = isDirty() ? (error ? "Edited filters can't be read yet" : "Using your edited filters") : "";
   return html`<section class="openings" aria-label="Openings">
-    <div class="op-head"><h2>Where the bands are open</h2><span class="muted">Stations that pass your ${isDirty() ? "edited " : ""}filters in the last 15 minutes, by band and DX continent.${cov ? ` The browser's buffer covers the last ${cov} min.` : ""} ${gridNote}</span></div>
+    <div class="op-head"><span class="op-label" aria-hidden="true">Openings tags</span><${Seg} label="Openings tags" value=${mode} onChange=${v => setPrefs({ openingsTags: v })} options=${OPENINGS_TAG_MODES} />
+      <span class="op-note muted">${gridNote}${draftCue ? html` · <span class="op-cue">${draftCue}</span>` : null}</span></div>
     <div class="op-scroll">${bands.length ? html`<table class="op-table"><colgroup><col class="bandcol" />${conts.map(() => html`<col />`)}</colgroup>
       <thead><tr><th></th>${conts.map(c => html`<th scope="col">${DATA.CONT_NAME[c]}</th>`)}</tr></thead>
       <tbody>${bands.map(b => html`<tr><th scope="row"><span class="bdot" style=${`--bc:${BAND_COLOR[b]}`}></span>${b}</th>${conts.map(c => {
-        const summary = summarizeOpeningsCell(cells.get(b + "|" + c));
+        const summary = summarizeOpeningsCell(cells.get(b + "|" + c), mode);
         const parts = [`${b} to ${DATA.CONT_NAME[c]}: ${plural(summary.n, "station")}`];
         if (summary.tags.length) {
           const tagText = summary.tags.map(t => `${t.label}: ${t.word}, ${plural(t.count, "station")}`).join("; ");
@@ -4785,7 +4812,7 @@ function OpeningsView({ bands }) {
           ${summary.unrated ? html`<span class="op-unrated">${summary.unrated} not rated</span>` : null}</button></td>`;
       })}</tr>`)}</tbody>
     </table>` : html`<p class="muted">No bands match your filters.</p>`}</div>
-    ${bands.length ? html`<div class="op-legend muted small"><div class="op-legend-row"><span><span class="sw p-closed"></span>Closed</span><span><span class="sw p-unlikely"></span>Poor</span><span><span class="sw p-low"></span>Weak</span><span><span class="sw p-medium"></span>Workable</span><span><span class="sw p-high"></span>Favorable</span><span><span class="sw p-insufficient"></span>Not rated</span></div><div>Big number: distinct stations heard ${windowText(cov)}. Tags: stations per country or zone, colored by path rating. Select a cell to see those spots.</div></div>` : null}
+    ${bands.length ? html`<div class="op-legend muted small"><div class="op-legend-row"><span><span class="sw p-closed"></span>Closed</span><span><span class="sw p-unlikely"></span>Poor</span><span><span class="sw p-low"></span>Weak</span><span><span class="sw p-medium"></span>Workable</span><span><span class="sw p-high"></span>Favorable</span><span><span class="sw p-insufficient"></span>Not rated</span></div><div>Big number: distinct stations heard ${windowText(cov)}. Tags: stations per ${OPENINGS_ZONE[mode] ? OPENINGS_ZONE[mode].noun : "country or zone"}, colored by path rating. Select a cell to see those spots.</div></div>` : null}
   </section>`;
 }
 

@@ -907,6 +907,12 @@ test("native CC leaves band counts unavailable and labels a valid GO draft as a 
 const openOpenings = page => page.getByRole("link", { name: "Openings", exact: true }).click();
 const openingsCell = (page, label) => page.getByRole("region", { name: "Openings", exact: true })
   .getByRole("button", { name: label, exact: true });
+const tagsSwitch = page => page.getByRole("region", { name: "Openings", exact: true })
+  .getByRole("radiogroup", { name: "Openings tags", exact: true });
+const tagMode = (page, name) => tagsSwitch(page).getByRole("radio", { name, exact: true });
+const opNote = page => page.locator(".op-note");
+// Waits for the cell's exact accessible name, then reads its tags.
+const cellTags = async cell => { await cell.waitFor(); return cell.locator(".op-tags > .op-tag").allTextContents(); };
 
 async function waitForOpeningsBands(page, expected) {
   await page.waitForFunction(bands => {
@@ -932,6 +938,10 @@ test("Openings rows follow the band strip, including quiet bands and filter prev
   await expression.fill("BAND<>ALL");
   await waitForOpeningsBands(page, []);
   await page.getByText("No bands match your filters.", { exact: true }).waitFor();
+  // The switch row and the draft cue stay above the message.
+  await tagsSwitch(page).waitFor();
+  assert.equal(await page.locator(".op-cue").textContent(), "Using your edited filters");
+  assert.equal(await page.locator(".op-head + .op-scroll").getByText("No bands match your filters.", { exact: true }).count(), 1);
 });
 
 test("Openings ranks up to five rated DXCC entities while keeping the station count and drill-down", async t => {
@@ -1246,25 +1256,26 @@ test("Openings picks up new reports at capacity and ages the ranking on a quiet 
   await openingsCell(page, "20m to Europe: 1 station. DL: Workable, 1 station").waitFor();
 });
 
-test("Openings applies timestamp/cross-mode deduplication, second-best ratings, CQ-zone splits, unrated cells, and heading states", async t => {
+test("Openings applies timestamp/cross-mode deduplication, second-best ratings, CQ-zone splits, unrated cells, and grid notes", async t => {
   const page = await editor(t, { rules: [] });
   await button(page, "Close filters").click();
   await openOpenings(page);
 
-  // Heading reflects explicit grid, derived grid, and missing grid.
-  const opHead = page.locator(".op-head .muted");
+  // The note beside the switch reflects explicit grid, derived grid, and missing grid.
+  const noteIs = text => page.waitForFunction(text => document.querySelector(".op-note")?.textContent === text, text);
   await page.evaluate(() => {
     set({ snap: { ...S.snap, settings: { ...S.snap.settings, grid: "FN42" }, operatingGrid: "FN42", operatingGridDerived: false } });
   });
-  await opHead.filter({ hasText: "Tag colors show path ratings from FN42." }).waitFor();
+  await noteIs("Path ratings from FN42");
   await page.evaluate(() => {
     set({ snap: { ...S.snap, settings: { ...S.snap.settings, grid: "" }, operatingGrid: "EM73", operatingGridDerived: true } });
   });
-  await opHead.filter({ hasText: "Tag colors show path ratings from your derived grid (EM73)." }).waitFor();
+  await noteIs("Path ratings from your derived grid (EM73)");
   await page.evaluate(() => {
     set({ snap: { ...S.snap, settings: { ...S.snap.settings, grid: "" }, operatingGrid: "", operatingGridDerived: false } });
   });
-  await opHead.filter({ hasText: "Set your grid to see path ratings." }).waitFor();
+  await noteIs("Set your grid to see path ratings");
+  assert.equal(await page.locator(".op-cue").count(), 0);
 
   const germany = [230, "Fed. Rep. of Germany", "EU", 14];
   const england = [223, "England", "EU", 14];
@@ -1325,6 +1336,283 @@ test("Openings applies timestamp/cross-mode deduplication, second-best ratings, 
   assert.equal(await unratedCell.isEnabled(), true);
   await unratedCell.click();
   await page.getByRole("region", { name: "Spots", exact: true }).waitFor();
+});
+
+// ---------------------------------------------------------------- Openings tags by zone
+// Zone fixtures pass explicit CQ and ITU zones; omitted fields inherit the
+// capture's W1AW (CQ 5, ITU 8).
+const zdx = (adif, country, cont, cq, itu) => [adif, country, cont, cq, itu];
+const DLZ = zdx(230, "Fed. Rep. of Germany", "EU", 14, 28), GZ = zdx(223, "England", "EU", 14, 27);
+const SMZ = zdx(284, "Sweden", "EU", 14, 18), IZ = zdx(248, "Italy", "EU", 15, 28), OHZ = zdx(224, "Finland", "EU", 15, 18);
+const zrep = (call, band, dx, path) => [call, band, "CW", 1000, false, dx, { path }];
+
+test("the Openings tags switch replaces the header and regroups tags by country, CQ zone and ITU zone in place", async t => {
+  const page = await editor(t, { rules: [] });
+  await feedReports(page, [
+    zrep("DL1A", "20m", DLZ, "HIGH"), zrep("DL2A", "20m", DLZ, "MEDIUM"), zrep("G1A", "20m", GZ, "HIGH"),
+    zrep("SM1A", "20m", SMZ, "MEDIUM"), zrep("SM2A", "20m", SMZ, "LOW"), zrep("I1A", "20m", IZ, "MEDIUM"), zrep("OH1A", "20m", OHZ, "LOW"),
+  ]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await tagsSwitch(page).waitFor();
+  const region = page.getByRole("region", { name: "Openings", exact: true });
+  assert.equal(await region.getByText("Where the bands are open").count(), 0);
+  assert.equal(await region.locator("h2").count(), 0);
+  assert.equal(await region.getByText(/^Stations that pass your/).count(), 0);
+  assert.deepEqual(await tagsSwitch(page).getByRole("radio").allTextContents(), ["Country", "CQ zone", "ITU zone"]);
+  assert.equal(await tagMode(page, "Country").getAttribute("aria-checked"), "true");
+
+  const legend = page.locator(".op-legend > div").last();
+  const country = openingsCell(page, "20m to Europe: 7 stations. G: Favorable, 1 station; DL: Workable, 2 stations; I: Workable, 1 station; SM: Weak, 2 stations; OH: Weak, 1 station");
+  assert.deepEqual(await cellTags(country), ["G 1", "DL 2", "I 1", "SM 2", "OH 1"]);
+  assert.match(await legend.textContent(), /Tags: stations per country or zone, colored/);
+
+  await tagMode(page, "CQ zone").click();
+  const cq = openingsCell(page, "20m to Europe: 7 stations. CQ14: Favorable, 5 stations; CQ15: Weak, 2 stations");
+  assert.deepEqual(await cellTags(cq), ["CQ14 5", "CQ15 2"]);
+  assert.equal(await cq.locator(".op-tag").first().getAttribute("title"), "CQ14: Favorable (5 stations)");
+  assert.equal(await tagMode(page, "CQ zone").getAttribute("aria-checked"), "true");
+  assert.equal(await tagMode(page, "Country").getAttribute("aria-checked"), "false");
+  assert.match(await legend.textContent(), /Tags: stations per CQ zone, colored/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gcui.prefs")).openingsTags), "cq");
+
+  await tagMode(page, "ITU zone").click();
+  const itu = openingsCell(page, "20m to Europe: 7 stations. ITU27: Favorable, 1 station; ITU28: Workable, 3 stations; ITU18: Weak, 3 stations");
+  assert.deepEqual(await cellTags(itu), ["ITU27 1", "ITU28 3", "ITU18 3"]);
+  assert.match(await legend.textContent(), /Tags: stations per ITU zone, colored/);
+
+  await tagMode(page, "Country").click();
+  assert.deepEqual(await cellTags(country), ["G 1", "DL 2", "I 1", "SM 2", "OH 1"]);
+
+  // A zone-mode cell still drills down to every station it counted.
+  await tagMode(page, "CQ zone").click();
+  await cq.click();
+  await waitForSpotCalls(page, ["OH1A", "I1A", "SM2A", "SM1A", "G1A", "DL2A", "DL1A"]);
+  assert.match(await spotsFooter(page).textContent(), /^7 stations in the last 15 minutes on 20m to Europe/);
+});
+
+test("a zone tag is rated from all of its stations with the two-station rule", async t => {
+  const page = await editor(t, { rules: [] });
+  await feedReports(page, [
+    // Each country is Weak; together CQ14 has two HIGH stations.
+    zrep("DL1B", "20m", DLZ, "HIGH"), zrep("DL2B", "20m", DLZ, "LOW"), zrep("SM1B", "20m", SMZ, "HIGH"), zrep("SM2B", "20m", SMZ, "LOW"),
+    // One HIGH station alone does not make CQ15 Favorable.
+    zrep("I1B", "40m", IZ, "HIGH"), zrep("OH1B", "40m", OHZ, "LOW"), zrep("OH2B", "40m", OHZ, "LOW"),
+  ]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "20m to Europe: 4 stations. DL: Weak, 2 stations; SM: Weak, 2 stations").waitFor();
+  await openingsCell(page, "40m to Europe: 3 stations. I: Favorable, 1 station; OH: Weak, 2 stations").waitFor();
+
+  await tagMode(page, "CQ zone").click();
+  const merged = openingsCell(page, "20m to Europe: 4 stations. CQ14: Favorable, 4 stations");
+  assert.deepEqual(await cellTags(merged), ["CQ14 4"]);
+  const threshold = openingsCell(page, "40m to Europe: 3 stations. CQ15: Weak, 3 stations");
+  assert.deepEqual(await cellTags(threshold), ["CQ15 3"]);
+  assert.equal(await threshold.locator(".op-tag.p-low").count(), 1);
+
+  await tagMode(page, "ITU zone").click();
+  assert.deepEqual(await cellTags(openingsCell(page, "40m to Europe: 3 stations. ITU28: Favorable, 1 station; ITU18: Weak, 2 stations")), ["ITU28 1", "ITU18 2"]);
+});
+
+test("zone tags tie-break by zone number, drop per-country splits, and follow the continent column", async t => {
+  const page = await editor(t, { rules: [] });
+  await feedReports(page, [
+    zrep("K1T", "20m", zdx(291, "United States", "NA", 5, 8), "MEDIUM"),
+    zrep("KP4T", "20m", zdx(202, "Puerto Rico", "NA", 8, 11), "MEDIUM"),
+    zrep("HK1T", "20m", zdx(116, "Colombia", "SA", 9, 12), "MEDIUM"),
+    zrep("PY1T", "20m", zdx(108, "Brazil", "SA", 11, 15), "MEDIUM"),
+    zrep("W6S", "40m", zdx(291, "United States", "NA", 3, 6), "HIGH"),
+    zrep("K0S", "40m", zdx(291, "United States", "NA", 4, 7), "MEDIUM"),
+    zrep("K1S", "40m", zdx(291, "United States", "NA", 5, 8), "MEDIUM"),
+    zrep("SV1C", "80m", zdx(236, "Greece", "EU", 20, 28), "MEDIUM"),
+    zrep("4X1C", "80m", zdx(336, "Israel", "AS", 20, 39), "MEDIUM"), zrep("4X2C", "80m", zdx(336, "Israel", "AS", 20, 39), "MEDIUM"),
+  ]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  const usCountry = openingsCell(page, "40m to North America: 3 stations. K·3: Favorable, 1 station; K·4: Workable, 1 station; K·5: Workable, 1 station");
+  assert.deepEqual(await cellTags(usCountry), ["K·3 1", "K·4 1", "K·5 1"]);
+
+  await tagMode(page, "CQ zone").click();
+  assert.deepEqual(await cellTags(openingsCell(page, "20m to South America: 2 stations. CQ9: Workable, 1 station; CQ11: Workable, 1 station")), ["CQ9 1", "CQ11 1"]);
+  const usCq = openingsCell(page, "40m to North America: 3 stations. CQ3: Favorable, 1 station; CQ4: Workable, 1 station; CQ5: Workable, 1 station");
+  assert.deepEqual(await cellTags(usCq), ["CQ3 1", "CQ4 1", "CQ5 1"]);
+  assert.equal(await page.locator(".op-tag").filter({ hasText: "K·" }).count(), 0);
+  await openingsCell(page, "80m to Europe: 1 station. CQ20: Workable, 1 station").waitFor();
+  await openingsCell(page, "80m to Asia: 2 stations. CQ20: Workable, 2 stations").waitFor();
+
+  await tagMode(page, "ITU zone").click();
+  assert.deepEqual(await cellTags(openingsCell(page, "20m to North America: 2 stations. ITU8: Workable, 1 station; ITU11: Workable, 1 station")), ["ITU8 1", "ITU11 1"]);
+
+  await tagMode(page, "Country").click();
+  assert.deepEqual(await cellTags(usCountry), ["K·3 1", "K·4 1", "K·5 1"]);
+});
+
+test("a rated station without a valid zone counts but gets no zone tag", async t => {
+  const page = await editor(t, { rules: [] });
+  await feedReports(page, [
+    zrep("DL1Z", "20m", zdx(230, "Fed. Rep. of Germany", "EU", null, null), "HIGH"),
+    zrep("DL2Z", "20m", zdx(230, "Fed. Rep. of Germany", "EU", 0, 0), "HIGH"),
+    zrep("DL3Z", "20m", zdx(230, "Fed. Rep. of Germany", "EU", -1, -1), "HIGH"),
+    zrep("DL4Z", "20m", zdx(230, "Fed. Rep. of Germany", "EU", 41, 91), "HIGH"),
+    zrep("DL5Z", "20m", zdx(230, "Fed. Rep. of Germany", "EU", 14.5, 28.5), "HIGH"),
+    zrep("DL6Z", "20m", zdx(230, "Fed. Rep. of Germany", "EU", 14, null), "LOW"),
+    zrep("G1Z", "20m", zdx(223, "England", "EU", 40, 90), "MEDIUM"),
+    zrep("DL7Z", "20m", zdx(230, "Fed. Rep. of Germany", "EU", 14, 28), "INSUFFICIENT"),
+    zrep("ZZ1Z", "20m", zdx(null, null, "EU", 15, 28), "HIGH"),
+  ]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await openingsCell(page, "20m to Europe: 9 stations. DL: Favorable, 6 stations; G: Workable, 1 station. 1 not rated").waitFor();
+  await tagMode(page, "CQ zone").click();
+  const cq = openingsCell(page, "20m to Europe: 9 stations. CQ15: Favorable, 1 station; CQ40: Workable, 1 station; CQ14: Weak, 1 station. 1 not rated");
+  assert.deepEqual(await cellTags(cq), ["CQ15 1", "CQ40 1", "CQ14 1"]);
+  assert.equal(await cq.locator(".op-unrated").textContent(), "1 not rated");
+  await tagMode(page, "ITU zone").click();
+  assert.deepEqual(await cellTags(openingsCell(page, "20m to Europe: 9 stations. ITU28: Favorable, 1 station; ITU90: Workable, 1 station. 1 not rated")), ["ITU28 1", "ITU90 1"]);
+});
+
+test("the Openings tags choice survives a reload, and a bad stored value shows Country", async t => {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  await tagMode(page, "ITU zone").click();
+  await page.reload();
+  await button(page.getByRole("dialog", { name: "Connect to GoCluster" }), "Close").click();
+  await openOpenings(page);
+  assert.equal(await tagMode(page, "ITU zone").getAttribute("aria-checked"), "true");
+  await button(page, "Settings").click();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.waitFor();
+  assert.equal(await settings.getByRole("radiogroup", { name: "Openings tags" }).count(), 0);
+  assert.equal(await settings.getByText("Openings tags").count(), 0);
+
+  for (const stored of ["zones", ["cq"], 2, null]) {
+    const bad = await editor(t, { rules: [] }, undefined, p => p.addInitScript(stored => {
+      localStorage.setItem("gcui.prefs", JSON.stringify({ openingsTags: stored, distanceUnit: "mi" }));
+    }, stored));
+    await feedReports(bad, [zrep("DL1S", "20m", DLZ, "HIGH")]);
+    await button(bad, "Close filters").click();
+    await openOpenings(bad);
+    await openingsCell(bad, "20m to Europe: 1 station. DL: Favorable, 1 station").waitFor();
+    assert.equal(await tagMode(bad, "Country").getAttribute("aria-checked"), "true", `stored ${JSON.stringify(stored)}`);
+    assert.equal(await tagsSwitch(bad).locator('[aria-checked="true"]').count(), 1);
+    assert.equal(await bad.evaluate(() => S.prefs.distanceUnit), "mi");
+    await bad.close();
+  }
+});
+
+test("wide zone tags, +N and the switch row fit at desktop and 320px", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=80m")] });
+  const zone = (prefix, n, dx) => Array.from({ length: n }, (_, i) => zrep(`${prefix}${i}W`, "80m", dx, "MEDIUM"));
+  await feedReports(page, [
+    ...zone("DL", 123, DLZ), ...zone("G", 110, GZ), ...zone("SM", 105, SMZ),
+    ...zone("LY", 104, zdx(146, "Lithuania", "EU", 15, 29)), ...zone("EA", 103, zdx(281, "Spain", "EU", 14, 37)),
+    zrep("TA1W", "80m", zdx(390, "European Turkey", "EU", 20, 39), "MEDIUM"),
+    zrep("DL9U", "80m", DLZ, "INSUFFICIENT"), zrep("DL8U", "80m", DLZ, "INSUFFICIENT"),
+  ]);
+  // The longest note: a derived grid plus the draft cue.
+  await editRule(page, 1, "BAND=80m OR BAND=40m");
+  await button(page, "Close filters").click();
+  await page.evaluate(() => {
+    set({ snap: { ...S.snap, settings: { ...S.snap.settings, grid: "" }, operatingGrid: "FN31PR", operatingGridDerived: true } });
+  });
+  await openOpenings(page);
+  await tagMode(page, "ITU zone").click();
+  const cell = openingsCell(page, "80m to Europe: 548 stations. ITU28: Workable, 123 stations; ITU27: Workable, 110 stations; ITU18: Workable, 105 stations; ITU29: Workable, 104 stations; ITU37: Workable, 103 stations; +1 more. 2 not rated");
+  assert.deepEqual(await cellTags(cell), ["ITU28 123", "ITU27 110", "ITU18 105", "ITU29 104", "ITU37 103"]);
+  assert.equal(await cell.locator(".op-more").textContent(), "+1");
+  assert.equal(await opNote(page).textContent(), "Path ratings from your derived grid (FN31PR) · Using your edited filters");
+
+  for (const width of [1400, 320]) {
+    await page.setViewportSize({ width, height: 920 });
+    const row = await page.locator(".op-head").evaluate(head => {
+      const vw = document.documentElement.clientWidth;
+      return [...head.querySelectorAll('[role="radio"], .op-note')].map(el => {
+        const { left, right, width } = el.getBoundingClientRect();
+        return width > 0 && left >= 0 && right <= vw;
+      });
+    });
+    assert(row.length === 4 && row.every(Boolean), `Switch and note fit the viewport at ${width}px`);
+    await cell.scrollIntoViewIfNeeded();
+    const fits = await cell.evaluate(cell => {
+      const b = cell.getBoundingClientRect();
+      return [...cell.querySelectorAll(".op-tag, .op-more, .op-unrated")].map(el => {
+        const { left, right, bottom } = el.getBoundingClientRect();
+        return left >= b.left && right <= b.right && bottom <= b.bottom;
+      });
+    });
+    assert(fits.length === 7 && fits.every(Boolean), `Tags, +N and footnote fit inside the cell at ${width}px`);
+  }
+});
+
+test("the note beside the switch says when the grid uses unapplied filter edits", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW OR MODE=FT8")] });
+  await feedReports(page, [tenEU("DL1AA", 1000, 28010), ["DL9FT", "10m", "FT8", 1000, false, germanyDX, { freq: 28074, path: "HIGH" }]]);
+  await openOpenings(page);
+  const cue = page.locator(".op-cue");
+  const cueIs = text => page.waitForFunction(text => (document.querySelector(".op-cue")?.textContent ?? "") === text, text);
+  await openingsCell(page, "10m to Europe: 2 stations. DL: Favorable, 2 stations").waitFor();
+  assert.equal(await cue.count(), 0);
+
+  await editRule(page, 1, "MODE=CW");
+  await page.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  await cueIs("Using your edited filters");
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").waitFor();
+  assert.match(await opNote(page).textContent(), / · Using your edited filters$/);
+
+  // An edit typed back to the original is not an edit.
+  const expression = card(page, 1).getByLabel("Expression", { exact: true });
+  await expression.fill("MODE=CW OR MODE=FT8");
+  await cueIs("");
+  await openingsCell(page, "10m to Europe: 2 stations. DL: Favorable, 2 stations").waitFor();
+
+  await expression.fill("MODE=");
+  await cueIs("Edited filters can't be read yet");
+  assert.equal(await openingsCell(page, "10m to Europe: 0 stations").isDisabled(), true);
+
+  // A valid draft on a stale base: the status line shows applied rules, the grid and cue follow the draft.
+  await expression.fill("MODE=CW");
+  await cueIs("Using your edited filters");
+  await page.evaluate(async () => { peer.revision++; await cluster.refreshConfig(); });
+  await page.getByText("Showing applied rules", { exact: true }).waitFor();
+  await openingsCell(page, "10m to Europe: 1 station. DL: Favorable, 1 station").waitFor();
+  assert.equal(await cue.textContent(), "Using your edited filters");
+
+  await button(page, "Discard").click();
+  await cueIs("");
+  await openingsCell(page, "10m to Europe: 2 stations. DL: Favorable, 2 stations").waitFor();
+});
+
+test("no draft cue when the applied rules themselves cannot be read", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=")] });
+  await feedReports(page, [tenEU("DL1AA", 1000, 28010)]);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  assert.equal(await openingsCell(page, "10m to Europe: 0 stations").isDisabled(), true);
+  assert.equal(await page.evaluate(() => Boolean(openingsMatches().error) && !S.draft), true);
+  assert.equal(await page.locator(".op-cue").count(), 0);
+});
+
+test("in Replay an unreadable draft shows the cue where no status pill appears", async t => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(7000);
+  await page.goto(site);
+  await page.evaluate(records => {
+    cluster.startReplay(records.map(record => JSON.stringify(record)).join("\n"), "Local fixture");
+    showView("openings", { connectOpen: false });
+  }, capture);
+  await tagsSwitch(page).waitFor();
+  assert.equal(await page.locator(".op-cue").count(), 0);
+  await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+  await button(page, "Start from a recipe").click();
+  await page.getByRole("button", { name: /CW on the contest bands/ }).click();
+  await page.locator(".op-cue").getByText("Using your edited filters", { exact: true }).waitFor();
+  const slot = await page.evaluate(() => S.draft.cards[0].slot);
+  await editRule(page, slot, "MODE=");
+  await page.locator(".op-cue").getByText("Edited filters can't be read yet", { exact: true }).waitFor();
+  assert.equal(await page.locator(".status-line .pill.draft").count(), 0);
 });
 
 test("heat-scale PathGlyph and Openings tags meet computed-style contrast across all four themes, selected rows, filter chips, and faded Band Map labels", async t => {
@@ -2244,7 +2532,6 @@ test("header antenna icon color-codes connection state, removes the node pill, a
 const usaCW = (call, age = 1000, band = "20m") => [call, band, "CW", age, false, usaDX, { path: "MEDIUM" }];
 const fill = (n, age = 1000, band = "20m") => Array.from({ length: n }, (_, i) => usaCW(`K${i % 500}FILL`, age, band));
 const allSub = page => bandTile(page, "All").locator(".bt-sub");
-const opHead = page => page.locator(".op-head .muted");
 const opLegend = page => page.locator(".op-legend > div").last();
 // Stop natural time, then render; later steps advance it explicitly.
 async function pauseClock(page) {
@@ -2284,8 +2571,9 @@ test("coverage follows the latest evicted report time, not the oldest retained o
   assert.match(await bandTile(page, "All").getAttribute("title"), /spots in the last 5 minutes \(browser buffer full\)/);
   assert.match(await bandTile(page, "20m").getAttribute("title"), /^20m: \d+ spots in the last 5 minutes \(browser buffer full\)$/);
   await openOpenings(page);
-  await opHead(page).getByText(/The browser's buffer covers the last 5 min\./).waitFor();
-  assert.match(await opLegend(page).textContent(), /distinct stations heard in the last 5 minutes \(buffer full\)\./);
+  // Coverage lives in the legend; the row above the grid no longer repeats it.
+  await opLegend(page).getByText(/distinct stations heard in the last 5 minutes \(buffer full\)\./).waitFor();
+  assert.doesNotMatch(await page.locator(".op-head").textContent(), /buffer/);
   await openingsCell(page, /^20m to North America: /).click();
   assert.match(await spotsFooter(page).textContent(), / in the last 5 minutes \(buffer full\) on 20m to North America/);
   // A reset starts a complete window again.

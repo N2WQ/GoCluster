@@ -612,8 +612,10 @@ select.txt { appearance: auto; }
 .bandmap, .openings { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
 .bm-head, .op-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; padding: 16px 20px 10px; }
 .bm-head h2 { font: 700 24px var(--font); letter-spacing: -.02em; }
-.op-head { flex-direction: column; gap: 4px; }
-.op-head h2 { font-size: 20px; }
+.op-head { align-items: center; gap: 6px 12px; padding: 12px 20px 8px; }
+.op-label { font-weight: 600; font-size: 13px; }
+.op-note { font-size: 13px; }
+.op-cue { color: var(--warn); font-weight: 600; }
 .legend { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
 .lg::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .lg.cw::before { background: #3b82f6; } .lg.data::before { background: #8b5cf6; } .lg.phone::before { background: #f59e0b; }

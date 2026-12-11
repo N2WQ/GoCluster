@@ -96,18 +96,37 @@ above 28.700 through 29.700 MHz. **All** uses Lower when ranking 10 m.
 Openings shows the same bands as the band strip, including quiet bands. Each
 cell covers one band and DX continent. The main number counts distinct spotted
 callsigns in the last 15 minutes that pass your filters, counting each callsign
-once at its latest passing spot on that band regardless of mode. The colored
-tags underneath show up to five rated DXCC entities (or CQ zones for `K`, `VE`,
-`UA9`, `VK`, and `PY` when a zone is known), ordered best-rated first and then
-by distinct station count, with `+N` when more rated groups exist. Each group's
-color uses the best path rating reached by at least two of its rated stations
-(or the single station's rating when only one is rated), on the same blue-to-red
-heat scale used by the Spots path tiles. Sicily (`IT9`) contributes to Italy
-(`I`) in Europe, and African Italy appears as `IG9` in Africa. Unrated stations
-appear in the `N not rated` footnote rather than as tags. Draft edits reach
-the grid once you pause typing, as for band counts. When the browser's buffer
-covers less than 15 minutes, the heading, legend and cell lists say how many
-minutes it covers. Select a cell to open Spots focused on that band and DX continent.
+once at its latest passing spot on that band regardless of mode.
+
+Use **Openings tags** above the grid to group the colored tags under each
+number by **Country**, **CQ zone** or **ITU zone**. The browser remembers your
+choice and starts with Country. **Country** shows rated DXCC entities (or CQ
+zones for `K`, `VE`, `UA9`, `VK`, and `PY` when a zone is known). Sicily (`IT9`)
+contributes to Italy (`I`) in Europe, and African Italy appears as `IG9` in
+Africa. **CQ zone** and **ITU zone** show one tag per zone across every country
+in the cell, such as `CQ14 12` or `ITU28 3`. A zone that spans two continents,
+such as CQ 20 (Greece in Europe, Israel in Asia), appears in each column with
+that continent's stations. Zones come from the callsign prefix database, not
+the station's location: a W6 call operating from Florida still counts as CQ 3.
+The console does not show a station's ITU zone anywhere else.
+
+Each cell shows up to five rated tags, ordered best-rated first and then by
+distinct station count (zone tags then by zone number), with `+N` when more
+rated groups exist. Each tag's color uses the best path rating reached by at
+least two of its rated stations (or the single station's rating when only one
+is rated), on the same blue-to-red heat scale used by the Spots path tiles.
+Unrated stations appear in the `N not rated` footnote rather than as tags. A
+rated station with no known zone, or no known country in Country mode, counts
+in the main number without a tag.
+
+Beside the switch, a note names the grid used for path ratings or asks you to
+set one. While you have unapplied filter edits, the note adds **Using your
+edited filters**, or **Edited filters can't be read yet** when an edited rule
+can't be read and the grid is empty. The grid follows your edits even when the
+summary says **Showing applied rules**. Draft edits reach the grid once you
+pause typing, as for band counts. When the browser's buffer covers less than
+15 minutes, the legend and cell lists say how many minutes it covers. Select a
+cell to open Spots focused on that band and DX continent.
 
 While Spots shows exactly the selected cell's band and continent, it lists the
 stations that cell counted: one row per station at the same latest report,
