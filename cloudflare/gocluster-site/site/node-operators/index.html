@@ -66,7 +66,7 @@
 <span class="w">./gocluster</span>
 <span class="c"># For a service, set ui.mode: headless in the private app.yaml</span>
 <span class="c"># SondaML path forecasts run on Linux too; VOACAP is off by default and is being retired</span></pre></div>
-  <p class="srcnote">Prebuilt releases are Windows amd64; Linux operators build from source. Newer Windows ZIPs include the model files and FCC exception list; for an older ZIP that lacks them, follow the <a href="https://github.com/N2WQ/GoCluster/blob/main/download/README.md#recover-an-older-windows-zip" rel="noopener">recovery steps for your release</a>. Path forecasts now use <a href="../features/#sondaml">SondaML</a> on Windows and Linux. VOACAP is being retired in the coming weeks and will be replaced by SondaML, which is more reliable for real-time use. A private configuration that still enables VOACAP should switch to SondaML. Commands follow the <a href="https://github.com/N2WQ/GoCluster/blob/main/docs/OPERATOR_GUIDE.md" rel="noopener">operator guide</a>.</p>
+  <p class="srcnote">Prebuilt releases are Windows amd64; Linux operators build from source. Newer Windows ZIPs include the model files and FCC exception list; for an older ZIP that lacks them, follow the <a href="https://github.com/N2WQ/GoCluster/blob/main/download/README.md#recover-an-older-windows-zip" rel="noopener">recovery steps for your release</a>. Path forecasts now use <a href="../sondaml/">SondaML</a> on Windows and Linux. VOACAP is being retired in the coming weeks and will be replaced by SondaML, which is more reliable for real-time use. A private configuration that still enables VOACAP should switch to SondaML. Commands follow the <a href="https://github.com/N2WQ/GoCluster/blob/main/docs/OPERATOR_GUIDE.md" rel="noopener">operator guide</a>.</p>
  </div>
  <div class="grid g3" style="margin-top:28px">
   <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><h3>Bounded high-throughput runtime</h3><p>Built for contest-peak load, with value-queue broadcasts, sharded path maps, bounded archive retention and runtime memory and <code>GOMAXPROCS</code> tuning.</p></article>
@@ -105,7 +105,7 @@
     <li><a href="../start/">Get started</a></li>
     <li><a href="https://ui.n2wq.com/" rel="noopener">Web console</a></li>
     <li><a href="../connect/">Connect your logger</a></li><li><a href="../commands/">DX cluster commands</a></li>
-    <li><a href="../filter-recipes/">Filter recipes</a></li><li><a href="../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../symbols/">Spot symbols</a></li>
+    <li><a href="../filter-recipes/">Filter recipes</a></li><li><a href="../filter-lab/">Filter Lab (try filters)</a></li><li><a href="../symbols/">Spot symbols</a></li><li><a href="../sondaml/">SondaML propagation</a></li>
     <li><a href="../features/">Features</a></li><li><a href="../faq/">FAQ</a></li></ul></div>
    <div><p class="fhead">Learn &amp; compare</p><ul>
     <li><a href="../learn/what-is-a-dx-cluster/">What is a DX cluster?</a></li><li><a href="../learn/reverse-beacon-network/">RBN &amp; skimmer spots</a></li>
