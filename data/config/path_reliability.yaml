@@ -113,6 +113,14 @@ prop_prior_fallback:
   reliability_min_unlikely: 0.25
   # Sparse/no-p50 diagnostic observation-count threshold (does not change glyph decisions).
   sparse_p50_diagnostic_max_observation_count: 5
+  # Conjugate Gaussian Bayesian fusion for sparse live paths (HasP50 below the live threshold).
+  # Well-observed live paths (SourceCombined) stay 100% pure live; n=0 paths use prior-only rules.
+  bayesian_fusion:
+    enabled: true
+    obs_sigma_db: 20.0
+    receiver_corr: 0.5
+    prior_sigma_floor_db: 4.0
+    prior_sigma_ceil_db: 30.0
 
 # Live space-weather feed pollers for internal/propprior's causal
 # SpaceWeatherStore (GFZ Hp30/Fobs + NOAA F10.7/Kp/RTSW/Kyoto/Geospace).

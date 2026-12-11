@@ -439,6 +439,7 @@ The system is highly configurable (see [path_reliability.yaml](path_reliability.
 - **Minimum observation count**: How much recent usable/admitted report evidence is needed before showing a prediction; receiver diversity is checked separately when receiver caps are enforced
 - **Minimum weight**: How much data is needed before showing a prediction
 - **Receiver contribution caps**: Whether capped receiver evidence is off, shadowed, or enforced, how many receiver slots are tracked in fine/coarse buckets, and how many decayed effective observations one receiver can contribute per bucket
+- **Sparse-path Bayesian fusion** (`prop_prior_fallback.bayesian_fusion`): When live evidence is fresh but below the live sample floor (including below a user's `SET PATHSAMPLES` override and on sparse beacon RX-only paths), fuses the SondaML prior `(SNR, sigma)` with the decayed, receiver-cap-admitted sparse live median (`p50`) weighted by receiver diversity. Well-observed live paths remain 100% pure live; empty or stale paths remain on the prior-only rules. `SHOW DIAG` tags fused paths as `ppbay|post|p50/prior` (or `ppbayc|...` when posterior is closed; prefixed with `b` for beacon RX). Setting `bayesian_fusion.enabled: false` reverts to legacy discrete fallback immediately.
 
 ## The Bottom Line
 

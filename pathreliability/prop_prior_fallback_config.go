@@ -23,7 +23,38 @@ const (
 	propPriorMaxReqSNRDB           = 20.0
 	propPriorMinSNROffsetDB        = -20.0
 	propPriorMaxSNROffsetDB        = 20.0
+	propPriorMinBayesObsSigmaDB    = 5.0
+	propPriorMaxBayesObsSigmaDB    = 60.0
+	propPriorMinBayesReceiverCorr  = 0.0
+	propPriorMaxBayesReceiverCorr  = 0.99
+	propPriorMinBayesPriorFloorDB  = 1.0
+	propPriorMaxBayesPriorFloorDB  = 30.0
+	propPriorMaxBayesPriorCeilDB   = 60.0
 )
+
+// PropPriorBayesianConfig owns conjugate Gaussian Bayesian fusion settings for
+// sparse live paths (HasP50 with live evidence below the live threshold).
+// Omitting bayesian_fusion under prop_prior_fallback keeps fusion disabled for
+// backward compatibility with existing private configs.
+type PropPriorBayesianConfig struct {
+	Enabled           bool    `yaml:"enabled"`
+	ObsSigmaDB        float64 `yaml:"obs_sigma_db"`
+	ReceiverCorr      float64 `yaml:"receiver_corr"`
+	PriorSigmaFloorDB float64 `yaml:"prior_sigma_floor_db"`
+	PriorSigmaCeilDB  float64 `yaml:"prior_sigma_ceil_db"`
+}
+
+// DefaultPropPriorBayesianConfig returns the shipped Bayesian fusion defaults
+// validated on the CQ WW and weekday holdout studies.
+func DefaultPropPriorBayesianConfig() PropPriorBayesianConfig {
+	return PropPriorBayesianConfig{
+		Enabled:           true,
+		ObsSigmaDB:        20.0,
+		ReceiverCorr:      0.5,
+		PriorSigmaFloorDB: 4.0,
+		PriorSigmaCeilDB:  30.0,
+	}
+}
 
 // PropPriorFallbackConfig owns the pure-Go internal/propprior sparse-path HF
 // skywave fallback and SHOW PROP outlook settings. Omitting the section in YAML
@@ -43,12 +74,14 @@ type PropPriorFallbackConfig struct {
 	ReliabilityMinHigh                     float64            `yaml:"reliability_min_high"`
 	ReliabilityMinMedium                   float64            `yaml:"reliability_min_medium"`
 	ReliabilityMinLow                      float64            `yaml:"reliability_min_low"`
-	ReliabilityMinUnlikely                 float64            `yaml:"reliability_min_unlikely"`
-	SparseP50DiagnosticMaxObservationCount int                `yaml:"sparse_p50_diagnostic_max_observation_count"`
+	ReliabilityMinUnlikely                 float64                  `yaml:"reliability_min_unlikely"`
+	SparseP50DiagnosticMaxObservationCount int                      `yaml:"sparse_p50_diagnostic_max_observation_count"`
+	BayesianFusion                         *PropPriorBayesianConfig `yaml:"bayesian_fusion,omitempty"`
 }
 
 // DefaultPropPriorFallbackConfig returns the shipped Phase 2B defaults.
 func DefaultPropPriorFallbackConfig() PropPriorFallbackConfig {
+	bayes := DefaultPropPriorBayesianConfig()
 	return PropPriorFallbackConfig{
 		Enabled:            true,
 		CacheBucketSeconds: 300,
@@ -74,7 +107,16 @@ func DefaultPropPriorFallbackConfig() PropPriorFallbackConfig {
 		ReliabilityMinLow:                      0.35,
 		ReliabilityMinUnlikely:                 0.25,
 		SparseP50DiagnosticMaxObservationCount: 5,
+		BayesianFusion:                         &bayes,
 	}
+}
+
+var propPriorBayesianRequiredPaths = []yamlconfig.Path{
+	{"prop_prior_fallback", "bayesian_fusion", "enabled"},
+	{"prop_prior_fallback", "bayesian_fusion", "obs_sigma_db"},
+	{"prop_prior_fallback", "bayesian_fusion", "receiver_corr"},
+	{"prop_prior_fallback", "bayesian_fusion", "prior_sigma_floor_db"},
+	{"prop_prior_fallback", "bayesian_fusion", "prior_sigma_ceil_db"},
 }
 
 var propPriorFallbackRequiredPaths = []yamlconfig.Path{
@@ -196,6 +238,36 @@ func propPriorFallbackPresenceDiagnostics(source string, bs []byte) ([]yamlconfi
 		}
 		break
 	}
+	for i := 0; i+1 < len(section.Content); i += 2 {
+		if strings.TrimSpace(section.Content[i].Value) != "bayesian_fusion" {
+			continue
+		}
+		bayesNode := section.Content[i+1]
+		if bayesNode.Kind == yaml.ScalarNode && bayesNode.Tag == "!!null" {
+			diags = append(diags, yamlconfig.Diagnostic{
+				Severity: yamlconfig.DiagnosticError,
+				Source:   source,
+				Path:     "prop_prior_fallback.bayesian_fusion",
+				Message:  `required YAML setting "prop_prior_fallback.bayesian_fusion" must not be null`,
+			})
+			break
+		}
+		if bayesNode.Kind != yaml.MappingNode {
+			diags = append(diags, yamlconfig.Diagnostic{
+				Severity: yamlconfig.DiagnosticError,
+				Source:   source,
+				Path:     "prop_prior_fallback.bayesian_fusion",
+				Message:  `invalid YAML setting "prop_prior_fallback.bayesian_fusion": must be a mapping`,
+			})
+			break
+		}
+		bayesDiags, err := yamlconfig.RequiredPathDiagnostics(source, bs, propPriorBayesianRequiredPaths)
+		if err != nil {
+			return nil, err
+		}
+		diags = append(diags, bayesDiags...)
+		break
+	}
 	return diags, nil
 }
 
@@ -279,12 +351,49 @@ func (c *PropPriorFallbackConfig) finalize() error {
 	if c.SparseP50DiagnosticMaxObservationCount < 0 {
 		return fmt.Errorf("prop_prior_fallback.sparse_p50_diagnostic_max_observation_count must be >= 0")
 	}
+	if c.BayesianFusion != nil {
+		if err := c.BayesianFusion.finalize(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *PropPriorBayesianConfig) finalize() error {
+	if b == nil {
+		return nil
+	}
+	if math.IsNaN(b.ObsSigmaDB) || math.IsInf(b.ObsSigmaDB, 0) || b.ObsSigmaDB < propPriorMinBayesObsSigmaDB || b.ObsSigmaDB > propPriorMaxBayesObsSigmaDB {
+		return fmt.Errorf("prop_prior_fallback.bayesian_fusion.obs_sigma_db must be between %.0f and %.0f", propPriorMinBayesObsSigmaDB, propPriorMaxBayesObsSigmaDB)
+	}
+	if math.IsNaN(b.ReceiverCorr) || math.IsInf(b.ReceiverCorr, 0) || b.ReceiverCorr < propPriorMinBayesReceiverCorr || b.ReceiverCorr > propPriorMaxBayesReceiverCorr {
+		return fmt.Errorf("prop_prior_fallback.bayesian_fusion.receiver_corr must be between %.2f and %.2f", propPriorMinBayesReceiverCorr, propPriorMaxBayesReceiverCorr)
+	}
+	if math.IsNaN(b.PriorSigmaFloorDB) || math.IsInf(b.PriorSigmaFloorDB, 0) || b.PriorSigmaFloorDB < propPriorMinBayesPriorFloorDB || b.PriorSigmaFloorDB > propPriorMaxBayesPriorFloorDB {
+		return fmt.Errorf("prop_prior_fallback.bayesian_fusion.prior_sigma_floor_db must be between %.0f and %.0f", propPriorMinBayesPriorFloorDB, propPriorMaxBayesPriorFloorDB)
+	}
+	if math.IsNaN(b.PriorSigmaCeilDB) || math.IsInf(b.PriorSigmaCeilDB, 0) || b.PriorSigmaCeilDB < b.PriorSigmaFloorDB || b.PriorSigmaCeilDB > propPriorMaxBayesPriorCeilDB {
+		return fmt.Errorf("prop_prior_fallback.bayesian_fusion.prior_sigma_ceil_db must be between prior_sigma_floor_db (%.1f) and %.0f", b.PriorSigmaFloorDB, propPriorMaxBayesPriorCeilDB)
+	}
 	return nil
 }
 
 // PropPriorFallbackActive reports whether prop_prior_fallback is configured and enabled.
 func (c Config) PropPriorFallbackActive() bool {
 	return c.PropPriorFallback != nil && c.PropPriorFallback.Enabled
+}
+
+// BayesianFusionEnabled reports whether sparse-path Bayesian fusion is active.
+func (c Config) BayesianFusionEnabled() bool {
+	return c.PropPriorFallbackActive() && c.PropPriorFallback.BayesianFusion != nil && c.PropPriorFallback.BayesianFusion.Enabled
+}
+
+// BayesianFusionConfig returns the active Bayesian fusion settings when enabled.
+func (c Config) BayesianFusionConfig() (PropPriorBayesianConfig, bool) {
+	if !c.BayesianFusionEnabled() {
+		return PropPriorBayesianConfig{}, false
+	}
+	return *c.PropPriorFallback.BayesianFusion, true
 }
 
 // ModeSNROffsetDB returns the per-mode (or beacon) translation offset in dB

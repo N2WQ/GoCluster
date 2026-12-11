@@ -699,6 +699,10 @@ reverse discount, mode thresholds, mode offsets, and noise tables are algorithm
 calibration; do not retune them under normal operation without validation and
 decision-memory handling.
 
+## Sparse-Path Bayesian Fusion
+
+When `prop_prior_fallback.bayesian_fusion.enabled` is true and a sparse path has fresh live evidence (`SourceInsufficient` with `HasP50`) plus a finite positive `PriorSigmaDB`, `BayesianFuse` computes a zero-allocation conjugate Gaussian posterior combining the SondaML prior `(mu_0, sigma_0)` with the sparse live `p50` weighted by receiver-diversity-adjusted decayed admitted units (`ObservedRecentSupport.ActiveUnits()`, `R = max(1, ReceiverCount)`). Well-observed `SourceCombined` paths remain 100% pure live, and `!HasP50` paths remain on prior-only rules. See ADR-0408.
+
 ## Solar Overrides
 
 The predictor itself returns the normal class and glyph. Optional `R` and `G` solar-weather overrides are applied later by the telnet layer.

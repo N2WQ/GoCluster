@@ -1443,7 +1443,7 @@ func startPathPredictionLogger(ctx context.Context, propLog lineSink, srv *telne
 				stats := srv.PathPredictionStatsSnapshot()
 				if stats.Total > 0 {
 					fileOnly(fmt.Sprintf(
-						"Path predictions (5m): total=%s derived=%s combined=%s voacap_closed=%s voacap_aligned=%s voacap_sparse_upgrade=%s voacap_open=%s native160_closed=%s native160_low=%s native160_unlikely=%s insufficient=%s no_sample=%s low_count=%s low_receiver=%s low_weight=%s stale=%s cap_limited=%s cap_would_block=%s beacon_rx=%s beacon_rx_insufficient=%s beacon_rx_no_sample=%s beacon_rx_low_count=%s beacon_rx_low_receiver=%s beacon_rx_low_weight=%s beacon_rx_stale=%s beacon_rx_voacap_closed=%s beacon_rx_voacap_aligned=%s beacon_rx_voacap_sparse_upgrade=%s beacon_rx_voacap_open=%s override_r=%s override_g=%s",
+						"Path predictions (5m): total=%s derived=%s combined=%s voacap_closed=%s voacap_aligned=%s voacap_sparse_upgrade=%s voacap_open=%s bayesian_fused=%s bayesian_closed=%s native160_closed=%s native160_low=%s native160_unlikely=%s insufficient=%s no_sample=%s low_count=%s low_receiver=%s low_weight=%s stale=%s cap_limited=%s cap_would_block=%s beacon_rx=%s beacon_rx_insufficient=%s beacon_rx_no_sample=%s beacon_rx_low_count=%s beacon_rx_low_receiver=%s beacon_rx_low_weight=%s beacon_rx_stale=%s beacon_rx_voacap_closed=%s beacon_rx_voacap_aligned=%s beacon_rx_voacap_sparse_upgrade=%s beacon_rx_voacap_open=%s beacon_rx_bayesian_fused=%s beacon_rx_bayesian_closed=%s override_r=%s override_g=%s",
 						humanize.Comma(int64(stats.Total)),
 						humanize.Comma(int64(stats.Derived)),
 						humanize.Comma(int64(stats.Combined)),
@@ -1451,6 +1451,8 @@ func startPathPredictionLogger(ctx context.Context, propLog lineSink, srv *telne
 						humanize.Comma(int64(stats.VOACAPAligned)),
 						humanize.Comma(int64(stats.VOACAPSparseUpgrade)),
 						humanize.Comma(int64(stats.VOACAPOpen)),
+						humanize.Comma(int64(stats.BayesianFused)),
+						humanize.Comma(int64(stats.BayesianClosed)),
 						humanize.Comma(int64(stats.Native160Closed)),
 						humanize.Comma(int64(stats.Native160Low)),
 						humanize.Comma(int64(stats.Native160Unlikely)),
@@ -1473,6 +1475,8 @@ func startPathPredictionLogger(ctx context.Context, propLog lineSink, srv *telne
 						humanize.Comma(int64(stats.BeaconRXVOACAPAligned)),
 						humanize.Comma(int64(stats.BeaconRXVOACAPSparseUpgrade)),
 						humanize.Comma(int64(stats.BeaconRXVOACAPOpen)),
+						humanize.Comma(int64(stats.BeaconRXBayesianFused)),
+						humanize.Comma(int64(stats.BeaconRXBayesianClosed)),
 						humanize.Comma(int64(stats.OverrideR)),
 						humanize.Comma(int64(stats.OverrideG)),
 					))
@@ -1533,7 +1537,7 @@ func startPathPredictionLogger(ctx context.Context, propLog lineSink, srv *telne
 				sparse := stats.SparseP50VOACAP
 				if sparse.HasActivity() {
 					fileOnly(fmt.Sprintf(
-						"Sparse p50 VOACAP (5m): total=%s no_p50=%s very_low_count=%s beacon_rx=%s non_beacon=%s cache_miss_total=%s cache_hit=%s queued=%s delayed=%s inflight=%s invalid_request=%s invalid_unsupported_band=%s invalid_empty_unknown_band=%s invalid_user_grid=%s invalid_dx_grid=%s invalid_user_cell=%s invalid_dx_cell=%s ssn_unavailable=%s no_current_hour=%s queue_full=%s not_running=%s disabled=%s unavailable=%s closed=%s aligned=%s sparse_upgrade=%s open_rel_pass=%s open_rel_fail=%s not_closed=%s rel_missing=%s rel_below_floor=%s rel_multi_tier=%s",
+						"Sparse p50 VOACAP (5m): total=%s no_p50=%s very_low_count=%s beacon_rx=%s non_beacon=%s cache_miss_total=%s cache_hit=%s queued=%s delayed=%s inflight=%s invalid_request=%s invalid_unsupported_band=%s invalid_empty_unknown_band=%s invalid_user_grid=%s invalid_dx_grid=%s invalid_user_cell=%s invalid_dx_cell=%s ssn_unavailable=%s no_current_hour=%s queue_full=%s not_running=%s disabled=%s unavailable=%s closed=%s aligned=%s sparse_upgrade=%s open_rel_pass=%s open_rel_fail=%s not_closed=%s bayesian_fused=%s bayesian_closed=%s rel_missing=%s rel_below_floor=%s rel_multi_tier=%s",
 						humanize.Comma(sparse.Total),
 						humanize.Comma(sparse.NoP50),
 						humanize.Comma(sparse.VeryLowCount),
@@ -1563,6 +1567,8 @@ func startPathPredictionLogger(ctx context.Context, propLog lineSink, srv *telne
 						humanize.Comma(sparse.OpenRELPass),
 						humanize.Comma(sparse.OpenRELFail),
 						humanize.Comma(sparse.NotClosed),
+						humanize.Comma(sparse.BayesianFused),
+						humanize.Comma(sparse.BayesianClosed),
 						humanize.Comma(sparse.RELMissing),
 						humanize.Comma(sparse.RELBelowFloor),
 						humanize.Comma(sparse.RELMultiTier),

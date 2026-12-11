@@ -87,6 +87,8 @@ type VOACAPCachedForecast struct {
 	SSN                   int
 	AgeSec                int64
 	PropPrior             bool
+	PriorSigmaDB          float64
+	HasPriorSigmaDB       bool
 }
 
 func (f VOACAPCachedForecast) EffectiveDB() float64 {
@@ -337,6 +339,78 @@ func (s VOACAPFallbackStats) HasActivity() bool {
 		s.Queued != 0 ||
 		s.RunSuccess != 0 ||
 		s.RunFailure != 0
+}
+
+// BayesianFuse performs conjugate Gaussian precision-weighted fusion of the
+// SondaML prior (priorMu, priorSigma) with sparse live bucket evidence
+// (obsP50, obsUnits) adjusted for receiver-diversity correlation.
+//
+// obsUnits must come from Result.ObservedRecentSupport.ActiveUnits() (decayed
+// and cap-admitted in enforce mode, raw usable in off/shadow mode) rather than
+// the undecayed lifetime ObservationCount. When receiverCount == 0 (for example
+// under receiver_contribution_mode: off or decayed sparse buckets), R = 1 is
+// applied conservatively so n_eff is bounded by 1/rho.
+func BayesianFuse(priorMu, priorSigma, obsP50, obsUnits float64, receiverCount uint32, cfg PropPriorBayesianConfig) (postMu, postSigma, nEff float64) {
+	sig0 := priorSigma
+	if math.IsNaN(sig0) || math.IsInf(sig0, 0) || sig0 < cfg.PriorSigmaFloorDB {
+		sig0 = cfg.PriorSigmaFloorDB
+	} else if sig0 > cfg.PriorSigmaCeilDB {
+		sig0 = cfg.PriorSigmaCeilDB
+	}
+	if sig0 <= 0 {
+		sig0 = propPriorMinBayesPriorFloorDB
+	}
+	obsSig := cfg.ObsSigmaDB
+	if math.IsNaN(obsSig) || math.IsInf(obsSig, 0) || obsSig <= 0 {
+		obsSig = propPriorMinBayesObsSigmaDB
+	}
+	if math.IsNaN(obsUnits) || math.IsInf(obsUnits, 0) || obsUnits <= 0 || math.IsNaN(obsP50) || math.IsInf(obsP50, 0) {
+		return priorMu, sig0, 0
+	}
+	rho := cfg.ReceiverCorr
+	if math.IsNaN(rho) || math.IsInf(rho, 0) || rho < 0 {
+		rho = 0
+	}
+	r := float64(receiverCount)
+	if r < 1 {
+		r = 1
+	}
+	perRxExcess := obsUnits/r - 1.0
+	if perRxExcess < 0 {
+		perRxExcess = 0
+	}
+	nEff = obsUnits / (1.0 + rho*perRxExcess)
+	tau0 := 1.0 / (sig0 * sig0)
+	tauObs := nEff / (obsSig * obsSig)
+	tauPost := tau0 + tauObs
+	postMu = (tau0*priorMu + tauObs*obsP50) / tauPost
+	postSigma = 1.0 / math.Sqrt(tauPost)
+	return postMu, postSigma, nEff
+}
+
+// BayesianFusedResult maps a sparse live Result (HasP50) fused with a SondaML
+// prior to a normal path glyph or CLOSED while preserving observed p50 and
+// sampling provenance distinct from prior and posterior diagnostics.
+func BayesianFusedResult(base Result, cfg Config, mode string, forecast VOACAPCachedForecast, postMu, postSigma float64, beaconRX bool) Result {
+	if ClosedForDB(postMu, mode, cfg) {
+		base.Class = classClosed
+		base.Glyph = cfg.GlyphSymbols.Closed
+	} else {
+		cls := ClassForDB(postMu, mode, cfg)
+		base.Class = cls
+		base.Glyph = glyphForClass(cls, cfg)
+	}
+	base.Source = SourceBayesianFused
+	base.BeaconRX = beaconRX
+	base.InsufficientReason = InsufficientNone
+	base.PosteriorDB = postMu
+	base.PosteriorSigmaDB = postSigma
+	if beaconRX {
+		attachReceiveVOACAPDiagnostics(&base, forecast)
+	} else {
+		attachVOACAPDiagnostics(&base, forecast)
+	}
+	return base
 }
 
 func VOACAPClosedResult(cfg Config, forecast VOACAPCachedForecast) Result {

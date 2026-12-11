@@ -307,6 +307,8 @@ type Server struct {
 	pathPredVOACAPAligned               atomic.Uint64                            // Insufficient bucket predictions replaced by VOACAP-aligned sparse p50
 	pathPredVOACAPSparseUpgrade         atomic.Uint64                            // Sparse p50 predictions upgraded one tier by REL-gated VOACAP
 	pathPredVOACAPOpen                  atomic.Uint64                            // No-p50 predictions filled by REL-gated open VOACAP
+	pathPredBayesianFused               atomic.Uint64                            // Sparse p50 predictions fused with prior into an open class
+	pathPredBayesianClosed              atomic.Uint64                            // Sparse p50 predictions fused with prior into CLOSED
 	pathPredNative160Closed             atomic.Uint64                            // Insufficient 160m predictions filled by native darkness CLOSED fallback
 	pathPredNative160Low                atomic.Uint64                            // Insufficient 160m predictions filled by native darkness LOW fallback
 	pathPredNative160Unlikely           atomic.Uint64                            // Insufficient 160m predictions filled by native darkness UNLIKELY fallback
@@ -321,6 +323,8 @@ type Server struct {
 	pathPredBeaconRXVOACAPAligned       atomic.Uint64                            // Beacon predictions filled by receive-leg VOACAP-aligned sparse p50
 	pathPredBeaconRXVOACAPSparseUpgrade atomic.Uint64                            // Beacon predictions upgraded one tier by receive-leg VOACAP
 	pathPredBeaconRXVOACAPOpen          atomic.Uint64                            // Beacon predictions filled by receive-leg open VOACAP
+	pathPredBeaconRXBayesianFused       atomic.Uint64                            // Beacon sparse p50 predictions fused with receive-leg prior into an open class
+	pathPredBeaconRXBayesianClosed      atomic.Uint64                            // Beacon sparse p50 predictions fused with receive-leg prior into CLOSED
 	vStageClosed                        atomic.Int64                             // Cached VOACAP forecasts classified as closed before final result emission
 	vStageClosedNoP50                   atomic.Int64                             // Closed VOACAP forecasts with no sparse p50 evidence
 	vStageClosedWithSparseP50           atomic.Int64                             // Closed VOACAP forecasts with sparse p50 evidence
@@ -3250,6 +3254,8 @@ type pathPredictionStats struct {
 	VOACAPAligned                      uint64
 	VOACAPSparseUpgrade                uint64
 	VOACAPOpen                         uint64
+	BayesianFused                      uint64
+	BayesianClosed                     uint64
 	Native160Closed                    uint64
 	Native160Low                       uint64
 	Native160Unlikely                  uint64
@@ -3264,6 +3270,8 @@ type pathPredictionStats struct {
 	BeaconRXVOACAPAligned              uint64
 	BeaconRXVOACAPSparseUpgrade        uint64
 	BeaconRXVOACAPOpen                 uint64
+	BeaconRXBayesianFused              uint64
+	BeaconRXBayesianClosed             uint64
 	VOACAPFallback                     pathreliability.VOACAPFallbackStats
 	VOACAPFallbackClosedCandidate      int64
 	VOACAPFallbackClosedNoP50          int64
@@ -3353,6 +3361,8 @@ const (
 	sparseP50VOACAPOutcomeOpenRELPass
 	sparseP50VOACAPOutcomeOpenRELFail
 	sparseP50VOACAPOutcomeNotClosed
+	sparseP50VOACAPOutcomeBayesianFused
+	sparseP50VOACAPOutcomeBayesianClosed
 	sparseP50VOACAPOutcomeCount
 )
 
@@ -3401,6 +3411,8 @@ type sparseP50VOACAPStats struct {
 	OpenRELPass             int64
 	OpenRELFail             int64
 	NotClosed               int64
+	BayesianFused           int64
+	BayesianClosed          int64
 	RELMissing              int64
 	RELBelowFloor           int64
 	RELMultiTier            int64
@@ -3425,7 +3437,9 @@ func (s sparseP50VOACAPStats) HasActivity() bool {
 		s.SparseUpgrade != 0 ||
 		s.OpenRELPass != 0 ||
 		s.OpenRELFail != 0 ||
-		s.NotClosed != 0
+		s.NotClosed != 0 ||
+		s.BayesianFused != 0 ||
+		s.BayesianClosed != 0
 }
 
 func (s *Server) recordPathPrediction(res pathreliability.Result, userDerived, dxDerived bool) {
@@ -3468,6 +3482,18 @@ func (s *Server) recordPathPrediction(res pathreliability.Result, userDerived, d
 		s.pathPredVOACAPOpen.Add(1)
 		if res.BeaconRX {
 			s.pathPredBeaconRXVOACAPOpen.Add(1)
+		}
+	case pathreliability.SourceBayesianFused:
+		if res.Class == filter.PathClassClosed {
+			s.pathPredBayesianClosed.Add(1)
+			if res.BeaconRX {
+				s.pathPredBeaconRXBayesianClosed.Add(1)
+			}
+		} else {
+			s.pathPredBayesianFused.Add(1)
+			if res.BeaconRX {
+				s.pathPredBeaconRXBayesianFused.Add(1)
+			}
 		}
 	case pathreliability.SourceNative160:
 		switch res.Class {
@@ -3630,6 +3656,8 @@ func (s *Server) PathPredictionStatsSnapshot() pathPredictionStats {
 		VOACAPAligned:                      s.pathPredVOACAPAligned.Swap(0),
 		VOACAPSparseUpgrade:                s.pathPredVOACAPSparseUpgrade.Swap(0),
 		VOACAPOpen:                         s.pathPredVOACAPOpen.Swap(0),
+		BayesianFused:                      s.pathPredBayesianFused.Swap(0),
+		BayesianClosed:                     s.pathPredBayesianClosed.Swap(0),
 		Native160Closed:                    s.pathPredNative160Closed.Swap(0),
 		Native160Low:                       s.pathPredNative160Low.Swap(0),
 		Native160Unlikely:                  s.pathPredNative160Unlikely.Swap(0),
@@ -3644,6 +3672,8 @@ func (s *Server) PathPredictionStatsSnapshot() pathPredictionStats {
 		BeaconRXVOACAPAligned:              s.pathPredBeaconRXVOACAPAligned.Swap(0),
 		BeaconRXVOACAPSparseUpgrade:        s.pathPredBeaconRXVOACAPSparseUpgrade.Swap(0),
 		BeaconRXVOACAPOpen:                 s.pathPredBeaconRXVOACAPOpen.Swap(0),
+		BeaconRXBayesianFused:              s.pathPredBeaconRXBayesianFused.Swap(0),
+		BeaconRXBayesianClosed:             s.pathPredBeaconRXBayesianClosed.Swap(0),
 		VOACAPFallbackClosedCandidate:      s.vStageClosed.Swap(0),
 		VOACAPFallbackClosedNoP50:          s.vStageClosedNoP50.Swap(0),
 		VOACAPFallbackClosedSparseP50:      s.vStageClosedWithSparseP50.Swap(0),
@@ -3763,6 +3793,8 @@ func (s *Server) sparseP50VOACAPStatsSnapshot() sparseP50VOACAPStats {
 		OpenRELPass:             outcome(sparseP50VOACAPOutcomeOpenRELPass),
 		OpenRELFail:             outcome(sparseP50VOACAPOutcomeOpenRELFail),
 		NotClosed:               outcome(sparseP50VOACAPOutcomeNotClosed),
+		BayesianFused:           outcome(sparseP50VOACAPOutcomeBayesianFused),
+		BayesianClosed:          outcome(sparseP50VOACAPOutcomeBayesianClosed),
 		RELMissing:              s.sparseP50VOACAPRELMissing.Swap(0),
 		RELBelowFloor:           s.sparseP50VOACAPRELBelow.Swap(0),
 		RELMultiTier:            s.sparseP50VOACAPRELMultiTier.Swap(0),
@@ -5007,6 +5039,28 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 		return s.pathResultWithBeaconReceiveFallback(res, req, forecast, cfg, trace)
 	}
 	voacapDB := forecast.EffectiveDB()
+	if res.HasP50 && forecast.HasPriorSigmaDB {
+		if bayesCfg, ok := cfg.BayesianFusionConfig(); ok {
+			obsUnits, _ := res.ObservedRecentSupport.ActiveUnits()
+			postMu, postSigma, _ := pathreliability.BayesianFuse(
+				voacapDB,
+				forecast.PriorSigmaDB,
+				res.P50DB,
+				obsUnits,
+				res.ReceiverCount,
+				bayesCfg,
+			)
+			fused := pathreliability.BayesianFusedResult(res, cfg, req.Mode, forecast, postMu, postSigma, false)
+			if trace.Active {
+				if fused.Class == filter.PathClassClosed {
+					trace.Outcome = sparseP50VOACAPOutcomeBayesianClosed
+				} else {
+					trace.Outcome = sparseP50VOACAPOutcomeBayesianFused
+				}
+			}
+			return fused, trace
+		}
+	}
 	voacapClass := pathreliability.ClassForDB(voacapDB, req.Mode, cfg)
 	if pathreliability.ClosedForDB(voacapDB, req.Mode, cfg) {
 		s.recordClosedFallbackStage(res, req.Mode, cfg)
@@ -5134,6 +5188,28 @@ func recordSparseTraceRELFailure(trace *sparseP50VOACAPTrace, reason pathreliabi
 
 func (s *Server) pathResultWithBeaconReceiveFallback(res pathreliability.Result, req pathreliability.VOACAPClosedRequest, forecast pathreliability.VOACAPCachedForecast, cfg pathreliability.Config, trace sparseP50VOACAPTrace) (pathreliability.Result, sparseP50VOACAPTrace) {
 	voacapDB := forecast.ReceiveDB()
+	if res.HasP50 && forecast.HasPriorSigmaDB {
+		if bayesCfg, ok := cfg.BayesianFusionConfig(); ok {
+			obsUnits, _ := res.ObservedRecentSupport.ActiveUnits()
+			postMu, postSigma, _ := pathreliability.BayesianFuse(
+				voacapDB,
+				forecast.PriorSigmaDB,
+				res.P50DB,
+				obsUnits,
+				res.ReceiverCount,
+				bayesCfg,
+			)
+			fused := pathreliability.BayesianFusedResult(res, cfg, req.Mode, forecast, postMu, postSigma, true)
+			if trace.Active {
+				if fused.Class == filter.PathClassClosed {
+					trace.Outcome = sparseP50VOACAPOutcomeBayesianClosed
+				} else {
+					trace.Outcome = sparseP50VOACAPOutcomeBayesianFused
+				}
+			}
+			return fused, trace
+		}
+	}
 	voacapClass := pathreliability.ClassForDB(voacapDB, req.Mode, cfg)
 	if pathreliability.ClosedForDB(voacapDB, req.Mode, cfg) {
 		s.recordClosedFallbackStage(res, req.Mode, cfg)
@@ -5499,6 +5575,18 @@ func diagPathTag(prediction pathPrediction, havePrediction bool) string {
 			return fmt.Sprintf("bvop|%dr%02dh%02ds%d", res.VOACAPFT8SNRDB, diagVOACAPReliabilityPercent(res), res.VOACAPHourUTC, res.VOACAPSSN)
 		}
 		return fmt.Sprintf("vop|%dr%02dh%02ds%d", res.VOACAPFT8SNRDB, diagVOACAPReliabilityPercent(res), res.VOACAPHourUTC, res.VOACAPSSN)
+	}
+	if res.Source == pathreliability.SourceBayesianFused {
+		post := strconv.FormatFloat(math.Round(res.PosteriorDB), 'f', 0, 64)
+		p50 := strconv.FormatFloat(math.Round(res.P50DB), 'f', 0, 64)
+		prefix := "ppbay"
+		if res.Class == filter.PathClassClosed {
+			prefix = "ppbayc"
+		}
+		if res.BeaconRX {
+			prefix = "b" + prefix
+		}
+		return fmt.Sprintf("%s|%s|%s/%d", prefix, post, p50, res.VOACAPFT8SNRDB)
 	}
 	if res.Source == pathreliability.SourceNative160 {
 		if res.Class == filter.PathClassClosed {

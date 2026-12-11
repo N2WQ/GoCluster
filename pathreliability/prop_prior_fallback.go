@@ -605,6 +605,11 @@ func (f *PropPriorFallback) buildForecast(snrTotal, sigmaTotal, freqMHz, receive
 	effDB := f.cfg.MergeReceiveWeight*rxDB + f.cfg.MergeTransmitWeight*txDB
 	roundedEff := int(math.Round(effDB))
 	roundedBase := int(math.Round(snrAdj))
+	hasPriorSigma := !math.IsNaN(sigmaTotal) && !math.IsInf(sigmaTotal, 0) && sigmaTotal > 0
+	priorSigma := 0.0
+	if hasPriorSigma {
+		priorSigma = sigmaTotal
+	}
 	return VOACAPCachedForecast{
 		Record: VOACAPHourlyForecast{
 			FT8SNRDB:                        roundedEff,
@@ -626,6 +631,8 @@ func (f *PropPriorFallback) buildForecast(snrTotal, sigmaTotal, freqMHz, receive
 		HasExactDirectionalDB: true,
 		ReceiveNoisePenaltyDB: penalty,
 		PropPrior:             true,
+		PriorSigmaDB:          priorSigma,
+		HasPriorSigmaDB:       hasPriorSigma,
 	}
 }
 

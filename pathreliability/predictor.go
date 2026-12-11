@@ -68,6 +68,7 @@ const (
 	SourceVOACAPSparseUpgrade
 	SourceVOACAPOpen
 	SourceNative160
+	SourceBayesianFused
 )
 
 // InsufficientReason describes why a prediction returned the insufficient glyph.
@@ -136,6 +137,8 @@ type Result struct {
 	VOACAPFrequencyMHz            float64
 	VOACAPReqSNRReliability       float64
 	VOACAPHasReqSNRReliability    bool
+	PosteriorDB                   float64
+	PosteriorSigmaDB              float64
 	Native160Checked              bool
 	Native160Emitted              bool
 	Native160DisplayDisabled      bool
