@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `0fdb86be56fda6c6`
+- Source fingerprint: `11f45079c0251e0b`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -11,10 +11,10 @@
 
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
-| `dxcluster/internal/propprior` | `internal/propprior` | 7 | 6 |
+| `dxcluster/internal/propprior` | `internal/propprior` | 4 | 5 |
 | `dxcluster/internal/propprior/feed` | `internal/propprior/feed` | 5 | 4 |
 | `dxcluster/internal/solarpath` | `internal/solarpath` | 3 | 1 |
-| `dxcluster/pathreliability` | `pathreliability` | 29 | 60 |
+| `dxcluster/pathreliability` | `pathreliability` | 29 | 61 |
 | `dxcluster/solarweather` | `solarweather` | 9 | 8 |
 
 ## In-Scope Package Edges
@@ -45,12 +45,9 @@
 ### `dxcluster/internal/propprior`
 
 Source files:
-- `internal/propprior/accum_v5.go`
 - `internal/propprior/geometry.go`
-- `internal/propprior/geometry_v5.go`
 - `internal/propprior/infer.go`
 - `internal/propprior/loader.go`
-- `internal/propprior/oval_v5.go`
 - `internal/propprior/spaceweather.go`
 
 Test files:
@@ -59,7 +56,6 @@ Test files:
 - `internal/propprior/race_disabled_test.go`
 - `internal/propprior/race_enabled_test.go`
 - `internal/propprior/spaceweather_test.go`
-- `internal/propprior/v5_test.go`
 
 ### `dxcluster/internal/propprior/feed`
 
@@ -125,6 +121,7 @@ Test files:
 - `pathreliability/accounting_runtime_bench_test.go`
 - `pathreliability/accounting_selection_test.go`
 - `pathreliability/active_p50_contract_test.go`
+- `pathreliability/bayesian_fusion_test.go`
 - `pathreliability/beacon_prediction_test.go`
 - `pathreliability/cap_diagnostics_test.go`
 - `pathreliability/compact_test.go`
@@ -208,8 +205,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
-| ADR-0405 | Accepted | 2026-12-08 | internal/propprior, SondaML, LORO | `area:internal/propprior` |
-| ADR-0403 | Superseded | 2026-12-02 | internal/propprior, SondaML, LORO | `area:internal/propprior` |
+| ADR-0403 | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | `area:internal/propprior` |
 | ADR-0382 | Accepted | 2026-11-27 | Propagation-prior HTTP feed ingestion, config contract, failover parity and shutdown | `area:internal/propprior/feed` |
 | [ADR-0310](docs/decisions/ADR-0310-live-forecast-cache-retention.md) | Proposed | 2026-10-16 | replacement-only refresh, deterministic live eviction, original map scans | `path:pathreliability` |
 | [ADR-0309](docs/decisions/ADR-0309-recent-report-support-and-receiver-units.md) | Accepted | 2026-10-15 | recent fractional report support, receiver qualification, observed provenance | `path:pathreliability` |

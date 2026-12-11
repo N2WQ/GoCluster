@@ -25,22 +25,23 @@ type v7CCCapability struct {
 // Per-band terminal/wire compatibility is deliberately not claimed here.
 func v7MachineCapabilities() any {
 	return struct {
-		SupportedSchemaVersions       []int          `yaml:"supported_schema_versions"`
-		Resources                     []string       `yaml:"resources"`
-		GOFilterFields                []string       `yaml:"go_filter_fields"`
-		GORuleLimits                  goRuleLimits   `yaml:"go_rule_limits"`
-		GOLegacySchema6               any            `yaml:"go_legacy_schema6_capabilities"`
-		CC                            v7CCCapability `yaml:"cc"`
-		SettingsFields                []string       `yaml:"settings_fields"`
-		ResponseBytes                 int            `yaml:"response_bytes"`
-		UploadBytes                   int            `yaml:"upload_bytes"`
-		ConfigurationBytes            int            `yaml:"configuration_bytes"`
-		CompleteBackupResource        string         `yaml:"complete_backup_resource"`
-		NativePerBandTerminalVerified bool           `yaml:"native_per_band_terminal_verified"`
+		SupportedSchemaVersions       []int                   `yaml:"supported_schema_versions"`
+		Resources                     []string                `yaml:"resources"`
+		GOFilterFields                []string                `yaml:"go_filter_fields"`
+		GORuleFields                  []v6RuleFieldCapability `yaml:"go_rule_fields"`
+		GORuleLimits                  goRuleLimits            `yaml:"go_rule_limits"`
+		GOLegacySchema6               any                     `yaml:"go_legacy_schema6_capabilities"`
+		CC                            v7CCCapability          `yaml:"cc"`
+		SettingsFields                []string                `yaml:"settings_fields"`
+		ResponseBytes                 int                     `yaml:"response_bytes"`
+		UploadBytes                   int                     `yaml:"upload_bytes"`
+		ConfigurationBytes            int                     `yaml:"configuration_bytes"`
+		CompleteBackupResource        string                  `yaml:"complete_backup_resource"`
+		NativePerBandTerminalVerified bool                    `yaml:"native_per_band_terminal_verified"`
 	}{
 		SupportedSchemaVersions: []int{6, 7}, Resources: []string{"FILTER", "SETTINGS", "CONFIG", "CAPABILITIES"},
 		GOFilterFields: slices.Clone(machineV6FilterFields[:]), GORuleLimits: machineGORuleLimits(filter.MaxRuleSlots),
-		GOLegacySchema6: v6MachineCapabilities(),
+		GORuleFields: goRuleCapabilityFields(true), GOLegacySchema6: v6MachineCapabilities(),
 		CC: v7CCCapability{
 			Fields: machineV7CCFields[:], Geography: machineV7GeographyNames[:],
 			Bands: filter.CCSupportedBands(), Slots: filter.CCSupportedSlots(), FrequencyCells: filter.CCSupportedFrequencyCells(),

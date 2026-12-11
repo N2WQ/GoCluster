@@ -29,6 +29,13 @@ func (s *Server) runV7HumanPreferenceOwned(c *Client, line string, stage func(*C
 	if err != nil {
 		return fmt.Sprintf("Configuration command failed: %v\n", err), true
 	}
+	var beforeGO filter.V6FilterConfiguration
+	if c.filterBanks != nil {
+		beforeGO = c.filterBanks.GO
+	}
+	if err := c.checkClubLogEdit(beforeGO, canonical.Filters.GO); err != nil {
+		return fmt.Sprintf("Configuration command failed: %v\n", err), true
+	}
 	staged.filterBanks = &canonical.Filters
 	if staged.dialect == DialectCC {
 		*staged.filter = ccFilter
@@ -42,7 +49,7 @@ func (s *Server) runV7HumanPreferenceOwned(c *Client, line string, stage func(*C
 		return fmt.Sprintf("Configuration command failed: %v\n", err), true
 	}
 	prepared, prepareErr := s.prepareV7ConfigurationRecord(c, canonical, c.v7PresetReferences)
-	if prepareErr != nil && !errors.Is(prepareErr, filter.ErrCurrentUserRecord) && errors.Is(prepareErr, filter.ErrStorageAdmission) {
+	if errors.Is(prepareErr, errClubLogEditorRequired) || (prepareErr != nil && !errors.Is(prepareErr, filter.ErrCurrentUserRecord) && errors.Is(prepareErr, filter.ErrStorageAdmission)) {
 		return fmt.Sprintf("Configuration command failed: %v\n", prepareErr), true
 	}
 	s.publishHumanPreference(c, staged, outcome.forceSolar)

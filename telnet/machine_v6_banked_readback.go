@@ -13,10 +13,18 @@ import (
 )
 
 const legacyV6BankWarning = "Schema 6 is not a complete backup. Native CC filters and both-bank backup/restore require GET/PUT YAML CONFIG SCHEMA 7."
+const legacyV6ClubLogWarning = "The GO bank uses CLUBLOG. Use schema 7 for FILTER and CONFIG."
 const legacyV6ExpandedGOWarning = "The active GO bank uses a rule slot above 9. Use schema 7 for FILTER and CONFIG."
 
 func v6RequiresNativeRules(cfg filter.V6FilterConfiguration, resource string) bool {
-	return (resource == "FILTER" || resource == "CONFIG") && !cfg.FitsLegacyRuleSlots()
+	return (resource == "FILTER" || resource == "CONFIG") && (!cfg.FitsLegacyRuleSlots() || cfg.UsesClubLog())
+}
+
+func legacyV6RuleWarning(cfg filter.V6FilterConfiguration) string {
+	if cfg.UsesClubLog() {
+		return legacyV6ClubLogWarning
+	}
+	return legacyV6ExpandedGOWarning
 }
 
 func (s *Server) handleBankedV6Readback(c *Client, cmd machineCommand) machineDispatch {
@@ -71,7 +79,7 @@ func (s *Server) prepareBankedV6Readback(c *Client, cmd machineCommand) (bankedV
 		return bankedV6Readback{}, err
 	}
 	if c.dialect == DialectGo && v6RequiresNativeRules(cfg.Filters.GO, cmd.Resource) {
-		return bankedV6Readback{renderV6YAMLCommandError(cmd.Resource, id, revision, "schema7_required", legacyV6ExpandedGOWarning), true}, nil
+		return bankedV6Readback{renderV6YAMLCommandError(cmd.Resource, id, revision, "schema7_required", legacyV6RuleWarning(cfg.Filters.GO)), true}, nil
 	}
 	status.Configured = cfg.Settings
 	status.Preset = c.v7PresetStatuses(cfg)[string(c.dialect)]
@@ -85,8 +93,8 @@ func (s *Server) prepareBankedV6Readback(c *Client, cmd machineCommand) (bankedV
 		return bankedV6Readback{}, err
 	}
 	warning := legacyV6BankWarning
-	if !canonical.Filters.FitsLegacyRuleSlots() {
-		warning = legacyV6ExpandedGOWarning
+	if canonical.Filters.UsesClubLog() || !canonical.Filters.FitsLegacyRuleSlots() {
+		warning = legacyV6RuleWarning(canonical.Filters)
 	}
 	frame, err := renderV6YAMLReadback(canonical, runtime.PreparedRules(), status, cmd.Resource, id, revision, warning)
 	return bankedV6Readback{frame: frame}, err

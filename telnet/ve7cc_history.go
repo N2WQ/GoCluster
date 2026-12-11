@@ -90,7 +90,8 @@ func (s *Server) publishHistoryOwned(c *Client, request historyRequest, next *hi
 	if c.historyClosed || configurationTransferClosed(c) {
 		return notes, refused, errClientClosed
 	}
-	if !c.historyRequestValidLocked(request) {
+	valid = c.historyRequestValidLocked(request)
+	if !valid {
 		frame = nil
 		response, success = historyRestart, false
 	}
@@ -106,7 +107,7 @@ func (s *Server) publishHistoryOwned(c *Client, request historyRequest, next *hi
 	}
 	select {
 	case c.controlChan <- message:
-		if success {
+		if success || (valid && request.rankRestart) {
 			c.historySearch = next
 		}
 		if message.configurationReservation != nil {

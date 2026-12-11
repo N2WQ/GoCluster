@@ -153,7 +153,9 @@ func (p *jsonHistoryDelivery) write(c *Client, out jsonHistoryOutput, encoder *j
 		return err
 	}
 	c.historyMu.Lock()
-	if p.validLocked(c) && (p.end == "count" || p.end == "budget" || p.end == "exhausted") {
+	// A still-valid restart is a rank change. Invalidated settings, a
+	// competing search or retirement cannot clear another page's cursor.
+	if p.validLocked(c) && (p.end == "count" || p.end == "budget" || p.end == "exhausted" || p.end == "restart") {
 		c.historySearch = p.next
 	}
 	c.historyMu.Unlock()

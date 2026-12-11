@@ -24,6 +24,8 @@ type compiledRule struct {
 	rawValueCount         int // Incoming operand count before meta expansion; admission only.
 	needsPath             bool
 	needsNearby           bool
+	usesClubLog           bool // The expression names the field, even when ALL folds to a constant.
+	needsClubLog          bool // At least one comparison evaluates a rank.
 }
 
 type compiledRuleNode struct {
@@ -76,6 +78,8 @@ func compileRuleWithDXCCResolver(source string, resolve func(string) (int, error
 		program.valueCount += len(node.Atom.Values)
 		program.needsPath = program.needsPath || predicate.field == ruleFieldPath
 		program.needsNearby = program.needsNearby || predicate.field == ruleFieldNearby
+		program.usesClubLog = program.usesClubLog || node.Atom.Field == "CLUBLOG"
+		program.needsClubLog = program.needsClubLog || predicate.field == ruleFieldClubLog
 	}
 	program.canonical, err = syntax.Canonical()
 	if err != nil {
@@ -103,7 +107,7 @@ func compileRulePredicate(atom *expr.Atom, resolve func(string) (int, error), cu
 	ordered := atom.Operator != expr.Equal && atom.Operator != expr.NotEqual
 	if ordered {
 		switch field {
-		case ruleFieldFreq, ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone:
+		case ruleFieldFreq, ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone, ruleFieldClubLog:
 		default:
 			return rulePredicate{}, ruleCompileError(atom.Column, "%s does not support operator %s", atom.Field, atom.Operator)
 		}
@@ -222,13 +226,16 @@ func (p *rulePredicate) compileValue(value *expr.Value, ordered bool, resolve fu
 		}
 		p.integers = append(p.integers, number)
 		return strconv.Itoa(number), nil
-	case ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone:
+	case ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone, ruleFieldClubLog:
 		number, err := strconv.Atoi(value.Text)
 		if err != nil {
 			return "", ruleCompileError(value.Column, "expected a strictly integral value for %q: %s", value.Text, err)
 		}
 		if (p.field == ruleFieldDXZone || p.field == ruleFieldDEZone) && !IsSupportedZone(number) {
 			return "", ruleCompileError(value.Column, "CQ zone must be 1..40")
+		}
+		if p.field == ruleFieldClubLog && (number <= 0 || number > 65535) {
+			return "", ruleCompileError(value.Column, "CLUBLOG rank must be 1..65535")
 		}
 		p.integers = append(p.integers, number)
 		return strconv.Itoa(number), nil

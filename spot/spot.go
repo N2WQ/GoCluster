@@ -87,6 +87,8 @@ type Spot struct {
 	BeaconSourceClass   bool           // True when source metadata, such as RBN spot class, identifies beacon traffic.
 	BeaconComment       string         // Synthetic blank-comment fallback for source-class beacons.
 	HasReport           bool           // Whether Report is present (distinguishes real 0 dB from "unknown")
+	ClubLogWorld        bool           `json:"-"` // A known rank came from the world list.
+	ClubLogRank         uint16         `json:"-"` // Transient final-delivery or history rank; zero means unknown.
 	DXMetadata          CallMetadata   // Metadata for the DX station
 	DEMetadata          CallMetadata   // Metadata for the spotter station
 	Confidence          string         // Consensus confidence label (e.g., "P", "V", "?")
@@ -603,6 +605,8 @@ func (s *Spot) CloneWithComment(comment string) *Spot {
 		BeaconSourceClass:   s.BeaconSourceClass,
 		BeaconComment:       s.BeaconComment,
 		HasReport:           s.HasReport,
+		ClubLogWorld:        s.ClubLogWorld,
+		ClubLogRank:         s.ClubLogRank,
 		DXMetadata:          s.DXMetadata,
 		DEMetadata:          s.DEMetadata,
 		Confidence:          s.Confidence,

@@ -460,6 +460,12 @@ unclean shutdown.
 For 24 hours after every startup, output warns that history may be incomplete:
 a previous storage failure may have prevented recording a shutdown marker.
 
+### Club Log rankings
+
+Use `CLUBLOG<=50` in GO rules to match ranked DX entities and
+`SHOW CLUBLOG` to inspect availability. The [Club Log guide](../docs/clublog.md)
+covers rank semantics, continued history searches and the schema 7 requirement.
+
 ### Archive history
 
 `BAND <list>` also accepts fixed meta names. For example,

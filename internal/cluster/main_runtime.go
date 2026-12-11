@@ -32,6 +32,7 @@ import (
 	"dxcluster/filter"
 	"dxcluster/floodcontrol"
 	"dxcluster/gridstore"
+	"dxcluster/internal/clublog"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/internal/peerdiag"
 	"dxcluster/internal/propprior"
@@ -76,6 +77,10 @@ type clusterRuntime struct {
 	cancel       context.CancelFunc
 	ulsDone      <-chan struct{}
 	canadianDone <-chan struct{}
+
+	clubLog       *clublog.Service
+	clubLogCancel context.CancelFunc
+	clubLogDone   <-chan struct{}
 
 	pathCfg           pathreliability.Config
 	pathPredictor     *pathreliability.Predictor
@@ -237,6 +242,7 @@ func (r *clusterRuntime) initialize() bool {
 	if !r.checkLoggingConflict() {
 		return false
 	}
+	r.startClubLog()
 	r.connectFeeds()
 	r.startMonitors()
 	r.logStartup()
@@ -1150,6 +1156,7 @@ func (r *clusterRuntime) initializeServices() bool {
 		commands.WithWhoSpotsMe(r.whoSpotsMeStore),
 		commands.WithBadCallReporter(r.reportBadCallDrop),
 	)
+	r.configureClubLog()
 	if !r.initializeTelnetServer() {
 		return false
 	}
@@ -1377,6 +1384,7 @@ func (r *clusterRuntime) buildTelnetServerOptions() telnet.ServerOptions {
 		LoginAttemptReporter:      r.logLoginAttemptEvent,
 		ConnectionReporter:        r.logTelnetConnectionEvent,
 		SolarWeather:              r.solarMgr,
+		ClubLog:                   r.clubLog,
 	}
 }
 
@@ -1429,6 +1437,9 @@ func (r *clusterRuntime) startOutputPipeline() {
 		r.outputPipeline.cwBursts = r.ingestValidator.cwBursts
 	}
 	r.outputPipeline.propCapture = r.propCapture
+	if r.clubLog != nil {
+		r.outputPipeline.clubLogRank = r.clubLog.Rank
+	}
 	go r.outputPipeline.run()
 	startPipelineHealthMonitor(r.ctx, r.deduplicator, &r.lastOutput, r.peerManager)
 }
@@ -1650,10 +1661,10 @@ func (r *clusterRuntime) stopPSKReporterFeed() {
 func (r *clusterRuntime) startMonitors() {
 	ingestSources := make([]ingestHealthSource, 0, 4+len(r.humanTelnetFeeds))
 	if r.rbnClient != nil {
-		ingestSources = append(ingestSources, rbnHealthSourceWithID("rbn:cw", ingestSourceName(r.cfg.RBN.Name, "RBN"), r.rbnClient))
+		ingestSources = append(ingestSources, builtInRBNHealthSource("rbn:cw", ingestSourceName(r.cfg.RBN.Name, "RBN"), r.rbnClient))
 	}
 	if r.rbnDigitalClient != nil {
-		ingestSources = append(ingestSources, rbnHealthSourceWithID("rbn:digital", ingestSourceName(r.cfg.RBNDigital.Name, "RBN Digital"), r.rbnDigitalClient))
+		ingestSources = append(ingestSources, builtInRBNHealthSource("rbn:digital", ingestSourceName(r.cfg.RBNDigital.Name, "RBN Digital"), r.rbnDigitalClient))
 	}
 	for i := range r.humanTelnetFeeds {
 		feed := &r.humanTelnetFeeds[i]
@@ -1665,7 +1676,7 @@ func (r *clusterRuntime) startMonitors() {
 	if r.pskrClient != nil {
 		ingestSources = append(ingestSources, pskReporterHealthSource(ingestSourceName(r.cfg.PSKReporter.Name, "PSKReporter"), r.pskrClient))
 	}
-	startIngestHealthMonitorWithReporter(r.ctx, ingestSources, r.logIngestConnectionEvent)
+	startIngestHealthMonitorWithReporter(r.ctx, ingestSources, r.logIngestConnectionEvent, r.logRBNFeedHealthEvent)
 
 	statsInterval := time.Duration(r.cfg.Stats.DisplayIntervalSeconds) * time.Second
 	go displayStatsWithFCC(
@@ -1787,6 +1798,7 @@ func (r *clusterRuntime) waitForShutdown() error {
 }
 
 func (r *clusterRuntime) shutdown() {
+	r.stopClubLog()
 	r.stopPSKReporterFeed()
 	r.retireOutputPipeline()
 	// Withdraw while current local membership and the parent context still
@@ -1849,6 +1861,7 @@ func (r *clusterRuntime) stopIngestPipeline() {
 }
 
 func (r *clusterRuntime) close() {
+	r.stopClubLog()
 	r.stopPSKReporterFeed()
 	r.retireOutputPipeline()
 	r.stopSecondaryDedupers()

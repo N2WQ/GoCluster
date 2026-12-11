@@ -116,6 +116,112 @@ func TestOverviewIngestSourcesHeightCapPreservesSurroundingSections(t *testing.T
 	}
 }
 
+func TestOverviewRBNActivityRendersAt64Columns(t *testing.T) {
+	d := newOverviewLayoutForTest()
+	rows := []string{
+		"[yellow]Ingest[-]: 2 / 66 connected",
+		"",
+		"RBN CW/RTTY · [yellow]Connected · no recent spots[-] (2m30s)",
+		"RBN FT · [green]Receiving spots[-]",
+	}
+	humans := ingestSourceRows(64, "connected")
+	rows = append(rows, humans...)
+	d.updateOverviewSnapshot(buildDashboardSnapshot(time.Time{}, overviewLinesWithSources(rows)))
+	screen := newSimulationScreen(t, 64, 60)
+	d.overviewRoot.SetRect(0, 0, 64, 60)
+	d.overviewRoot.Draw(screen)
+	screen.Show()
+	lines := strings.Split(simulationScreenText(screen), "\n")
+	for _, want := range []struct {
+		text  string
+		color tcell.Color
+	}{
+		{"Connected · no recent spots (2m30s)", tcell.ColorYellow},
+		{"Receiving spots", tcell.ColorGreen},
+	} {
+		found := false
+		for y, line := range lines {
+			at := strings.Index(line, want.text)
+			if at < 0 {
+				continue
+			}
+			x := len([]rune(line[:at]))
+			_, _, style, _ := screen.GetContent(x, y)
+			foreground, _, _ := style.Decompose()
+			if foreground != want.color {
+				t.Errorf("%q color = %v, want %v", want.text, foreground, want.color)
+			}
+			found = true
+			break
+		}
+		if !found {
+			t.Errorf("render did not show %q", want.text)
+		}
+	}
+	if _, _, _, height := d.overviewNetwork.GetRect(); height <= 0 {
+		t.Fatal("RBN rows hid the Network pane")
+	}
+	d.overviewSources.ScrollToEnd()
+	d.overviewRoot.Draw(screen)
+	screen.Show()
+	if !strings.Contains(simulationScreenText(screen), humans[len(humans)-1]) {
+		t.Fatal("remaining sources became unreachable")
+	}
+}
+
+func TestOverviewRBNRateFieldsRemainVisibleAt80Columns(t *testing.T) {
+	d := newOverviewLayoutForTest()
+	lines := overviewLinesWithSources(nil)
+	for i, line := range lines {
+		if line == "INGEST RATES (per min)" {
+			lines[i+1] = "[yellow]RBN[-]: 2,420  | [yellow]CW[-] 1,337 | [yellow]RTTY[-] 0     | [yellow]FT8[-] 981    | [yellow]FT4[-] 102    | [yellow]FT2[-] 18"
+			break
+		}
+	}
+	d.updateOverviewSnapshot(buildDashboardSnapshot(time.Time{}, lines))
+	screen := newSimulationScreen(t, 80, 60)
+	d.overviewRoot.SetRect(0, 0, 80, 60)
+	d.overviewRoot.Draw(screen)
+	screen.Show()
+	if got := simulationScreenText(screen); !strings.Contains(got, "FT4 102    | FT2 18") {
+		t.Fatalf("RBN rate columns clipped: %s", got)
+	}
+}
+
+func TestIngestRBNAggregateTextPreservesRatesAt80Columns(t *testing.T) {
+	const rates = "RBN: 2,420  | CW 1,337 | RTTY 0     | FT8 981    | FT4 102    | FT2 18"
+	for _, status := range []string{"Receiving", "Quiet", "Disconnected"} {
+		t.Run(status, func(t *testing.T) {
+			d := &DashboardV2{ingestHdr: newBoxedTextView("Overview"), ingestIngest: newBoxedTextView(ingestRatesTitle)}
+			snapshot := Snapshot{
+				OverviewLines:   overviewLinesWithSources(nil),
+				IngestLines:     []string{rates, "PSK: 100", "P92: 5", "Path: 2,552 updates / 111 stale"},
+				IngestRBNStatus: "RBN · " + status,
+			}
+			d.updateIngestSnapshot(cloneSnapshot(snapshot))
+			screen := newSimulationScreen(t, 80, ingestRatesPaneHeight)
+			d.ingestIngest.SetRect(0, 0, 80, ingestRatesPaneHeight)
+			d.ingestIngest.Draw(screen)
+			screen.Show()
+			got := simulationScreenText(screen)
+			for _, want := range append([]string{snapshot.IngestRBNStatus}, snapshot.IngestLines...) {
+				if !strings.Contains(got, want) {
+					t.Fatalf("status or rate field %q clipped: %s", want, got)
+				}
+			}
+
+			snapshot.IngestRBNStatus = ""
+			snapshot.IngestLines[0] = "RBN · Disabled"
+			d.updateIngestSnapshot(cloneSnapshot(snapshot))
+			d.ingestIngest.Draw(screen)
+			screen.Show()
+			if got := simulationScreenText(screen); !strings.Contains(got, "RBN · Disabled") || strings.Contains(got, "RBN · "+status) {
+				t.Fatalf("disabled render kept the old status or lost its row: %s", got)
+			}
+		})
+	}
+}
+
 func overviewLinesWithSources(sources []string) []string {
 	lines := []string{
 		"Cluster: test  Version: 1  Uptime: 00:01",

@@ -265,6 +265,30 @@ func (s *PreparedRuleSet) NeedsNearby() bool {
 	return false
 }
 
+// UsesClubLog reports syntax that a legacy editor cannot safely replace.
+func (s *PreparedRuleSet) UsesClubLog() bool {
+	if s != nil {
+		for _, rule := range s.rules {
+			if rule.program.usesClubLog {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// NeedsClubLog reports whether matching can consult a rank. ALL alone is constant.
+func (s *PreparedRuleSet) NeedsClubLog() bool {
+	if s != nil {
+		for _, rule := range s.rules {
+			if rule.program.needsClubLog {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func prepareRule(definition RuleDefinition, resolve func(string) (int, error), currentOperands bool) (preparedRule, error) {
 	program, err := compileRuleWithDXCCResolver(definition.Expr, resolve, currentOperands)
 	if err != nil {

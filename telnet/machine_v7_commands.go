@@ -112,10 +112,17 @@ func (s *Server) prepareV7MachineReadback(c *Client, cmd machineCommand) (string
 	if err != nil {
 		return "", err
 	}
+	if c.legacyClubLogEditor() && canonical.Filters.GO.UsesClubLog() &&
+		(cmd.Resource == "CONFIG" || (cmd.Resource == "FILTER" && c.dialect == DialectGo)) {
+		return "", errClubLogEditorRequired
+	}
 	return renderV7YAMLReadback(canonical, goRuntime.PreparedRules(), status, c.v7PresetStatuses(canonical), cmd.Resource, id, revision)
 }
 
 func v7MachineErrorCode(err error) string {
+	if errors.Is(err, errClubLogEditorRequired) {
+		return "clublog_editor_required"
+	}
 	if errors.Is(err, errConfigurationTransferBusy) {
 		return "configuration_busy"
 	}
@@ -165,6 +172,9 @@ func (s *Server) applyV7MachineRequestOwned(c *Client, cmd machineCommand, reque
 	}
 	next, goRuntime, _, err := filter.PrepareV7Configuration(next)
 	if err != nil {
+		return fail(err)
+	}
+	if err := c.checkClubLogEdit(before.Filters.GO, next.Filters.GO); err != nil {
 		return fail(err)
 	}
 	ruleEdit := before

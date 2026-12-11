@@ -4,7 +4,7 @@
 // and per-human-upstream connection status; construction lives in
 // main_runtime.go and dashboard rendering lives in bootstrap.go.
 // Related docs: docs/domain-contract.md, rbn/README.md.
-// Related tests: internal/cluster/ingest_health_test.go,
+// Related tests: internal/cluster/rbn_feed_activity_test.go,
 // internal/cluster/main_stats_test.go.
 package cluster
 
@@ -31,6 +31,8 @@ type ingestHealthSnapshot struct {
 	Connected            bool
 	LastMessageAt        time.Time
 	LastSpotAt           time.Time
+	LastHandoffAt        time.Time
+	HandoffSampledAt     time.Time
 	LastParseErrAt       time.Time
 	PayloadQueueLen      int
 	PayloadQueueCap      int
@@ -52,23 +54,33 @@ type ingestHealthSnapshot struct {
 }
 
 type ingestHealthSource struct {
-	id       string
-	name     string
-	endpoint string
-	snapshot func() ingestHealthSnapshot
+	id         string
+	name       string
+	endpoint   string
+	snapshot   func() ingestHealthSnapshot
+	builtInRBN bool
 }
 
 type ingestHealthState struct {
 	connected   bool
 	idle        bool
 	initialized bool
+	rbnState    rbnFeedState
+}
+
+type rbnFeedHealthEvent struct {
+	id       string
+	name     string
+	endpoint string
+	activity rbnFeedActivity
+	initial  bool
 }
 
 // Purpose: Periodically log ingest health transitions with low noise.
 // Key aspects: Reports only on connected/idle state changes and optionally mirrors transitions to file-only event logs.
 // Upstream: main startup after ingest clients are created.
 // Downstream: log.Printf and optional event reporter.
-func startIngestHealthMonitorWithReporter(ctx context.Context, sources []ingestHealthSource, reporter func(source, action, endpoint, reason, state string)) {
+func startIngestHealthMonitorWithReporter(ctx context.Context, sources []ingestHealthSource, reporter func(source, action, endpoint, reason, state string), rbnReporter func(rbnFeedHealthEvent)) {
 	if len(sources) == 0 {
 		return
 	}
@@ -81,36 +93,52 @@ func startIngestHealthMonitorWithReporter(ctx context.Context, sources []ingestH
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				now := time.Now().UTC()
-				for _, source := range sources {
-					if source.snapshot == nil {
-						continue
-					}
-					snap := source.snapshot()
-					idle := ingestIsIdle(snap, now)
-					stateKey := ingestHealthSourceStateKey(source)
-					state := states[stateKey]
-					if !state.initialized || state.connected != snap.Connected || state.idle != idle {
-						log.Printf("%s%s", ingestHealthLogPrefix, formatIngestHealthLine(source.name, snap, idle, now))
-						if reporter != nil {
-							action := "connected"
-							reason := "none"
-							if !snap.Connected {
-								action = "disconnected"
-								reason = "not_connected"
-							}
-							reporter(source.name, action, source.endpoint, reason, ingestStateLabel(idle))
-						}
-						states[stateKey] = ingestHealthState{
-							connected:   snap.Connected,
-							idle:        idle,
-							initialized: true,
-						}
-					}
-				}
+				pollIngestHealth(sources, states, time.Now, reporter, rbnReporter)
 			}
 		}
 	}()
+}
+
+func pollIngestHealth(sources []ingestHealthSource, states map[string]ingestHealthState, clock func() time.Time, reporter func(source, action, endpoint, reason, state string), rbnReporter func(rbnFeedHealthEvent)) {
+	now := clock().UTC()
+	for _, source := range sources {
+		if source.snapshot == nil {
+			continue
+		}
+		snap := source.snapshot()
+		key := ingestHealthSourceStateKey(source)
+		previous := states[key]
+		if source.builtInRBN {
+			// The client captured the time as part of the current-generation snapshot.
+			activity := classifyRBNFeed(snap.Connected, snap.LastHandoffAt, snap.HandoffSampledAt)
+			if !previous.initialized || previous.rbnState != activity.state {
+				log.Printf("%s%s source_id=%s activity=%s last_handoff=%s",
+					ingestHealthLogPrefix, formatIngestHealthLine(source.name, snap, activity.state != rbnFeedReceiving, activity.sampledAt),
+					source.id, activity.state.eventValue(), strutil.FormatAge(activity.sampledAt, activity.lastHandoff))
+				if rbnReporter != nil {
+					rbnReporter(rbnFeedHealthEvent{source.id, source.name, source.endpoint, activity, !previous.initialized})
+				}
+				states[key] = ingestHealthState{initialized: true, rbnState: activity.state}
+			}
+			continue
+		}
+		idle := ingestIsIdle(snap, now)
+		if !previous.initialized || previous.connected != snap.Connected || previous.idle != idle {
+			log.Printf("%s%s", ingestHealthLogPrefix, formatIngestHealthLine(source.name, snap, idle, now))
+			if reporter != nil {
+				action, reason := ingestConnectionAction(snap.Connected)
+				reporter(source.name, action, source.endpoint, reason, ingestStateLabel(idle))
+			}
+			states[key] = ingestHealthState{initialized: true, connected: snap.Connected, idle: idle}
+		}
+	}
+}
+
+func ingestConnectionAction(connected bool) (action, reason string) {
+	if connected {
+		return "connected", "none"
+	}
+	return "disconnected", "not_connected"
 }
 
 func ingestHealthSourceStateKey(source ingestHealthSource) string {
@@ -216,6 +244,12 @@ func formatIngestHealthLine(name string, snap ingestHealthSnapshot, idle bool, n
 	return b.String()
 }
 
+func builtInRBNHealthSource(id, name string, client *rbn.Client) ingestHealthSource {
+	source := rbnHealthSourceWithID(id, name, client)
+	source.builtInRBN = true
+	return source
+}
+
 func rbnHealthSourceWithID(id, name string, client *rbn.Client) ingestHealthSource {
 	return ingestHealthSource{
 		id:       id,
@@ -230,6 +264,8 @@ func rbnHealthSourceWithID(id, name string, client *rbn.Client) ingestHealthSour
 				Connected:            snap.Connected,
 				LastMessageAt:        snap.LastLineAt,
 				LastSpotAt:           snap.LastSpotAt,
+				LastHandoffAt:        snap.LastHandoffAt,
+				HandoffSampledAt:     snap.HandoffSampledAt,
 				SpotQueueLen:         snap.SpotQueueLen,
 				SpotQueueCap:         snap.SpotQueueCap,
 				SpotDrops:            snap.SpotDrops,

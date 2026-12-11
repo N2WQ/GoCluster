@@ -847,7 +847,7 @@ See [ADR-0370](decisions/ADR-0370-go-rule-all-wildcard.md).
 The fields are BAND, MODE, SOURCE, EVENT, DXCALL, DECALL, DXCONT, DECONT,
 DXZONE, DEZONE, DXDXCC, DEDXCC, DXSTATE, DESTATE, DXGRID2, DEGRID2, FREQ,
 SNR, CONF, PATH and COMMENT. Equality/inequality apply to all; ordered
-`<`, `<=`, `>` and `>=` apply only to FREQ, SNR, DXZONE and DEZONE and
+`<`, `<=`, `>` and `>=` apply only to FREQ, SNR, DXZONE, DEZONE and CLUBLOG and
 take one value.
 
 - BAND uses supported normalized bands; MODE uses configured taxonomy/aliases.
@@ -1067,6 +1067,10 @@ Source owners in the checkout are `filter/rule_set.go`, `filter/expr/`,
 `telnet/matching_snapshot.go` and `telnet/history_filter.go`.
 `commands.BooleanRuleHelpLines` in `commands/boolean_rule_help.go` owns
 `HELP RULE`; see the [telnet contract](../telnet/README.md#filters).
+
+## Club Log ranks
+
+`CLUBLOG` compares the final live or stored archive DX entity's rank against a positive integer. A missing list uses the world list. An entity omitted from a present list has unknown rank. Ordinary comparisons fail on unknown and `ALL` retains its GO wildcard semantics. A rank-dependent archive continuation restarts if effective ranks change. [Operator contract](clublog.md)
 
 ## Per-Mode Minimum SNR
 

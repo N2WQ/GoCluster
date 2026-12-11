@@ -1,3 +1,6 @@
+// File role: Applies bounded event and dropped-call deduplication inside file workers.
+// Crawler notes: RBN health samples bypass only the ingest worker's duplicate table;
+// ordinary connection failures retain the configured duplicate window.
 package cluster
 
 import (
@@ -99,7 +102,10 @@ func (d *fixedLogTable) complete(written bool) {
 	d.pendingLength = 0
 }
 
-type eventLogProcessor struct{ table fixedLogTable }
+type eventLogProcessor struct {
+	table                    fixedLogTable
+	preserveRBNHealthSamples bool
+}
 
 func newEventLogProcessor(window time.Duration) *eventLogProcessor {
 	return &eventLogProcessor{table: fixedLogTable{window: window}}
@@ -110,7 +116,9 @@ func (p *eventLogProcessor) Prepare(at time.Time, input []byte, output *[asynclo
 	if len(input) > len(output) || d.pending {
 		return 0, logfiles.ProcessDrop
 	}
-	if d.window <= 0 {
+	// The built-in monitor emits only sampled transitions. Keep them out of
+	// the shared dedupe table, whose keys are needed for retry/failure records.
+	if d.window <= 0 || (p.preserveRBNHealthSamples && bytes.HasPrefix(input, []byte("event=ingest_connection kind="+rbnFeedHealthEventKind+" "))) {
 		return copy(output[:], input), logfiles.ProcessWrite
 	}
 	at = at.UTC()

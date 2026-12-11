@@ -46,10 +46,13 @@ func machineGORuleLimits(slots int) goRuleLimits {
 
 // This advertises model-owned syntax and vocabularies, not fabricated server
 // availability, human line limits, or runtime setting restrictions.
-func v6MachineCapabilities() any {
+func goRuleCapabilityFields(includeClubLog bool) []v6RuleFieldCapability {
 	fields := filter.SupportedRuleFields()
 	ruleFields := make([]v6RuleFieldCapability, 0, len(fields))
 	for _, name := range fields {
+		if !includeClubLog && name == "CLUBLOG" {
+			continue
+		}
 		operators := filter.RuleFieldOperators(name)
 		quoted := make([]*yaml.Node, len(operators))
 		for i, operator := range operators {
@@ -60,6 +63,10 @@ func v6MachineCapabilities() any {
 			Name: name, Operators: quoted, Geographic: filter.IsGeographicRuleField(name),
 		})
 	}
+	return ruleFields
+}
+
+func v6MachineCapabilities() any {
 	predicates := filter.SupportedRulePredicates()
 	rulePredicates := make([]v6RulePredicateCapability, 0, len(predicates))
 	for _, name := range predicates {
@@ -96,7 +103,7 @@ func v6MachineCapabilities() any {
 		Resources:               []string{"FILTER", "SETTINGS", "CONFIG", "CAPABILITIES"},
 		FilterFields:            slices.Clone(machineV6FilterFields[:]),
 		SettingsFields:          slices.Clone(machineSettingFields[:]),
-		RuleFields:              ruleFields,
+		RuleFields:              goRuleCapabilityFields(false),
 		RulePredicates:          rulePredicates,
 		RuleLimits:              machineGORuleLimits(filter.MaxLegacyRuleSlots),
 		Vocabulary: vocabulary{

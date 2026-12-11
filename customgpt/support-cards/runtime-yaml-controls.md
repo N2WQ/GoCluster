@@ -20,6 +20,10 @@ and comment reference.
 - `0` leaves the Go runtime or environment-provided value unchanged for the
   relevant Go runtime control.
 - The effective YAML controls the running node.
+- Club Log settings are in `data.yaml`. Its `CLUBLOG_TOKEN` is read from
+  the shared `data/secrets/.env` for the shipping config layout. Use `SHOW CLUBLOG`
+  and the [Club Log guide](../../docs/clublog.md#enable-on-one-fetching-node)
+  to diagnose its cache, refresh backoff, or provider hold.
 
 ## Must Avoid
 

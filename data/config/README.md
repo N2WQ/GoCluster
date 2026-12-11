@@ -394,7 +394,8 @@ Loader behavior:
 - The shipping `reputation.yaml` uses `ipinfo_download_enabled: auto` and
   `ipinfo_download_token: "file:../secrets/.env"`. The path is relative to the
   selected config directory. Auto mode starts the background download only when
-  the file supplies a usable token. Use `false` to disable downloads. Existing
+  the shared file supplies a usable `IPINFO_DOWNLOAD_TOKEN`. Use `false` to
+  disable downloads. Existing
   private configurations may use `true` with an inline token or a file reference.
   The live IPinfo API remains separately configured and disabled by default.
   See the [operator setup](../../docs/OPERATOR_GUIDE.md#ipinfo-refresh-and-recovery).
@@ -468,6 +469,7 @@ File-only event logs:
   shared folders or active files, including conflicts discovered after startup.
   Logs are disposable; retention uses UTC calendar dates.
 - `retention_days: 0` inherits `logging.retention_days`; omitted `dedupe_window_seconds` inherits `logging.drop_dedupe_window_seconds`; explicit `dedupe_window_seconds: 0` disables de-dupe for that event log.
+- Built-in RBN health samples in `ingest_connections` are emitted for the first observation and observed changes. They bypass the event duplicate window so they do not consume dedupe keys used by ordinary connection and failure events. See [RBN feed activity](../../docs/OPERATOR_GUIDE.md#rbn-feed-activity).
 - Active event files use the directory basename, such as
   `login_attempts.log`; archives retain the date-only format, such as
   `07-Jun-2026.log`.
@@ -636,6 +638,14 @@ then restore a matching binary, profiles and shared library. Restoring older
 backups loses later changes across affected SSIDs. Never delete or relabel a
 protected record to force admission. See [ADR-0330](../../docs/decisions/ADR-0330-native-cc-banks-and-generation-seven.md)
 and [backup operations](../../docs/ENVIRONMENT.md#user-configuration-backups-and-downgrades).
+
+## Club Log rankings
+
+`data.yaml` owns the optional `clublog` block. The public example is disabled.
+Enabled nodes need the token owner's base call and a private state directory.
+The credential is the `CLUBLOG_TOKEN` assignment in `../secrets/.env` relative
+to the active configuration directory. See the [Club Log operator guide](../../docs/clublog.md) for token security,
+quota and stop recovery, and offline downgrade preparation.
 
 ## FCC And ISED Reference Data And Enforcement
 

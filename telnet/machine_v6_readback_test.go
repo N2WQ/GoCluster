@@ -3,6 +3,7 @@ package telnet
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -148,9 +149,11 @@ func TestV6MachineReadbackCapabilities(t *testing.T) {
 		t.Fatalf("advertised predicate was not accepted by the model: %v", err)
 	}
 	fields := capabilities["rule_fields"].([]any)
-	names := filter.SupportedRuleFields()
+	// Rank expressions belong to schema 7. Schema 6 retains the rest of
+	// the model vocabulary and must never advertise a rank operand.
+	names := slices.DeleteFunc(filter.SupportedRuleFields(), func(field string) bool { return field == "CLUBLOG" })
 	if len(fields) != len(names) {
-		t.Fatal("capabilities copied an incomplete field vocabulary")
+		t.Fatal("schema 6 capabilities drifted")
 	}
 	for i, field := range fields {
 		row := field.(map[string]any)

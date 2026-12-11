@@ -82,19 +82,25 @@ func ListV7Presets(callsign string) ([]string, error) {
 }
 
 func SaveV7Preset(callsign, name string, set *V7SavedPreset) error {
-	_, err := (v7PresetStore{}).save(callsign, name, set, nil, nil, false)
+	_, err := (v7PresetStore{}).save(callsign, name, set, nil, nil, nil, false)
 	return err
 }
 
 // SaveV7PresetAndRecord preserves the established library-first partial-success
 // result. Callers retain both old associations unless the profile commit succeeds.
 func SaveV7PresetAndRecord(callsign, name string, set *V7SavedPreset, prepare func() (*PreparedUserRecord, error), commit func(*PreparedUserRecord) error) (bool, error) {
-	return (v7PresetStore{}).save(callsign, name, set, prepare, commit, true)
+	return SaveV7PresetAndRecordGuarded(callsign, name, set, prepare, commit, nil)
+}
+
+// SaveV7PresetAndRecordGuarded runs guard on the old target under the library
+// lock before an overwrite. A nil target means the name was unused.
+func SaveV7PresetAndRecordGuarded(callsign, name string, set *V7SavedPreset, prepare func() (*PreparedUserRecord, error), commit func(*PreparedUserRecord) error, guard func(*V7SavedPreset) error) (bool, error) {
+	return (v7PresetStore{}).save(callsign, name, set, prepare, commit, guard, true)
 }
 
 type v7PresetStore struct{ upgrade v7UpgradeStore }
 
-func (store v7PresetStore) save(callsign, name string, set *V7SavedPreset, prepare func() (*PreparedUserRecord, error), commit func(*PreparedUserRecord) error, withRecord bool) (bool, error) {
+func (store v7PresetStore) save(callsign, name string, set *V7SavedPreset, prepare func() (*PreparedUserRecord, error), commit func(*PreparedUserRecord) error, guard func(*V7SavedPreset) error, withRecord bool) (bool, error) {
 	if withRecord && prepare == nil {
 		return false, errors.New("nil v7 user record preparation")
 	}
@@ -116,6 +122,11 @@ func (store v7PresetStore) save(callsign, name string, set *V7SavedPreset, prepa
 	collection, _, err := store.upgrade.resetLibraryOwned(path)
 	if err != nil {
 		return false, err
+	}
+	if guard != nil {
+		if err := guard(collection.Presets[name]); err != nil {
+			return false, err
+		}
 	}
 	if _, exists := collection.Presets[name]; !exists && len(collection.Presets) >= MaxPresets {
 		return false, storageAdmissionf("preset count exceeds %d", MaxPresets)
@@ -151,6 +162,11 @@ func (store v7PresetStore) save(callsign, name string, set *V7SavedPreset, prepa
 }
 
 func DeleteV7Preset(callsign, name string) error {
+	return DeleteV7PresetGuarded(callsign, name, nil)
+}
+
+// DeleteV7PresetGuarded runs guard under the library lock before deleting.
+func DeleteV7PresetGuarded(callsign, name string, guard func(*V7SavedPreset) error) error {
 	name, err := NormalizePresetName(name)
 	if err != nil {
 		return err
@@ -168,6 +184,11 @@ func DeleteV7Preset(callsign, name string) error {
 	}
 	if _, exists := collection.Presets[name]; !exists {
 		return ErrPresetNotFound
+	}
+	if guard != nil {
+		if err := guard(collection.Presets[name]); err != nil {
+			return err
+		}
 	}
 	delete(collection.Presets, name)
 	data, err := EncodeV7PresetCollection(collection)

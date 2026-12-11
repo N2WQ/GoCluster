@@ -4,6 +4,8 @@ package filter
 import (
 	"fmt"
 	"slices"
+
+	"dxcluster/filter/expr"
 )
 
 // V6FilterConfiguration owns public definitions; only preparation attests that
@@ -49,6 +51,26 @@ func (c V6FilterConfiguration) WithRuleSet(s *PreparedRuleSet) V6FilterConfigura
 	c.Rules = s.Definitions()
 	c.preparedRules = s
 	return c
+}
+
+// UsesClubLog is structural: ALL still names the field, even when its
+// compiled comparison is a constant. Legacy editing uses this predicate.
+func (c V6FilterConfiguration) UsesClubLog() bool {
+	if c.hasPreparedDefinitions() {
+		return c.preparedRules.UsesClubLog()
+	}
+	for _, rule := range c.Rules {
+		tree, err := expr.Parse(rule.Expr)
+		if err != nil {
+			continue // Admission reports malformed expressions separately.
+		}
+		for _, node := range tree.Nodes {
+			if node.Kind == expr.AtomKind && node.Atom.Field == "CLUBLOG" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // FitsLegacyRuleSlots reports whether the complete bank is representable at a

@@ -138,6 +138,7 @@ type Config struct {
 	Server              ServerConfig          `yaml:"server"`
 	Telnet              TelnetConfig          `yaml:"telnet"`
 	Web                 *WebConfig            `yaml:"web,omitempty" json:"-"` // Transport settings do not affect replay pipeline fingerprints.
+	ClubLog             *ClubLogConfig        `yaml:"clublog,omitempty" json:"-"`
 	WhoSpotsMe          WhoSpotsMeConfig      `yaml:"who_spots_me"`
 	UI                  UIConfig              `yaml:"ui"`
 	GoRuntime           GoRuntimeConfig       `yaml:"go_runtime"`
@@ -1625,6 +1626,9 @@ func LoadWithDiagnostics(path string) (*Config, LoadDiagnostics, error) {
 		diagnostics.addError(errText)
 	}
 	raw := loaded.merged
+	if err := validateRawClubLog(raw); err != nil {
+		diagnostics.addError(err.Error())
+	}
 	for _, errText := range removedRuntimeKeyDiagnostics(raw) {
 		diagnostics.addError(errText)
 	}

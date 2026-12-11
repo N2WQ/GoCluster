@@ -22,13 +22,13 @@ after(async () => { await browser?.close(); });
 
 // Only the negotiated network peer is simulated. Load the shipped index and
 // vendor files, then drive the real editor, revision guard and YAML session.
-async function editor(t, filters = { rules: [cw], include_beacons: false }, advertisedSlot, beforeLoad) {
+async function editor(t, filters = { rules: [cw], include_beacons: false }, advertisedSlot, beforeLoad, advertisedClubLog) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   t.after(() => page.close());
   page.setDefaultTimeout(7000);
   if (beforeLoad) await beforeLoad(page);
   await page.goto(site);
-  await page.evaluate(async ({ initial, advertisedSlot }) => {
+  await page.evaluate(async ({ initial, advertisedSlot, advertisedClubLog }) => {
     const peer = window.peer = { filters: initial, revision: 1, patches: [], reads: 0 };
     const session = new GCP.Session({
       emit(event, data) { cluster.onSession(session, event, data); },
@@ -76,16 +76,97 @@ async function editor(t, filters = { rules: [cw], include_beacons: false }, adve
     session.mode = "json";
     cluster.session = session;
     cluster.loginCall = "TEST-1";
-    session.onHello(["hello", 1, { login: "TEST-1", goRuleMaxSlot: advertisedSlot }]);
+    session.onHello(["hello", 1, { login: "TEST-1", goRuleMaxSlot: advertisedSlot, clubLog: advertisedClubLog }]);
     await cluster.refreshConfig();
     set({ connectOpen: false, drawer: "filters" });
-  }, { initial: filters, advertisedSlot });
+  }, { initial: filters, advertisedSlot, advertisedClubLog });
   await page.getByRole("dialog", { name: "Filters", exact: true }).waitFor();
   return page;
 }
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const card = (page, slot) => page.locator(".rcard").filter({ has: page.getByText("#" + slot, { exact: true }) });
+
+test("Club Log spot layouts and rule matching agree in the console and Filter Lab", async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const vectors = [
+    ["CLUBLOG=10,15", true, false], ["CLUBLOG<>10", false, false],
+    ["CLUBLOG<>15", true, false], ["CLUBLOG<=10", true, false],
+    ["CLUBLOG>9", true, false], ["NOT CLUBLOG>9", false, true],
+    ["CLUBLOG=ALL", true, true], ["CLUBLOG<>ALL", false, false],
+    ["CLUBLOG=10,ALL", true, true], ["CLUBLOG<>10,ALL", false, false],
+  ];
+  const expected = vectors.map(([, known, unknown]) => [known, unknown]);
+  for (const target of [site, lab]) {
+    await page.goto(target);
+    const actual = await page.evaluate(({ vectors, capture }) => {
+      const legacy = capture.find(r => r[0] === "schema" && r[1] === "s")[3];
+      const stations = GCP.indexOf(capture.find(r => r[0] === "schema" && r[1] === "station")[3]);
+      const record = capture.find(r => r[0] === "s");
+      const newIndex = GCP.indexOf([...legacy, "clubRank", "clubScope"]);
+      const current = GCP.decodeSpot([...record, 10, "band_mode"], newIndex, stations, 1);
+      const history = GCP.decodeSpot(["h", ...record.slice(1), 12, "world"], newIndex, stations, 2);
+      const unranked = GCP.decodeSpot(record, GCP.indexOf(legacy), stations, 3);
+      const decisions = vectors.map(([expr]) => [current, unranked].map(spot => GC.matches(GC.withRule(null, { slot: 0, action: "pass", expr }), spot)));
+      const invalid = ["CLUBLOG=ALL,0", "CLUBLOG>ALL", "CLUBLOG=65536"].map(expr => {
+        try { GC.compileRule(expr); return false; }
+        catch { return true; }
+      });
+      return { decisions, invalid, current: [current.clubRank, current.clubScope],
+        history: [history.clubRank, history.clubScope], unranked: [unranked.clubRank, unranked.clubScope] };
+    }, { vectors, capture });
+    assert.deepEqual(actual, {
+      decisions: expected, invalid: [true,true,true], current: [10, "band_mode"],
+      history: [12, "world"], unranked: [null, null],
+    });
+  }
+});
+
+test("Club Log live acknowledgement precedes config and old nodes have no rank editor", async t => {
+  const old = await editor(t);
+  const newer = await editor(t, { rules: [cw] }, 15, undefined, true);
+  const oldResult = await old.evaluate(async () => {
+    const sent = [];
+    for (const clubLog of [false, true]) {
+      const commands = [];
+      const session = new GCP.Session({
+        ackClubLog: true,
+        send: line => commands.push(line),
+        emit(event, detail) {
+          if (event === "state" && detail.state === "live") session.send("GET YAML CONFIG SCHEMA 7");
+        },
+      });
+      session.startInJson();
+      session.onHello(["hello", 1, { clubLog }]);
+      session.onSchema(["schema", "s", 1, []]);
+      session.onSchema(["schema", "station", 1, []]);
+      sent.push(commands);
+    }
+    let refusal;
+    try { await cluster.patchFilter({ rules: [{ slot: 1, action: "pass", expr: "CLUBLOG=ALL" }], switches: {} }, cluster.cfg.revision); }
+    catch (error) { refusal = error.message; }
+    return { sent, capability: cluster.clubLogRules, writes: peer.patches.length, refusal };
+  });
+  assert.deepEqual(oldResult.sent, [["GET YAML CONFIG SCHEMA 7"], ["SET CLIENT CLUBLOG", "GET YAML CONFIG SCHEMA 7"]]);
+  assert.equal(oldResult.capability, false);
+  assert.equal(oldResult.writes, 0);
+  assert.match(oldResult.refusal, /has not announced support/);
+  assert.equal(await newer.evaluate(() => cluster.clubLogRules), true);
+
+  for (const target of [old, newer]) {
+    await button(target, "Add a Show rule").click();
+    const row = card(target, 0);
+    await button(row, "Add a condition").click();
+    const rank = row.getByRole("menuitem", { name: "Club Log rank" });
+    assert.equal(await rank.count(), target === newer ? 1 : 0);
+  }
+  await card(newer, 0).getByRole("menuitem", { name: "Club Log rank" }).click();
+  const input = card(newer, 0).getByRole("textbox", { name: "Add rank" });
+  await input.fill("10,ALL");
+  await input.press("Enter");
+  assert.equal(await newer.evaluate(() => S.draft.cards.map(cardRule).find(r => r.slot === 0).expr), "CLUBLOG=10,ALL");
+});
 
 test("expanded console keeps old numbering and allocates all six higher slots", async t => {
   const page = await editor(t, { rules: Array.from({ length: 10 }, (_, slot) => rule(slot, "MODE=CW")) }, 15);

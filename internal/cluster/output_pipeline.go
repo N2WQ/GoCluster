@@ -42,6 +42,7 @@ type outputPipeline struct {
 	secondaryStage         *atomic.Uint64
 	modeAssigner           *spot.ModeAssigner
 	buf                    *buffer.RingBuffer
+	clubLogRank            func(adif int, band, mode string) (rank uint16, world bool)
 	telnet                 *telnet.Server
 	peerManager            *peer.Manager
 	tracker                *stats.Tracker

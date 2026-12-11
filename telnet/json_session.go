@@ -1,3 +1,4 @@
+// File role: Negotiates JSON and writes the session hello and schema.
 // The human command reader owns echo and waits outside the configuration lease.
 // The writer acknowledges a switch only after the client can observe its final
 // frame. Reconnection constructs a new Client with both formats disabled.
@@ -129,6 +130,12 @@ func (c *Client) writeJSONHello(out *jsonWriterOutput, quote *jsonQuoteScratch) 
 	// A configuration request would compete with the profile read for ownership.
 	if c.web != nil && v7MachineActive() {
 		if err := out.literal(`,"goRuleMaxSlot":` + strconv.Itoa(filter.MaxRuleSlots-1)); err != nil {
+			return err
+		}
+	}
+	// Rule support is a protocol capability, even when no ranks are loaded.
+	if c.web != nil && v7MachineActive() {
+		if err := out.literal(`,"clubLog":true`); err != nil {
 			return err
 		}
 	}

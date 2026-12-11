@@ -21,6 +21,11 @@ $script:RealGo = (Get-Command go.exe -ErrorAction Stop).Source
 Import-Module Microsoft.PowerShell.Archive -Scope Global
 $script:Source = Join-Path $PSScriptRoot 'create-release.ps1'
 $script:FixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('gocluster-release-safety-' + [guid]::NewGuid().ToString('N'))
+$script:FixtureCredentials = [ordered]@{
+    IPINFO_DOWNLOAD_TOKEN = 'ipinfo-release-fixture-81'
+    CLUBLOG_TOKEN = 'cl_release-fixture-54'
+    OPENAI_API_KEY = 'sk-openai-release-fixture-29'
+}
 $script:Passed = 0
 $script:Skipped = 0
 $script:OriginalLocation = Get-Location
@@ -63,8 +68,14 @@ if ($global:ReleaseSafetyFixture.Fault -eq 'smoke') { throw 'Injected smoke fail
     Write-FixtureFile (Join-Path $repo 'data/config/ingest.yaml') "callsign: `"N0CALL-2`"`nhost: `"telnet.reversebeacon.net`"`n"
     Write-FixtureFile (Join-Path $repo 'data/config/peering.yaml') "local_callsign: `"N0CALL-3`"`nenabled: false`nhost: `"peer1.example.invalid`"`npassword: `"`"`nlogin_callsign: `"N0CALL-4`"`nremote_callsign: `"N0PEER-1`"`n"
     Write-FixtureFile (Join-Path $repo 'data/config/reputation.yaml') "ipinfo_download_enabled: auto`nipinfo_download_token: `"file:../secrets/.env`"`nipinfo_api_enabled: false`nipinfo_api_token: `"`"`n"
-    Write-FixtureFile (Join-Path $repo 'data/secrets/.env') 'IPINFO_DOWNLOAD_TOKEN=fixture-only'
-    foreach ($relative in @('docs/release/README.md.template', 'docs/OPERATOR_GUIDE.md', 'third_party/go-sqlite3/LICENSE', 'third_party/go-sqlite3/engine/LICENSE', 'third_party/go-sqlite3/provenance/GO-LICENSE.txt')) {
+    $assignments = foreach ($key in $script:FixtureCredentials.Keys) {
+        "$key=$($script:FixtureCredentials[$key])"
+    }
+    Write-FixtureFile (Join-Path $repo 'data/secrets/.env') ($assignments -join [Environment]::NewLine)
+    foreach ($relative in @('docs/release/README.md.template', 'docs/OPERATOR_GUIDE.md', 'docs/clublog.md')) {
+        Write-FixtureFile (Join-Path $repo $relative) ([IO.File]::ReadAllText((Join-Path $PSScriptRoot "../$relative")))
+    }
+    foreach ($relative in @('third_party/go-sqlite3/LICENSE', 'third_party/go-sqlite3/engine/LICENSE', 'third_party/go-sqlite3/provenance/GO-LICENSE.txt')) {
         Write-FixtureFile (Join-Path $repo $relative) "public fixture: $relative`n"
     }
     Invoke-FixtureGit $repo @('init', '-q') | Out-Null
@@ -199,8 +210,10 @@ function global:go {
         else { throw "Unplanned Go operation: $($nativeArgs -join ' ')" }
     if ($state.Fault -cne $op) {
         if ($op -eq 'go-readme') {
-            $out = [Array]::IndexOf($nativeArgs, '-out')
-            [IO.File]::WriteAllText($nativeArgs[$out + 1], 'rendered public fixture README')
+            $template = $nativeArgs[[Array]::IndexOf($nativeArgs, '-template') + 1]
+            $out = $nativeArgs[[Array]::IndexOf($nativeArgs, '-out') + 1]
+            $readme = [IO.File]::ReadAllText($template).Replace('{{ .TelnetPort }}', '7300')
+            [IO.File]::WriteAllText($out, $readme)
         } elseif ($op -eq 'go-assets') {
             $stage = $nativeArgs[[Array]::IndexOf($nativeArgs, '-stage') + 1]
             $manifest = $nativeArgs[[Array]::IndexOf($nativeArgs, '-manifest') + 1]
@@ -410,11 +423,34 @@ try {
         $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $repo 'gocluster-windows-amd64.zip'))
         try {
             $names = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
-            foreach ($required in @('ready_to_run/gocluster.exe', 'ready_to_run/binaries.json', 'ready_to_run/data/config-bundle.json', 'ready_to_run/README.md', 'ready_to_run/docs/OPERATOR_GUIDE.md')) {
+            foreach ($required in @('ready_to_run/gocluster.exe', 'ready_to_run/binaries.json', 'ready_to_run/data/config-bundle.json', 'ready_to_run/README.md', 'ready_to_run/docs/OPERATOR_GUIDE.md', 'ready_to_run/docs/clublog.md')) {
                 Assert-Fixture ($names -contains $required) "Missing archive payload: $required"
             }
-            Assert-Fixture (-not ($names -contains 'ready_to_run/peerdiag.exe')) 'Obsolete companion entered the ZIP.'
+            $executables = @($names | Where-Object { $_ -like '*.exe' })
+            Assert-Fixture ($executables.Count -eq 1 -and $executables[0] -ceq 'ready_to_run/gocluster.exe') 'A companion executable entered the ZIP.'
             Assert-Fixture (@($names | Where-Object { $_ -match 'owner|rollback|\.git|main\.go|data/(users|secrets)' }).Count -eq 0) 'Private bookkeeping, credential files, or source entered the ZIP.'
+            $encoding = [Text.Encoding]::GetEncoding(28591)
+            foreach ($entry in $zip.Entries) {
+                $stream = $entry.Open()
+                $payload = [IO.MemoryStream]::new()
+                try {
+                    $stream.CopyTo($payload)
+                    $text = $encoding.GetString($payload.ToArray())
+                    $name = $entry.FullName.Replace('\', '/')
+                    if ($name -ceq 'ready_to_run/README.md') {
+                        Assert-Fixture ($text.Contains('](docs/clublog.md)')) 'Release README does not link to the packaged Club Log guide.'
+                    }
+                    if ($name -ceq 'ready_to_run/docs/OPERATOR_GUIDE.md') {
+                        Assert-Fixture ($text.Contains('](clublog.md)')) 'Operator guide does not link to the packaged Club Log guide.'
+                    }
+                    foreach ($secret in $script:FixtureCredentials.Values) {
+                        Assert-Fixture (-not $text.Contains($secret)) 'A fixture credential entered the ZIP contents.'
+                    }
+                } finally {
+                    $payload.Dispose()
+                    $stream.Dispose()
+                }
+            }
         } finally { $zip.Dispose() }
         $hashes = [IO.File]::ReadAllText((Join-Path $repo 'ready_to_run/binaries.json')) | ConvertFrom-Json
         Assert-Fixture (@($hashes).Count -eq 1 -and $hashes[0].file -ceq 'gocluster.exe') 'Binary manifest must describe only the cluster executable.'

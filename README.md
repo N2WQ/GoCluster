@@ -930,3 +930,4 @@ Implementation-heavy material now lives next to the relevant code:
 Additional operator references:
 
 - [`docs/OPERATOR_GUIDE.md`](docs/OPERATOR_GUIDE.md)
+- [Club Log Most Wanted rankings](docs/clublog.md)

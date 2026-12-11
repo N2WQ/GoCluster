@@ -1,6 +1,7 @@
 package telnet
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"strings"
@@ -205,4 +206,73 @@ func TestV6BankedReceiverRetainsLegacyLimit(t *testing.T) {
 		t.Fatalf("legacy receive limit widened: terminal=%v err=%v", terminal, err)
 	}
 	assertConfigurationTransferStats(t, initialInput, initialOutput)
+}
+
+// Test both sides of the legacy write fence. The first request tries to add
+// CLUBLOG through schema 6. The second tries to remove a saved rank rule.
+func TestClubLogSchema6WriteAndReadFence(t *testing.T) {
+	s, c := v7MachineTestClient(t)
+	bankedV6SelectGO(t, c)
+	s.filterEngine = newFilterCommandEngine()
+	initial, err := c.captureV7Configuration()
+	if err != nil {
+		t.Fatal(err)
+	}
+	saveCurrentV7TestRecord(t, c.callsign, &filter.V7UserRecord{Configuration: initial})
+	write := func(configuration string) string {
+		t.Helper()
+		cmd, request := bankedV6Proposal(t, c, "PATCH", "FILTER", configuration)
+		return s.applyBankedV6MachineRequest(c, cmd, request)
+	}
+	first := v6CoordinatorDisk(t, c)
+	if output := write("rules: [{slot: 0, action: pass, expr: 'CLUBLOG<=50'}]\n"); !strings.Contains(output, "code: schema7_required") ||
+		!bytes.Equal(first, v6CoordinatorDisk(t, c)) {
+		t.Fatalf("schema 6 created a rank rule: %s", output)
+	}
+	if output, handled := s.filterEngine.Handle(c, "PASS RULE 0 CLUBLOG=ALL"); !handled || !strings.Contains(output, "Rule 0 set.") {
+		t.Fatalf("native GO failed to save a rank rule: %s", output)
+	}
+	for _, resource := range []string{"FILTER", "CONFIG", "SETTINGS", "CAPABILITIES"} {
+		response, err := s.prepareBankedV6Readback(c, machineCommand{Verb: "GET", Resource: resource})
+		fenced := resource == "FILTER" || resource == "CONFIG"
+		if err != nil || response.refused != fenced || strings.Contains(response.frame, "expr: CLUBLOG") || !strings.Contains(response.frame, "CLUBLOG") {
+			t.Fatalf("schema 6 %s: %v %s", resource, err, response.frame)
+		}
+	}
+	before := v6CoordinatorDisk(t, c)
+	if output := write("rules: []\n"); !strings.Contains(output, "code: schema7_required") || !bytes.Equal(before, v6CoordinatorDisk(t, c)) {
+		t.Fatalf("schema 6 removed a rank rule: %s", output)
+	}
+
+	command := machineCommand{Verb: "GET", Resource: "FILTER"}
+	c.web = &webSessionConn{}
+	if _, err := s.prepareV7MachineReadback(c, command); !errors.Is(err, errClubLogEditorRequired) {
+		t.Fatalf("old browser read the rank rule: %v", err)
+	}
+	if output, handled := s.filterEngine.Handle(c, "RESET FILTER"); !handled ||
+		!strings.Contains(output, errClubLogEditorRequired.Error()) || !bytes.Equal(before, v6CoordinatorDisk(t, c)) {
+		t.Fatalf("old browser reset a saved rank rule: %s", output)
+	}
+	c.clubLogEditor.Store(true)
+	if response, err := s.prepareV7MachineReadback(c, command); err != nil || !strings.Contains(response, "CLUBLOG=ALL") {
+		t.Fatalf("capable browser did not read the rank rule: %v %s", err, response)
+	}
+
+	if output, _ := s.handlePresetCommand(c, "SAVE PRESET RANKED"); !strings.Contains(output, "Saved preset RANKED") {
+		t.Fatal(output)
+	}
+	if output, _ := s.filterEngine.Handle(c, "RESET FILTER"); !strings.Contains(output, "Personal rules cleared") {
+		t.Fatal(output)
+	}
+	c.clubLogEditor.Store(false)
+	libraryPath := presetLibraryPathFor(c.callsign)
+	savedLibrary := presetDiskBytes(t, libraryPath)
+	before = v6CoordinatorDisk(t, c)
+	for _, verb := range []string{"LOAD", "SAVE", "DELETE"} {
+		output, handled := s.handlePresetCommand(c, verb+" PRESET RANKED")
+		if !handled || !strings.Contains(output, errClubLogEditorRequired.Error()) ||
+			!bytes.Equal(before, v6CoordinatorDisk(t, c)) || !bytes.Equal(savedLibrary, presetDiskBytes(t, libraryPath)) {
+			t.Fatalf("old browser %s changed a rank preset or profile: %s", verb, output)
+		}
+	}
 }

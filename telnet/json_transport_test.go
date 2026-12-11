@@ -68,18 +68,26 @@ func TestJSONSwitchTCP(t *testing.T) {
 			var identity struct {
 				Login, Node, Server string
 				GoRuleMaxSlot       *int
+				ClubLog             *bool
 				Limits              struct{ SpotBytes, NodeBytes, DXCountryBytes, DECountryBytes int64 }
 			}
 			if len(hello) != 3 || string(hello[1]) != "1" || json.Unmarshal(hello[2], &identity) != nil || identity.Login != call || identity.Node != "N2WQ-2" || identity.Server != "GoCluster" || identity.Limits.SpotBytes <= 0 || identity.Limits.NodeBytes != 256 || identity.Limits.DXCountryBytes != 256 || identity.Limits.DECountryBytes != 256 {
 				t.Fatalf("wrong hello: %s", hello)
 			}
-			if identity.GoRuleMaxSlot != nil {
+			if identity.GoRuleMaxSlot != nil || identity.ClubLog != nil {
 				t.Fatalf("TCP hello acquired the WebSocket-only capability: %s", hello)
 			}
 			for _, layout := range []string{"s", "station"} {
 				f := jsonWireRecord(t, r, "schema")
 				if len(f) != 4 || string(f[1]) != fmt.Sprintf("%q", layout) {
 					t.Fatalf("schema %s", f)
+				}
+				if layout == "s" {
+					var names []string
+					if string(f[2]) != "2" || json.Unmarshal(f[3], &names) != nil ||
+						len(names) != 25 || names[23] != "clubRank" || names[24] != "clubScope" {
+						t.Fatalf("spot layout %s", f)
+					}
 				}
 			}
 			for _, reason := range []string{"already on", "JSON is on"} {

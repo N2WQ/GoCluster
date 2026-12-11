@@ -10,10 +10,21 @@ import (
 func TestIPInfoDownloadCredential(t *testing.T) {
 	const sampleToken = "sample-token"
 	for _, tc := range []struct {
-		name, override, file, wantToken, warning string
-		enabled                                  bool
+		name, override, file, customFile, wantToken, warning string
+		enabled                                              bool
 	}{
 		{name: "public config without file"},
+		{
+			name: "present file lacks IPinfo key", file: "CLUBLOG_TOKEN=cl_companion\n",
+			warning: "IPINFO_DOWNLOAD_TOKEN is missing",
+		},
+		{
+			name:       "explicit custom file",
+			override:   "  ipinfo_download_enabled: true\n  ipinfo_download_token: file:custom.env\n",
+			file:       "IPINFO_DOWNLOAD_TOKEN=default-decoy\n",
+			customFile: "OTHER_SECRET=companion\nIPINFO_DOWNLOAD_TOKEN=explicit._~-\n",
+			wantToken:  "explicit._~-", enabled: true,
+		},
 		{
 			name: "public config with file", file: "\ufeff# local credentials\r\nIPINFO_DOWNLOAD_TOKEN=" + sampleToken + "\r\n",
 			wantToken: sampleToken, enabled: true,
@@ -27,7 +38,7 @@ func TestIPInfoDownloadCredential(t *testing.T) {
 			warning: "expected one unquoted IPINFO_DOWNLOAD_TOKEN assignment",
 		},
 		{
-			name: "oversize", file: strings.Repeat("#", maxIPInfoTokenFile+1),
+			name: "oversize", file: strings.Repeat("#", 4097),
 			warning: "expected a regular file no larger than 4 KiB",
 		},
 		{
@@ -63,6 +74,11 @@ func TestIPInfoDownloadCredential(t *testing.T) {
 					t.Fatal(err)
 				}
 				if err := os.WriteFile(filepath.Join(secretsDir, ".env"), []byte(tc.file), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.customFile != "" {
+				if err := os.WriteFile(filepath.Join(dir, "custom.env"), []byte(tc.customFile), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

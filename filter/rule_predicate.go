@@ -32,6 +32,7 @@ const (
 	ruleFieldConf
 	ruleFieldPath
 	ruleFieldComment
+	ruleFieldClubLog
 	ruleFieldNearby
 	ruleFieldCount
 	// Compiled-only constant. It has no name and never indexes a spot field.
@@ -42,7 +43,7 @@ var ruleFieldNames = [ruleFieldCount]string{
 	"BAND", "MODE", "SOURCE", "EVENT", "DXCALL", "DECALL",
 	"DXCONT", "DECONT", "DXZONE", "DEZONE", "DXDXCC", "DEDXCC",
 	"DXSTATE", "DESTATE", "DXGRID2", "DEGRID2", "FREQ", "SNR",
-	"CONF", "PATH", "COMMENT", "NEARBY",
+	"CONF", "PATH", "COMMENT", "CLUBLOG", "NEARBY",
 }
 
 func (field ruleField) supportsAllValues() bool {

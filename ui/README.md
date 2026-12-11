@@ -22,6 +22,14 @@ Overview and Events show path updates and stale reports. Ingest keeps the full
 path row, including `T` for rejected timestamps. `Path: n/a` means there is no
 path-only queue. Widen the terminal if the right edge of the path row is clipped.
 
+Overview **Ingest Sources** shows separate CW/RTTY and FT activity for RBN.
+**Receiving spots** means a successful handoff in the last two minutes on the
+current connection. Amber rows show **Awaiting first spot**, or **Connected · no
+recent spots** with the last handoff's age. Red means **Disconnected**. The RBN
+summary shows **Disabled** when both feeds are disabled. The Ingest page
+spells out the combined status in the rate pane title. The Connected total counts
+open RBN sockets, including amber ones. See [RBN ingest](../rbn/README.md#connection-lifecycle).
+
 Periodic headless statistics include four `Grid work:` rows:
 
 - `active keys`: calls retained by current lookup or report-write owners.

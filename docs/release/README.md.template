@@ -144,6 +144,7 @@ archive by default; use `-log` for historical system log files.
 ## Included Docs
 
 - `docs/OPERATOR_GUIDE.md` - practical operator guide.
+- [Club Log guide](docs/clublog.md) - activation, recovery, and downgrade.
 - `data/config/README.md` - config file layout and loader rules.
 
 For full documentation, source, issues, and release history, use GitHub:

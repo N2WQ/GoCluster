@@ -374,6 +374,19 @@ func (p *outputPipeline) emitSpot(ctx *outputSpotContext, plan outputDeliveryPla
 	if p.rejectExpiredOutput(ctx) {
 		return false
 	}
+	// A delayed stabilizer release can change the DX entity immediately before
+	// delivery. Rank the final local identity while the spot is still owned.
+	if p.clubLogRank != nil {
+		s := ctx.spot
+		band, mode := s.BandNorm, s.ModeNorm
+		if band == "" {
+			band = s.Band
+		}
+		if mode == "" {
+			mode = s.Mode
+		}
+		s.ClubLogRank, s.ClubLogWorld = p.clubLogRank(s.DXMetadata.ADIF, band, mode)
+	}
 	shared := ctx.spot.SealForAsync()
 	if shared == nil {
 		return false

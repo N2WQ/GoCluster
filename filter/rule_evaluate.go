@@ -27,7 +27,7 @@ func (p *rulePredicate) matches(view *ruleView) bool {
 		return view.spot != nil && p.operator == expr.Equal
 	case ruleFieldNearby:
 		return view.nearbyValue()
-	case ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone, ruleFieldDXDXCC, ruleFieldDEDXCC:
+	case ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone, ruleFieldDXDXCC, ruleFieldDEDXCC, ruleFieldClubLog:
 		number, known := view.integerValue(p.field)
 		if !known {
 			return false

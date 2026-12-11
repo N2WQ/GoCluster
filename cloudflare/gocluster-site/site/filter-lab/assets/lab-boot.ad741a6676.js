@@ -133,9 +133,16 @@
         const glyph = (DATA.PATH[path] || DATA.PATH.INSUFFICIENT)[0];
         seq++;
         const ms = Math.round(t);
+        // Sample ranks are synthetic and stable for the same entity and list.
+        const group = mode === "CW" ? 1 : mode === "USB" || mode === "LSB" ? 2 :
+          ["FT8", "FT4", "FT2", "RTTY", "PSK", "JS8", "MSK144", "WSPR"].includes(mode) ? 3 : 0;
+        const bandIndex = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"].indexOf(fband);
+        const clubScope = dx.adif > 0 && dx.adif % 11 !== 0 ? (group && bandIndex >= 0 ? "band_mode" : "world") : null;
+        const listKey = clubScope === "band_mode" ? bandIndex * 3 + group : 0;
+        const clubRank = clubScope !== null ? 1 + (dx.adif * 13 + listKey) % 340 : null;
         return {
           id: seq, kind: "live", wireId: seq, timeNs: String(BigInt(ms) * 1000000n), t: ms,
-          freq, obsFreq: null, band: fband, mode, modeProv: human ? "comment_explicit" : "source_explicit", snr,
+          freq, obsFreq: null, band: fband, mode, modeProv: human ? "comment_explicit" : "source_explicit", snr, clubRank, clubScope,
           comment, cwSpeeds, wpm, events, source, feed: { MANUAL: "Local", RBN: "RBN", PSKREPORTER: "PSKReporter", UPSTREAM: "Upstream", PEER: "Peer" }[source] || source,
           node: window.GC_SHOT ? "" : "LAB", human, automated: !human, beacon, conf, confPct, toxic: false, path, glyph, dx, de,
           dxCall: dx.call, dxAdif: dx.adif, dxEntity: dx.country, dxCont: dx.cont, dxZone: dx.cq, dxState: dx.state, dxGrid: dx.grid,
@@ -351,7 +358,7 @@
   window.GC_LAB_BANNER = function (html) {
     return html`<div class="conn-banner info lab-banner" role="status">
       <a class="lab-exit" href=${window.GC_LAB_HOME || "../"} target="_top">← Back to the GoCluster site</a>
-      <span class="cb-text"><b>Filter Lab.</b> These are generated sample spots, and your rules stay in this browser tab. Build rules in <b>Filters</b>, apply them to see the feed change, then copy the matching commands from the review step into telnet, or use the same builder on the live cluster at <a href="https://ui.n2wq.com/" target="_blank" rel="noopener">ui.n2wq.com</a>.</span>
+      <span class="cb-text"><b>Filter Lab.</b> Spots and Club Log ranks are synthetic, and your rules stay in this browser tab. Build rules in <b>Filters</b>, apply them to see the feed change, then copy the matching commands from the review step into telnet, or use the same builder on the live cluster at <a href="https://ui.n2wq.com/" target="_blank" rel="noopener">ui.n2wq.com</a>.</span>
     </div>`;
   };
 })();

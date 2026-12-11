@@ -77,6 +77,10 @@ func (s MatchSnapshot) NearbyFilterActive() bool {
 	return s.valid && s.cc == nil && s.rules.NeedsNearby()
 }
 
+func (s MatchSnapshot) ClubLogFilterActive() bool {
+	return s.valid && s.cc == nil && s.rules.NeedsClubLog()
+}
+
 func (s MatchSnapshot) SelfEnabled() bool { return s.valid && s.self }
 
 func (s MatchSnapshot) AllowsToxicity(value *spot.Spot) bool {

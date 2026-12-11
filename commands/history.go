@@ -31,6 +31,7 @@ type historySelector struct {
 // HistoryQuery is an immutable, classified search. Connections retain this small
 // value, never CTY snapshots, predicates, result slices, or archive iterators.
 type HistoryQuery struct {
+	rank      archive.HistoryRank // Attached only to the copy passed into a synchronous scan.
 	selector  historySelector
 	count     int
 	comment   string   // At most MaxCommentPhraseBytes; retained with continuation.
@@ -192,6 +193,13 @@ func validHistoryPrefix(prefix string) bool {
 	return true
 }
 
+// WithClubLogRank binds the lookup to a scan-local copy. The original query
+// remains suitable for retaining in the continuation cursor.
+func (query HistoryQuery) WithClubLogRank(rank archive.HistoryRank) HistoryQuery {
+	query.rank = rank
+	return query
+}
+
 // ReadHistoryPage composes selection before counting. Decoded archive spots own
 // DXCallNorm normalized by NormalizeSpotDXCallsign during materialization.
 func (p *Processor) ReadHistoryPage(query HistoryQuery, before []byte, match func(*spot.Spot) bool, now time.Time, done <-chan struct{}) (archive.HistoryPage, error) {
@@ -216,7 +224,7 @@ func (p *Processor) collectHistoryPage(query HistoryQuery, before []byte, match 
 		return archive.HistoryPage{}, errors.New("archive unavailable")
 	}
 	return p.archive.ReadHistoryPage(archive.HistoryRequest{
-		Limit: query.count, Before: before, Now: now, Done: done, Collect: collect, BorrowMatch: borrowMatch,
+		Limit: query.count, Before: before, Now: now, Done: done, Collect: collect, BorrowMatch: borrowMatch, Rank: query.rank,
 		Match: func(s *spot.Spot) bool {
 			if s == nil {
 				return false

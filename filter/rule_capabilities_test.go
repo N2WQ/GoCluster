@@ -11,7 +11,7 @@ func TestRuleCapabilitiesAgreeWithCompiler(t *testing.T) {
 		"DXCALL": "N2WQ", "DECALL": "*ABC", "DXCONT": "NA", "DECONT": "EU",
 		"DXZONE": "5", "DEZONE": "14", "DXDXCC": "291", "DEDXCC": "1",
 		"DXSTATE": "CT", "DESTATE": "ON", "DXGRID2": "FN", "DEGRID2": "EM",
-		"FREQ": "7000", "SNR": "0", "CONF": "?", "PATH": "HIGH", "COMMENT": `"POTA"`,
+		"FREQ": "7000", "SNR": "0", "CONF": "?", "PATH": "HIGH", "COMMENT": `"POTA"`, "CLUBLOG": "50",
 	}
 	fields := SupportedRuleFields()
 	if len(fields) != len(values) {

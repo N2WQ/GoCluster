@@ -35,7 +35,7 @@ func (s *Server) handleV7PresetOwned(c *Client, command presetCommand) string {
 		return out.String()
 	}
 	if command.verb == "DELETE" {
-		if err := filter.DeleteV7Preset(c.callsign, command.name); err != nil {
+		if err := filter.DeleteV7PresetGuarded(c.callsign, command.name, c.checkClubLogPreset); err != nil {
 			return presetError(command.verb, command.name, err)
 		}
 		s.publishPresetChange(c)
@@ -54,6 +54,9 @@ func (s *Server) handleV7PresetOwned(c *Client, command presetCommand) string {
 		if err != nil {
 			return presetError(command.verb, command.name, err)
 		}
+		if err := c.checkClubLogPreset(set); err != nil {
+			return presetError(command.verb, command.name, err)
+		}
 		ref := &filter.V7PresetReference{Name: command.name, Baseline: set}
 		if set.Dialect == "cc" {
 			refs.CC = ref
@@ -63,9 +66,9 @@ func (s *Server) handleV7PresetOwned(c *Client, command presetCommand) string {
 		if err := s.v7ConfigurationReadbackFits(c, before, c, refs); err != nil {
 			return presetError(command.verb, command.name, err)
 		}
-		saved, err := filter.SaveV7PresetAndRecord(c.callsign, command.name, set, func() (*filter.PreparedUserRecord, error) {
+		saved, err := filter.SaveV7PresetAndRecordGuarded(c.callsign, command.name, set, func() (*filter.PreparedUserRecord, error) {
 			return s.prepareV7ConfigurationRecord(c, before, refs)
-		}, s.commitConfigurationRecord)
+		}, s.commitConfigurationRecord, c.checkClubLogPreset)
 		if saved {
 			s.publishPresetChange(c)
 		}
@@ -88,6 +91,9 @@ func (s *Server) handleV7PresetOwned(c *Client, command presetCommand) string {
 func (s *Server) loadV7PresetOwned(c *Client, name string, before filter.V7Configuration, refs filter.V7PresetReferences) string {
 	set, err := filter.LoadV7Preset(c.callsign, name)
 	if err != nil {
+		return presetError("LOAD", name, err)
+	}
+	if err := c.checkClubLogPreset(set); err != nil {
 		return presetError("LOAD", name, err)
 	}
 	if set.Dialect == string(DialectCC) && s.browserRequiresGo(c) {

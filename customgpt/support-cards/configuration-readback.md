@@ -263,6 +263,14 @@ patterns, entity comparisons, CTY history selectors and SHOW DXCC lookup distinc
 Retrieve [field semantics](../../docs/domain-contract.md#expressions-and-field-semantics)
 and [DXCC distinctions](../../telnet/README.md#canonical-dxcc-prefixes).
 
+## Club Log Rank Rules
+
+Use [the Club Log guide](../../docs/clublog.md) for unknown ranks, world
+fallback, and search restarts after a refresh. Start with `SHOW CLUBLOG`
+when expected ranks are missing. For rank-bearing GO rules, use schema 7
+for FILTER or CONFIG and reload a console that needs rank-editing support.
+For a downgrade, use the guide's offline staging procedure.
+
 ## NEARBY
 
 GO NEARBY is a zero-operand Boolean predicate; either endpoint can qualify in the

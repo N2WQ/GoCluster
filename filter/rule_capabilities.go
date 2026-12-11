@@ -19,7 +19,7 @@ func RuleFieldOperators(name string) []string {
 	}
 	operators := []string{string(expr.Equal), string(expr.NotEqual)}
 	switch field {
-	case ruleFieldFreq, ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone:
+	case ruleFieldFreq, ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone, ruleFieldClubLog:
 		operators = append(operators, string(expr.Less), string(expr.LessEqual), string(expr.Greater), string(expr.GreaterEqual))
 	}
 	return operators

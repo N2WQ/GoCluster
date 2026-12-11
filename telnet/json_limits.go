@@ -54,13 +54,14 @@ func newJSONSpotLimits(commandBytes int, dxSummitResponseBytes int64, taxonomy *
 	// regions/locations, and numbers fit in 2 KiB: two finite float64 tokens
 	// at <=384 bytes, <=16 integer/timestamp tokens at <=22, <=64 separators
 	// and delimiters, with >850 bytes left for short strings and literals.
+	// The rank and scope add at most 18 bytes: ,65535,"band_mode".
 	// Each endpoint contributes at most six JSON locator characters and a
 	// two-character field, even if its immutable input has greater precision.
 	// The live calls and band also fit here. CW labels come from disjoint
 	// 1,024-byte RBN input or a validated 1,024-byte archive speed field:
 	// at most 170 labels (shortest "0 WPM" plus a separator). Include three
 	// extra JSON delimiters per label and allow for array brackets.
-	const fixedBytes = 2048 + 1024 + 3*170 + 2
+	const fixedBytes = 2048 + 18 + 1024 + 3*170 + 2
 	const optionalBytes = escapeFactor * (jsonNodeLimit + jsonDXCountryLimit + jsonDECountryLimit)
 	live.Add(live, big.NewInt(fixedBytes+optionalBytes))
 	for _, name := range taxonomy.EventNames(^spot.EventMask(0)) {

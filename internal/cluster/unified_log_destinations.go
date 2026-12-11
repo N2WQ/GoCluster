@@ -1,3 +1,5 @@
+// File role: Maps configured log categories to unified file workers and processors.
+// Crawler notes: Follow the ingest destination factory to its transition dedupe policy.
 package cluster
 
 import (
@@ -76,7 +78,11 @@ func fileDestinationConfigs(cfg config.LoggingConfig, rotate logRotateHook) []lo
 		window := time.Duration(event.DedupeWindowSeconds) * time.Second
 		var factory logfiles.ProcessorFactory
 		if window > 0 {
-			factory = func() logfiles.Processor { return newEventLogProcessor(window) }
+			factory = func() logfiles.Processor {
+				processor := newEventLogProcessor(window)
+				processor.preserveRBNHealthSamples = stream == streamIngestConnections
+				return processor
+			}
 		}
 		add(stream, event.Dir, event.RetentionDays, factory)
 	}
