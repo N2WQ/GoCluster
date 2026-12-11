@@ -29,4 +29,3 @@ Key facts:
 - [Why GoCluster](https://www.n2wq.com/compare/): benefits, and switching from DX Spider, AR-Cluster or CC Cluster
 - [Run a node](https://www.n2wq.com/node-operators/)
 - [Developers](https://www.n2wq.com/developers/)
-- [What's new](https://www.n2wq.com/whats-new/)
