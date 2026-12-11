@@ -45,7 +45,7 @@ func TestStabilizerMatrixOneDecimalAndEmptyCells(t *testing.T) {
 }
 
 func TestStabilizerMatrixReplacesOverviewGlyphLine(t *testing.T) {
-	snapshot := buildDashboardSnapshotForStatsTest(nil)
+	snapshot := buildDashboardSnapshotForStatsTest()
 	joined := strings.Join(snapshot.OverviewLines, "\n")
 	if strings.Contains(joined, "Stabilizer Glyph") ||
 		!strings.Contains(joined, "Stabilizer: average turns per call (entered → ended)") ||

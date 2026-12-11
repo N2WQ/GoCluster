@@ -91,7 +91,7 @@ func TestLoadWarnsUnknownRuntimeKey(t *testing.T) {
 
 func TestLoadAllowsOptionalToolConfigWithoutMerging(t *testing.T) {
 	dir := testConfigDir(t)
-	if err := os.WriteFile(filepath.Join(dir, "voacap_experiment.yaml"), []byte("ssn_fetch_interval_seconds: 1800\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "openai.yaml"), []byte("model: gpt-5-mini\n"), 0o644); err != nil {
 		t.Fatalf("write optional tool config: %v", err)
 	}
 	cfg, err := Load(dir)

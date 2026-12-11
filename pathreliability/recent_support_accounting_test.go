@@ -17,7 +17,7 @@ func recentSupportConfig(mode string, halfLife int) Config {
 	cfg.ReceiverMaxEffectiveCount, cfg.ReceiverMaxEffectiveWeight = 8, 8
 	cfg.MinObservationCount, cfg.BeaconMinObservationCount = 1, 1
 	cfg.MinEffectiveWeight = .01
-	cfg.VOACAPFallback.Enabled, cfg.Native160Fallback.Enabled = false, false
+	cfg.Native160Fallback.Enabled = false
 	return cfg
 }
 

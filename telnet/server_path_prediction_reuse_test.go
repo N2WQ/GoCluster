@@ -415,6 +415,8 @@ func newPathPredictionReuseFixture(t testing.TB, samples int, sufficient bool, p
 	t.Helper()
 	now := time.Date(2026, time.June, 11, 18, 0, 0, 0, time.UTC)
 	cfg := pathreliability.DefaultConfig()
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	cfg.PropPriorFallback = &fb
 	cfg.MinObservationCount = 1
 	cfg.MinEffectiveWeight = 0.1
 	cfg.GlyphSymbols.Closed = "!"

@@ -18,7 +18,9 @@ func recentProvenanceFixture(t *testing.T, band string, beacon, noDistribution b
 	reference := requested.Add(30 * time.Second)
 	cfg := recentConsumerConfig(t, pathreliability.ReceiverContributionEnforce)
 	cfg.ReceiverMaxEffectiveWeight = 0.25
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled, cfg.VOACAPFallback.ReliabilitySparseUpgradeEnabled = true, true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled, fb.ReliabilitySparseUpgradeEnabled = true, true
+	cfg.PropPriorFallback = &fb
 	dxGrid := "IO91"
 	if band == "160m" {
 		dxGrid = "FN20"

@@ -135,7 +135,6 @@ func replayGeographyConfig(t *testing.T, mode string) (string, string) {
 			raw["h3_table_path"] = "tables"
 		case "path_reliability.yaml":
 			raw["enabled"] = false
-			raw["voacap_fallback"].(map[string]any)["enabled"] = false
 			raw["native_160m_fallback"].(map[string]any)["enabled"] = false
 			if sec, ok := raw["prop_prior_fallback"].(map[string]any); ok {
 				sec["enabled"] = false

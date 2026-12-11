@@ -70,8 +70,10 @@ func timestampProvenanceConfig(band string) pathreliability.Config {
 	cfg.MaxPredictionAgeHalfLifeMultiplier = 0
 	cfg.MinObservationCount, cfg.BeaconMinObservationCount = 4, 4
 	cfg.MinEffectiveWeight = .01
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled = true
-	cfg.VOACAPFallback.ReliabilitySparseUpgradeEnabled = true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled = true
+	fb.ReliabilitySparseUpgradeEnabled = true
+	cfg.PropPriorFallback = &fb
 	cfg.Native160Fallback.Enabled, cfg.Native160Fallback.DisplayEnabled = true, true
 	return cfg
 }

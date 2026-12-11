@@ -65,8 +65,10 @@ func FuzzParseShowPropCommand(f *testing.F) {
 func TestHandleShowPropSingleBandExplicitGrid(t *testing.T) {
 	requireH3Mappings(t)
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.CenterFrequenciesMHz = []float64{14.1}
-	cfg.VOACAPFallback.ForecastHours = 8
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.CenterFrequenciesMHz = []float64{14.1}
+	fb.ForecastHours = 8
+	cfg.PropPriorFallback = &fb
 	now := time.Date(2026, time.June, 8, 18, 10, 0, 0, time.UTC)
 	noisePenalty := cfg.NoiseModel().Penalty("SUBURBAN")
 	fallback := &fakeShowPropFallback{
@@ -94,7 +96,8 @@ func TestHandleShowPropSingleBandExplicitGrid(t *testing.T) {
 		t.Fatalf("SHOW PROP not handled")
 	}
 	for _, want := range []string{
-		"PROP FN31 -> FN32AB target=FN32ab12 source=grid mode=FT8 band=20m noise=SUBURBAN ssn=112 hours=8",
+		"PROP FN31 -> FN32AB target=FN32ab12 source=grid mode=FT8 band=20m noise=SUBURBAN",
+		"hours=8",
 		"UTC  EFF  RX  TX  REL",
 		"18Z  -    !   -   LOW",
 	} {
@@ -119,7 +122,9 @@ func TestHandleShowPropSingleBandExplicitGrid(t *testing.T) {
 func TestHandleShowPropAllBandsPartialCache(t *testing.T) {
 	requireH3Mappings(t)
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.CenterFrequenciesMHz = []float64{7.15, 14.1}
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.CenterFrequenciesMHz = []float64{7.15, 14.1}
+	cfg.PropPriorFallback = &fb
 	now := time.Date(2026, time.June, 8, 18, 0, 0, 0, time.UTC)
 	fallback := &fakeShowPropFallback{
 		cfg: cfg,
@@ -167,7 +172,9 @@ func TestHandleShowPropAllBandsPartialCache(t *testing.T) {
 func TestHandleShowPropSingleBandSuppressesAllClosedAndUnlikely(t *testing.T) {
 	requireH3Mappings(t)
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.CenterFrequenciesMHz = []float64{14.1}
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.CenterFrequenciesMHz = []float64{14.1}
+	cfg.PropPriorFallback = &fb
 	fallback := &fakeShowPropFallback{
 		cfg: cfg,
 		windows: map[string]pathreliability.VOACAPCachedForecastWindow{
@@ -204,7 +211,9 @@ func TestHandleShowPropSingleBandSuppressesAllClosedAndUnlikely(t *testing.T) {
 func TestHandleShowPropAllBandsSuppressesClosedAndUnlikelyPerBand(t *testing.T) {
 	requireH3Mappings(t)
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.CenterFrequenciesMHz = []float64{7.15, 14.1}
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.CenterFrequenciesMHz = []float64{7.15, 14.1}
+	cfg.PropPriorFallback = &fb
 	fallback := &fakeShowPropFallback{
 		cfg: cfg,
 		windows: map[string]pathreliability.VOACAPCachedForecastWindow{
@@ -249,7 +258,9 @@ func TestHandleShowPropAllBandsSuppressesClosedAndUnlikelyPerBand(t *testing.T) 
 func TestHandleShowPropColdMiss(t *testing.T) {
 	requireH3Mappings(t)
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.CenterFrequenciesMHz = []float64{14.1}
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.CenterFrequenciesMHz = []float64{14.1}
+	cfg.PropPriorFallback = &fb
 	fallback := &fakeShowPropFallback{cfg: cfg}
 	server := &Server{
 		pathPredictor:      pathreliability.NewPredictor(cfg, []string{"20m"}),
@@ -269,15 +280,17 @@ func TestHandleShowPropColdMiss(t *testing.T) {
 	if len(fallback.requests) != 1 || fallback.requests[0].Mode != "CW" {
 		t.Fatalf("expected omitted mode to default to CW, requests=%+v", fallback.requests)
 	}
-	if got := fallback.waits[0]; got != 750*time.Millisecond {
-		t.Fatalf("single-band wait = %s, want 750ms", got)
+	if got := fallback.waits[0]; got != 0 {
+		t.Fatalf("single-band wait = %s, want 0", got)
 	}
 }
 
 func TestHandleShowPropSSBNormalizesPerBand(t *testing.T) {
 	requireH3Mappings(t)
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.CenterFrequenciesMHz = []float64{7.15, 14.1}
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.CenterFrequenciesMHz = []float64{7.15, 14.1}
+	cfg.PropPriorFallback = &fb
 	fallback := &fakeShowPropFallback{cfg: cfg}
 	server := &Server{
 		pathPredictor:      pathreliability.NewPredictor(cfg, []string{"20m", "40m"}),
@@ -306,7 +319,9 @@ func TestHandleShowPropSSBNormalizesPerBand(t *testing.T) {
 func TestHandleShowPropGridStoreAndCTYTargets(t *testing.T) {
 	requireH3Mappings(t)
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.CenterFrequenciesMHz = []float64{14.1}
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.CenterFrequenciesMHz = []float64{14.1}
+	cfg.PropPriorFallback = &fb
 	now := time.Date(2026, time.June, 8, 18, 0, 0, 0, time.UTC)
 	fallback := &fakeShowPropFallback{
 		cfg: cfg,

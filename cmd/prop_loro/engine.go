@@ -1,14 +1,14 @@
-// File role: Single-pass dual-prior LORO engine scoring v4.4 internal/propprior
-// head-to-head against VOACAP over one captured weekend stream across Regime A
+// File role: Single-pass LORO engine scoring v5.1 internal/propprior (or an
+// external -weights candidate) over one captured stream across Regime A
 // (pure prior) and Regime B (exact production live Predictor + fallback tree).
 package main
 
 import (
-	"context"
 	"fmt"
 	"log"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"dxcluster/internal/propprior"
@@ -19,58 +19,108 @@ const (
 	loroPurgeIntervalSec   int64 = 300
 	loroMinPathHourSamples int   = 3
 	loroMaxNegPerBandHour  int   = 500
+	hfBandCount                  = 9
 )
 
+var hfBandOrder = [hfBandCount]string{"80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"}
+
+func hfBandIndex(band string) (int, bool) {
+	switch strings.ToLower(strings.TrimSpace(band)) {
+	case "80m":
+		return 0, true
+	case "60m":
+		return 1, true
+	case "40m":
+		return 2, true
+	case "30m":
+		return 3, true
+	case "20m":
+		return 4, true
+	case "17m":
+		return 5, true
+	case "15m":
+		return 6, true
+	case "12m":
+		return 7, true
+	case "10m":
+		return 8, true
+	default:
+		return -1, false
+	}
+}
+
+func bandForCenterMHz(freqMHz float64) (int, bool) {
+	switch {
+	case freqMHz >= 3.5 && freqMHz <= 4.0:
+		return 0, true
+	case freqMHz >= 5.0 && freqMHz <= 5.5:
+		return 1, true
+	case freqMHz >= 7.0 && freqMHz <= 7.3:
+		return 2, true
+	case freqMHz >= 10.1 && freqMHz <= 10.15:
+		return 3, true
+	case freqMHz >= 14.0 && freqMHz <= 14.35:
+		return 4, true
+	case freqMHz >= 18.068 && freqMHz <= 18.168:
+		return 5, true
+	case freqMHz >= 21.0 && freqMHz <= 21.45:
+		return 6, true
+	case freqMHz >= 24.89 && freqMHz <= 24.99:
+		return 7, true
+	case freqMHz >= 28.0 && freqMHz <= 29.7:
+		return 8, true
+	default:
+		return -1, false
+	}
+}
+
 type loroConfig struct {
-	HoldoutUnit     string // "receiver" or "fine_cell"
-	Folds           int
-	Fold            int
-	WarmupSeconds   int64
-	ExcludeColdSW   bool
-	VOACAPSSNFixed  int
-	MaxNegBandHour  int
-	ProgressEvery   time.Duration
+	HoldoutUnit    string // "receiver" or "fine_cell"
+	Folds          int
+	Fold           int
+	WarmupSeconds  int64
+	ExcludeColdSW  bool
+	MaxNegBandHour int
+	ProgressEvery  time.Duration
+	PropPriorCRC32 string
 }
 
 type loroManifest struct {
-	CaptureDir        string          `json:"capture_dir"`
-	SpotFiles         []string        `json:"spot_files"`
-	SpaceWeatherFiles []string        `json:"spaceweather_files"`
-	HoldoutUnit       string          `json:"holdout_unit"`
-	Folds             int             `json:"folds"`
-	Fold              int             `json:"fold"`
-	WarmupSeconds     int64           `json:"warmup_seconds"`
-	ExcludeColdSW     bool            `json:"exclude_cold_sw"`
-	VOACAPSSNFixed    int             `json:"voacap_ssn_override,omitempty"`
-	FirstObservedUTC  string          `json:"first_observed_utc,omitempty"`
-	LastObservedUTC   string          `json:"last_observed_utc,omitempty"`
-	TotalRowsRead     int64           `json:"total_rows_read"`
-	BadRowsSkipped    int64           `json:"bad_rows_skipped"`
-	WarmupSkipped     int64           `json:"warmup_skipped"`
-	ColdSWSkipped     int64           `json:"cold_sw_skipped"`
-	NoSWSkipped       int64           `json:"no_sw_skipped"`
-	LiveSWScored      int64           `json:"live_sw_scored"`
-	TrainUpdates      int64           `json:"train_predictor_updates"`
-	HeldOutTotal      int64           `json:"held_out_total"`
-	HeldOutHFMatched  int64           `json:"held_out_hf_matched"`
-	HeldOutUnmatched  int64           `json:"held_out_hf_unmatched"`
-	PropPriorCRC32    string          `json:"propprior_weights_crc32"`
-	VOACAPStats       voacapEvalStats `json:"voacap_stats"`
-	ElapsedSeconds    float64         `json:"elapsed_seconds"`
+	CaptureDir        string   `json:"capture_dir"`
+	SpotFiles         []string `json:"spot_files"`
+	SpaceWeatherFiles []string `json:"spaceweather_files"`
+	HoldoutUnit       string   `json:"holdout_unit"`
+	Folds             int      `json:"folds"`
+	Fold              int      `json:"fold"`
+	WarmupSeconds     int64    `json:"warmup_seconds"`
+	ExcludeColdSW     bool     `json:"exclude_cold_sw"`
+	FirstObservedUTC  string   `json:"first_observed_utc,omitempty"`
+	LastObservedUTC   string   `json:"last_observed_utc,omitempty"`
+	TotalRowsRead     int64    `json:"total_rows_read"`
+	BadRowsSkipped    int64    `json:"bad_rows_skipped"`
+	WarmupSkipped     int64    `json:"warmup_skipped"`
+	ColdSWSkipped     int64    `json:"cold_sw_skipped"`
+	NoSWSkipped       int64    `json:"no_sw_skipped"`
+	LiveSWScored      int64    `json:"live_sw_scored"`
+	TrainUpdates      int64    `json:"train_predictor_updates"`
+	HeldOutTotal      int64    `json:"held_out_total"`
+	HeldOutHFMatched  int64    `json:"held_out_hf_matched"`
+	HeldOutUnmatched  int64    `json:"held_out_hf_unmatched"`
+	PropPriorCRC32    string   `json:"propprior_weights_crc32"`
+	ElapsedSeconds    float64  `json:"elapsed_seconds"`
 }
 
 type loroScorecard struct {
-	Manifest             loroManifest                   `json:"manifest"`
-	RegimeAOverall       headToHeadSummary              `json:"regime_a_pure_prior_overall"`
-	RegimeAExactGrid     headToHeadSummary              `json:"regime_a_exact_grid"`
-	RegimeADerivedGrid   headToHeadSummary              `json:"regime_a_derived_grid"`
-	RegimeAPathHourP50   headToHeadSummary              `json:"regime_a_path_hour_p50_ge3"`
-	RegimeBCombined      headToHeadSummary              `json:"regime_b_live_combined"`
-	RegimeBFallbackAll   headToHeadSummary              `json:"regime_b_fallback_all"`
-	RegimeBFallbackNoP50 headToHeadSummary              `json:"regime_b_fallback_no_p50"`
-	RegimeBFallbackSpP50 headToHeadSummary              `json:"regime_b_fallback_sparse_p50"`
-	RegimeBPPOutcomes    fallbackOutcomeCounts          `json:"regime_b_propprior_fallback_outcomes"`
-	RegimeBVOOutcomes    fallbackOutcomeCounts          `json:"regime_b_voacap_fallback_outcomes"`
+	Manifest               loroManifest                 `json:"manifest"`
+	RegimeAOverall         headToHeadSummary            `json:"regime_a_pure_prior_overall"`
+	RegimeAExactGrid       headToHeadSummary            `json:"regime_a_exact_grid"`
+	RegimeADerivedGrid     headToHeadSummary            `json:"regime_a_derived_grid"`
+	RegimeAPathHourP50     headToHeadSummary            `json:"regime_a_path_hour_p50_ge3"`
+	RegimeBCombined        headToHeadSummary            `json:"regime_b_live_combined"`
+	RegimeBFallbackAll     headToHeadSummary            `json:"regime_b_fallback_all"`
+	RegimeBFallbackNoP50   headToHeadSummary            `json:"regime_b_fallback_no_p50"`
+	RegimeBFallbackSpP50   headToHeadSummary            `json:"regime_b_fallback_sparse_p50"`
+	RegimeBPPOutcomes      fallbackOutcomeCounts        `json:"regime_b_propprior_fallback_outcomes"`
 	ByMode                 map[string]headToHeadSummary `json:"by_mode"`
 	ByModeFallbackOnly     map[string]headToHeadSummary `json:"by_mode_fallback_only"`
 	ByModeNonPolar         map[string]headToHeadSummary `json:"by_mode_non_polar"`
@@ -84,11 +134,8 @@ type loroScorecard struct {
 	NASACAHighBand         map[string]headToHeadSummary `json:"na_sa_ca_high_band"`
 	Native160m             native160Summary             `json:"native_160m"`
 	RelCalibrationPP       relCalibSummary              `json:"rel_calibration_propprior"`
-	RelCalibrationVO       relCalibSummary              `json:"rel_calibration_voacap"`
 	RelCalibrationByBandPP map[string]relCalibSummary   `json:"rel_calibration_by_band_propprior"`
-	RelCalibrationByBandVO map[string]relCalibSummary   `json:"rel_calibration_by_band_voacap"`
 	RelCalibrationNASACAPP map[string]relCalibSummary   `json:"rel_calibration_na_sa_ca_propprior"`
-	RelCalibrationNASACAVO map[string]relCalibSummary   `json:"rel_calibration_na_sa_ca_voacap"`
 }
 
 type ppCacheKey struct {
@@ -120,17 +167,15 @@ type bandHourActivity struct {
 }
 
 type loroEngine struct {
-	cfg           loroConfig
-	pathCfg       pathreliability.Config
-	ppCfg         pathreliability.Config
-	voacapCfg     pathreliability.Config
-	ppFB          pathreliability.PropPriorFallbackConfig
-	ppBandFreq    [hfBandCount]float64
-	ppModel       *propprior.Model
-	voacapEval    voacapEvaluator
-	timeline      *swTimeline
-	predictor     *pathreliability.Predictor
-	allowedBands  map[string]struct{}
+	cfg          loroConfig
+	pathCfg      pathreliability.Config
+	ppCfg        pathreliability.Config
+	ppFB         pathreliability.PropPriorFallbackConfig
+	ppBandFreq   [hfBandCount]float64
+	ppModel      *propprior.Model
+	timeline     *swTimeline
+	predictor    *pathreliability.Predictor
+	allowedBands map[string]struct{}
 
 	startedWall   time.Time
 	lastProgress  time.Time
@@ -155,7 +200,6 @@ type loroEngine struct {
 	regimeBFBNoP50     headToHeadAccum
 	regimeBFBSparseP50 headToHeadAccum
 	regimeBPPOut       fallbackOutcomeCounts
-	regimeBVOOut       fallbackOutcomeCounts
 	byMode             map[string]*headToHeadAccum
 	byModeFB           map[string]*headToHeadAccum
 	byModeNonPolar     map[string]*headToHeadAccum
@@ -169,18 +213,14 @@ type loroEngine struct {
 	naSACAHighBand     map[string]*headToHeadAccum
 	native160          native160Summary
 	relPP              relCalibAccum
-	relVO              relCalibAccum
 	relByBandPP        map[string]*relCalibAccum
-	relByBandVO        map[string]*relCalibAccum
 	relNASACAPP        map[string]*relCalibAccum
-	relNASACAVO        map[string]*relCalibAccum
 }
 
 func newLOROEngine(
 	cfg loroConfig,
 	basePathCfg pathreliability.Config,
 	model *propprior.Model,
-	voacapEval voacapEvaluator,
 	timeline *swTimeline,
 ) (*loroEngine, error) {
 	if cfg.Folds <= 0 {
@@ -199,9 +239,6 @@ func newLOROEngine(
 		cfg.MaxNegBandHour = loroMaxNegPerBandHour
 	}
 
-	// Build two exact production-calibrated config views from the loaded YAML:
-	// ppCfg exercises prop_prior_fallback REL thresholds (0.70/0.50/0.35/0.25);
-	// voacapCfg exercises voacap_fallback REL thresholds (0.85/0.75/0.60/0.50).
 	ppCfg := basePathCfg
 	ppFB := pathreliability.DefaultPropPriorFallbackConfig()
 	if basePathCfg.PropPriorFallback != nil {
@@ -209,11 +246,6 @@ func newLOROEngine(
 	}
 	ppFB.Enabled = true
 	ppCfg.PropPriorFallback = &ppFB
-	ppCfg.VOACAPFallback.Enabled = false
-
-	voacapCfg := basePathCfg
-	voacapCfg.PropPriorFallback = nil
-	voacapCfg.VOACAPFallback.Enabled = true
 
 	var bandFreq [hfBandCount]float64
 	for _, f := range ppFB.CenterFrequenciesMHz {
@@ -227,22 +259,20 @@ func newLOROEngine(
 	}
 
 	return &loroEngine{
-		cfg:             cfg,
-		pathCfg:         basePathCfg,
-		ppCfg:           ppCfg,
-		voacapCfg:       voacapCfg,
-		ppFB:            ppFB,
-		ppBandFreq:      bandFreq,
-		ppModel:         model,
-		voacapEval:      voacapEval,
-		timeline:        timeline,
-		predictor:       pathreliability.NewPredictor(basePathCfg, basePathCfg.AllowedBands),
-		allowedBands:    allowed,
-		startedWall:     time.Now(),
-		lastProgress:    time.Now(),
-		ppCache:         make(map[ppCacheKey]ppCacheVal, 4096),
-		pathHourAgg:     make(map[pathHourKey]*pathHourGroup, 4096),
-		activity:        make(map[string]*bandHourActivity, hfBandCount),
+		cfg:                cfg,
+		pathCfg:            basePathCfg,
+		ppCfg:              ppCfg,
+		ppFB:               ppFB,
+		ppBandFreq:         bandFreq,
+		ppModel:            model,
+		timeline:           timeline,
+		predictor:          pathreliability.NewPredictor(basePathCfg, basePathCfg.AllowedBands),
+		allowedBands:       allowed,
+		startedWall:        time.Now(),
+		lastProgress:       time.Now(),
+		ppCache:            make(map[ppCacheKey]ppCacheVal, 4096),
+		pathHourAgg:        make(map[pathHourKey]*pathHourGroup, 4096),
+		activity:           make(map[string]*bandHourActivity, hfBandCount),
 		byMode:             make(map[string]*headToHeadAccum),
 		byModeFB:           make(map[string]*headToHeadAccum),
 		byModeNonPolar:     make(map[string]*headToHeadAccum),
@@ -255,22 +285,24 @@ func newLOROEngine(
 		geomagCliff20m:     make(map[string]*headToHeadAccum),
 		naSACAHighBand:     make(map[string]*headToHeadAccum),
 		relByBandPP:        make(map[string]*relCalibAccum),
-		relByBandVO:        make(map[string]*relCalibAccum),
 		relNASACAPP:        make(map[string]*relCalibAccum),
-		relNASACAVO:        make(map[string]*relCalibAccum),
 		manifest: loroManifest{
-			HoldoutUnit:    cfg.HoldoutUnit,
-			Folds:          cfg.Folds,
-			Fold:           cfg.Fold,
-			WarmupSeconds:  cfg.WarmupSeconds,
-			ExcludeColdSW:  cfg.ExcludeColdSW,
-			VOACAPSSNFixed: cfg.VOACAPSSNFixed,
-			PropPriorCRC32: fmt.Sprintf("0x%08x", propprior.EmbeddedWeightsCRC32),
+			HoldoutUnit:   cfg.HoldoutUnit,
+			Folds:         cfg.Folds,
+			Fold:          cfg.Fold,
+			WarmupSeconds: cfg.WarmupSeconds,
+			ExcludeColdSW: cfg.ExcludeColdSW,
+			PropPriorCRC32: func() string {
+				if cfg.PropPriorCRC32 != "" {
+					return cfg.PropPriorCRC32
+				}
+				return fmt.Sprintf("0x%08x", propprior.EmbeddedWeightsCRC32)
+			}(),
 		},
 	}, nil
 }
 
-func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
+func (e *loroEngine) processSpot(rec capturedSpot) error {
 	if _, ok := e.allowedBands[rec.band]; !ok {
 		return nil
 	}
@@ -298,7 +330,7 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 		e.currentHour = hourBucket
 		e.hasCurrentHr = true
 	} else if hourBucket > e.currentHour {
-		if err := e.flushHour(ctx); err != nil {
+		if err := e.flushHour(); err != nil {
 			return err
 		}
 		e.currentHour = hourBucket
@@ -360,18 +392,8 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 		return nil
 	}
 
-	ssn := sw.VOACAPSSN.SSN
-	if e.cfg.VOACAPSSNFixed > 0 {
-		ssn = e.cfg.VOACAPSSNFixed
-	}
-
 	ppForecast, ppSigma, ppOK := e.evalPropPrior(deFine, dxFine, userLat, userLon, dxLat, dxLon, bandIdx, rec.mode, rec.isBeacon, obsTime, sw)
-	voForecast, voOK, err := e.voacapEval.Forecast(ctx, deFine, dxFine, userLat, userLon, dxLat, dxLon, rec.band, obsTime, ssn, e.voacapCfg)
-	if err != nil {
-		// Individual VOACAP failure is tracked inside voacapEval.Stats(); keep scoring matched spots.
-		voOK = false
-	}
-	if !ppOK || !voOK {
+	if !ppOK {
 		e.manifest.HeldOutUnmatched++
 		return nil
 	}
@@ -394,18 +416,8 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 	ppClassA := pathreliability.ClassForDB(ppEffDB, rec.mode, e.ppCfg)
 	ppRel, _ := ppForecast.ReceiveReqSNRReliability()
 
-	voRxDB := voForecast.ReceiveDB()
-	voEffDB := voForecast.EffectiveDB()
-	if rec.isBeacon {
-		voEffDB = voRxDB
-	}
-	voClosedA := pathreliability.ClosedForDB(voEffDB, rec.mode, e.voacapCfg)
-	voClassA := pathreliability.ClassForDB(voEffDB, rec.mode, e.voacapCfg)
-	voRel, _ := voForecast.ReceiveReqSNRReliability()
-
 	addMatched := func(acc *headToHeadAccum) {
 		acc.pp.add(rec.ft8DB, float64(rec.rawSNRDB), obsClass, ppRxDB, ppClassA, ppClosedA, true, ppSigma)
-		acc.voacap.add(rec.ft8DB, float64(rec.rawSNRDB), obsClass, voRxDB, voClassA, voClosedA, true, 0)
 	}
 
 	addMatched(&e.regimeAAll)
@@ -462,12 +474,9 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 
 	// Accumulate Rel positives (negatives are sampled on UTC hour rollover).
 	e.relPP.add(ppRel, true)
-	e.relVO.add(voRel, true)
 	getOrInitRelAccum(e.relByBandPP, rec.band).add(ppRel, true)
-	getOrInitRelAccum(e.relByBandVO, rec.band).add(voRel, true)
 	if pf.isNASACA && isHighBand(rec.band) {
 		getOrInitRelAccum(e.relNASACAPP, rec.band).add(ppRel, true)
-		getOrInitRelAccum(e.relNASACAVO, rec.band).add(voRel, true)
 	}
 
 	// Path-hour empirical p50 aggregator.
@@ -480,7 +489,6 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 	grp.obsFT8 = append(grp.obsFT8, rec.ft8DB)
 	grp.ppRxSum += ppRxDB
 	grp.ppSigmaSum += ppSigma
-	grp.voacapRxSum += voRxDB
 	grp.count++
 
 	// Regime B: Production LORO live Predictor + exact fallback decision tree.
@@ -500,17 +508,12 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 		addMatched(&e.regimeBCombined)
 	case pathreliability.SourceInsufficient:
 		ppRes := applyFallbackDecision(baseRes, rec.mode, rec.isBeacon, ppForecast, e.ppCfg)
-		voRes := applyFallbackDecision(baseRes, rec.mode, rec.isBeacon, voForecast, e.voacapCfg)
 		e.regimeBPPOut.record(ppRes.Source)
-		e.regimeBVOOut.record(voRes.Source)
 
 		addRegimeB := func(acc *headToHeadAccum) {
 			ppClosedB := ppRes.Source == pathreliability.SourceVOACAPClosed
 			ppEmittedB := ppRes.Source != pathreliability.SourceInsufficient && !ppClosedB
-			voClosedB := voRes.Source == pathreliability.SourceVOACAPClosed
-			voEmittedB := voRes.Source != pathreliability.SourceInsufficient && !voClosedB
 			acc.pp.add(rec.ft8DB, float64(rec.rawSNRDB), obsClass, ppRxDB, ppRes.Class, ppClosedB, ppEmittedB, ppSigma)
-			acc.voacap.add(rec.ft8DB, float64(rec.rawSNRDB), obsClass, voRxDB, voRes.Class, voClosedB, voEmittedB, 0)
 		}
 		addRegimeB(&e.regimeBFBAll)
 		if !baseRes.HasP50 {
@@ -537,10 +540,9 @@ func (e *loroEngine) processSpot(ctx context.Context, rec capturedSpot) error {
 	}
 
 	if e.cfg.ProgressEvery > 0 && time.Since(e.lastProgress) >= e.cfg.ProgressEvery {
-		vs := e.voacapEval.Stats()
-		log.Printf("prop_loro progress: utc=%s train=%d heldout_matched=%d voacap_calls=%d cache_hits=%d pairs=%d elapsed=%s",
+		log.Printf("prop_loro progress: utc=%s train=%d heldout_matched=%d elapsed=%s",
 			obsTime.Format(time.RFC3339), e.manifest.TrainUpdates, e.manifest.HeldOutHFMatched,
-			vs.RunnerCalls, vs.CacheHits, vs.UniquePairsEvaluated, time.Since(e.startedWall).Round(time.Second))
+			time.Since(e.startedWall).Round(time.Second))
 		e.lastProgress = time.Now()
 	}
 	return nil
@@ -663,7 +665,7 @@ func (e *loroEngine) evalPropPrior(
 }
 
 // applyFallbackDecision reproduces telnet/server.go:pathResultWithClosedFallbackTrace
-// identically for both v4.4 propprior (ppCfg) and VOACAP (voacapCfg).
+// identically for both v5.1 propprior (ppCfg) and VOACAP (voacapCfg).
 func applyFallbackDecision(
 	base pathreliability.Result,
 	mode string,
@@ -749,7 +751,7 @@ func (e *loroEngine) recordActivity(
 	act.lastUnix = obsUnix
 }
 
-func (e *loroEngine) flushHour(ctx context.Context) error {
+func (e *loroEngine) flushHour() error {
 	// 1. Path-hour empirical p50 aggregates (n >= 3).
 	for _, grp := range e.pathHourAgg {
 		if grp.count < loroMinPathHourSamples {
@@ -759,19 +761,15 @@ func (e *loroEngine) flushHour(ctx context.Context) error {
 		obsClass := pathreliability.ClassForDB(empP50, grp.mode, e.pathCfg)
 		ppMean := grp.ppRxSum / float64(grp.count)
 		ppSig := grp.ppSigmaSum / float64(grp.count)
-		voMean := grp.voacapRxSum / float64(grp.count)
 
 		ppClosed := pathreliability.ClosedForDB(ppMean, grp.mode, e.ppCfg)
 		ppClass := pathreliability.ClassForDB(ppMean, grp.mode, e.ppCfg)
-		voClosed := pathreliability.ClosedForDB(voMean, grp.mode, e.voacapCfg)
-		voClass := pathreliability.ClassForDB(voMean, grp.mode, e.voacapCfg)
 
 		e.regimeAP50.pp.add(empP50, empP50, obsClass, ppMean, ppClass, ppClosed, true, ppSig)
-		e.regimeAP50.voacap.add(empP50, empP50, obsClass, voMean, voClass, voClosed, true, 0)
 	}
 	clear(e.pathHourAgg)
 
-	// 2. Deterministic matched active-TX x active-RX negative sampling per band-hour.
+	// 2. Deterministic active-TX x active-RX negative sampling per band-hour.
 	for _, band := range hfBandOrder {
 		act := e.activity[band]
 		if act == nil || !act.hasSW || len(act.rxByCell) < 2 || len(act.txByCell) < 2 {
@@ -788,10 +786,6 @@ func (e *loroEngine) flushHour(ctx context.Context) error {
 			target = e.cfg.MaxNegBandHour
 		}
 		at := time.Unix(act.lastUnix, 0).UTC()
-		ssn := act.lastSW.VOACAPSSN.SSN
-		if e.cfg.VOACAPSSNFixed > 0 {
-			ssn = e.cfg.VOACAPSSNFixed
-		}
 		// Deterministic SplitMix64 sampling over active RX x active TX non-heard pairs.
 		state := uint64(e.currentHour)*0x9e3779b97f4a7c15 ^ uint64(bIdx+1)*0xbf58476d1ce4e5b9
 		sampled := 0
@@ -811,19 +805,14 @@ func (e *loroEngine) flushHour(ctx context.Context) error {
 			}
 			// Band-level negative samples have no spot mode or beacon flag; evaluate on the quiet baseline.
 			ppFC, _, ppOK := e.evalPropPrior(rx.cell, tx.cell, rx.lat, rx.lon, tx.lat, tx.lon, bIdx, "", false, at, act.lastSW)
-			voFC, voOK, voErr := e.voacapEval.Forecast(ctx, rx.cell, tx.cell, rx.lat, rx.lon, tx.lat, tx.lon, band, at, ssn, e.voacapCfg)
-			if voErr != nil || !ppOK || !voOK {
+			if !ppOK {
 				continue
 			}
 			ppRel, _ := ppFC.ReceiveReqSNRReliability()
-			voRel, _ := voFC.ReceiveReqSNRReliability()
 			e.relPP.add(ppRel, false)
-			e.relVO.add(voRel, false)
 			getOrInitRelAccum(e.relByBandPP, band).add(ppRel, false)
-			getOrInitRelAccum(e.relByBandVO, band).add(voRel, false)
 			if isHighBand(band) && isNASACACorridor(rx.lat, rx.lon, tx.lat, tx.lon) {
 				getOrInitRelAccum(e.relNASACAPP, band).add(ppRel, false)
-				getOrInitRelAccum(e.relNASACAVO, band).add(voRel, false)
 			}
 			sampled++
 		}
@@ -833,9 +822,9 @@ func (e *loroEngine) flushHour(ctx context.Context) error {
 	return nil
 }
 
-func (e *loroEngine) finalize(ctx context.Context, captureDir string, spotFiles, swFiles []string, readStats spotReadStats) (loroScorecard, error) {
+func (e *loroEngine) finalize(captureDir string, spotFiles, swFiles []string, readStats spotReadStats) (loroScorecard, error) {
 	if e.hasCurrentHr {
-		if err := e.flushHour(ctx); err != nil {
+		if err := e.flushHour(); err != nil {
 			return loroScorecard{}, err
 		}
 	}
@@ -850,21 +839,19 @@ func (e *loroEngine) finalize(ctx context.Context, captureDir string, spotFiles,
 	if e.lastObsUnix > 0 {
 		e.manifest.LastObservedUTC = time.Unix(e.lastObsUnix, 0).UTC().Format(time.RFC3339)
 	}
-	e.manifest.VOACAPStats = e.voacapEval.Stats()
 	e.manifest.ElapsedSeconds = round2(time.Since(e.startedWall).Seconds())
 
 	return loroScorecard{
-		Manifest:             e.manifest,
-		RegimeAOverall:       e.regimeAAll.summary(),
-		RegimeAExactGrid:     e.regimeAExact.summary(),
-		RegimeADerivedGrid:   e.regimeADerived.summary(),
-		RegimeAPathHourP50:   e.regimeAP50.summary(),
-		RegimeBCombined:      e.regimeBCombined.summary(),
-		RegimeBFallbackAll:   e.regimeBFBAll.summary(),
-		RegimeBFallbackNoP50: e.regimeBFBNoP50.summary(),
-		RegimeBFallbackSpP50: e.regimeBFBSparseP50.summary(),
-		RegimeBPPOutcomes:    e.regimeBPPOut,
-		RegimeBVOOutcomes:    e.regimeBVOOut,
+		Manifest:               e.manifest,
+		RegimeAOverall:         e.regimeAAll.summary(),
+		RegimeAExactGrid:       e.regimeAExact.summary(),
+		RegimeADerivedGrid:     e.regimeADerived.summary(),
+		RegimeAPathHourP50:     e.regimeAP50.summary(),
+		RegimeBCombined:        e.regimeBCombined.summary(),
+		RegimeBFallbackAll:     e.regimeBFBAll.summary(),
+		RegimeBFallbackNoP50:   e.regimeBFBNoP50.summary(),
+		RegimeBFallbackSpP50:   e.regimeBFBSparseP50.summary(),
+		RegimeBPPOutcomes:      e.regimeBPPOut,
 		ByMode:                 summarizeMap(e.byMode),
 		ByModeFallbackOnly:     summarizeMap(e.byModeFB),
 		ByModeNonPolar:         summarizeMap(e.byModeNonPolar),
@@ -878,11 +865,8 @@ func (e *loroEngine) finalize(ctx context.Context, captureDir string, spotFiles,
 		NASACAHighBand:         summarizeMap(e.naSACAHighBand),
 		Native160m:             e.native160,
 		RelCalibrationPP:       e.relPP.summary(),
-		RelCalibrationVO:       e.relVO.summary(),
 		RelCalibrationByBandPP: summarizeRelMap(e.relByBandPP),
-		RelCalibrationByBandVO: summarizeRelMap(e.relByBandVO),
 		RelCalibrationNASACAPP: summarizeRelMap(e.relNASACAPP),
-		RelCalibrationNASACAVO: summarizeRelMap(e.relNASACAVO),
 	}, nil
 }
 

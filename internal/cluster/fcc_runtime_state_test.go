@@ -128,7 +128,6 @@ func fccRuntimeTestConfig(t *testing.T) (*config.Config, string) {
 	}
 	cfg.FCCULS.Enabled, cfg.Reputation.Enabled, cfg.Skew.Enabled = false, false, false
 	cfg.SolarWeather.Enabled, cfg.PropReport.Enabled, cfg.Peering.Enabled = false, false, false
-	cfg.PathReliability.VOACAPFallback.Enabled = false
 	if cfg.PathReliability.PropPriorFeeds != nil {
 		cfg.PathReliability.PropPriorFeeds.Enabled = false
 	}

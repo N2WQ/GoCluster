@@ -84,7 +84,7 @@ func populationBenchConfig(mode string) Config {
 	cfg.MinEffectiveWeight, cfg.BeaconWeightCap = .5, 1
 	cfg.GlyphSymbols = GlyphSymbols{High: ">", Medium: "=", Low: "<", Unlikely: "-", Insufficient: " ", Closed: "#"}
 	cfg.ModeThresholds["FT8"] = GlyphThresholds{High: -13, Medium: -17, Low: -21, Unlikely: -24, Closed: -29, hasHigh: true, hasMedium: true, hasLow: true, hasUnlikely: true, hasClosed: true}
-	cfg.VOACAPFallback.Enabled, cfg.Native160Fallback.Enabled = false, false
+	cfg.Native160Fallback.Enabled = false
 	return cfg
 }
 
@@ -96,7 +96,7 @@ func assertPopulationBenchConfig(tb testing.TB, cfg Config, mode string) {
 		cfg.MinFineWeight != 5 || cfg.FineOnlyWeight != 20 || cfg.MergeReceiveWeight != .6 || cfg.MergeTransmitWeight != .4 ||
 		cfg.ReverseHintDiscount != .5 || cfg.MinEffectiveWeight != .5 || cfg.BeaconWeightCap != 1 ||
 		threshold.High != -13 || threshold.Medium != -17 || threshold.Low != -21 || cfg.GlyphSymbols.Medium != "=" ||
-		cfg.BandHalfLifeSec["20m"] != 360 || cfg.MaxPredictionAgeHalfLifeMultiplier != 1.5 || cfg.VOACAPFallback.Enabled || cfg.Native160Fallback.Enabled {
+		cfg.BandHalfLifeSec["20m"] != 360 || cfg.MaxPredictionAgeHalfLifeMultiplier != 1.5 || cfg.Native160Fallback.Enabled {
 		tb.Fatal("population benchmark configuration drifted from its frozen shipped-policy controls")
 	}
 }

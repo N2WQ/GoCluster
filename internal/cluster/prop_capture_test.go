@@ -20,27 +20,8 @@ import (
 	"time"
 
 	"dxcluster/internal/propprior"
-	"dxcluster/internal/voacap"
 	"dxcluster/spot"
 )
-
-type stubPropCaptureSSN struct {
-	ssn      int
-	ok       bool
-	smoothed float64
-	obsUTC   time.Time
-}
-
-func (s stubPropCaptureSSN) CurrentSSN(time.Time) (int, bool) {
-	return s.ssn, s.ok
-}
-
-func (s stubPropCaptureSSN) Snapshot() voacap.SunspotMonitorSnapshot {
-	return voacap.SunspotMonitorSnapshot{
-		SmoothedCountIndex: s.smoothed,
-		LastObservedAtUTC:  s.obsUTC,
-	}
-}
 
 func TestPropCaptureDisabledByDefault(t *testing.T) {
 	t.Setenv(envPropCaptureDir, "")
@@ -68,17 +49,6 @@ func TestPropCaptureInvalidDirDegradesGracefully(t *testing.T) {
 
 func TestPropCaptureSpotAndSpaceWeatherRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	ssnPath := filepath.Join(t.TempDir(), "ssn_state.json")
-	ssnJSON := `{
-  "version": 3,
-  "last_observed_at_utc": "2026-11-26T16:35:00Z",
-  "smoothed_count_index": 35.65,
-  "input_initialized": true,
-  "input": { "ssn": 36 }
-}`
-	if err := os.WriteFile(ssnPath, []byte(ssnJSON), 0o644); err != nil {
-		t.Fatalf("write ssn_state.json: %v", err)
-	}
 
 	weather := propprior.NewSpaceWeatherStore()
 	baseNow := time.Date(2026, 11, 28, 0, 15, 0, 0, time.UTC)
@@ -98,7 +68,6 @@ func TestPropCaptureSpotAndSpaceWeatherRoundTrip(t *testing.T) {
 		SWCheckInterval: 20 * time.Millisecond,
 		SWHeartbeat:     time.Hour,
 		Weather:         weather,
-		SSNStatePath:    ssnPath,
 		Logger:          log.New(io.Discard, "", 0),
 		NowFn:           func() time.Time { return time.Unix(nowUnix.Load(), 0).UTC() },
 	})
@@ -193,40 +162,8 @@ func TestPropCaptureSpotAndSpaceWeatherRoundTrip(t *testing.T) {
 	if last.SFINow != 142.5 || last.Hp30Lag1 != 3.67 || last.DstNow != -18.0 {
 		t.Fatalf("unexpected final spaceweather features: %+v", last)
 	}
-	if !last.VOACAPSSN.Available || last.VOACAPSSN.SSN != 36 || last.VOACAPSSN.Source != "ssn_state_file" {
-		t.Fatalf("unexpected VOACAP SSN from file: %+v", last.VOACAPSSN)
-	}
 	if last.SpotsWritten != 2 || last.SpotsDropped != 0 {
 		t.Fatalf("unexpected spot counters in shutdown record: written=%d dropped=%d", last.SpotsWritten, last.SpotsDropped)
-	}
-}
-
-func TestPropCaptureSSNMonitorPrecedence(t *testing.T) {
-	dir := t.TempDir()
-	ssnPath := filepath.Join(t.TempDir(), "ssn_state.json")
-	if err := os.WriteFile(ssnPath, []byte(`{"version":3,"input_initialized":true,"input":{"ssn":36}}`), 0o644); err != nil {
-		t.Fatalf("write ssn_state.json: %v", err)
-	}
-	obsAt := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
-	w, err := newPropCaptureWriter(propCaptureConfig{
-		Dir:          dir,
-		SSNMonitor:   stubPropCaptureSSN{ssn: 51, ok: true, smoothed: 50.8, obsUTC: obsAt},
-		SSNStatePath: ssnPath,
-		Logger:       log.New(io.Discard, "", 0),
-		NowFn:        func() time.Time { return obsAt },
-	})
-	if err != nil {
-		t.Fatalf("newPropCaptureWriter: %v", err)
-	}
-	w.Start()
-	w.Stop()
-
-	recs := readSWJSONL(t, filepath.Join(dir, "spaceweather-2026-11-28.jsonl"))
-	if len(recs) == 0 {
-		t.Fatal("expected spaceweather records")
-	}
-	if !recs[0].VOACAPSSN.Available || recs[0].VOACAPSSN.SSN != 51 || recs[0].VOACAPSSN.Source != "sunspot_monitor" {
-		t.Fatalf("expected live SunspotMonitor SSN=51, got %+v", recs[0].VOACAPSSN)
 	}
 }
 

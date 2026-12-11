@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -38,7 +37,6 @@ import (
 	"dxcluster/internal/propprior"
 	proppriorfeed "dxcluster/internal/propprior/feed"
 	"dxcluster/internal/toxicity"
-	"dxcluster/internal/voacap"
 	"dxcluster/pathreliability"
 	"dxcluster/peer"
 	"dxcluster/pskreporter"
@@ -81,8 +79,6 @@ type clusterRuntime struct {
 
 	pathCfg           pathreliability.Config
 	pathPredictor     *pathreliability.Predictor
-	voacapSSN         *voacap.SunspotMonitor
-	voacapFallback    *pathreliability.VOACAPClosedFallback
 	propPriorFallback *pathreliability.PropPriorFallback
 	propPriorWeather  *propprior.SpaceWeatherStore
 	propPriorPoller   *proppriorfeed.Poller
@@ -296,10 +292,6 @@ func (r *clusterRuntime) logConfigDiagnostics() {
 	}
 }
 
-func voacapFallbackSupportedOnGOOS(goos string) bool {
-	return goos == "windows"
-}
-
 func (r *clusterRuntime) loadPathReliabilityConfig() bool {
 	pathCfg := r.cfg.PathReliability
 	allowedBands, allowedBandSet := normalizeAllowedBands(pathCfg.AllowedBands)
@@ -321,81 +313,14 @@ func (r *clusterRuntime) loadPathReliabilityConfig() bool {
 		}
 		r.propPriorFallback = fallback
 	}
-	if pathCfg.VOACAPFallback.Enabled {
-		if !voacapFallbackSupportedOnGOOS(runtime.GOOS) {
-			log.Printf("VOACAP fallback disabled: runtime VOACAP execution is supported only on Windows (goos=%s)", runtime.GOOS)
-			return true
-		}
-		if err := voacap.NewRunner(pathCfg.VOACAPFallback.VOACAPHome).Validate(); err != nil {
-			return r.failStartup("VOACAP fallback validation failed: %v", err)
-		}
-		ssnMonitor, err := voacap.NewSunspotMonitor(voacap.SunspotMonitorConfig{
-			FetchInterval:  time.Duration(pathCfg.VOACAPFallback.SSNFetchIntervalSeconds) * time.Second,
-			RequestTimeout: time.Duration(pathCfg.VOACAPFallback.SSNRequestTimeoutSeconds) * time.Second,
-			StatePath:      pathCfg.VOACAPFallback.SSNStatePath,
-			EWMAHalfLife:   time.Duration(pathCfg.VOACAPFallback.SSNEWMAHalfLifeSeconds) * time.Second,
-			StaleAfter:     time.Duration(pathCfg.VOACAPFallback.SSNStaleAfterSeconds) * time.Second,
-			Logger:         log.Default(),
-		})
-		if err != nil {
-			return r.failStartup("VOACAP SSN monitor config failed: %v", err)
-		}
-		if restored, err := ssnMonitor.LoadState(); err != nil {
-			log.Printf("Warning: VOACAP SSN state restore failed (%s): %v; starting cold", pathCfg.VOACAPFallback.SSNStatePath, err)
-		} else if restored {
-			log.Printf("VOACAP SSN state restored from %s", pathCfg.VOACAPFallback.SSNStatePath)
-		}
-		forecaster := pathreliability.NewVOACAPRunnerClosedForecaster(pathCfg.VOACAPFallback)
-		fallback, err := pathreliability.NewVOACAPClosedFallback(pathCfg, forecaster, ssnMonitor, log.Default())
-		if err != nil {
-			return r.failStartup("VOACAP closed fallback config failed: %v", err)
-		}
-		if cacheStore, err := pathreliability.OpenVOACAPForecastCacheStore(pathCfg.VOACAPFallback.ForecastCacheDBPath); err != nil {
-			log.Printf("Warning: VOACAP forecast cache open failed (%s): %v; starting with cold memory cache", pathCfg.VOACAPFallback.ForecastCacheDBPath, err)
-		} else {
-			restoreStart := time.Now()
-			stats, restoreErr := fallback.AttachForecastCacheStore(cacheStore, restoreStart.UTC())
-			if restoreErr != nil {
-				log.Printf("Warning: VOACAP forecast cache restore failed (%s): %v; continuing with cold memory cache", cacheStore.Path(), restoreErr)
-			} else if stats.SSNUnavailable {
-				log.Printf("VOACAP forecast cache opened at %s; restore skipped because current SSN is unavailable", cacheStore.Path())
-			} else {
-				log.Printf("VOACAP forecast cache restored from %s loaded=%d pruned=%d expired=%d invalid=%d stale_generation=%d stale_window=%d overflow=%d duration=%s",
-					cacheStore.Path(),
-					stats.Loaded,
-					stats.Pruned,
-					stats.Expired,
-					stats.Invalid,
-					stats.StaleGeneration,
-					stats.StaleWindow,
-					stats.Overflow,
-					time.Since(restoreStart).Round(time.Millisecond))
-			}
-		}
-		r.voacapSSN = ssnMonitor
-		r.voacapFallback = fallback
-	}
 	return true
 }
 
 func (r *clusterRuntime) activePathClosedFallback() pathreliability.ClosedFallback {
-	if r == nil {
+	if r == nil || r.propPriorFallback == nil {
 		return nil
 	}
-	if r.propPriorFallback != nil {
-		return r.propPriorFallback
-	}
-	if r.voacapFallback != nil {
-		return r.voacapFallback
-	}
-	return nil
-}
-
-func (r *clusterRuntime) activeVOACAPOverview() voacapFallbackSnapshotProvider {
-	if r == nil || r.voacapFallback == nil {
-		return nil
-	}
-	return r.voacapFallback
+	return r.propPriorFallback
 }
 
 func (r *clusterRuntime) activePropPriorOverview() propPriorFallbackSnapshotProvider {
@@ -413,17 +338,11 @@ func (r *clusterRuntime) initializePropCapture() {
 	if dir == "" {
 		return
 	}
-	var ssnMonitor propCaptureSSNSource
-	if r.voacapSSN != nil {
-		ssnMonitor = r.voacapSSN
-	}
 	writer, err := newPropCaptureWriter(propCaptureConfig{
-		Dir:          dir,
-		Weather:      r.propPriorWeather,
-		Poller:       r.propPriorPoller,
-		SSNMonitor:   ssnMonitor,
-		SSNStatePath: r.pathCfg.VOACAPFallback.SSNStatePath,
-		Logger:       log.Default(),
+		Dir:     dir,
+		Weather: r.propPriorWeather,
+		Poller:  r.propPriorPoller,
+		Logger:  log.Default(),
 	})
 	if err != nil {
 		log.Printf("Warning: prop capture disabled (%s=%q): %v", envPropCaptureDir, dir, err)
@@ -510,14 +429,6 @@ func (r *clusterRuntime) configureSurface() {
 }
 
 func (r *clusterRuntime) startBackgroundServices() {
-	if r.voacapSSN != nil {
-		r.voacapSSN.Start(r.ctx)
-		log.Printf("VOACAP SSN monitor enabled")
-	}
-	if r.voacapFallback != nil {
-		r.voacapFallback.Start(r.ctx)
-		log.Printf("VOACAP closed fallback enabled")
-	}
 	if r.propPriorFallback != nil {
 		if r.propPriorPoller != nil {
 			log.Printf("Prop prior fallback enabled (live GFZ/NOAA space-weather feeds active)")
@@ -1779,8 +1690,6 @@ func (r *clusterRuntime) startMonitors() {
 		r.gridStoreHandle,
 		r.cfg.FCCULS.DBPath,
 		r.pathPredictor,
-		r.voacapSSN,
-		r.activeVOACAPOverview(),
 		r.modeAssigner,
 		r.toxicityClassifier,
 		r.rbnClient,
@@ -1984,15 +1893,6 @@ func (r *clusterRuntime) close() {
 		<-r.canadianDone
 	}
 	uls.CloseLicenseDatabases()
-	if r.voacapFallback != nil {
-		r.voacapFallback.Wait()
-		if err := r.voacapFallback.CloseForecastCacheStore(); err != nil {
-			log.Printf("Warning: VOACAP forecast cache close failed: %v", err)
-		}
-	}
-	if r.voacapSSN != nil {
-		r.voacapSSN.Wait()
-	}
 	if r.propPriorPoller != nil {
 		r.propPriorPoller.Stop()
 	}

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"dxcluster/dxsummit"
-	"dxcluster/pathreliability"
 	"dxcluster/pskreporter"
 	"dxcluster/spot"
 	"dxcluster/ui"
@@ -98,7 +97,7 @@ func TestFormatIngestLineIncludesFT2AndCommaAwareWidths(t *testing.T) {
 
 func TestBuildOverviewLinesIncludesFT2IngestRates(t *testing.T) {
 	snapshot := buildDashboardStatsSnapshot(
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		"N2WQ-2",
 		true, true, false,
 		nil,
@@ -125,38 +124,17 @@ func TestBuildOverviewLinesIncludesFT2IngestRates(t *testing.T) {
 }
 
 func TestOverviewFreshnessFooterOmitsVOACAP(t *testing.T) {
-	snapshot := buildDashboardSnapshotForStatsTest(nil)
+	snapshot := buildDashboardSnapshotForStatsTest()
 	const want = "[yellow]CTY[-]: n/a  [yellow]FCC[-]: n/a  [yellow]Skew[-]: n/a\nPATH PREDICTIONS"
 	text := strings.Join(snapshot.OverviewLines, "\n")
-	if !strings.Contains(text, want) || strings.Contains(text, "VOACAP SSN") || strings.Contains(text, "VOACAP input") {
-		t.Fatalf("unexpected freshness footer or disabled VOACAP input: %s", text)
+	if !strings.Contains(text, want) || strings.Contains(text, "VOACAP") {
+		t.Fatalf("unexpected freshness footer or VOACAP line: %s", text)
 	}
 }
 
-type fixedOverviewSSNProvider struct {
-	ssn int
-	ok  bool
-}
-
-func (p fixedOverviewSSNProvider) CurrentSSN(time.Time) (int, bool) {
-	return p.ssn, p.ok
-}
-
-type fixedOverviewVOACAPFallbackProvider struct {
-	snapshot pathreliability.VOACAPClosedFallbackSnapshot
-}
-
-func (p fixedOverviewVOACAPFallbackProvider) Snapshot() pathreliability.VOACAPClosedFallbackSnapshot {
-	return p.snapshot
-}
-
-func buildDashboardSnapshotForStatsTest(voacapSSN pathreliability.VOACAPSSNProvider, caches ...voacapFallbackSnapshotProvider) ui.Snapshot {
-	var cache voacapFallbackSnapshotProvider
-	if len(caches) > 0 {
-		cache = caches[0]
-	}
+func buildDashboardSnapshotForStatsTest() ui.Snapshot {
 	return buildDashboardStatsSnapshot(
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, voacapSSN, cache, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		"N2WQ-2",
 		false, false, false,
 		nil,
@@ -171,29 +149,14 @@ func buildDashboardSnapshotForStatsTest(voacapSSN pathreliability.VOACAPSSNProvi
 	)
 }
 
-func TestFormatPathLinesIncludesVOACAPCacheSnapshot(t *testing.T) {
-	provider := fixedOverviewVOACAPFallbackProvider{
-		snapshot: pathreliability.VOACAPClosedFallbackSnapshot{
-			CacheEntries:    1234,
-			DelayEntries:    56,
-			InflightEntries: 7,
-			QueueDepth:      8,
-		},
-	}
-	lines := formatPathLines(nil, provider, time.Now().UTC(), 112, true)
+func TestFormatPathLinesWithoutPropPriorRendersNA(t *testing.T) {
+	lines := formatPathLinesWithPropPrior(nil, nil, time.Now().UTC())
 	joined := strings.Join(lines, "\n")
-	want := "[yellow]VOACAP cache[-]: 1,234 (C) / 56 (D) / 7 (I) / 8 (Q)"
-	if !strings.Contains(joined, want) {
-		t.Fatalf("expected VOACAP cache line %q, got %v", want, lines)
+	if !strings.Contains(joined, "[yellow]Prop prior cache[-]: n/a") {
+		t.Fatalf("expected nil prop prior fallback to render n/a, got %v", lines)
 	}
 	if !strings.Contains(joined, "[yellow]H3 path pairs[-]: n/a") {
 		t.Fatalf("expected H3 path pairs fallback, got %v", lines)
-	}
-
-	lines = formatPathLines(nil, nil, time.Now().UTC(), 0, false)
-	joined = strings.Join(lines, "\n")
-	if !strings.Contains(joined, "[yellow]VOACAP cache[-]: n/a") {
-		t.Fatalf("expected nil VOACAP fallback to render n/a, got %v", lines)
 	}
 }
 

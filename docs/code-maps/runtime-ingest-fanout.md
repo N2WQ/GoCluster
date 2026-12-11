@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `de5fc83dac5e4c28`
+- Source fingerprint: `6d97cf0012437bc4`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,10 +12,10 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 65 | 234 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 65 | 231 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
-| `dxcluster/telnet` | `telnet` | 95 | 207 |
+| `dxcluster/telnet` | `telnet` | 95 | 206 |
 
 ## In-Scope Package Edges
 
@@ -68,7 +68,6 @@
 | `dxcluster/internal/cluster` | `dxcluster/internal/rbnlocation` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/schedule` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/toxicity` |
-| `dxcluster/internal/cluster` | `dxcluster/internal/voacap` |
 | `dxcluster/internal/cluster` | `dxcluster/pathreliability` |
 | `dxcluster/internal/cluster` | `dxcluster/pskreporter` |
 | `dxcluster/internal/cluster` | `dxcluster/rbn` |
@@ -452,9 +451,6 @@ Test files:
 - `internal/cluster/unified_v3_config_summary_test.go`
 - `internal/cluster/unified_v3_daily_report_test.go`
 - `internal/cluster/unified_v3_main_binary_test.go`
-- `internal/cluster/voacap_cache_diagnostics_test.go`
-- `internal/cluster/voacap_persistence_profile_test.go`
-- `internal/cluster/voacap_solar_overview_test.go`
 
 ### `dxcluster/peer`
 
@@ -1095,7 +1091,6 @@ Test files:
 - `telnet/shared_ssid_test.go`
 - `telnet/show_hold_command_test.go`
 - `telnet/show_hold_delivery_test.go`
-- `telnet/show_prop_solar_test.go`
 - `telnet/show_prop_test.go`
 - `telnet/shutdown_replacement_test.go`
 - `telnet/solar_command_test.go`

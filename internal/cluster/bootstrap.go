@@ -715,7 +715,7 @@ func formatTopCounterSummary(counts map[string]uint64, limit int) string {
 // Key aspects: Uses a ticker, diff counters, and optional secondary dedupe stats.
 // Upstream: main stats goroutine.
 // Downstream: tracker accessors, loadFCCSnapshot, and UI/log output.
-func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *stats.Tracker, ingestStats *ingestValidator, dedup *dedup.Deduplicator, secondaryFast *dedup.SecondaryDeduper, secondaryMed *dedup.SecondaryDeduper, secondarySlow *dedup.SecondaryDeduper, secondaryStage *atomic.Uint64, buf *buffer.RingBuffer, ctyLookup func() *cty.CTYDatabase, metaCache *callMetaCache, ctyState *ctyRefreshState, recentBandStore spot.RecentSupportStore, signalResolver *spot.SignalResolver, telnetSrv *telnet.Server, dash ui.Surface, gridStats *gridMetrics, gridDB *gridStoreHandle, fccDBPath string, pathPredictor *pathreliability.Predictor, voacapSSN pathreliability.VOACAPSSNProvider, voacapFallback voacapFallbackSnapshotProvider, modeAssigner *spot.ModeAssigner, toxicityClassifier *toxicity.Classifier, rbnClient *rbn.Client, rbnDigitalClient *rbn.Client, humanTelnetFeeds []humanTelnetFeed, pskrClient *pskreporter.Client, dxsummitClient *dxsummit.Client, pskrPathOnly *pathOnlyStats, peerManager *peer.Manager, clusterCall string, skewPath string, ingestSourceCfg dashboardIngestSourceConfig, propPriorProviders ...propPriorFallbackSnapshotProvider) {
+func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *stats.Tracker, ingestStats *ingestValidator, dedup *dedup.Deduplicator, secondaryFast *dedup.SecondaryDeduper, secondaryMed *dedup.SecondaryDeduper, secondarySlow *dedup.SecondaryDeduper, secondaryStage *atomic.Uint64, buf *buffer.RingBuffer, ctyLookup func() *cty.CTYDatabase, metaCache *callMetaCache, ctyState *ctyRefreshState, recentBandStore spot.RecentSupportStore, signalResolver *spot.SignalResolver, telnetSrv *telnet.Server, dash ui.Surface, gridStats *gridMetrics, gridDB *gridStoreHandle, fccDBPath string, pathPredictor *pathreliability.Predictor, modeAssigner *spot.ModeAssigner, toxicityClassifier *toxicity.Classifier, rbnClient *rbn.Client, rbnDigitalClient *rbn.Client, humanTelnetFeeds []humanTelnetFeed, pskrClient *pskreporter.Client, dxsummitClient *dxsummit.Client, pskrPathOnly *pathOnlyStats, peerManager *peer.Manager, clusterCall string, skewPath string, ingestSourceCfg dashboardIngestSourceConfig, propPriorProviders ...propPriorFallbackSnapshotProvider) {
 	var propPriorFallback propPriorFallbackSnapshotProvider
 	if len(propPriorProviders) > 0 {
 		propPriorFallback = propPriorProviders[0]
@@ -997,7 +997,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		}
 		if dash != nil {
 			dash.SetStats(lines)
-			dash.SetSnapshot(buildDashboardStatsSnapshot(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, voacapSSN, voacapFallback, modeAssigner, clusterCall,
+			dash.SetSnapshot(buildDashboardStatsSnapshot(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, modeAssigner, clusterCall,
 				rbnLive, pskLive, p92Live,
 				ingestSources,
 				combinedRBN, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2,
@@ -3956,8 +3956,6 @@ func buildDashboardStatsSnapshot(
 	gridStats *gridMetrics,
 	gridDB *gridStoreHandle,
 	pathPredictor *pathreliability.Predictor,
-	voacapSSN pathreliability.VOACAPSSNProvider,
-	voacapFallback voacapFallbackSnapshotProvider,
 	modeAssigner *spot.ModeAssigner,
 	clusterCall string,
 	rbnLive, pskLive, p92Live bool,
@@ -4050,10 +4048,6 @@ func buildDashboardStatsSnapshot(
 			skewTime = formatDateShortZ(info.ModTime())
 		}
 	}
-	currentVOACAPSSN, currentVOACAPSSNKnown := 0, false
-	if voacapSSN != nil {
-		currentVOACAPSSN, currentVOACAPSSNKnown = voacapSSN.CurrentSSN(now)
-	}
 
 	primaryDupPct := "n/a"
 	if dedup != nil {
@@ -4120,7 +4114,7 @@ func buildDashboardStatsSnapshot(
 	if len(propPriorProviders) > 0 {
 		propPriorFallback = propPriorProviders[0]
 	}
-	lines = append(lines, formatPathLinesWithPropPrior(pathPredictor, voacapFallback, propPriorFallback, now, currentVOACAPSSN, currentVOACAPSSNKnown)...)
+	lines = append(lines, formatPathLinesWithPropPrior(pathPredictor, propPriorFallback, now)...)
 	lines = append(lines, "INGEST SOURCES")
 	lines = append(lines, formatIngestSourceLines(ingestSources)...)
 	lines = append(lines, "NETWORK")
@@ -4131,13 +4125,6 @@ func buildDashboardStatsSnapshot(
 		IngestLines:      append(ingestLines[:], pathOnlyLine),
 		PipelineLines:    pipelineLines,
 	}
-}
-
-func formatVOACAPSSNLabel(ssn int, known bool) string {
-	if !known {
-		return "n/a"
-	}
-	return fmt.Sprintf("%d", ssn)
 }
 
 type dashboardIngestSourceConfig struct {
@@ -4360,41 +4347,16 @@ func withIngestStatusLabel(label string, live bool) string {
 	return fmt.Sprintf("[red]%s[-]", label)
 }
 
-type voacapFallbackSnapshotProvider interface {
-	Snapshot() pathreliability.VOACAPClosedFallbackSnapshot
-}
-
-type voacapFallbackDiagnosticProvider interface {
-	DedicatedDiagnosticSnapshot(time.Time, int, bool) pathreliability.VOACAPClosedFallbackSnapshot
-}
-
 type propPriorFallbackSnapshotProvider interface {
 	Snapshot(time.Time) pathreliability.PropPriorFallbackSnapshot
 }
 
-func formatPathLines(predictor *pathreliability.Predictor, provider voacapFallbackSnapshotProvider, now time.Time, ssn int, ssnKnown bool) []string {
-	return formatPathLinesWithPropPrior(predictor, provider, nil, now, ssn, ssnKnown)
-}
-
-func formatPathLinesWithPropPrior(predictor *pathreliability.Predictor, provider voacapFallbackSnapshotProvider, propPrior propPriorFallbackSnapshotProvider, now time.Time, ssn int, ssnKnown bool) []string {
+func formatPathLinesWithPropPrior(predictor *pathreliability.Predictor, propPrior propPriorFallbackSnapshotProvider, now time.Time) []string {
 	lines := make([]string, 0, 6)
-	if propPrior != nil && provider == nil {
+	if propPrior != nil {
 		lines = append(lines, formatPropPriorLines(propPrior.Snapshot(now))...)
 	} else {
-		var snapshot pathreliability.VOACAPClosedFallbackSnapshot
-		available := provider != nil
-		if detailed, ok := provider.(voacapFallbackDiagnosticProvider); ok {
-			// Exactly one inventory pass. Every label below shares this publication
-			// and the same SSN shown on the VOACAP input line.
-			snapshot = detailed.DedicatedDiagnosticSnapshot(now, ssn, ssnKnown)
-		} else if available {
-			snapshot = provider.Snapshot()
-		}
-		lines = append(lines, formatVOACAPCacheLine(snapshot, available))
-		lines = append(lines, formatVOACAPCacheIndexLine(snapshot, available))
-		if available {
-			lines = append(lines, formatVOACAPWorkLines(snapshot, ssn, ssnKnown)...)
-		}
+		lines = append(lines, "[yellow]Prop prior cache[-]: n/a")
 	}
 	if predictor == nil || !predictor.Config().Enabled {
 		lines = append(lines, "[yellow]H3 path pairs[-]: n/a")
@@ -4525,59 +4487,6 @@ func formatPathSnapshotLines(lines []string, snapshot pathreliability.PredictorS
 		lines = append(lines, b.String())
 	}
 	return lines
-}
-
-func formatVOACAPCacheLine(snap pathreliability.VOACAPClosedFallbackSnapshot, available bool) string {
-	if !available {
-		return "[yellow]VOACAP cache[-]: n/a"
-	}
-	return fmt.Sprintf("[yellow]VOACAP cache[-]: %s (C) / %s (D) / %s (I) / %s (Q)",
-		humanize.Comma(int64(snap.CacheEntries)),
-		humanize.Comma(int64(snap.DelayEntries)),
-		humanize.Comma(int64(snap.InflightEntries)),
-		humanize.Comma(int64(snap.QueueDepth)),
-	)
-}
-
-// Keep index diagnostics on their own line: the overview does not wrap text.
-func formatVOACAPCacheIndexLine(snap pathreliability.VOACAPClosedFallbackSnapshot, available bool) string {
-	if !available {
-		return "[yellow]VOACAP disk index[-]: n/a"
-	}
-	index := snap.ForecastCacheIndex
-	if !index.Attached {
-		return "[yellow]VOACAP disk index[-]: n/a"
-	}
-	return fmt.Sprintf("[yellow]VOACAP disk index[-]: %s/%s/%s (M/R/E) ready=%t dirty=%t",
-		humanize.Comma(int64(index.Entries)),
-		humanize.Comma(int64(index.RetentionEntries)),
-		humanize.Comma(int64(index.EligibilityEntries)),
-		index.Ready, index.Dirty)
-}
-
-func formatVOACAPWorkLines(snap pathreliability.VOACAPClosedFallbackSnapshot, ssn int, ssnKnown bool) []string {
-	different := "n/a"
-	if snap.SSNComparisonKnown {
-		different = humanize.Comma(int64(snap.DifferentSSNEntries))
-	}
-	oldest := "n/a"
-	if snap.QueueOldestAgeKnown {
-		oldest = snap.QueueOldestAge.Round(time.Second).String()
-	}
-	busy := "idle"
-	if snap.WorkerBusy {
-		busy = snap.WorkerBusyFor.Round(time.Millisecond).String()
-	}
-	mean, maximum := "n/a", "n/a"
-	if snap.WorkerDurationCount > 0 {
-		mean = time.Duration(uint64(snap.WorkerDurationSum) / snap.WorkerDurationCount).Round(time.Millisecond).String()
-		maximum = snap.WorkerDurationMax.Round(time.Millisecond).String()
-	}
-	return []string{
-		fmt.Sprintf("[yellow]VOACAP input[-]: SSN=%s; differs=%s/%s usable", formatVOACAPSSNLabel(ssn, ssnKnown), different, humanize.Comma(int64(snap.UsableCacheEntries))),
-		fmt.Sprintf("[yellow]VOACAP worker[-]: busy=%s; oldest waiting=%s", busy, oldest),
-		fmt.Sprintf("[yellow]VOACAP jobs[-]: %d completed; mean=%s; max=%s", snap.WorkerDurationCount, mean, maximum),
-	}
 }
 
 func formatRecentSupportByBandLines(store spot.RecentSupportStore, now time.Time, maxBands int) []string {

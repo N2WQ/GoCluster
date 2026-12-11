@@ -39,7 +39,7 @@ func TestDashboardPageSummariesOnScreen(t *testing.T) {
 		return h
 	}
 
-	compactOnly := []string{"GC p99", "Last GC", "Grid work:", "VOACAP SSN", "age drops=", "retained letter=", "no grid=", " (T)"}
+	compactOnly := []string{"GC p99", "Last GC", "Grid work:", "age drops=", "retained letter=", "no grid=", " (T)"}
 	assertScreen([]string{"Memory", "Heap: --", "Path: -- updates / -- stale"}, compactOnly)
 	if height(d.overviewPipeline) != 11 || height(d.overviewCaches) != 9 {
 		t.Fatal("Overview placeholders did not reclaim seven rows")

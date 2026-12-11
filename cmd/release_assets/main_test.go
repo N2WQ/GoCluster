@@ -110,7 +110,6 @@ func TestCheckSmokeDirectory(t *testing.T) {
 	dir := t.TempDir()
 	for _, tc := range []struct{ file, key, inside, outside string }{
 		{"reputation.yaml", "reputation", "{ipinfo_download_token: 'file:smoke-unused-token'}", "{ipinfo_download_token: 'file:../secrets/.env'}"},
-		{"path_reliability.yaml", "voacap_fallback", "{voacap_home: 'data/smoke/voacap'}", "{voacap_home: 'C:\\itshfbc'}"},
 		{"archive.yaml", "archive", "{db_path: 'data/smoke/archive'}", "{db_path: '../running/archive'}"},
 	} {
 		for _, value := range []string{tc.inside, tc.outside} {

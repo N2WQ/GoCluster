@@ -454,7 +454,10 @@ func TestPathPredictionKeepsInsufficientWhenVOACAPOpenAndNoSparseP50(t *testing.
 func TestPathPredictionUsesRELGatedVOACAPOpenWhenNoSparseP50(t *testing.T) {
 	cfg := pathreliability.DefaultConfig()
 	cfg.MinObservationCount = 1
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled = true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled = true
+	fb.ReliabilitySparseUpgradeEnabled = false
+	cfg.PropPriorFallback = &fb
 	predictor := pathreliability.NewPredictor(cfg, []string{"20m"})
 	now := time.Date(2026, time.June, 8, 20, 0, 0, 0, time.UTC)
 	server := &Server{
@@ -493,7 +496,10 @@ func TestPathPredictionUsesRELGatedVOACAPSparseUpgrade(t *testing.T) {
 	cfg := pathreliability.DefaultConfig()
 	cfg.MinEffectiveWeight = 0.1
 	cfg.MinObservationCount = 2
-	cfg.VOACAPFallback.ReliabilitySparseUpgradeEnabled = true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled = false
+	fb.ReliabilitySparseUpgradeEnabled = true
+	cfg.PropPriorFallback = &fb
 	predictor := pathreliability.NewPredictor(cfg, []string{"20m"})
 	now := time.Date(2026, time.June, 8, 20, 0, 0, 0, time.UTC)
 	userCell := pathreliability.CellID(1)

@@ -13,7 +13,7 @@ func TestStatsDisplayStopsOnCancellation(t *testing.T) {
 		defer close(done)
 		displayStatsWithFCC(ctx, time.Hour,
 			nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-			nil, nil, nil, nil, nil, nil, "", nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil, "", nil, nil,
 			nil, nil, nil, nil, nil, nil, nil, nil, "", "", dashboardIngestSourceConfig{})
 	}()
 	select {

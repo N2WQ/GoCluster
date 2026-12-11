@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -12,7 +11,6 @@ import (
 	"unsafe"
 
 	"dxcluster/internal/propprior"
-	"dxcluster/internal/voacap"
 )
 
 func loadTestPropPriorModel(t testing.TB) *propprior.Model {
@@ -37,7 +35,6 @@ func testCellForGrid(grid string) CellID {
 
 func testPropPriorConfig() Config {
 	cfg := DefaultConfig()
-	cfg.VOACAPFallback.Enabled = false
 	fb := DefaultPropPriorFallbackConfig()
 	cfg.PropPriorFallback = &fb
 	if err := cfg.finalize(); err != nil {
@@ -63,15 +60,8 @@ func TestPropPriorFallbackConfigValidationAndMutualExclusivity(t *testing.T) {
 		t.Fatalf("expected error for null prop_prior_fallback section")
 	}
 
-	// 3) Mutual exclusivity with voacap_fallback.enabled.
+	// 3) Enabled requires path_reliability.enabled.
 	cfg := testPropPriorConfig()
-	cfg.VOACAPFallback.Enabled = true
-	if err := cfg.finalize(); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
-		t.Fatalf("expected mutual exclusivity error, got %v", err)
-	}
-
-	// 4) Enabled requires path_reliability.enabled.
-	cfg = testPropPriorConfig()
 	cfg.Enabled = false
 	if err := cfg.finalize(); err == nil || !strings.Contains(err.Error(), "requires path reliability enabled") {
 		t.Fatalf("expected requires path reliability enabled error, got %v", err)
@@ -501,16 +491,7 @@ func TestPropPriorFallbackDiurnalPhysicsAndOfflineCalibrationMatrix(t *testing.T
 		t.Fatalf("expected polar 20m storm degradation >= 2 dB: quiet=%.2f storm=%.2f", polarQuiet, polarStorm)
 	}
 
-	// 4) Parse reference VOACAP method-20 fixture and log deterministic canonical calibration table.
-	voacapRaw, err := os.ReadFile(filepath.Join("..", "internal", "voacap", "testdata", "voacap_output_method20.txt"))
-	if err != nil {
-		t.Fatalf("read voacap_output_method20.txt: %v", err)
-	}
-	parsedVOACAP, err := voacap.ParsePredictions(voacapRaw)
-	if err != nil || len(parsedVOACAP) == 0 {
-		t.Fatalf("ParsePredictions failed: len=%d err=%v", len(parsedVOACAP), err)
-	}
-
+	// 4) Log deterministic canonical calibration table across bands and regimes.
 	type pathCase struct {
 		name, uGrid, dGrid string
 	}
@@ -547,9 +528,6 @@ func TestPropPriorFallbackDiurnalPhysicsAndOfflineCalibrationMatrix(t *testing.T
 			)
 		}
 	}
-	// Reference check against parsed VOACAP method-20 hour 1 records (band SNR/REL range sanity).
-	fmt.Fprintf(&summary, "VOACAP method20 fixture parsed %d hourly rows (hour 1 %.1f MHz FT8-equiv SNR=%d dB, REL=%.2f)\n",
-		len(parsedVOACAP), parsedVOACAP[0].FrequencyMHz, parsedVOACAP[0].FT8SNRDB, parsedVOACAP[0].Reliability)
 	t.Log(summary.String())
 }
 

@@ -106,8 +106,7 @@ requires the runner's prepared-image handoff; direct unmanaged execution fails
 instead of creating another temporary listening executable. Config/data/cwd stay
 temporary, and both image/cwd must remain companion-free.
 
-Relaunched test children retain their package paths too. Temporary VOACAP fixture executables
-remain isolated; the inspected fixtures do not listen on network sockets.
+Relaunched test children retain their package paths too.
 Moving the checkout changes the paths and requires corresponding rule updates.
 See [TSR-0130](../docs/troubleshooting/TSR-0130-main-test-firewall-path.md) for the
 separate real-main path diagnosis and initial-approval boundary. Private
@@ -253,22 +252,6 @@ Tag/push/release failures require
 manual inspection of local/remote state before retrying, without automatic ref
 deletion. See [ADR-0242](../docs/decisions/ADR-0242-release-preparation-safety.md)
 and [TSR-0040](../docs/troubleshooting/TSR-0040-release-preflight-and-output-safety.md).
-
-## Operational Helpers
-
-- `watch-voacap-ssn.ps1` runs the repo-local lightweight SSN watcher
-  (`cmd/voacap_sunspot_watch`) to watch NOAA fetches, raw SSN, rounded EWMA
-  SSN, recompute delta, and recompute markers without launching VOACAP
-  forecasts. Add `-Once` for one fetch: fetch, report or state-write failure
-  produces a nonzero Go-command status, which the wrapper propagates. Continuous
-  mode logs polling errors and retries at the configured interval. Report failure
-  still retains the existing state-write attempt. The reported raw value is the
-  local `10 * groups + spots` estimate, not the official corrected International
-  Sunspot Number. Example:
-
-  ```powershell
-  .\scripts\watch-voacap-ssn.ps1
-  ```
 
 ## Pinned DXSpider Spot Interoperability
 

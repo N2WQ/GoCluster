@@ -102,8 +102,9 @@ func firstWavePredictor(input firstWaveConfig, mode string) *pathreliability.Pre
 	thresholds.High, thresholds.Medium, thresholds.Low, thresholds.Unlikely, thresholds.Closed = input.High, input.Medium, input.Low, input.Unlikely, input.Closed
 	cfg.GlyphThresholds, cfg.ModeThresholds = thresholds, map[string]pathreliability.GlyphThresholds{input.Mode: thresholds}
 	cfg.GlyphSymbols = pathreliability.GlyphSymbols{High: input.Glyphs[0], Medium: input.Glyphs[1], Low: input.Glyphs[2], Unlikely: input.Glyphs[3], Insufficient: input.Glyphs[4], Closed: input.Glyphs[5]}
-	cfg.VOACAPFallback.Enabled = false
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled, cfg.VOACAPFallback.ReliabilitySparseUpgradeEnabled = input.GatedOpen, input.SparseUpgrade
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled, fb.ReliabilitySparseUpgradeEnabled = input.GatedOpen, input.SparseUpgrade
+	cfg.PropPriorFallback = &fb
 	cfg.Native160Fallback.Enabled = input.Native160
 	return pathreliability.NewPredictor(cfg, []string{input.Band})
 }

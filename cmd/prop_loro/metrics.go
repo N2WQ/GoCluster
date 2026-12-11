@@ -188,15 +188,10 @@ func (a *modelAccum) summary() modelStatsSummary {
 type headToHeadSummary struct {
 	MatchedCount uint64            `json:"matched_count"`
 	PropPrior    modelStatsSummary `json:"propprior"`
-	VOACAP       modelStatsSummary `json:"voacap"`
-	DeltaMAE     float64           `json:"delta_mae_pp_minus_voacap_db"`
-	DeltaRMSE    float64           `json:"delta_rmse_pp_minus_voacap_db"`
-	DeltaFC      float64           `json:"delta_false_closed_pp_minus_voacap"`
 }
 
 type headToHeadAccum struct {
-	pp     modelAccum
-	voacap modelAccum
+	pp modelAccum
 }
 
 func (h *headToHeadAccum) summary() headToHeadSummary {
@@ -204,14 +199,9 @@ func (h *headToHeadAccum) summary() headToHeadSummary {
 		return headToHeadSummary{}
 	}
 	ps := h.pp.summary()
-	vs := h.voacap.summary()
 	return headToHeadSummary{
 		MatchedCount: ps.Count,
 		PropPrior:    ps,
-		VOACAP:       vs,
-		DeltaMAE:     round3(ps.MAE - vs.MAE),
-		DeltaRMSE:    round3(ps.RMSE - vs.RMSE),
-		DeltaFC:      round4(ps.FalseClosedRate - vs.FalseClosedRate),
 	}
 }
 
@@ -379,12 +369,11 @@ type pathHourKey struct {
 }
 
 type pathHourGroup struct {
-	obsFT8      []float64
-	ppRxSum     float64
-	ppSigmaSum  float64
-	voacapRxSum float64
-	count       int
-	mode        string
+	obsFT8     []float64
+	ppRxSum    float64
+	ppSigmaSum float64
+	count      int
+	mode       string
 }
 
 type native160Summary struct {

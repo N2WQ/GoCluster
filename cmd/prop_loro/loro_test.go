@@ -2,7 +2,6 @@ package main
 
 import (
 	"compress/gzip"
-	"context"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,29 +13,6 @@ import (
 	"dxcluster/internal/testsupport"
 	"dxcluster/pathreliability"
 )
-
-type stubVOACAP struct {
-	fn    func(userCell, dxCell pathreliability.CellID, band string, at time.Time, ssn int) (pathreliability.VOACAPCachedForecast, bool, error)
-	stats voacapEvalStats
-}
-
-func (s *stubVOACAP) Forecast(
-	_ context.Context,
-	userCell, dxCell pathreliability.CellID,
-	_, _, _, _ float64,
-	band string,
-	at time.Time,
-	ssn int,
-	_ pathreliability.Config,
-) (pathreliability.VOACAPCachedForecast, bool, error) {
-	if s.fn == nil {
-		return pathreliability.VOACAPCachedForecast{}, false, nil
-	}
-	return s.fn(userCell, dxCell, band, at, ssn)
-}
-
-func (s *stubVOACAP) Stats() voacapEvalStats { return s.stats }
-func (s *stubVOACAP) Close() error           { return nil }
 
 func TestGeoGoldenVectors(t *testing.T) {
 	// Golden vector 1: FN31 (New England) <-> PM95 (Tokyo): ~10,850 km, polar, NA<->JA.
@@ -133,12 +109,12 @@ func TestCausalSpaceWeatherZeroLookahead(t *testing.T) {
 		t.Fatal("expected no snapshot before t=100")
 	}
 	s105, ok := tl.lookupCausal(105)
-	if !ok || s105.SFINow != 91 || s105.VOACAPSSN.SSN != 36 {
-		t.Fatalf("t=105 must select t=100 (SFI=91, SSN=36) with zero lookahead; got %+v ok=%v", s105, ok)
+	if !ok || s105.SFINow != 91 {
+		t.Fatalf("t=105 must select t=100 (SFI=91) with zero lookahead; got %+v ok=%v", s105, ok)
 	}
 	s110, ok := tl.lookupCausal(110)
-	if !ok || s110.SFINow != 180 || s110.VOACAPSSN.SSN != 110 {
-		t.Fatalf("t=110 must select t=110 (SFI=180, SSN=110); got %+v ok=%v", s110, ok)
+	if !ok || s110.SFINow != 180 {
+		t.Fatalf("t=110 must select t=110 (SFI=180); got %+v ok=%v", s110, ok)
 	}
 }
 
@@ -193,30 +169,8 @@ func TestLOROZeroLeakageAndMatchedPairFairness(t *testing.T) {
 	tl := &swTimeline{
 		snaps: []swSnapshot{
 			{TSUnix: t0, Gen: 0, SFINow: 120, SFI72hMean: 120, Hp30Lag1: 2, Hp3012hMax: 2, Hp3024hMean: 2, Vsw3h: 400},
-			{
-				TSUnix: t0 + 60, Gen: 1, SFINow: 110, SFI72hMean: 108, Hp30Lag1: 2.5, Hp3012hMax: 3, Hp3024hMean: 2, Vsw3h: 420,
-				VOACAPSSN: struct {
-					Available bool   `json:"available"`
-					SSN       int    `json:"ssn"`
-					Source    string `json:"source"`
-				}{Available: true, SSN: 40, Source: "ssn_state_file"},
-			},
+			{TSUnix: t0 + 60, Gen: 1, SFINow: 110, SFI72hMean: 108, Hp30Lag1: 2.5, Hp3012hMax: 3, Hp3024hMean: 2, Vsw3h: 420},
 		},
-	}
-
-	// Stub VOACAP fails on 10m to prove strict matched-pair exclusion.
-	stub := &stubVOACAP{
-		fn: func(_, _ pathreliability.CellID, band string, at time.Time, ssn int) (pathreliability.VOACAPCachedForecast, bool, error) {
-			if band == "10m" {
-				return pathreliability.VOACAPCachedForecast{}, false, nil
-			}
-			return buildVOACAPCachedForecast(
-				voacapHourCell{FT8SNRDB: -12, Rel: 0.90, HasRel: true, Valid: true},
-				voacapHourCell{FT8SNRDB: -14, Rel: 0.88, HasRel: true, Valid: true},
-				at.UTC().Hour(), 14.18, ssn, pathCfg,
-			), true, nil
-		},
-		stats: voacapEvalStats{MaxPairsCap: 10, UniquePairsEvaluated: 10, UniquePairsSkipped: 3, SpotsSkippedCap: 5, TruncatedByCap: true},
 	}
 
 	eng, err := newLOROEngine(loroConfig{
@@ -225,14 +179,13 @@ func TestLOROZeroLeakageAndMatchedPairFairness(t *testing.T) {
 		Fold:          0,
 		WarmupSeconds: 0,
 		ExcludeColdSW: true,
-	}, pathCfg, model, stub, tl)
+	}, pathCfg, model, tl)
 	if err != nil {
 		t.Fatalf("newLOROEngine: %v", err)
 	}
 
-	ctx := context.Background()
 	// 1. Cold-SW spot from held-out receiver (de_hash=5 -> 5%5==0) must be skipped.
-	_ = eng.processSpot(ctx, capturedSpot{
+	_ = eng.processSpot(capturedSpot{
 		observedUnix: t0 + 10, arrivedUnix: t0 + 11,
 		band: "20m", mode: "CW", source: "RBN", rawSNRDB: 10, ft8DB: 3,
 		deGrid: "FN31", dxGrid: "PM95", deCall: "K1HOLD", deHash: 5,
@@ -240,20 +193,14 @@ func TestLOROZeroLeakageAndMatchedPairFairness(t *testing.T) {
 	// 2. 10 live spots ONLY from held-out receiver on 20m FN31<->PM95:
 	// Because held-out receiver MUST NEVER enter Predictor, all 10 must hit fallback_no_p50 (zero leakage!).
 	for i := range 10 {
-		_ = eng.processSpot(ctx, capturedSpot{
+		_ = eng.processSpot(capturedSpot{
 			observedUnix: t0 + 100 + int64(i*5), arrivedUnix: t0 + 101 + int64(i*5),
 			band: "20m", mode: "CW", source: "RBN", rawSNRDB: 12, ft8DB: 5,
 			deGrid: "FN31", dxGrid: "PM95", deCall: "K1HOLD", deHash: 5,
 		})
 	}
-	// 3. 1 held-out spot on 10m where VOACAP returns unavailable -> must be counted unmatched, not bias matched count!
-	_ = eng.processSpot(ctx, capturedSpot{
-		observedUnix: t0 + 200, arrivedUnix: t0 + 201,
-		band: "10m", mode: "CW", source: "RBN", rawSNRDB: 5, ft8DB: -2,
-		deGrid: "FN31", dxGrid: "PM95", deCall: "K1HOLD", deHash: 5,
-	})
 
-	sc, err := eng.finalize(ctx, "mem", nil, nil, spotReadStats{RowsRead: 12})
+	sc, err := eng.finalize("mem", nil, nil, spotReadStats{RowsRead: 11})
 	if err != nil {
 		t.Fatalf("finalize: %v", err)
 	}
@@ -263,8 +210,8 @@ func TestLOROZeroLeakageAndMatchedPairFairness(t *testing.T) {
 	if sc.Manifest.TrainUpdates != 0 {
 		t.Fatalf("TrainUpdates = %d, want 0 (held-out receiver must never train)", sc.Manifest.TrainUpdates)
 	}
-	if sc.Manifest.HeldOutHFMatched != 10 || sc.Manifest.HeldOutUnmatched != 1 {
-		t.Fatalf("matched=%d unmatched=%d, want 10 and 1", sc.Manifest.HeldOutHFMatched, sc.Manifest.HeldOutUnmatched)
+	if sc.Manifest.HeldOutHFMatched != 10 || sc.Manifest.HeldOutUnmatched != 0 {
+		t.Fatalf("matched=%d unmatched=%d, want 10 and 0", sc.Manifest.HeldOutHFMatched, sc.Manifest.HeldOutUnmatched)
 	}
 	if sc.RegimeBCombined.MatchedCount != 0 || sc.RegimeBFallbackNoP50.MatchedCount != 10 {
 		t.Fatalf("LORO leakage detected: combined=%d fallback_no_p50=%d, want 0 and 10",
@@ -274,10 +221,9 @@ func TestLOROZeroLeakageAndMatchedPairFairness(t *testing.T) {
 		t.Fatalf("20m_na_ja matched=%d, want 10", sc.LongHaulPolar["20m_na_ja"].MatchedCount)
 	}
 
-	// Verify prominent truncation banner in Markdown when cap truncated pairs.
 	md := renderScorecardMarkdown(sc)
-	if !strings.Contains(md, "WARNING — PAIR CAP TRUNCATION ACTIVE") {
-		t.Fatalf("expected truncation warning banner in scorecard.md:\n%s", md)
+	if !strings.Contains(md, "LORO Scorecard") {
+		t.Fatalf("expected scorecard header in scorecard.md:\n%s", md)
 	}
 }
 
@@ -398,56 +344,41 @@ func TestDiagnosticSlicesNonPolarCliffAndHighBandRel(t *testing.T) {
 		snaps: []swSnapshot{{
 			TSUnix: t0 - 60, Gen: 1, SFINow: 91, SFI72hMean: 91,
 			Hp30Lag1: 3.0, Hp3012hMax: 3.0, Hp3024hMean: 2.5, Vsw3h: 450,
-			VOACAPSSN: struct {
-				Available bool   `json:"available"`
-				SSN       int    `json:"ssn"`
-				Source    string `json:"source"`
-			}{Available: true, SSN: 36, Source: "ssn_state_file"},
 		}},
-	}
-	stub := &stubVOACAP{
-		fn: func(_, _ pathreliability.CellID, _ string, at time.Time, ssn int) (pathreliability.VOACAPCachedForecast, bool, error) {
-			return buildVOACAPCachedForecast(
-				voacapHourCell{FT8SNRDB: -10, Rel: 0.75, HasRel: true, Valid: true},
-				voacapHourCell{FT8SNRDB: -12, Rel: 0.70, HasRel: true, Valid: true},
-				at.UTC().Hour(), 14.18, ssn, pathCfg,
-			), true, nil
-		},
 	}
 	eng, err := newLOROEngine(loroConfig{
 		HoldoutUnit: "receiver", Folds: 5, Fold: 0, ExcludeColdSW: true,
-	}, pathCfg, model, stub, tl)
+	}, pathCfg, model, tl)
 	if err != nil {
 		t.Fatalf("newLOROEngine: %v", err)
 	}
 
-	ctx := context.Background()
 	// 1. Polar 20m North-NA (VE3 FN05) <-> EEU (LZ KN22): must enter GeomagCliff["north_na_eeu"]
 	// and GeomagCliff20m["north_na_eeu"], and MUST NOT enter ByModeNonPolar or ByModeNonPolarNAEU.
-	_ = eng.processSpot(ctx, capturedSpot{
+	_ = eng.processSpot(capturedSpot{
 		observedUnix: t0 + 10, arrivedUnix: t0 + 11,
 		band: "20m", mode: "CW", source: "RBN", rawSNRDB: 14, ft8DB: 7,
 		deGrid: "FN05", dxGrid: "KN22", deCall: "VE3HOLD", deHash: 5,
 	})
 	// 2. Non-polar 40m NA <-> EU (EM73 Atlanta <-> IM58 Lisbon): must enter ByModeNonPolar and ByModeNonPolarNAEU.
-	_ = eng.processSpot(ctx, capturedSpot{
+	_ = eng.processSpot(capturedSpot{
 		observedUnix: t0 + 20, arrivedUnix: t0 + 21,
 		band: "40m", mode: "CW", source: "RBN", rawSNRDB: 18, ft8DB: 11,
 		deGrid: "EM73", dxGrid: "IM58", deCall: "K4HOLD", deHash: 10,
 	})
 	// 3. Two distinct 12m NA <-> SA/CA paths so hour-flush negative sampling also sees NA <-> SA/CA non-heard pairs.
-	_ = eng.processSpot(ctx, capturedSpot{
+	_ = eng.processSpot(capturedSpot{
 		observedUnix: t0 + 30, arrivedUnix: t0 + 31,
 		band: "12m", mode: "FT8", source: "PSK", rawSNRDB: -10, ft8DB: -10,
 		deGrid: "FN05", dxGrid: "EK66", deCall: "VE3HOLD", deHash: 5,
 	})
-	_ = eng.processSpot(ctx, capturedSpot{
+	_ = eng.processSpot(capturedSpot{
 		observedUnix: t0 + 40, arrivedUnix: t0 + 41,
 		band: "12m", mode: "FT8", source: "PSK", rawSNRDB: -14, ft8DB: -14,
 		deGrid: "EM73", dxGrid: "GG66", deCall: "K4HOLD", deHash: 10,
 	})
 
-	sc, err := eng.finalize(ctx, "mem", nil, nil, spotReadStats{RowsRead: 4})
+	sc, err := eng.finalize("mem", nil, nil, spotReadStats{RowsRead: 4})
 	if err != nil {
 		t.Fatalf("finalize: %v", err)
 	}
@@ -469,9 +400,8 @@ func TestDiagnosticSlicesNonPolarCliffAndHighBandRel(t *testing.T) {
 	if rel12.Positives != 2 || rel12.Negatives == 0 {
 		t.Fatalf("expected 12m NA<->SA/CA Rel positives=2 and negatives>0, got %+v", rel12)
 	}
-	if sc.RelCalibrationByBandPP["12m"].Positives != 2 || sc.RelCalibrationByBandVO["12m"].Positives != 2 {
-		t.Fatalf("unexpected per-band 12m Rel counts: pp=%+v vo=%+v",
-			sc.RelCalibrationByBandPP["12m"], sc.RelCalibrationByBandVO["12m"])
+	if sc.RelCalibrationByBandPP["12m"].Positives != 2 {
+		t.Fatalf("unexpected per-band 12m Rel counts: pp=%+v", sc.RelCalibrationByBandPP["12m"])
 	}
 
 	md := renderScorecardMarkdown(sc)
@@ -489,7 +419,6 @@ func TestDiagnosticSlicesNonPolarCliffAndHighBandRel(t *testing.T) {
 
 func TestEvalPropPriorModeOffsetsBeaconAndOptionR3Parity(t *testing.T) {
 	pathCfg := pathreliability.DefaultConfig()
-	pathCfg.VOACAPFallback.Enabled = false
 	ppFB := pathreliability.DefaultPropPriorFallbackConfig()
 	pathCfg.PropPriorFallback = &ppFB
 
@@ -502,7 +431,7 @@ func TestEvalPropPriorModeOffsetsBeaconAndOptionR3Parity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewPropPriorFallback: %v", err)
 	}
-	eng, err := newLOROEngine(loroConfig{Folds: 5, Fold: 0}, pathCfg, model, &stubVOACAP{}, &swTimeline{})
+	eng, err := newLOROEngine(loroConfig{Folds: 5, Fold: 0}, pathCfg, model, &swTimeline{})
 	if err != nil {
 		t.Fatalf("newLOROEngine: %v", err)
 	}

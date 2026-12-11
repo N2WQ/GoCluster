@@ -63,68 +63,9 @@ native_160m_fallback:
   unlikely_min_civil_dark_fraction: 0.50
   low_min_civil_dark_fraction: 0.75
 
-# Optional Windows VOACAP fallback (soft-retired in favor of pure-Go
-# prop_prior_fallback; mutually exclusive with prop_prior_fallback.enabled).
-# Keep disabled unless explicitly rolling back to Windows VOACAP.
-voacap_fallback:
-  enabled: false
-  ssn_fetch_interval_seconds: 1800
-  ssn_request_timeout_seconds: 30
-  # Per-node v3 count continuity. Old Wolf/flux states are not reused.
-  ssn_state_path: "data/voacap/ssn_state.json"
-  # Pebble cache for completed VOACAP forecast windows. This per-node cache lets
-  # current predictions survive restarts without re-entering the warm-up delay.
-  forecast_cache_db_path: "data/voacap/forecast_cache.pebble"
-  # Local reported-group index (10 * groups + spots), using observation-time
-  # EWMA. Round only final SSN; every integer change can refresh.
-  ssn_ewma_half_life_seconds: 172800
-  # Warn at this accepted observation age, including on failed fetches.
-  # Warnings do not expire the last-good solar input or refresh its timestamp.
-  ssn_stale_after_seconds: 172800
-  voacap_home: "C:\\itshfbc"
-  voacap_timeout_seconds: 30
-  # Owned UTC hours from the hour when the worker starts; expiry never slides.
-  forecast_hours: 24
-  # Max time a single-band SHOW PROP waits for a command-triggered refresh; 0 enqueues without waiting.
-  show_prop_wait_milliseconds: 750
-  center_frequencies_mhz:
-    - 3.75
-    - 5.37
-    - 7.15
-    - 10.13
-    - 14.18
-    - 18.12
-    - 21.23
-    - 24.94
-    - 28.85
-  # Initial ordinary delay. Known retired-cache paths and final-hour renewals
-  # may enter the queue immediately; ordinary failure backoff still applies.
-  delay_seconds: 600
-  # Cache lifetime in seconds, also capped by the original forecast window end.
-  cache_ttl_seconds: 86400
-  max_cache_entries: 50000
-  max_delay_entries: 50000
-  max_queue_depth: 1000
-  worker_count: 1
-  output_name_prefix: "gocluster_voacap_path"
-  # Enable REL-gated ordinary VOACAP glyphs only after cached current-hour VOACAP exists.
-  # Closed fallback still uses only the FT8-equivalent SNR50 closed threshold.
-  reliability_gated_open_enabled: true
-  # Allow sparse p50 to upgrade by one glyph tier when VOACAP is stronger and REL passes.
-  reliability_sparse_upgrade_enabled: true
-  # VOACAP REL gates are reliability of the configured request SNR, not direct class probabilities.
-  # Stronger displayed classes require stronger REL evidence.
-  reliability_min_high: 0.85
-  reliability_min_medium: 0.75
-  reliability_min_low: 0.60
-  reliability_min_unlikely: 0.50
-  # Sparse/no-p50 diagnostics include no usable p50 plus insufficient p50 evidence at or below this selected observation count. This does not change glyph decisions.
-  sparse_p50_diagnostic_max_observation_count: 2
-
 # Pure-Go HF propagation prior fallback (internal/propprior) for sparse/empty
 # path buckets and instant 24-hour multi-band SHOW PROP outlooks (Windows and
-# Linux, zero subprocesses, zero forecast DB). Mutually exclusive with
-# voacap_fallback.enabled.
+# Linux, zero subprocesses, zero forecast DB).
 prop_prior_fallback:
   enabled: true
   # Reciprocal prediction cache bucket width in seconds (60..3600).

@@ -21,7 +21,7 @@ func TestS6PopulationSelectionDisplayFilterAndDiag(t *testing.T) {
 	if cfg.MinObservationCount != 21 || cfg.BeaconMinObservationCount != 11 || cfg.ReceiverMaxEffectiveCount != 8 {
 		t.Fatal("shipped support policy changed")
 	}
-	cfg.VOACAPFallback.Enabled, cfg.Native160Fallback.Enabled = false, false
+	cfg.Native160Fallback.Enabled = false
 	now := time.Date(2026, time.June, 18, 4, 0, 0, 0, time.UTC)
 	rx, tx := pathreliability.EncodeCell("FN31"), pathreliability.EncodeCell("IO91")
 	rc, tc := pathreliability.EncodeCoarseCell("FN31"), pathreliability.EncodeCoarseCell("IO91")

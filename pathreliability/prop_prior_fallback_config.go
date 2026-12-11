@@ -341,7 +341,7 @@ func (c Config) FallbackReliabilityGatedOpenEnabled() bool {
 	if c.PropPriorFallbackActive() {
 		return c.PropPriorFallback.ReliabilityGatedOpenEnabled
 	}
-	return c.VOACAPFallback.ReliabilityGatedOpenEnabled
+	return false
 }
 
 // FallbackReliabilitySparseUpgradeEnabled returns the active fallback engine's
@@ -350,35 +350,24 @@ func (c Config) FallbackReliabilitySparseUpgradeEnabled() bool {
 	if c.PropPriorFallbackActive() {
 		return c.PropPriorFallback.ReliabilitySparseUpgradeEnabled
 	}
-	return c.VOACAPFallback.ReliabilitySparseUpgradeEnabled
+	return false
 }
 
 // FallbackReliabilityThresholdForClass returns the active fallback engine's
 // minimum REL gate for an ordinary open class.
 func (c Config) FallbackReliabilityThresholdForClass(class string) (float64, bool) {
-	if c.PropPriorFallbackActive() {
-		switch class {
-		case classHigh:
-			return c.PropPriorFallback.ReliabilityMinHigh, true
-		case classMedium:
-			return c.PropPriorFallback.ReliabilityMinMedium, true
-		case classLow:
-			return c.PropPriorFallback.ReliabilityMinLow, true
-		case classUnlikely:
-			return c.PropPriorFallback.ReliabilityMinUnlikely, true
-		default:
-			return 0, false
-		}
+	if !c.PropPriorFallbackActive() {
+		return 0, false
 	}
 	switch class {
 	case classHigh:
-		return c.VOACAPFallback.ReliabilityMinHigh, true
+		return c.PropPriorFallback.ReliabilityMinHigh, true
 	case classMedium:
-		return c.VOACAPFallback.ReliabilityMinMedium, true
+		return c.PropPriorFallback.ReliabilityMinMedium, true
 	case classLow:
-		return c.VOACAPFallback.ReliabilityMinLow, true
+		return c.PropPriorFallback.ReliabilityMinLow, true
 	case classUnlikely:
-		return c.VOACAPFallback.ReliabilityMinUnlikely, true
+		return c.PropPriorFallback.ReliabilityMinUnlikely, true
 	default:
 		return 0, false
 	}
@@ -390,7 +379,7 @@ func (c Config) FallbackSparseP50DiagnosticMaxObservationCount() int {
 	if c.PropPriorFallbackActive() {
 		return c.PropPriorFallback.SparseP50DiagnosticMaxObservationCount
 	}
-	return c.VOACAPFallback.SparseP50DiagnosticMaxObservationCount
+	return 0
 }
 
 // FallbackForecastHours returns the active fallback engine's SHOW PROP horizon.
@@ -398,7 +387,7 @@ func (c Config) FallbackForecastHours() int {
 	if c.PropPriorFallbackActive() {
 		return c.PropPriorFallback.ForecastHours
 	}
-	return c.VOACAPFallback.ForecastHours
+	return 0
 }
 
 // FallbackBands returns the ordered band list for the active fallback engine.
@@ -406,7 +395,7 @@ func (c Config) FallbackBands() []string {
 	if c.PropPriorFallbackActive() {
 		return PropPriorFallbackBands(*c.PropPriorFallback)
 	}
-	return VOACAPFallbackBands(c.VOACAPFallback)
+	return nil
 }
 
 // FallbackCenterFrequencyMHz returns the representative center frequency for
@@ -415,7 +404,7 @@ func (c Config) FallbackCenterFrequencyMHz(band string) (float64, bool) {
 	if c.PropPriorFallbackActive() {
 		return PropPriorFallbackCenterFrequencyMHz(*c.PropPriorFallback, band)
 	}
-	return VOACAPFallbackCenterFrequencyMHz(c.VOACAPFallback, band)
+	return 0, false
 }
 
 // PropPriorFallbackBands returns the ordered supported bands from cfg.

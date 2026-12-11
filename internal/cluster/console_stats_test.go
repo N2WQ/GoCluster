@@ -47,7 +47,7 @@ func (c *consoleStatsCapture) SetSnapshot(snapshot ui.Snapshot) {
 func runConsoleStatsTicker(ctx context.Context, tracker *stats.Tracker, surface ui.Surface, grid *gridMetrics, client *pskreporter.Client, counts *pathOnlyStats) {
 	displayStatsWithFCC(ctx, 5*time.Millisecond,
 		tracker, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-		nil, nil, nil, surface, grid, nil, "", nil, nil, nil, nil,
+		nil, nil, nil, surface, grid, nil, "", nil, nil,
 		nil, nil, nil, nil, client, nil, counts, nil, "", "", dashboardIngestSourceConfig{})
 }
 
@@ -111,7 +111,7 @@ func TestConsoleStatsTickerPageDetails(t *testing.T) {
 					if !strings.Contains(overview, "\n"+compact+"\n") || snapshot.IngestLines[len(snapshot.IngestLines)-1] != detail {
 						t.Fatalf("unexpected compact/detailed path rows: %s / %v", overview, snapshot.IngestLines)
 					}
-					for _, hidden := range []string{" (T)", "GC p99", "Last GC", "Grid work:", "VOACAP SSN", "age drops=", "retained letter=", "Corrected output: no grid="} {
+					for _, hidden := range []string{" (T)", "GC p99", "Last GC", "Grid work:", "age drops=", "retained letter=", "Corrected output: no grid="} {
 						if strings.Contains(overview, hidden) {
 							t.Fatalf("unexpected %q in overview: %s", hidden, overview)
 						}

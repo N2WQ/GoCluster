@@ -14,9 +14,6 @@ func TestLoadFilePropPriorFeedsShippedDefaults(t *testing.T) {
 	if len(warnings) != 0 || len(errs) != 0 {
 		t.Fatalf("unexpected diagnostics: warnings=%v errs=%v", warnings, errs)
 	}
-	if cfg.VOACAPFallback.Enabled {
-		t.Fatalf("shipped voacap_fallback.enabled must be false")
-	}
 	if cfg.PropPriorFallback == nil || !cfg.PropPriorFallback.Enabled {
 		t.Fatalf("shipped prop_prior_fallback must be enabled by default")
 	}

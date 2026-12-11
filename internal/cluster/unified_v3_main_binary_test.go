@@ -140,7 +140,6 @@ func TestV6MainExecutablePeerLoggingWithoutCompanion(t *testing.T) {
 			section("telnet")["port"] = telnetPort
 		case "path_reliability.yaml":
 			doc["enabled"] = false
-			section("voacap_fallback")["enabled"] = false
 			section("native_160m_fallback")["enabled"] = false
 			if sec, ok := doc["prop_prior_fallback"].(map[string]any); ok {
 				sec["enabled"] = false

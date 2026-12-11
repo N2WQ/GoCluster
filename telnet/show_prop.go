@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"dxcluster/cty"
 	"dxcluster/pathreliability"
@@ -95,7 +94,6 @@ func (s *Server) handleShowPropCommand(client *Client, line string) (string, boo
 	noisePenalty := s.noisePenaltyForClass(noiseClass)
 	hours := cfg.FallbackForecastHours()
 	rows := make([]showPropBandRows, 0, len(bands))
-	singleBand := strings.TrimSpace(cmd.band) != ""
 	for _, band := range bands {
 		mode, ok := normalizeShowPropModeForBand(modeRaw, band, cfg)
 		if !ok {
@@ -111,11 +109,7 @@ func (s *Server) handleShowPropCommand(client *Client, line string) (string, boo
 			ReceiveNoisePenaltyDB: noisePenalty,
 		}
 		if waitProviderOK {
-			wait := time.Duration(0)
-			if singleBand && !cfg.PropPriorFallbackActive() {
-				wait = time.Duration(cfg.VOACAPFallback.ShowPropWaitMilliseconds) * time.Millisecond
-			}
-			window, status := waitProvider.CheckForecastWindowWait(req, now, wait)
+			window, status := waitProvider.CheckForecastWindowWait(req, now, 0)
 			rows = append(rows, showPropBandRows{band: band, mode: mode, records: window.Records, status: status})
 			continue
 		}
@@ -232,11 +226,7 @@ func showPropBands(raw string, cfg pathreliability.Config) ([]string, string) {
 	if strings.TrimSpace(raw) != "" {
 		band := spot.NormalizeBand(raw)
 		if _, ok := cfg.FallbackCenterFrequencyMHz(band); !ok {
-			engineLabel := "VOACAP"
-			if cfg.PropPriorFallbackActive() {
-				engineLabel = "SHOW PROP"
-			}
-			return nil, fmt.Sprintf("Unsupported %s band: %s\nSupported: %s\n", engineLabel, band, strings.Join(cfg.FallbackBands(), ", "))
+			return nil, fmt.Sprintf("Unsupported SHOW PROP band: %s\nSupported: %s\n", band, strings.Join(cfg.FallbackBands(), ", "))
 		}
 		return []string{band}, ""
 	}
@@ -288,21 +278,8 @@ func formatShowPropResponse(userGrid string, target showPropTarget, cmd showProp
 	}
 	b.WriteString(" noise=")
 	b.WriteString(noiseClass)
-	isPropPrior := showPropIsPropPrior(rows)
-	var mixedSSN bool
-	if isPropPrior {
+	if showPropIsPropPrior(rows) {
 		b.WriteString(" engine=propprior")
-	} else {
-		ssn, hasSSN, mixed := showPropSSNState(rows)
-		mixedSSN = mixed
-		if hasSSN {
-			b.WriteString(" ssn=")
-			if mixedSSN {
-				b.WriteString("mixed")
-			} else {
-				b.WriteString(strconv.Itoa(ssn))
-			}
-		}
 	}
 	if hours > 0 {
 		b.WriteString(" hours=")
@@ -359,14 +336,6 @@ func formatShowPropResponse(userGrid string, target showPropTarget, cmd showProp
 				fmt.Fprintf(&b, "%-5s %s\n", row.band, message)
 			}
 			continue
-		}
-		if mixedSSN {
-			bandSSN, _, bandMixed := showPropSSNState([]showPropBandRows{row})
-			label := strconv.Itoa(bandSSN)
-			if bandMixed {
-				label = "mixed"
-			}
-			fmt.Fprintf(&b, "%s ssn=%s\n", row.band, label)
 		}
 		openRecords := 0
 		for i := range row.records {
@@ -439,14 +408,14 @@ func showPropStatusMessage(status pathreliability.VOACAPForecastWindowStatus, ha
 		}
 		return ""
 	case pathreliability.VOACAPForecastWindowBusy:
-		return "VOACAP busy; ask again shortly."
+		return "Propagation outlook busy; ask again shortly."
 	case pathreliability.VOACAPForecastWindowFailed:
 		if hasRecords {
 			return "Refresh failed; showing cached rows."
 		}
-		return "VOACAP outlook failed; ask again shortly."
+		return "Propagation outlook failed; ask again shortly."
 	case pathreliability.VOACAPForecastWindowUnavailable:
-		return "VOACAP outlook unavailable."
+		return "Propagation outlook unavailable."
 	default:
 		if hasRecords {
 			return "Refreshing; ask again shortly for full horizon."
@@ -464,20 +433,4 @@ func showPropIsPropPrior(rows []showPropBandRows) bool {
 		}
 	}
 	return false
-}
-
-// SSN belongs to the returned forecast, including valid zero. Bands can finish
-// replacement at different times, so one response-wide first value can lie.
-func showPropSSNState(rows []showPropBandRows) (ssn int, known, mixed bool) {
-	for _, row := range rows {
-		for i := range row.records {
-			actualSSN := row.records[i].SSN
-			if !known {
-				ssn, known = actualSSN, true
-			} else if actualSSN != ssn {
-				mixed = true
-			}
-		}
-	}
-	return ssn, known, mixed
 }

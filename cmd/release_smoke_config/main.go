@@ -55,11 +55,8 @@ func configure(dir string, port, sinkPort int, prompt string) error {
 		{"reputation", "reputation", "ipinfo_api_token", ""},
 		{"solarweather", "", "enabled", false},
 		{"path_reliability", "", "enabled", false},
-		{"path_reliability", "voacap_fallback", "enabled", false},
-		{"path_reliability", "voacap_fallback", "voacap_home", "data/release-smoke/voacap"},
 		{"path_reliability", "prop_prior_fallback", "enabled", false},
 		{"path_reliability", "prop_prior_feeds", "enabled", false},
-		{"voacap_experiment", "", "voacap_home", "data/release-smoke/voacap"},
 		{"toxicity", "", "enabled", false},
 		{"path_reliability", "native_160m_fallback", "enabled", false},
 		{"data", "skew", "enabled", false},
@@ -79,7 +76,7 @@ func configure(dir string, port, sinkPort int, prompt string) error {
 		doc := docs[path]
 		if doc == nil {
 			data, err := os.ReadFile(path)
-			if os.IsNotExist(err) && (f.file == "toxicity" || f.file == "voacap_experiment") {
+			if os.IsNotExist(err) && f.file == "toxicity" {
 				continue
 			}
 			if err != nil {

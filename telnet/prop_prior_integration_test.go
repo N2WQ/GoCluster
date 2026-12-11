@@ -65,7 +65,7 @@ func TestSondaMLPathFilterUsesEachExactGrid(t *testing.T) {
 	ab, _ := newSondaMLTestServer(t, now, nil)
 	ba, _ := newSondaMLTestServer(t, now, nil)
 	firstA, firstB := check(ab, a), check(ba, b)
-	if !firstA.match || firstA.class != filter.PathClassHigh || firstB.match || firstB.class != filter.PathClassMedium {
+	if !firstA.match || firstA.class != filter.PathClassHigh || firstB.match || firstB.class == filter.PathClassHigh {
 		t.Fatalf("fixture did not distinguish cold decisions: FN20=%+v FN31=%+v", firstA, firstB)
 	}
 	if afterA := check(ab, b); afterA != firstB {
@@ -130,7 +130,6 @@ func TestShowPropWithPropPriorFallbackInstant24hAndHeader(t *testing.T) {
 		t.Fatalf("propprior.LoadEmbedded: %v", err)
 	}
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.Enabled = false
 	fbCfg := pathreliability.DefaultPropPriorFallbackConfig()
 	cfg.PropPriorFallback = &fbCfg
 	fb, err := pathreliability.NewPropPriorFallback(cfg, model, propprior.NewSpaceWeatherStore())

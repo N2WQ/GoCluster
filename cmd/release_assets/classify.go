@@ -39,8 +39,7 @@ var publicTextSettings = map[string]string{
 		glyph_symbols.low glyph_symbols.medium glyph_symbols.unlikely prop_prior_feeds.dst_fallback_url
 		prop_prior_feeds.dst_primary_url prop_prior_feeds.hp30_fallback_url prop_prior_feeds.hp30_primary_url
 		prop_prior_feeds.rtsw_mag_url prop_prior_feeds.rtsw_wind_url prop_prior_feeds.sfi_fallback_url
-		prop_prior_feeds.sfi_primary_url prop_prior_feeds.user_agent receiver_contribution_mode
-		voacap_fallback.output_name_prefix`,
+		prop_prior_feeds.sfi_primary_url prop_prior_feeds.user_agent receiver_contribution_mode`,
 	"peering.yaml": `peering.legacy_version peering.local_callsign peering.node_build peering.node_version
 		peering.peers.direction peering.peers.family peering.peers.host peering.peers.login_callsign
 		peering.peers.password peering.peers.remote_callsign peering.telnet_transport`,
@@ -65,7 +64,6 @@ var publicTextSettings = map[string]string{
 		modes.report_format modes.variants`,
 	"toxicity.yaml":           `bearer_token_env endpoint`,
 	"toxicity_safe_gate.yaml": `event_prefixes safe_tokens`,
-	"voacap_experiment.yaml":  `output_name_prefix`,
 }
 
 // These node-local stores, downloaded snapshots, credentials and external
@@ -76,11 +74,9 @@ var localSettings = map[string]string{
 	"archive.yaml": `archive.db_path bulletin_archive.path`,
 	"data.yaml": `fcc_uls.archive_path fcc_uls.db_path fcc_uls.temp_dir grid_db
 		ised.archive_path ised.db_path ised.special_archive_path ised.temp_dir`,
-	"path_reliability.yaml": `voacap_fallback.forecast_cache_db_path voacap_fallback.ssn_state_path voacap_fallback.voacap_home`,
-	"pipeline.yaml":         `call_correction.custom_scp.path`,
+	"pipeline.yaml": `call_correction.custom_scp.path`,
 	"reputation.yaml": `reputation.ipinfo_api_token reputation.ipinfo_download_token reputation.ipinfo_download_path
 		reputation.ipinfo_pebble_path reputation.ipinfo_snapshot_path reputation.reputation_dir`,
-	"voacap_experiment.yaml": `state_path voacap_home`,
 }
 
 type input struct {
@@ -252,10 +248,6 @@ func checkLocalSetting(key, value string, smoke bool) error {
 			return fmt.Errorf("%s must be empty in the smoke configuration", key)
 		}
 		return nil
-	case "voacap_home", "voacap_fallback.voacap_home":
-		if !smoke {
-			return nil
-		}
 	}
 	name := strings.ReplaceAll(strings.TrimSpace(value), `\`, "/")
 	if name == "" {

@@ -50,7 +50,7 @@ const (
 		"[lightgray]160m[-]: --  [lightgray]80m[-]: --  [lightgray]40m[-]: --  [lightgray]20m[-]: --\n" +
 		"\n" +
 		"[lightgray]CTY[-]: --  [lightgray]FCC[-]: --  [lightgray]Skew[-]: --"
-	placeholderPath               = "[lightgray]VOACAP cache[-]: -- (C) / -- (D) / -- (I) / -- (Q)\n[lightgray]H3 path pairs[-]: -- (L2) / -- (L1)\n[lightgray]160m[-]: -- / --   [lightgray]80m[-]: -- / --"
+	placeholderPath               = "[lightgray]Prop prior cache[-]: -- / --\n[lightgray]H3 path pairs[-]: -- (L2) / -- (L1)\n[lightgray]160m[-]: -- / --   [lightgray]80m[-]: -- / --"
 	placeholderIngestSources      = "[lightgray]Ingest[-]: -- / 4 connected\n\n(none)"
 	placeholderNetwork            = "[lightgray]Waiting for connection status[-]"
 	placeholderValidation         = "CTY drop: --"

@@ -46,9 +46,6 @@ func TestCheckedInPublicConfigLoads(t *testing.T) {
 	if cfg.Reputation.IPInfoAPIEnabled {
 		t.Fatalf("reputation.ipinfo_api_enabled = true, want public config API disabled by default")
 	}
-	if cfg.PathReliability.VOACAPFallback.Enabled {
-		t.Fatalf("path_reliability.voacap_fallback.enabled = true, want soft-retired false by default")
-	}
 	if cfg.PathReliability.PropPriorFallback == nil {
 		t.Fatalf("path_reliability.prop_prior_fallback missing from public config")
 	}

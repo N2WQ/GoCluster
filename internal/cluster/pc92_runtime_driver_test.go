@@ -206,7 +206,6 @@ func configureRuntimeQualification(t *testing.T, cfg *config.Config, repo string
 	cfg.FCCULS.Enabled, cfg.Reputation.Enabled, cfg.Skew.Enabled = false, false, false
 	configureFCCQualificationSource(t, cfg)
 	cfg.SolarWeather.Enabled, cfg.PropReport.Enabled = false, false
-	cfg.PathReliability.VOACAPFallback.Enabled = false
 	if cfg.PathReliability.PropPriorFeeds != nil {
 		cfg.PathReliability.PropPriorFeeds.Enabled = false
 	}

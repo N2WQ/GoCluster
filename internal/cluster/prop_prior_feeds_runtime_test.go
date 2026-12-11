@@ -129,7 +129,6 @@ func TestClusterRuntimePropPriorFeedsEnabledStartsAndStopsCleanly(t *testing.T) 
 
 func TestClusterRuntimePropPriorFallbackQuietDefaultsAndOverview(t *testing.T) {
 	pathCfg := pathreliability.DefaultConfig()
-	pathCfg.VOACAPFallback.Enabled = false
 	fbCfg := pathreliability.DefaultPropPriorFallbackConfig()
 	pathCfg.PropPriorFallback = &fbCfg
 	pathCfg.PropPriorFeeds = nil
@@ -155,7 +154,7 @@ func TestClusterRuntimePropPriorFallbackQuietDefaultsAndOverview(t *testing.T) {
 		t.Fatalf("activePathClosedFallback returned nil")
 	}
 
-	lines := formatPathLinesWithPropPrior(nil, nil, rt.propPriorFallback, time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC), 0, false)
+	lines := formatPathLinesWithPropPrior(nil, rt.propPriorFallback, time.Date(2026, 6, 15, 16, 0, 0, 0, time.UTC))
 	joined := strings.Join(lines, "\n")
 	if !strings.Contains(joined, "Prop prior cache") || !strings.Contains(joined, "Prop prior weather") || !strings.Contains(joined, "quiet-defaults") {
 		t.Fatalf("Overview missing Prop prior lines:\n%s", joined)
@@ -181,7 +180,6 @@ func TestClusterRuntimePropPriorFallbackAndPollerConcurrentRace(t *testing.T) {
 	defer srv.Close()
 
 	pathCfg := pathreliability.DefaultConfig()
-	pathCfg.VOACAPFallback.Enabled = false
 	fbCfg := pathreliability.DefaultPropPriorFallbackConfig()
 	pathCfg.PropPriorFallback = &fbCfg
 	pathCfg.PropPriorFeeds = &pathreliability.PropPriorFeedsConfig{

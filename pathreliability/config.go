@@ -46,7 +46,6 @@ type Config struct {
 	GlyphThresholds                    GlyphThresholds            `yaml:"glyph_thresholds"`                        // fallback glyph thresholds in FT8-equiv dB
 	GlyphSymbols                       GlyphSymbols               `yaml:"glyph_symbols"`                           // glyph mapping for high/medium/low/unlikely/insufficient/closed
 	Native160Fallback                  Native160FallbackConfig    `yaml:"native_160m_fallback"`                    // optional solar-darkness fallback for 160m insufficient p50
-	VOACAPFallback                     VOACAPFallbackConfig       `yaml:"voacap_fallback"`                         // optional VOACAP sparse-data fallback
 	PropPriorFallback                  *PropPriorFallbackConfig   `yaml:"prop_prior_fallback,omitempty" json:"-"`  // pure-Go propprior sparse-path fallback; omitted from replay pipeline fingerprints
 	PropPriorFeeds                     *PropPriorFeedsConfig      `yaml:"prop_prior_feeds,omitempty" json:"-"`     // live space-weather feed poller settings; omitted from replay pipeline fingerprints
 	NoiseOffsets                       map[string]float64         `yaml:"noise_offsets"`                           // noise class -> dB penalty
@@ -69,32 +68,6 @@ var requiredConfigPaths = []yamlconfig.Path{
 	{"native_160m_fallback", "closed_max_civil_dark_fraction"},
 	{"native_160m_fallback", "unlikely_min_civil_dark_fraction"},
 	{"native_160m_fallback", "low_min_civil_dark_fraction"},
-	{"voacap_fallback", "enabled"},
-	{"voacap_fallback", "ssn_fetch_interval_seconds"},
-	{"voacap_fallback", "ssn_request_timeout_seconds"},
-	{"voacap_fallback", "ssn_state_path"},
-	{"voacap_fallback", "forecast_cache_db_path"},
-	{"voacap_fallback", "ssn_ewma_half_life_seconds"},
-	{"voacap_fallback", "ssn_stale_after_seconds"},
-	{"voacap_fallback", "voacap_home"},
-	{"voacap_fallback", "voacap_timeout_seconds"},
-	{"voacap_fallback", "forecast_hours"},
-	{"voacap_fallback", "show_prop_wait_milliseconds"},
-	{"voacap_fallback", "center_frequencies_mhz"},
-	{"voacap_fallback", "delay_seconds"},
-	{"voacap_fallback", "cache_ttl_seconds"},
-	{"voacap_fallback", "max_cache_entries"},
-	{"voacap_fallback", "max_delay_entries"},
-	{"voacap_fallback", "max_queue_depth"},
-	{"voacap_fallback", "worker_count"},
-	{"voacap_fallback", "output_name_prefix"},
-	{"voacap_fallback", "reliability_gated_open_enabled"},
-	{"voacap_fallback", "reliability_sparse_upgrade_enabled"},
-	{"voacap_fallback", "reliability_min_high"},
-	{"voacap_fallback", "reliability_min_medium"},
-	{"voacap_fallback", "reliability_min_low"},
-	{"voacap_fallback", "reliability_min_unlikely"},
-	{"voacap_fallback", "sparse_p50_diagnostic_max_observation_count"},
 	{"default_half_life_seconds"},
 	{"band_half_life_seconds"},
 	{"stale_after_seconds"},
@@ -269,39 +242,6 @@ func (s *GlyphSymbols) UnmarshalYAML(value *yaml.Node) error {
 	return nil
 }
 
-// VOACAPFallbackConfig owns the optional fallback from insufficient bucket
-// evidence to cached VOACAP FT8-equivalent SNR forecasts.
-// Bounds are required even when disabled so enabling the fallback cannot create
-// process-lifetime unbounded queues or cache maps.
-type VOACAPFallbackConfig struct {
-	Enabled                                bool      `yaml:"enabled"`
-	SSNFetchIntervalSeconds                int       `yaml:"ssn_fetch_interval_seconds"`
-	SSNRequestTimeoutSeconds               int       `yaml:"ssn_request_timeout_seconds"`
-	SSNStatePath                           string    `yaml:"ssn_state_path"`
-	ForecastCacheDBPath                    string    `yaml:"forecast_cache_db_path"`
-	SSNEWMAHalfLifeSeconds                 int       `yaml:"ssn_ewma_half_life_seconds"`
-	SSNStaleAfterSeconds                   int       `yaml:"ssn_stale_after_seconds"`
-	VOACAPHome                             string    `yaml:"voacap_home"`
-	VOACAPTimeoutSeconds                   int       `yaml:"voacap_timeout_seconds"`
-	ForecastHours                          int       `yaml:"forecast_hours"`
-	ShowPropWaitMilliseconds               int       `yaml:"show_prop_wait_milliseconds"`
-	CenterFrequenciesMHz                   []float64 `yaml:"center_frequencies_mhz"`
-	DelaySeconds                           int       `yaml:"delay_seconds"`
-	CacheTTLSeconds                        int       `yaml:"cache_ttl_seconds"`
-	MaxCacheEntries                        int       `yaml:"max_cache_entries"`
-	MaxDelayEntries                        int       `yaml:"max_delay_entries"`
-	MaxQueueDepth                          int       `yaml:"max_queue_depth"`
-	WorkerCount                            int       `yaml:"worker_count"`
-	OutputNamePrefix                       string    `yaml:"output_name_prefix"`
-	ReliabilityGatedOpenEnabled            bool      `yaml:"reliability_gated_open_enabled"`
-	ReliabilitySparseUpgradeEnabled        bool      `yaml:"reliability_sparse_upgrade_enabled"`
-	ReliabilityMinHigh                     float64   `yaml:"reliability_min_high"`
-	ReliabilityMinMedium                   float64   `yaml:"reliability_min_medium"`
-	ReliabilityMinLow                      float64   `yaml:"reliability_min_low"`
-	ReliabilityMinUnlikely                 float64   `yaml:"reliability_min_unlikely"`
-	SparseP50DiagnosticMaxObservationCount int       `yaml:"sparse_p50_diagnostic_max_observation_count"`
-}
-
 // DefaultConfig returns a safe, enabled configuration.
 func DefaultConfig() Config {
 	cfg := Config{
@@ -364,7 +304,6 @@ func DefaultConfig() Config {
 			Closed:       "!",
 		},
 		Native160Fallback: defaultNative160FallbackConfig(),
-		VOACAPFallback:    defaultVOACAPFallbackConfig(),
 		NoiseOffsets:      defaultNoiseOffsets(),
 	}
 	cfg.buildCaches()
@@ -499,9 +438,6 @@ func (c *Config) finalize() error {
 		c.GlyphSymbols.Closed == "" {
 		return fmt.Errorf("glyph_symbols must define high, medium, low, unlikely, insufficient, and closed")
 	}
-	if err := c.VOACAPFallback.finalize(); err != nil {
-		return err
-	}
 	if err := c.Native160Fallback.finalize(); err != nil {
 		return err
 	}
@@ -511,14 +447,8 @@ func (c *Config) finalize() error {
 	if err := c.PropPriorFeeds.finalize(); err != nil {
 		return err
 	}
-	if c.VOACAPFallback.Enabled && !c.Enabled {
-		return fmt.Errorf("voacap_fallback.enabled requires path reliability enabled")
-	}
 	if c.PropPriorFallbackActive() && !c.Enabled {
 		return fmt.Errorf("prop_prior_fallback.enabled requires path reliability enabled")
-	}
-	if c.VOACAPFallback.Enabled && c.PropPriorFallbackActive() {
-		return fmt.Errorf("voacap_fallback.enabled and prop_prior_fallback.enabled are mutually exclusive")
 	}
 	if c.Native160Fallback.Enabled && !c.Enabled {
 		return fmt.Errorf("native_160m_fallback.enabled requires path reliability enabled")
@@ -570,131 +500,6 @@ func (c *Native160FallbackConfig) finalize() error {
 func validateNative160Fraction(path string, value float64) error {
 	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > 1 {
 		return fmt.Errorf("%s must be between 0 and 1", path)
-	}
-	return nil
-}
-
-func defaultVOACAPFallbackConfig() VOACAPFallbackConfig {
-	return VOACAPFallbackConfig{
-		Enabled:                                false,
-		SSNFetchIntervalSeconds:                1800,
-		SSNRequestTimeoutSeconds:               30,
-		SSNStatePath:                           "data/voacap/ssn_state.json",
-		ForecastCacheDBPath:                    "data/voacap/forecast_cache.pebble",
-		SSNEWMAHalfLifeSeconds:                 172800,
-		SSNStaleAfterSeconds:                   172800,
-		VOACAPHome:                             `C:\itshfbc`,
-		VOACAPTimeoutSeconds:                   30,
-		ForecastHours:                          24,
-		ShowPropWaitMilliseconds:               750,
-		CenterFrequenciesMHz:                   []float64{1.9, 3.6, 5.36, 7.1, 10.14, 14.1, 18.1, 21.15, 24.91, 28.1},
-		DelaySeconds:                           900,
-		CacheTTLSeconds:                        86400,
-		MaxCacheEntries:                        50000,
-		MaxDelayEntries:                        50000,
-		MaxQueueDepth:                          1000,
-		WorkerCount:                            1,
-		OutputNamePrefix:                       "gocluster_voacap_path",
-		ReliabilityGatedOpenEnabled:            false,
-		ReliabilitySparseUpgradeEnabled:        false,
-		ReliabilityMinHigh:                     0.90,
-		ReliabilityMinMedium:                   0.80,
-		ReliabilityMinLow:                      0.65,
-		ReliabilityMinUnlikely:                 0.50,
-		SparseP50DiagnosticMaxObservationCount: 2,
-	}
-}
-
-func (c *VOACAPFallbackConfig) finalize() error {
-	if c == nil {
-		return nil
-	}
-	if c.SSNFetchIntervalSeconds <= 0 {
-		return fmt.Errorf("voacap_fallback.ssn_fetch_interval_seconds must be > 0")
-	}
-	if c.SSNRequestTimeoutSeconds <= 0 {
-		return fmt.Errorf("voacap_fallback.ssn_request_timeout_seconds must be > 0")
-	}
-	c.SSNStatePath = strings.TrimSpace(c.SSNStatePath)
-	if c.Enabled && c.SSNStatePath == "" {
-		return fmt.Errorf("voacap_fallback.ssn_state_path must not be empty when enabled")
-	}
-	c.ForecastCacheDBPath = strings.TrimSpace(c.ForecastCacheDBPath)
-	if c.Enabled && c.ForecastCacheDBPath == "" {
-		return fmt.Errorf("voacap_fallback.forecast_cache_db_path must not be empty when enabled")
-	}
-	if c.SSNEWMAHalfLifeSeconds <= 0 {
-		return fmt.Errorf("voacap_fallback.ssn_ewma_half_life_seconds must be > 0")
-	}
-	if c.SSNStaleAfterSeconds <= 0 {
-		return fmt.Errorf("voacap_fallback.ssn_stale_after_seconds must be > 0")
-	}
-	if c.Enabled && strings.TrimSpace(c.VOACAPHome) == "" {
-		return fmt.Errorf("voacap_fallback.voacap_home must not be empty when enabled")
-	}
-	if c.VOACAPTimeoutSeconds <= 0 {
-		return fmt.Errorf("voacap_fallback.voacap_timeout_seconds must be > 0")
-	}
-	if c.ForecastHours <= 0 || c.ForecastHours > 24 {
-		return fmt.Errorf("voacap_fallback.forecast_hours must be between 1 and 24")
-	}
-	if c.ShowPropWaitMilliseconds < 0 || c.ShowPropWaitMilliseconds > 2000 {
-		return fmt.Errorf("voacap_fallback.show_prop_wait_milliseconds must be between 0 and 2000")
-	}
-	if len(c.CenterFrequenciesMHz) == 0 {
-		return fmt.Errorf("voacap_fallback.center_frequencies_mhz must contain at least one frequency")
-	}
-	if len(c.CenterFrequenciesMHz) > 10 {
-		return fmt.Errorf("voacap_fallback.center_frequencies_mhz must contain at most ten frequencies")
-	}
-	for i, freq := range c.CenterFrequenciesMHz {
-		if math.IsNaN(freq) || math.IsInf(freq, 0) || freq <= 0 {
-			return fmt.Errorf("voacap_fallback.center_frequencies_mhz[%d] must be > 0", i)
-		}
-	}
-	if c.DelaySeconds < 0 {
-		return fmt.Errorf("voacap_fallback.delay_seconds must be >= 0")
-	}
-	if c.CacheTTLSeconds <= 0 {
-		return fmt.Errorf("voacap_fallback.cache_ttl_seconds must be > 0")
-	}
-	if c.MaxCacheEntries <= 0 {
-		return fmt.Errorf("voacap_fallback.max_cache_entries must be > 0")
-	}
-	if c.MaxDelayEntries <= 0 {
-		return fmt.Errorf("voacap_fallback.max_delay_entries must be > 0")
-	}
-	if c.MaxQueueDepth <= 0 {
-		return fmt.Errorf("voacap_fallback.max_queue_depth must be > 0")
-	}
-	if c.WorkerCount != 1 {
-		return fmt.Errorf("voacap_fallback.worker_count must be 1 for the shared VOACAP run directory")
-	}
-	if c.Enabled && strings.TrimSpace(c.OutputNamePrefix) == "" {
-		return fmt.Errorf("voacap_fallback.output_name_prefix must not be empty when enabled")
-	}
-	if len(strings.TrimSpace(c.OutputNamePrefix)) > 24 {
-		return fmt.Errorf("voacap_fallback.output_name_prefix must be at most 24 characters")
-	}
-	if err := validateReliabilityThreshold("voacap_fallback.reliability_min_high", c.ReliabilityMinHigh); err != nil {
-		return err
-	}
-	if err := validateReliabilityThreshold("voacap_fallback.reliability_min_medium", c.ReliabilityMinMedium); err != nil {
-		return err
-	}
-	if err := validateReliabilityThreshold("voacap_fallback.reliability_min_low", c.ReliabilityMinLow); err != nil {
-		return err
-	}
-	if err := validateReliabilityThreshold("voacap_fallback.reliability_min_unlikely", c.ReliabilityMinUnlikely); err != nil {
-		return err
-	}
-	if !(c.ReliabilityMinHigh >= c.ReliabilityMinMedium &&
-		c.ReliabilityMinMedium >= c.ReliabilityMinLow &&
-		c.ReliabilityMinLow >= c.ReliabilityMinUnlikely) {
-		return fmt.Errorf("voacap_fallback reliability thresholds must satisfy high >= medium >= low >= unlikely")
-	}
-	if c.SparseP50DiagnosticMaxObservationCount < 0 {
-		return fmt.Errorf("voacap_fallback.sparse_p50_diagnostic_max_observation_count must be >= 0")
 	}
 	return nil
 }
@@ -778,6 +583,10 @@ func LoadFileWithDiagnostics(path string) (Config, []string, []string, error) {
 	if err := rejectRemovedPathReliabilityKeys(bs); err != nil {
 		return cfg, nil, nil, err
 	}
+	voacapRetiredWarn, err := inspectRetiredVOACAPFallback(path, bs)
+	if err != nil {
+		return cfg, nil, nil, err
+	}
 	unknown, err := yamlconfig.UnknownFieldDiagnostics(path, bs, Config{})
 	if err != nil {
 		return cfg, nil, nil, err
@@ -800,9 +609,15 @@ func LoadFileWithDiagnostics(path string) (Config, []string, []string, error) {
 		return cfg, nil, nil, err
 	}
 	required = append(required, propPriorFallbackDiags...)
-	warnings := make([]string, 0, len(unknown))
+	warnings := make([]string, 0, len(unknown)+1)
+	if voacapRetiredWarn != "" {
+		warnings = append(warnings, voacapRetiredWarn)
+	}
 	errors := make([]string, 0, len(required))
 	for _, diag := range unknown {
+		if strings.EqualFold(diag.Path, "voacap_fallback") || strings.HasPrefix(strings.ToLower(diag.Path), "voacap_fallback.") {
+			continue
+		}
 		warnings = append(warnings, diag.Error())
 	}
 	for _, diag := range required {
@@ -838,10 +653,6 @@ func rejectRemovedPathReliabilityKeys(bs []byte) error {
 		switch key {
 		case "clamp_min", "clamp_max":
 			return fmt.Errorf("field %s not found in type pathreliability.Config", key)
-		case "voacap_fallback":
-			if err := rejectRemovedVOACAPFallbackKeys(value); err != nil {
-				return err
-			}
 		case "glyph_thresholds":
 			if err := rejectLegacyGlyphThresholdKeys("glyph_thresholds", value); err != nil {
 				return err
@@ -875,26 +686,51 @@ func rejectLegacyGlyphThresholdKeys(path string, node *yaml.Node) error {
 	return nil
 }
 
-func rejectRemovedVOACAPFallbackKeys(node *yaml.Node) error {
-	if node == nil {
-		return nil
+// inspectRetiredVOACAPFallback enforces the retirement contract for legacy
+// voacap_fallback sections: omitted or null loads cleanly; disabled mappings
+// emit one deprecation warning and are ignored; enabled: true or malformed
+// sections fail fast with an actionable error.
+func inspectRetiredVOACAPFallback(path string, bs []byte) (string, error) {
+	var root yaml.Node
+	if err := yaml.Unmarshal(bs, &root); err != nil {
+		return "", err
 	}
-	// Decode only the mapping's keys and raw values so YAML merges and aliases
-	// cannot hide a retired setting from the permissive runtime decoder.
-	var settings map[string]yaml.Node
-	if err := node.Decode(&settings); err != nil {
-		return fmt.Errorf("voacap_fallback: %w", err)
+	if len(root.Content) == 0 {
+		return "", nil
 	}
-	for setting := range settings {
-		key := strings.ToLower(strings.TrimSpace(setting))
-		switch key {
-		case "closed_base_ft8_snr_db", "closed_safety_margin_db":
-			return fmt.Errorf("voacap_fallback.%s is no longer supported; configure mode_thresholds.<mode>.closed instead", key)
-		case "ssn_recent_flux_weight":
-			return fmt.Errorf("voacap_fallback.ssn_recent_flux_weight is no longer supported; remove it: reported-group SSN uses only its configured EWMA, without a flux blend")
-		case "recompute_delta_percent":
-			return fmt.Errorf("voacap_fallback.recompute_delta_percent is no longer supported; forecasts update when rounded SSN changes")
+	doc := root.Content[0]
+	if doc.Kind != yaml.MappingNode {
+		return "", nil
+	}
+	for i := 0; i+1 < len(doc.Content); i += 2 {
+		if !strings.EqualFold(strings.TrimSpace(doc.Content[i].Value), "voacap_fallback") {
+			continue
 		}
+		node := doc.Content[i+1]
+		if node == nil || node.Tag == "!!null" {
+			return "", nil
+		}
+		if node.Kind != yaml.MappingNode {
+			return "", fmt.Errorf("%s: voacap_fallback is retired and must be removed (expected mapping or null)", path)
+		}
+		var settings map[string]yaml.Node
+		if err := node.Decode(&settings); err != nil {
+			return "", fmt.Errorf("%s: voacap_fallback is retired and malformed: %w", path, err)
+		}
+		for k := range settings {
+			if !strings.EqualFold(strings.TrimSpace(k), "enabled") {
+				continue
+			}
+			v := settings[k]
+			var enabled bool
+			if err := v.Decode(&enabled); err != nil {
+				return "", fmt.Errorf("%s: voacap_fallback.enabled must be a boolean (voacap_fallback is retired; remove it and use prop_prior_fallback)", path)
+			}
+			if enabled {
+				return "", fmt.Errorf("%s: voacap_fallback has been retired and cannot be enabled; use prop_prior_fallback (SondaML) instead", path)
+			}
+		}
+		return fmt.Sprintf("%s: voacap_fallback is retired and ignored; remove the voacap_fallback section from path_reliability.yaml", path), nil
 	}
-	return nil
+	return "", nil
 }

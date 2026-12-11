@@ -226,7 +226,7 @@ func TestSecondaryShadowSummaryFromActualStatsTicker(t *testing.T) {
 				defer close(done)
 				displayStatsWithFCC(ctx, 5*time.Millisecond,
 					stats.NewTracker(), nil, nil, engine, nil, nil, nil, nil, func() *cty.CTYDatabase { return nil }, nil, nil,
-					nil, nil, nil, surface, nil, nil, "", nil, nil, nil, nil,
+					nil, nil, nil, surface, nil, nil, "", nil, nil,
 					nil, nil, nil, nil, nil, nil, nil, nil, "", "", dashboardIngestSourceConfig{})
 			}()
 			select {

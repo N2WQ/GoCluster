@@ -1,6 +1,6 @@
 // File role: Opt-in, bounded asynchronous capture of accepted path-reliability
-// spot observations (hourly UTC .csv.gz) and causal space-weather + VOACAP SSN
-// snapshots (daily UTC .jsonl) activated solely by DXC_PROP_CAPTURE_DIR.
+// spot observations (hourly UTC .csv.gz) and causal space-weather snapshots
+// (daily UTC .jsonl) activated solely by DXC_PROP_CAPTURE_DIR.
 // Crawler notes: Start here for weekend/offline LORO dataset capture. Disabled
 // by default (nil writer: zero goroutines, zero allocations, zero file handles).
 // Producers enqueue flat value structs non-blockingly and never close ch;
@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -27,7 +26,6 @@ import (
 
 	"dxcluster/internal/propprior"
 	proppriorfeed "dxcluster/internal/propprior/feed"
-	"dxcluster/internal/voacap"
 	"dxcluster/spot"
 )
 
@@ -40,7 +38,6 @@ const (
 	propCaptureDropLogCooldown  = 5 * time.Minute
 	propCaptureBufSize          = 64 * 1024
 	propCaptureHourLayout       = "2006-01-02-15"
-	propCaptureMaxSSNStateBytes = 64 * 1024
 	propCaptureCSVHeader        = "observed_unix,arrived_unix,band,mode,source,raw_snr_db,ft8_db,de_grid,dx_grid,de_call,de_hash,is_beacon,de_grid_derived,dx_grid_derived\n"
 )
 
@@ -76,14 +73,6 @@ type propCaptureSWHealth struct {
 	NewestBinUnix     int64  `json:"newest_bin_unix,omitempty"`
 }
 
-type propCaptureSSN struct {
-	Available    bool    `json:"available"`
-	SSN          int     `json:"ssn,omitempty"`
-	Smoothed     float64 `json:"smoothed_count_index,omitempty"`
-	ObservedUnix int64   `json:"observed_unix,omitempty"`
-	Source       string  `json:"source,omitempty"`
-}
-
 type propCaptureSWRecord struct {
 	TSUnix       int64                          `json:"ts_unix"`
 	TSUTC        string                         `json:"ts_utc"`
@@ -102,14 +91,8 @@ type propCaptureSWRecord struct {
 	DstRecovery  float64                        `json:"dst_recovery"`
 	Feeds        map[string]propCaptureSWFeed   `json:"feeds"`
 	Health       map[string]propCaptureSWHealth `json:"health,omitempty"`
-	VOACAPSSN    propCaptureSSN                 `json:"voacap_ssn"`
 	SpotsWritten uint64                         `json:"spots_written"`
 	SpotsDropped uint64                         `json:"spots_dropped"`
-}
-
-type propCaptureSSNSource interface {
-	CurrentSSN(now time.Time) (int, bool)
-	Snapshot() voacap.SunspotMonitorSnapshot
 }
 
 type propCaptureConfig struct {
@@ -120,8 +103,6 @@ type propCaptureConfig struct {
 	SWHeartbeat     time.Duration
 	Weather         *propprior.SpaceWeatherStore
 	Poller          *proppriorfeed.Poller
-	SSNMonitor      propCaptureSSNSource
-	SSNStatePath    string
 	Logger          *log.Logger
 	NowFn           func() time.Time
 }
@@ -150,8 +131,6 @@ type propCaptureWriter struct {
 	swHeartbeat     time.Duration
 	weather         *propprior.SpaceWeatherStore
 	poller          *proppriorfeed.Poller
-	ssnMonitor      propCaptureSSNSource
-	ssnStatePath    string
 	logger          *log.Logger
 	nowFn           func() time.Time
 
@@ -224,8 +203,6 @@ func newPropCaptureWriter(cfg propCaptureConfig) (*propCaptureWriter, error) {
 		swHeartbeat:     swHeartbeat,
 		weather:         cfg.Weather,
 		poller:          cfg.Poller,
-		ssnMonitor:      cfg.SSNMonitor,
-		ssnStatePath:    strings.TrimSpace(cfg.SSNStatePath),
 		logger:          cfg.Logger,
 		nowFn:           nowFn,
 		ch:              make(chan propCaptureSpot, qcap),
@@ -526,7 +503,6 @@ func (w *propCaptureWriter) writeSpaceWeatherSnapshot(now time.Time, reason stri
 			"vsw":  toPropCaptureSWFeed(snap.Vsw),
 			"dst":  toPropCaptureSWFeed(snap.Dst),
 		},
-		VOACAPSSN:    w.readSSN(utc),
 		SpotsWritten: w.written.Load(),
 		SpotsDropped: w.dropped.Load(),
 	}
@@ -596,66 +572,6 @@ func (w *propCaptureWriter) maybeLogDrops(now time.Time) {
 	w.lastReportedDrops = dropped
 	w.lastDropLog = now
 	w.logf("Warning: prop capture dropped %d spots since last report (total_dropped=%d total_written=%d)", delta, dropped, w.written.Load())
-}
-
-func (w *propCaptureWriter) readSSN(now time.Time) propCaptureSSN {
-	if w.ssnMonitor != nil {
-		if ssn, ok := w.ssnMonitor.CurrentSSN(now); ok {
-			snap := w.ssnMonitor.Snapshot()
-			out := propCaptureSSN{
-				Available: true,
-				SSN:       ssn,
-				Smoothed:  snap.SmoothedCountIndex,
-				Source:    "sunspot_monitor",
-			}
-			if !snap.LastObservedAtUTC.IsZero() {
-				out.ObservedUnix = snap.LastObservedAtUTC.UTC().Unix()
-			}
-			return out
-		}
-	}
-	if w.ssnStatePath == "" {
-		return propCaptureSSN{}
-	}
-	return readSSNStateFile(w.ssnStatePath)
-}
-
-func readSSNStateFile(path string) propCaptureSSN {
-	f, err := os.Open(path)
-	if err != nil {
-		return propCaptureSSN{}
-	}
-	defer f.Close()
-
-	body, err := io.ReadAll(io.LimitReader(f, propCaptureMaxSSNStateBytes+1))
-	if err != nil || len(body) == 0 || len(body) > propCaptureMaxSSNStateBytes {
-		return propCaptureSSN{}
-	}
-	var parsed struct {
-		Version            int       `json:"version"`
-		LastObservedAtUTC  time.Time `json:"last_observed_at_utc"`
-		SmoothedCountIndex float64   `json:"smoothed_count_index"`
-		InputInitialized   bool      `json:"input_initialized"`
-		Input              struct {
-			SSN int `json:"ssn"`
-		} `json:"input"`
-	}
-	if err := json.Unmarshal(body, &parsed); err != nil {
-		return propCaptureSSN{}
-	}
-	if parsed.Version != 3 || !parsed.InputInitialized || parsed.Input.SSN <= 0 {
-		return propCaptureSSN{}
-	}
-	out := propCaptureSSN{
-		Available: true,
-		SSN:       parsed.Input.SSN,
-		Smoothed:  parsed.SmoothedCountIndex,
-		Source:    "ssn_state_file",
-	}
-	if !parsed.LastObservedAtUTC.IsZero() {
-		out.ObservedUnix = parsed.LastObservedAtUTC.UTC().Unix()
-	}
-	return out
 }
 
 func toPropCaptureSWFeed(d propprior.FeedDiagnostics) propCaptureSWFeed {

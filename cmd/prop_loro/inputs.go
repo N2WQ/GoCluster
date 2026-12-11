@@ -51,11 +51,6 @@ type swSnapshot struct {
 	Vsw3h       float64                        `json:"vsw_3h"`
 	DstNow      float64                        `json:"dst_now"`
 	Dst24hMin   float64                        `json:"dst_24h_min"`
-	VOACAPSSN   struct {
-		Available bool   `json:"available"`
-		SSN       int    `json:"ssn"`
-		Source    string `json:"source"`
-	} `json:"voacap_ssn"`
 }
 
 func (s swSnapshot) features() propprior.SpaceWeatherFeatures {

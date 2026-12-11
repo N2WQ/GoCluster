@@ -209,7 +209,14 @@ func TestPathPredictionStatsSnapshotNative160EndpointCounters(t *testing.T) {
 func TestPathResultWithClosedFallbackTraceRecordsSparseP50VOACAP(t *testing.T) {
 	cfg := pathreliability.DefaultConfig()
 	cfg.GlyphSymbols.Closed = "!"
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled = true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled = true
+	fb.ReliabilitySparseUpgradeEnabled = false
+	fb.ReliabilityMinHigh = 0.90
+	fb.ReliabilityMinMedium = 0.80
+	fb.ReliabilityMinLow = 0.65
+	fb.ReliabilityMinUnlikely = 0.50
+	cfg.PropPriorFallback = &fb
 	predictor := pathreliability.NewPredictor(cfg, []string{"20m"})
 	req := pathreliability.VOACAPClosedRequest{Band: "20m", Mode: "FT8"}
 	now := time.Date(2026, time.June, 8, 20, 0, 0, 0, time.UTC)
@@ -592,7 +599,14 @@ func TestPathResultWithClosedFallbackUsesEffectiveVOACAPSNR(t *testing.T) {
 
 func TestPathResultWithClosedFallbackBeaconUsesReceiveLegVOACAP(t *testing.T) {
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled = true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled = true
+	fb.ReliabilitySparseUpgradeEnabled = false
+	fb.ReliabilityMinHigh = 0.90
+	fb.ReliabilityMinMedium = 0.80
+	fb.ReliabilityMinLow = 0.65
+	fb.ReliabilityMinUnlikely = 0.50
+	cfg.PropPriorFallback = &fb
 	predictor := pathreliability.NewPredictor(cfg, []string{"20m"})
 	req := pathreliability.VOACAPClosedRequest{
 		Band:                  "20m",
@@ -672,8 +686,14 @@ func TestPathResultWithClosedFallbackSkipsP50CompareForBeaconRX(t *testing.T) {
 
 func TestPathResultWithClosedFallbackReliabilityGatedOpenAndSparseUpgrade(t *testing.T) {
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled = true
-	cfg.VOACAPFallback.ReliabilitySparseUpgradeEnabled = true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled = true
+	fb.ReliabilitySparseUpgradeEnabled = true
+	fb.ReliabilityMinHigh = 0.90
+	fb.ReliabilityMinMedium = 0.80
+	fb.ReliabilityMinLow = 0.65
+	fb.ReliabilityMinUnlikely = 0.50
+	cfg.PropPriorFallback = &fb
 	predictor := pathreliability.NewPredictor(cfg, []string{"20m"})
 	req := pathreliability.VOACAPClosedRequest{Band: "20m", Mode: "FT8"}
 	now := time.Date(2026, time.June, 8, 20, 0, 0, 0, time.UTC)
@@ -728,8 +748,14 @@ func TestPathResultWithClosedFallbackReliabilityGatedOpenAndSparseUpgrade(t *tes
 
 func TestPathResultWithClosedFallbackReliabilityGateBlocksOpenAndUpgrade(t *testing.T) {
 	cfg := pathreliability.DefaultConfig()
-	cfg.VOACAPFallback.ReliabilityGatedOpenEnabled = true
-	cfg.VOACAPFallback.ReliabilitySparseUpgradeEnabled = true
+	fb := pathreliability.DefaultPropPriorFallbackConfig()
+	fb.ReliabilityGatedOpenEnabled = true
+	fb.ReliabilitySparseUpgradeEnabled = true
+	fb.ReliabilityMinHigh = 0.90
+	fb.ReliabilityMinMedium = 0.80
+	fb.ReliabilityMinLow = 0.65
+	fb.ReliabilityMinUnlikely = 0.50
+	cfg.PropPriorFallback = &fb
 	predictor := pathreliability.NewPredictor(cfg, []string{"20m"})
 	req := pathreliability.VOACAPClosedRequest{Band: "20m", Mode: "FT8"}
 	now := time.Date(2026, time.June, 8, 20, 0, 0, 0, time.UTC)

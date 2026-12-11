@@ -21,7 +21,7 @@ func s6PolicyConfig(mode string) Config {
 	cfg.MinEffectiveWeight = 0.01
 	cfg.ReceiverContributionMode = mode
 	cfg.ReceiverMaxEffectiveCount, cfg.ReceiverMaxEffectiveWeight = 8, 8
-	cfg.VOACAPFallback.Enabled, cfg.Native160Fallback.Enabled = false, false
+	cfg.Native160Fallback.Enabled = false
 	return cfg
 }
 

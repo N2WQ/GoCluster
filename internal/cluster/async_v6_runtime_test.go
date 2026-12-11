@@ -134,7 +134,7 @@ func TestCWRetentionRecoveryFromStatsTicker(t *testing.T) {
 				defer close(done)
 				displayStatsWithFCC(ctx, 10*time.Millisecond,
 					tracker, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-					nil, nil, nil, surface, nil, nil, "", nil, nil, nil, nil,
+					nil, nil, nil, surface, nil, nil, "", nil, nil,
 					nil, nil, nil, nil, nil, nil, nil, nil, "", "", dashboardIngestSourceConfig{})
 			}()
 			path := filepath.Join(dir, "system.log")

@@ -116,7 +116,7 @@ glyph_symbols:
 	}
 }
 
-func TestLoadFileReadsShippedConfigVOACAPFallbackContract(t *testing.T) {
+func TestLoadFileReadsShippedConfigFallbackContract(t *testing.T) {
 	cfg, err := LoadFile(filepath.Join("..", "data", "config", "path_reliability.yaml"))
 	if err != nil {
 		t.Fatalf("load shipped config: %v", err)
@@ -127,8 +127,8 @@ func TestLoadFileReadsShippedConfigVOACAPFallbackContract(t *testing.T) {
 	if got := thresholdsForModeDB("FT8", cfg).Closed; math.IsNaN(got) || math.IsInf(got, 0) {
 		t.Fatalf("FT8 closed threshold must be finite, got %v", got)
 	}
-	if cfg.VOACAPFallback.SSNStatePath != "data/voacap/ssn_state.json" {
-		t.Fatalf("SSN state path = %q, want data/voacap/ssn_state.json", cfg.VOACAPFallback.SSNStatePath)
+	if !cfg.PropPriorFallbackActive() {
+		t.Fatalf("shipped config must enable prop_prior_fallback")
 	}
 	if !cfg.Native160Fallback.Enabled || !cfg.Native160Fallback.DisplayEnabled {
 		t.Fatalf("native 160m fallback must be explicitly enabled for experiment config: %+v", cfg.Native160Fallback)
@@ -139,10 +139,10 @@ func TestLoadFileReadsShippedConfigVOACAPFallbackContract(t *testing.T) {
 		cfg.Native160Fallback.LowMinCivilDarkFraction != 0.75 {
 		t.Fatalf("unexpected native 160m fallback contract: %+v", cfg.Native160Fallback)
 	}
-	assertReliabilityGateContract(t, cfg.VOACAPFallback)
+	assertReliabilityGateContract(t, *cfg.PropPriorFallback)
 }
 
-func assertReliabilityGateContract(t *testing.T, cfg VOACAPFallbackConfig) {
+func assertReliabilityGateContract(t *testing.T, cfg PropPriorFallbackConfig) {
 	t.Helper()
 	gates := []struct {
 		name  string
@@ -387,19 +387,6 @@ func TestLoadFileRejectsMissingRequiredYAMLSettings(t *testing.T) {
 		{name: "closed glyph", path: []string{"glyph_symbols", "closed"}, want: "glyph_symbols.closed"},
 		{name: "fallback closed threshold", path: []string{"glyph_thresholds", "closed"}, want: "glyph_thresholds.closed"},
 		{name: "ft8 closed threshold", path: []string{"mode_thresholds", "ft8", "closed"}, want: "mode_thresholds.ft8"},
-		{name: "voacap enabled", path: []string{"voacap_fallback", "enabled"}, want: "voacap_fallback.enabled"},
-		{name: "voacap ssn state path", path: []string{"voacap_fallback", "ssn_state_path"}, want: "voacap_fallback.ssn_state_path"},
-		{name: "voacap forecast cache path", path: []string{"voacap_fallback", "forecast_cache_db_path"}, want: "voacap_fallback.forecast_cache_db_path"},
-		{name: "solar age warning", path: []string{"voacap_fallback", "ssn_stale_after_seconds"}, want: "voacap_fallback.ssn_stale_after_seconds"},
-		{name: "show prop wait", path: []string{"voacap_fallback", "show_prop_wait_milliseconds"}, want: "voacap_fallback.show_prop_wait_milliseconds"},
-		{name: "voacap queue depth", path: []string{"voacap_fallback", "max_queue_depth"}, want: "voacap_fallback.max_queue_depth"},
-		{name: "voacap rel open enabled", path: []string{"voacap_fallback", "reliability_gated_open_enabled"}, want: "voacap_fallback.reliability_gated_open_enabled"},
-		{name: "voacap rel sparse upgrade enabled", path: []string{"voacap_fallback", "reliability_sparse_upgrade_enabled"}, want: "voacap_fallback.reliability_sparse_upgrade_enabled"},
-		{name: "voacap rel high", path: []string{"voacap_fallback", "reliability_min_high"}, want: "voacap_fallback.reliability_min_high"},
-		{name: "voacap rel medium", path: []string{"voacap_fallback", "reliability_min_medium"}, want: "voacap_fallback.reliability_min_medium"},
-		{name: "voacap rel low", path: []string{"voacap_fallback", "reliability_min_low"}, want: "voacap_fallback.reliability_min_low"},
-		{name: "voacap rel unlikely", path: []string{"voacap_fallback", "reliability_min_unlikely"}, want: "voacap_fallback.reliability_min_unlikely"},
-		{name: "voacap sparse diagnostic count", path: []string{"voacap_fallback", "sparse_p50_diagnostic_max_observation_count"}, want: "voacap_fallback.sparse_p50_diagnostic_max_observation_count"},
 		{name: "native 160 closed threshold", path: []string{"native_160m_fallback", "closed_max_civil_dark_fraction"}, want: "native_160m_fallback.closed_max_civil_dark_fraction"},
 		{name: "ft4 offset", path: []string{"mode_offsets", "ft4"}, want: "mode_offsets.ft4"},
 		{name: "noise offsets", path: []string{"noise_offsets"}, want: "noise_offsets"},
@@ -520,43 +507,51 @@ noise_offsets:
 	}
 }
 
-func TestLoadFileRejectsInvalidVOACAPFallbackBounds(t *testing.T) {
-	cases := []struct {
+func TestLoadFileRetiredVOACAPFallbackContract(t *testing.T) {
+	// 1) Omitted (shipped config) loads cleanly with zero warnings.
+	shippedPath := filepath.Join("..", "data", "config", "path_reliability.yaml")
+	if _, warnings, err := LoadFileWithWarnings(shippedPath); err != nil {
+		t.Fatalf("shipped config load failed: %v", err)
+	} else if len(warnings) != 0 {
+		t.Fatalf("expected 0 warnings for shipped config, got %v", warnings)
+	}
+
+	// 2) Null section loads cleanly with zero warnings.
+	if _, warnings, err := LoadFileWithWarnings(writeTempConfigOverlay(t, "voacap_fallback: null\n")); err != nil {
+		t.Fatalf("null voacap_fallback should load cleanly: %v", err)
+	} else if len(warnings) != 0 {
+		t.Fatalf("expected 0 warnings for null voacap_fallback, got %v", warnings)
+	}
+
+	// 3) Disabled legacy mapping (even with old subkeys) emits exactly one deprecation warning and loads cleanly.
+	disabledOverlay := "voacap_fallback:\n  enabled: false\n  voacap_home: 'C:\\\\itshfbc'\n  ssn_recent_flux_weight: 0.5\n"
+	_, warnings, err := LoadFileWithWarnings(writeTempConfigOverlay(t, disabledOverlay))
+	if err != nil {
+		t.Fatalf("disabled legacy voacap_fallback should warn and ignore, got err: %v", err)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "voacap_fallback is retired and ignored") {
+		t.Fatalf("expected exactly 1 deprecation warning, got %v", warnings)
+	}
+
+	// 4) Enabled or malformed legacy voacap_fallback must fail fast.
+	failCases := []struct {
 		name string
 		body string
 		want string
 	}{
-		{name: "enabled while path disabled", body: "enabled: false\nprop_prior_fallback:\n  enabled: false\nvoacap_fallback:\n  enabled: true\n", want: "voacap_fallback.enabled"},
-		{name: "worker count", body: "voacap_fallback:\n  worker_count: 2\n", want: "voacap_fallback.worker_count"},
-		{name: "cache entries", body: "voacap_fallback:\n  max_cache_entries: 0\n", want: "voacap_fallback.max_cache_entries"},
-		{name: "show prop wait negative", body: "voacap_fallback:\n  show_prop_wait_milliseconds: -1\n", want: "voacap_fallback.show_prop_wait_milliseconds"},
-		{name: "show prop wait too high", body: "voacap_fallback:\n  show_prop_wait_milliseconds: 2001\n", want: "voacap_fallback.show_prop_wait_milliseconds"},
-		{name: "empty ssn state path", body: "prop_prior_fallback:\n  enabled: false\nvoacap_fallback:\n  enabled: true\n  ssn_state_path: \"\"\n", want: "voacap_fallback.ssn_state_path"},
-		{name: "empty forecast cache path", body: "prop_prior_fallback:\n  enabled: false\nvoacap_fallback:\n  enabled: true\n  forecast_cache_db_path: \"\"\n", want: "voacap_fallback.forecast_cache_db_path"},
-		{name: "negative flux weight", body: "voacap_fallback:\n  ssn_recent_flux_weight: -0.1\n", want: "ssn_recent_flux_weight"},
-		{name: "excess flux weight", body: "voacap_fallback:\n  ssn_recent_flux_weight: 1.1\n", want: "ssn_recent_flux_weight"},
-		{name: "nonfinite flux weight", body: "voacap_fallback:\n  ssn_recent_flux_weight: .nan\n", want: "ssn_recent_flux_weight"},
-		{name: "null flux weight", body: "voacap_fallback:\n  ssn_recent_flux_weight: null\n", want: "ssn_recent_flux_weight"},
-		{name: "zero solar warning age", body: "voacap_fallback:\n  ssn_stale_after_seconds: 0\n", want: "ssn_stale_after_seconds"},
-		{name: "null solar warning age", body: "voacap_fallback:\n  ssn_stale_after_seconds: null\n", want: "ssn_stale_after_seconds"},
-		{name: "removed solar hold", body: "voacap_fallback:\n  recompute_delta_percent: 12\n", want: "recompute_delta_percent is no longer supported"},
-		{name: "long output prefix", body: "voacap_fallback:\n  output_name_prefix: gocluster_voacap_path_prefix_too_long\n", want: "voacap_fallback.output_name_prefix"},
-		{name: "too many frequencies", body: "voacap_fallback:\n  center_frequencies_mhz: [1,2,3,4,5,6,7,8,9,10,11]\n", want: "voacap_fallback.center_frequencies_mhz"},
+		{name: "enabled true", body: "voacap_fallback:\n  enabled: true\n", want: "voacap_fallback has been retired"},
+		{name: "non-bool enabled", body: "voacap_fallback:\n  enabled: \"true\"\n", want: "voacap_fallback.enabled must be a boolean"},
+		{name: "non-mapping scalar", body: "voacap_fallback: true\n", want: "voacap_fallback is retired and must be removed"},
 		{name: "invalid closed threshold ordering", body: "mode_thresholds:\n  ft8:\n    closed: -24\n", want: "mode_thresholds.ft8"},
-		{name: "rel high too large", body: "voacap_fallback:\n  reliability_min_high: 1.2\n", want: "voacap_fallback.reliability_min_high"},
-		{name: "rel ordering", body: "voacap_fallback:\n  reliability_min_high: 0.70\n  reliability_min_medium: 0.80\n", want: "reliability thresholds"},
-		{name: "sparse diagnostic count negative", body: "voacap_fallback:\n  sparse_p50_diagnostic_max_observation_count: -1\n", want: "voacap_fallback.sparse_p50_diagnostic_max_observation_count"},
-		{name: "removed closed base", body: "voacap_fallback:\n  closed_base_ft8_snr_db: -24\n", want: "voacap_fallback.closed_base_ft8_snr_db"},
-		{name: "removed closed margin", body: "voacap_fallback:\n  closed_safety_margin_db: 5\n", want: "voacap_fallback.closed_safety_margin_db"},
 	}
-	for _, tc := range cases {
+	for _, tc := range failCases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := LoadFile(writeTempConfigOverlay(t, tc.body))
 			if err == nil {
-				t.Fatalf("expected invalid %s to fail", tc.want)
+				t.Fatalf("expected %s to fail", tc.name)
 			}
 			if !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("expected error to mention %s, got %v", tc.want, err)
+				t.Fatalf("expected error containing %q, got %v", tc.want, err)
 			}
 		})
 	}
@@ -622,47 +617,5 @@ native_160m_fallback:
 				t.Fatalf("error = %v, want %q", err, tt.want)
 			}
 		})
-	}
-}
-
-func TestLoadFileAllowsShowPropWaitZero(t *testing.T) {
-	cfg, err := LoadFile(writeTempConfigOverlay(t, `
-voacap_fallback:
-  show_prop_wait_milliseconds: 0
-`))
-	if err != nil {
-		t.Fatalf("unexpected zero show prop wait error: %v", err)
-	}
-	if cfg.VOACAPFallback.ShowPropWaitMilliseconds != 0 {
-		t.Fatalf("show prop wait = %d, want 0", cfg.VOACAPFallback.ShowPropWaitMilliseconds)
-	}
-}
-
-func TestLoadFileRejectsRetiredSolarBlendEndpoints(t *testing.T) {
-	for _, weight := range []string{"0", "1", "null"} {
-		_, err := LoadFile(writeTempConfigOverlay(t, "voacap_fallback:\n  ssn_recent_flux_weight: "+weight+"\n"))
-		if err == nil || !strings.Contains(err.Error(), "ssn_recent_flux_weight is no longer supported") {
-			t.Fatalf("retired weight %s: %v", weight, err)
-		}
-	}
-}
-
-func TestLoadFileRejectsMergedRetiredSolarSetting(t *testing.T) {
-	base, err := os.ReadFile(filepath.Join("..", "data", "config", "path_reliability.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := strings.ReplaceAll(string(base), "\r\n", "\n")
-	if strings.Count(text, "voacap_fallback:\n") != 1 {
-		t.Fatal("shipped fallback mapping not found exactly once")
-	}
-	for _, key := range []string{"recompute_delta_percent", "ssn_recent_flux_weight"} {
-		for _, merge := range []string{"  <<: {" + key + ": null}\n", "  <<: *retired\n", "  <<: [{" + key + ": 0}]\n"} {
-			raw := "retired: &retired {" + key + ": null}\n" + strings.Replace(text, "voacap_fallback:\n", "voacap_fallback:\n"+merge, 1)
-			_, err := LoadFile(writeTempConfig(t, raw))
-			if err == nil || !strings.Contains(err.Error(), key+" is no longer supported") {
-				t.Fatalf("merged retired setting %q: %v", merge, err)
-			}
-		}
 	}
 }

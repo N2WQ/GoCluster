@@ -23,7 +23,7 @@ func recentConsumerConfig(t *testing.T, mode string) pathreliability.Config {
 	cfg.ReceiverContributionMode = mode
 	cfg.BandHalfLifeSec = map[string]int{"20m": 180, "160m": 180}
 	cfg.MaxPredictionAgeHalfLifeMultiplier = 3
-	cfg.VOACAPFallback.Enabled, cfg.Native160Fallback.Enabled = false, false
+	cfg.Native160Fallback.Enabled = false
 	return cfg
 }
 
