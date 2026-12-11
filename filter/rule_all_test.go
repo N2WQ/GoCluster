@@ -136,7 +136,7 @@ func TestRuleAllDiagnosticsAndLimits(t *testing.T) {
 		{"BAND=WARC,ALL,BOGUS", "unsupported BAND value", 15},
 		{`BAND=WARC,ALL,"ALL"`, "unsupported BAND value", 15},
 		{"MODE=ALL,BOGUS", "unsupported MODE value", 10},
-		{"SNR=ALL,BOGUS", "strictly integral value", 9},
+		{"SNR=ALL,BOGUS", `"BOGUS" is not a whole number`, 9},
 	} {
 		var diagnostic *expr.SyntaxError
 		_, err := compileRule(test.source)
@@ -151,5 +151,41 @@ func TestRuleAllDiagnosticsAndLimits(t *testing.T) {
 	}
 	if _, err := set.WithRule(RuleDefinition{0, RulePass, maxList + ",ALL"}); err == nil {
 		t.Fatal("over-limit list was accepted")
+	}
+}
+
+func TestRuleWholeNumberFieldsUseOperatorWording(t *testing.T) {
+	const overflow = "9223372036854775808" // 2^63 does not fit in int64.
+	for _, field := range []string{"SNR", "DXZONE", "DEZONE", "DXDXCC", "DEDXCC", "CLUBLOG"} {
+		for _, test := range []struct{ value, message string }{
+			{"1.5", `"1.5" is not a whole number`},
+			{"1e2", `"1E2" is not a whole number`}, // The parser upper-cases operands.
+			{"--5", `"--5" is not a whole number`},
+			{"1_0", `"1_0" is not a whole number`},
+			{overflow, `"` + overflow + `" is too large`},
+			{"99999999999999999999", `"99999999999999999999" is too large`},
+		} {
+			source := field + "=" + test.value
+			var diagnostic *expr.SyntaxError
+			_, err := compileRule(source)
+			if !errors.As(err, &diagnostic) {
+				t.Errorf("%q reported %v, want a syntax error", source, err)
+				continue
+			}
+			if diagnostic.Message != test.message {
+				t.Errorf("%q reported %q, want %q", source, diagnostic.Message, test.message)
+			}
+			if strings.Contains(diagnostic.Message, "strconv") || strings.Contains(diagnostic.Message, "Atoi") {
+				t.Errorf("%q leaked Go parser text: %q", source, diagnostic.Message)
+			}
+		}
+	}
+}
+
+func TestRuleWholeNumberFieldsKeepAcceptedForms(t *testing.T) {
+	for _, source := range []string{"SNR=-0", "SNR=007", "DXZONE=014", "CLUBLOG<=0007", "DXDXCC=291"} {
+		if _, err := compileRule(source); err != nil {
+			t.Errorf("%q was rejected: %v", source, err)
+		}
 	}
 }

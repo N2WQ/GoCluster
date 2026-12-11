@@ -2,6 +2,7 @@
 package filter
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -229,7 +230,7 @@ func (p *rulePredicate) compileValue(value *expr.Value, ordered bool, resolve fu
 	case ruleFieldSNR, ruleFieldDXZone, ruleFieldDEZone, ruleFieldClubLog:
 		number, err := strconv.Atoi(value.Text)
 		if err != nil {
-			return "", ruleCompileError(value.Column, "expected a strictly integral value for %q: %s", value.Text, err)
+			return "", ruleCompileError(value.Column, "%s", wholeNumberProblem(value.Text, err))
 		}
 		if (p.field == ruleFieldDXZone || p.field == ruleFieldDEZone) && !IsSupportedZone(number) {
 			return "", ruleCompileError(value.Column, "CQ zone must be 1..40")
@@ -250,7 +251,7 @@ func compileRuleDXCCValue(value *expr.Value, resolve func(string) (int, error)) 
 		// Classify the whole token: Atoi can report overflow before reaching a
 		// nonnumeric suffix in a canonical label. Only integers bypass resolution.
 		if resolve == nil || ruleDXCCIntegerToken(value.Text) {
-			return 0, ruleCompileError(value.Column, "expected a strictly integral value for %q: %s", value.Text, err)
+			return 0, ruleCompileError(value.Column, "%s", wholeNumberProblem(value.Text, err))
 		}
 		number, err = resolve(value.Text)
 		if err != nil {
@@ -261,6 +262,15 @@ func compileRuleDXCCValue(value *expr.Value, resolve func(string) (int, error)) 
 		return 0, ruleCompileError(value.Column, "DXCC must be a positive ADIF integer")
 	}
 	return number, nil
+}
+
+// wholeNumberProblem words a failed integer parse for operators without
+// exposing strconv internals. Overflow is the only distinct classification.
+func wholeNumberProblem(text string, err error) string {
+	if errors.Is(err, strconv.ErrRange) {
+		return fmt.Sprintf("%q is too large", text)
+	}
+	return fmt.Sprintf("%q is not a whole number", text)
 }
 
 func ruleDXCCIntegerToken(value string) bool {

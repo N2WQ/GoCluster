@@ -108,10 +108,10 @@ const GC = (() => {
 
   // Go strconv.Atoi (64-bit int) and ParseFloat validity + FormatFloat('f', -1).
   function goAtoi(s) {
-    const syntax = { err: `strconv.Atoi: parsing ${goQuote(s)}: invalid syntax` };
+    const syntax = { err: `${goQuote(s)} is not a whole number` };
     if (!/^[+-]?[0-9]+$/.test(s)) return syntax;
     const big = BigInt(s);
-    if (big > 9223372036854775807n || big < -9223372036854775808n) return { err: `strconv.Atoi: parsing ${goQuote(s)}: value out of range` };
+    if (big > 9223372036854775807n || big < -9223372036854775808n) return { err: `${goQuote(s)} is too large` };
     return { value: Number(big) };
   }
   function goParseFloat(s) {
@@ -454,7 +454,7 @@ const GC = (() => {
   function compileDXCC(v, resolve) {
     let r = goAtoi(v.text), number = r.value;
     if (r.err) {
-      if (!resolve || /^[+-]?[0-9]+$/.test(v.text)) throw ruleErr(v.col, `expected a strictly integral value for ${goQuote(v.text)}: ${r.err}`);
+      if (!resolve || /^[+-]?[0-9]+$/.test(v.text)) throw ruleErr(v.col, r.err);
       const res = resolve(v.text);
       if (res.err) throw ruleErr(v.col, `invalid DXCC value ${goQuote(v.text)}: ${res.err}`);
       number = res.value;
@@ -477,7 +477,7 @@ const GC = (() => {
     }
     if (INTEGRAL.has(p.field)) {
       const r = goAtoi(v.text);
-      if (r.err) throw ruleErr(v.col, `expected a strictly integral value for ${goQuote(v.text)}: ${r.err}`);
+      if (r.err) throw ruleErr(v.col, r.err);
       if ((p.field === "DXZONE" || p.field === "DEZONE") && !isSupportedZone(r.value)) throw ruleErr(v.col, "CQ zone must be 1..40");
       if (p.field === "CLUBLOG" && !isClubLogRank(r.value)) throw ruleErr(v.col, "Club Log rank must be 1..65535");
       p.ints.push(r.value);

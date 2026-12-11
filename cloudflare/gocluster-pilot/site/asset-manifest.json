@@ -7,13 +7,13 @@
     "access_check": "on"
   },
   "files": {
-    "assets/app.47889bcffd.js": {
-      "bytes": 341096,
-      "sha256": "47889bcffd646ccd55de74a36840a85fff343687a3f6c7986e025c3e1a99e80c"
-    },
     "assets/app.b0d77e5f91.css": {
       "bytes": 83865,
       "sha256": "b0d77e5f9190c6c131b076828065c9c14e38a6b42d04d289ca6f9c7f230e0057"
+    },
+    "assets/app.c735cf8a0b.js": {
+      "bytes": 342406,
+      "sha256": "c735cf8a0b265f841acafb18eb97d9ee3a8121568800148a94f1436e6380e30a"
     },
     "assets/favicon.svg": {
       "bytes": 612,
@@ -77,7 +77,7 @@
     },
     "index.html": {
       "bytes": 1123,
-      "sha256": "453e865d3ab0fe519398632dd99c2a3c5952b9c1ce9de84abfed16e88bdc92c8"
+      "sha256": "58ebfb99060e6c0dad52c176416db657cb5e079fec36dcf36914f43ac800b2e6"
     },
     "replay/session.jsonl": {
       "bytes": 1724,

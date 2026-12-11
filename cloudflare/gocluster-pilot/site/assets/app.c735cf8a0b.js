@@ -108,10 +108,10 @@ const GC = (() => {
 
   // Go strconv.Atoi (64-bit int) and ParseFloat validity + FormatFloat('f', -1).
   function goAtoi(s) {
-    const syntax = { err: `strconv.Atoi: parsing ${goQuote(s)}: invalid syntax` };
+    const syntax = { err: `${goQuote(s)} is not a whole number` };
     if (!/^[+-]?[0-9]+$/.test(s)) return syntax;
     const big = BigInt(s);
-    if (big > 9223372036854775807n || big < -9223372036854775808n) return { err: `strconv.Atoi: parsing ${goQuote(s)}: value out of range` };
+    if (big > 9223372036854775807n || big < -9223372036854775808n) return { err: `${goQuote(s)} is too large` };
     return { value: Number(big) };
   }
   function goParseFloat(s) {
@@ -454,7 +454,7 @@ const GC = (() => {
   function compileDXCC(v, resolve) {
     let r = goAtoi(v.text), number = r.value;
     if (r.err) {
-      if (!resolve || /^[+-]?[0-9]+$/.test(v.text)) throw ruleErr(v.col, `expected a strictly integral value for ${goQuote(v.text)}: ${r.err}`);
+      if (!resolve || /^[+-]?[0-9]+$/.test(v.text)) throw ruleErr(v.col, r.err);
       const res = resolve(v.text);
       if (res.err) throw ruleErr(v.col, `invalid DXCC value ${goQuote(v.text)}: ${res.err}`);
       number = res.value;
@@ -477,7 +477,7 @@ const GC = (() => {
     }
     if (INTEGRAL.has(p.field)) {
       const r = goAtoi(v.text);
-      if (r.err) throw ruleErr(v.col, `expected a strictly integral value for ${goQuote(v.text)}: ${r.err}`);
+      if (r.err) throw ruleErr(v.col, r.err);
       if ((p.field === "DXZONE" || p.field === "DEZONE") && !isSupportedZone(r.value)) throw ruleErr(v.col, "CQ zone must be 1..40");
       if (p.field === "CLUBLOG" && !isClubLogRank(r.value)) throw ruleErr(v.col, "Club Log rank must be 1..65535");
       p.ints.push(r.value);
@@ -4241,11 +4241,42 @@ function viaLabel(s) {
   }
 }
 
+// A group of reports from more than one source lists each source with its count,
+// largest first. One source returns null so the ordinary label is used.
+function viaSummary(group) {
+  const counts = new Map();
+  for (const row of group) {
+    const label = viaLabel(row.s) || "Unknown";
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  if (counts.size < 2) return null;
+  const parts = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([label, n]) => `${label} ${n}`);
+  return { text: parts.join(" · "), title: `${group.length} reports: ${parts.join(", ")}` };
+}
+// The report with the latest time. Arrival order can differ, so ties and missing
+// times fall back to the arrival id.
+function newestReport(group) {
+  const timeOf = s => (typeof s.timeNs === "string" && /^-?\d{1,25}$/.test(s.timeNs) ? BigInt(s.timeNs) : null);
+  let best = group[0].s;
+  for (const row of group) {
+    const s = row.s, a = timeOf(s), b = timeOf(best);
+    const newer = a !== null && b !== null && a !== b ? a > b
+      : (a === null) !== (b === null) ? a !== null
+      : s.id > best.id;
+    if (newer) best = s;
+  }
+  return best;
+}
 function clubRankSource(s) {
   return s.clubScope === "world" ? "World list" : s.clubScope === "band_mode" ? "Band and mode list" : "";
 }
 const COLUMNS = {
-  time: { label: "UTC", tpl: "58px", minW: 0, cell: s => html`<span class="c-time mono" title=${s.t != null ? new Date(s.t).toUTCString() : "No time"}>${fmtTime(s.t)}<i class="age">${fmtAge(s.t)}</i></span>` },
+  time: { label: "UTC", tpl: "58px", minW: 0, cell: (s, r, x) => {
+    // A group shows its newest report time, which is not always the last one to arrive.
+    const u = x.newest || s;
+    return html`<span class="c-time mono" title=${u.t != null ? new Date(u.t).toUTCString() : "No time"}>${fmtTime(u.t)}<i class="age">${fmtAge(u.t)}</i></span>`;
+  } },
   dx: { label: "DX", tpl: "minmax(104px,148px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
     ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono">${s.dxCall}</b>`}
     ${x.group && !x.showSpotter ? repeatCount(s.dxCall, x) : null}${x.watch ? html`<span class="wtag" title="On your watch list">watch</span>` : null}${x.own ? html`<span class="wtag own">you</span>` : null}${!r.pass ? html`<span class="why" title=${reasonWords(r.by, workingCards())}><${Icon} name="eyeOff" size=${12} />${r.by && r.by.startsWith("REJECT") ? "Hide #" + r.by.slice(7) : r.by === "no PASS matched" ? "no Show" : r.by}</span>` : null}${x.member && !x.showSpotter ? html`<span class="repeat-member-call mono" title=${"Heard by " + s.deCall}>${s.deCall}</span>` : null}</span>` },
@@ -4264,9 +4295,10 @@ const COLUMNS = {
   } },
   cmt: { label: "Comment", tpl: "minmax(100px,1fr)", minW: 1040, cell: (s, r, x) => html`<span class="c-cmt" title=${x.group ? undefined : x.cmt}>${x.group ? "" : x.cmt}</span>` },
   de: { label: "Spotter", tpl: "minmax(96px,132px)", minW: 860, cell: (s, r, x) => html`<span class="c-de"><span class="mono" title=${s.deCall || undefined}>${s.deCall}</span>${x.group ? repeatCount(s.dxCall, x) : null}</span>` },
-  via: { label: "Via", tpl: "minmax(66px,96px)", minW: 860, cell: s => {
-    const label = viaLabel(s);
-    return html`<span class="c-via" title=${label || undefined}>${label}</span>`;
+  via: { label: "Via", tpl: "minmax(66px,96px)", minW: 860, cell: (s, r, x) => {
+    const summary = x.group ? viaSummary(x.group) : null;
+    const label = summary ? summary.text : viaLabel(s);
+    return html`<span class="c-via" title=${(summary ? summary.title : label) || undefined}>${label}</span>`;
   } },
   path: { label: "Path", tpl: "44px", align: "c", title: "Path to your grid", cell: (s, r, x) => html`<span class="c-path"><${PathGlyph} cls=${x.group ? x.best.path?.path : s.path} reportedBy=${x.best?.path?.deCall} /></span>` },
   conf: { label: "CONF", tpl: "48px", align: "c", title: "Callsign confidence", cell: (s, r, x) => html`<span class="c-conf"><${ConfBadge} conf=${x.group ? x.best.conf?.conf : s.conf} reportedBy=${x.best?.conf?.deCall} /></span>` },
@@ -4306,7 +4338,7 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle }) {
   const x = {
     own: SIM.baseCallOf(s.dxCall) === S.snap.baseCall, watch: watchHit(s.dxCall),
     cmt: (s.cwSpeeds && s.cwSpeeds.length ? fmtCw(s) + " " : "") + (s.comment || ""),
-    group, best, member, expanded, toggle, openDetails, showSpotter: cols.includes("de"), geometry, derived,
+    group, best, member, expanded, toggle, openDetails, newest: group ? newestReport(group) : null, showSpotter: cols.includes("de"), geometry, derived,
   };
   return html`<div role="row" tabindex=${group ? undefined : "0"} class=${cls("row", group && "repeat-summary", member && "repeat-member", !r.pass && "hidden", sel && "sel", x.own && "own", x.watch && "watch", s.beacon && "beacon")} style=${`--bc:${BAND_COLOR[s.band] || "var(--line)"}`}
       onClick=${group ? undefined : openDetails} onKeyDown=${group ? undefined : e => { if (e.key === "Enter") openDetails(); }}>
