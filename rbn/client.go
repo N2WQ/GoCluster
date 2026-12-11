@@ -103,6 +103,7 @@ type Client struct {
 	ctx         context.Context
 	cancel      context.CancelFunc
 	active      *connectionGeneration
+	lastHandoff time.Time // Monotonic receipt on the published generation, protected by lifecycleMu.
 	started     bool
 	stopped     bool
 	parentStop  func() bool
@@ -537,6 +538,9 @@ func (c *Client) installGeneration(gen *connectionGeneration) error {
 		gen.close()
 		return context.Canceled
 	}
+	// The old reader has exited before the supervisor installs a replacement.
+	// Publish the replacement and clear the old receipt in one critical section.
+	c.lastHandoff = time.Time{}
 	c.active = gen
 	c.connected.Store(true)
 	return nil
@@ -1138,6 +1142,18 @@ func (c *Client) parseSpotAt(line string, receivedAt time.Time) {
 	c.lastSpotAt.Store(time.Now().UTC().UnixNano())
 	select {
 	case c.spotChan <- s:
+		if !c.minimalParse {
+			// The send has already succeeded. Capture its time before waiting
+			// for observers, and leave the queue independent of the lifecycle lock.
+			handoff := time.Now()
+			c.lifecycleMu.Lock()
+			// The sole reader publishes before its generation can be replaced.
+			// Stop may already have disconnected it while the send was in flight.
+			if c.connected.Load() {
+				c.lastHandoff = handoff
+			}
+			c.lifecycleMu.Unlock()
+		}
 	default:
 		c.spotDrops.Add(1)
 		log.Printf("%s: Spot channel full (capacity=%d), dropping spot", c.displayName(), cap(c.spotChan))
@@ -1168,6 +1184,8 @@ type HealthSnapshot struct {
 	Connected            bool
 	LastLineAt           time.Time
 	LastSpotAt           time.Time
+	LastHandoffAt        time.Time // Successful enqueue on the currently connected RBN session.
+	HandoffSampledAt     time.Time // Local observation of connection and handoff, with monotonic time.
 	SpotQueueLen         int
 	SpotQueueCap         int
 	SpotDrops            uint64
@@ -1175,7 +1193,7 @@ type HealthSnapshot struct {
 }
 
 // HealthSnapshot provides a consistent ingest health snapshot.
-// Key aspects: Uses atomics for timestamps and drop counts.
+// Key aspects: Reads the RBN connection and its handoff timestamp together; other diagnostics use atomics.
 // Upstream: ingest health monitor.
 // Downstream: None.
 func (c *Client) HealthSnapshot() HealthSnapshot {
@@ -1183,11 +1201,18 @@ func (c *Client) HealthSnapshot() HealthSnapshot {
 		return HealthSnapshot{}
 	}
 	snap := HealthSnapshot{
-		Connected:            c.connected.Load(),
 		SpotQueueLen:         len(c.spotChan),
 		SpotQueueCap:         cap(c.spotChan),
 		SpotDrops:            c.spotDrops.Load(),
 		HumanWireTimeRejects: c.humanWireTimeRejects.Total(),
+	}
+	if c.minimalParse {
+		snap.Connected = c.connected.Load()
+	} else {
+		generation, handoff, sampledAt := c.currentConnectionHandoff()
+		snap.Connected = generation != nil
+		snap.LastHandoffAt = handoff
+		snap.HandoffSampledAt = sampledAt
 	}
 	if ns := c.lastLineAt.Load(); ns > 0 {
 		snap.LastLineAt = time.Unix(0, ns)
@@ -1196,6 +1221,19 @@ func (c *Client) HealthSnapshot() HealthSnapshot {
 		snap.LastSpotAt = time.Unix(0, ns)
 	}
 	return snap
+}
+
+// currentConnectionHandoff samples the generation, published receipt and
+// observation time under one lock. Keep monotonic time for the elapsed-age
+// check, including when Stop has disconnected a still-published generation.
+func (c *Client) currentConnectionHandoff() (*connectionGeneration, time.Time, time.Time) {
+	c.lifecycleMu.Lock()
+	defer c.lifecycleMu.Unlock()
+	sampledAt := time.Now()
+	if !c.connected.Load() {
+		return nil, time.Time{}, sampledAt
+	}
+	return c.active, c.lastHandoff, sampledAt
 }
 
 func (c *Client) reportBadCall(role, reason, call, deCall, dxCall, mode string) {

@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `fcd8be0d872ecd9d`
+- Source fingerprint: `2d9aa66d05802610`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 66 | 236 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 237 |
 | `dxcluster/peer` | `peer` | 63 | 139 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
 | `dxcluster/telnet` | `telnet` | 96 | 208 |
@@ -201,6 +201,7 @@ Source files:
 - `internal/cluster/peer_publication.go`
 - `internal/cluster/prop_capture.go`
 - `internal/cluster/prop_report_scheduler.go`
+- `internal/cluster/rbn_feed_activity.go`
 - `internal/cluster/rbn_node_locations.go`
 - `internal/cluster/replacement_license.go`
 - `internal/cluster/resolver_correction_outcome.go`
@@ -408,6 +409,7 @@ Test files:
 - `internal/cluster/pskr_zero_connected_test.go`
 - `internal/cluster/pskr_zero_mqtt_retirement_test.go`
 - `internal/cluster/pskr_zero_protocol_test.go`
+- `internal/cluster/rbn_feed_activity_test.go`
 - `internal/cluster/rbn_node_locations_test.go`
 - `internal/cluster/root_open_test.go`
 - `internal/cluster/runtime_output_listener_other_test.go`

@@ -921,9 +921,9 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 			}
 		}
 
-		rbnCWLive := rbnClient != nil && rbnClient.HealthSnapshot().Connected
-		rbnFTLive := rbnDigitalClient != nil && rbnDigitalClient.HealthSnapshot().Connected
-		rbnLive := rbnFeedFamilyLive(rbnCWLive, rbnFTLive)
+		rbnCWActivity := snapshotRBNFeed(ingestSourceCfg.RBNEnabled, rbnClient)
+		rbnFTActivity := snapshotRBNFeed(ingestSourceCfg.RBNDigitalEnabled, rbnDigitalClient)
+		rbnState := rbnFamilyState(rbnCWActivity.state, rbnFTActivity.state)
 		pskLive := pskReporterLive(pskSnap, now)
 		dxsummitSnap := dxsummit.HealthSnapshot{}
 		if dxsummitClient != nil {
@@ -941,15 +941,14 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		}
 		p92Live := peerSessions > 0
 		humanSources := dashboardHumanIngestSources(humanTelnetFeeds)
-		ingestSources := dashboardIngestSources(ingestSourceCfg, rbnCWLive, rbnFTLive, pskLive, dxsummitLive, p92Live, peerSessions, peerSSIDs, humanSources...)
+		ingestSources := dashboardIngestSources(ingestSourceCfg, rbnCWActivity, rbnFTActivity, pskLive, dxsummitLive, p92Live, peerSessions, peerSSIDs, humanSources...)
 
 		lines := make([]string, 0, 11)
 		lines = append(lines,
 			fmt.Sprintf("%s   %s", formatUptimeLine(tracker.GetUptime()), formatMemoryLine(mem.Alloc, buf, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache)), // 1
-			formatGridLineOrPlaceholder(gridStats, gridDB, pathPredictor), // 2
-			formatDataLineOrPlaceholder(ctyLookup, ctyState, fccSnap),     // 3
-			fmt.Sprintf("%s: %d TOTAL / %d CW / %d RTTY / %d FT8 / %d FT4 / %d FT2",
-				withIngestStatusLabel("RBN", rbnLive), combinedRBN, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2), // 4
+			formatGridLineOrPlaceholder(gridStats, gridDB, pathPredictor),                         // 2
+			formatDataLineOrPlaceholder(ctyLookup, ctyState, fccSnap),                             // 3
+			formatHeadlessRBNRates(rbnState, combinedRBN, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2), // 4
 			fmt.Sprintf("%s: %s TOTAL / %s CW / %s RTTY / %s FT8 / %s FT4 / %s FT2 / %s MSK144",
 				withIngestStatusLabel("PSKReporter", pskLive),
 				humanize.Comma(int64(pskTotal)),
@@ -998,7 +997,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		if dash != nil {
 			dash.SetStats(lines)
 			dash.SetSnapshot(buildDashboardStatsSnapshot(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, voacapSSN, voacapFallback, modeAssigner, clusterCall,
-				rbnLive, pskLive, p92Live,
+				rbnState, pskLive, p92Live,
 				ingestSources,
 				combinedRBN, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2,
 				pskTotal, pskCW, pskRTTY, pskFT8, pskFT4, pskFT2, pskMSK144, psk31_63,
@@ -3960,7 +3959,8 @@ func buildDashboardStatsSnapshot(
 	voacapFallback voacapFallbackSnapshotProvider,
 	modeAssigner *spot.ModeAssigner,
 	clusterCall string,
-	rbnLive, pskLive, p92Live bool,
+	rbnState rbnFeedState,
+	pskLive, p92Live bool,
 	ingestSources []dashboardIngestSource,
 	rbnTotal, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2 uint64,
 	pskTotal, pskCW, pskRTTY, pskFT8, pskFT4, pskFT2, pskMSK144, psk31_63 uint64,
@@ -4079,7 +4079,7 @@ func buildDashboardStatsSnapshot(
 	pskLine := formatIngestLine(withIngestStatusLabel("PSK", pskLive), pskTotal, pskCW, pskRTTY, pskFT8, pskFT4, pskFT2, pskMSK144, true)
 	pskLine += " | " + formatIngestField("[yellow]PSK[-]", psk31_63, ingestWidthPSK)
 	ingestLines := [...]string{
-		formatIngestLine(withIngestStatusLabel("RBN", rbnLive), rbnTotal, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2, 0, false),
+		formatNativeRBNRates(rbnState, rbnTotal, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2),
 		pskLine,
 		fmt.Sprintf("%s: %s", withIngestStatusLabel("P92", p92Live), humanize.Comma(int64(p92Total))),
 	}
@@ -4129,6 +4129,7 @@ func buildDashboardStatsSnapshot(
 		OverviewLines:    lines,
 		EventsMemoryLine: fmt.Sprintf("%s  [yellow]GC p99 (interval)[-]: %s  [yellow]Last GC[-]: %s ago  %s", memory, gcP99Label, formatDurationShort(lastGC), goroutines),
 		IngestLines:      append(ingestLines[:], pathOnlyLine),
+		IngestRBNStatus:  formatRBNIngestAggregate(rbnState),
 		PipelineLines:    pipelineLines,
 	}
 }
@@ -4150,10 +4151,11 @@ type dashboardIngestSourceConfig struct {
 }
 
 type dashboardIngestSource struct {
-	Label     string
-	Enabled   bool
-	Connected bool
-	Details   []string
+	Label       string
+	Enabled     bool
+	Connected   bool
+	Details     []string
+	RBNActivity rbnFeedActivity
 }
 
 func dashboardIngestSourceConfigFromConfig(cfg *config.Config) dashboardIngestSourceConfig {
@@ -4172,7 +4174,8 @@ func dashboardIngestSourceConfigFromConfig(cfg *config.Config) dashboardIngestSo
 
 func dashboardIngestSources(
 	cfg dashboardIngestSourceConfig,
-	rbnCWLive, rbnFTLive, pskLive, dxsummitLive, p92Live bool,
+	rbnCWActivity, rbnFTActivity rbnFeedActivity,
+	pskLive, dxsummitLive, p92Live bool,
 	peerSessions int,
 	peerSSIDs []string,
 	humanSources ...dashboardIngestSource,
@@ -4187,8 +4190,8 @@ func dashboardIngestSources(
 	}
 	sources := make([]dashboardIngestSource, 0, 2+len(humanSources)+3)
 	sources = append(sources,
-		dashboardIngestSource{Label: "RBN", Enabled: cfg.RBNEnabled, Connected: rbnCWLive},
-		dashboardIngestSource{Label: "RBN-FT", Enabled: cfg.RBNDigitalEnabled, Connected: rbnFTLive},
+		dashboardIngestSource{Label: "RBN CW/RTTY", Enabled: cfg.RBNEnabled, Connected: rbnCWActivity.state.connected(), RBNActivity: rbnCWActivity},
+		dashboardIngestSource{Label: "RBN FT", Enabled: cfg.RBNDigitalEnabled, Connected: rbnFTActivity.state.connected(), RBNActivity: rbnFTActivity},
 	)
 	sources = append(sources, humanSources...)
 	sources = append(sources,
@@ -4217,6 +4220,7 @@ func formatIngestSourceLines(sources []dashboardIngestSource) []string {
 	connected := 0
 	enabled := 0
 	entries := make([]string, 0, len(sources))
+	var rbnRows []string
 	for _, source := range sources {
 		if !source.Enabled {
 			continue
@@ -4224,6 +4228,16 @@ func formatIngestSourceLines(sources []dashboardIngestSource) []string {
 		enabled++
 		if source.Connected {
 			connected++
+		}
+		if activity := source.RBNActivity; activity.state != rbnFeedDisabled {
+			row := formatRBNIngestStatus(source.Label, activity.state)
+			if activity.state == rbnFeedQuiet {
+				row += " (" + strutil.FormatAge(activity.sampledAt, activity.lastHandoff) + ")"
+			}
+			rbnRows = append(rbnRows, row)
+			continue
+		}
+		if source.Connected {
 			if len(source.Details) > 0 {
 				for _, detail := range source.Details {
 					entries = append(entries, withIngestStatusLabel(detail, true))
@@ -4243,9 +4257,12 @@ func formatIngestSourceLines(sources []dashboardIngestSource) []string {
 		lines = append(lines, "", "(none enabled)")
 		return lines
 	}
-	if len(entries) == 0 {
+	if len(rbnRows) > 0 {
 		lines = append(lines, "")
-		return lines
+		lines = append(lines, rbnRows...)
+		if len(entries) == 0 {
+			return lines
+		}
 	}
 	lines = append(lines, formatIngestSourceListLines(entries)...)
 	return lines
@@ -4857,12 +4874,49 @@ func diffSourceModes(current, previous map[string]uint64, source string, modes .
 	return total
 }
 
-// Purpose: Report whether the RBN source family has any live feed.
-// Key aspects: CW/RTTY and FT feeds remain individually visible in source rows.
-// Upstream: stats ticker liveness.
-// Downstream: withIngestStatusLabel.
-func rbnFeedFamilyLive(rbnCWLive, rbnFTLive bool) bool {
-	return rbnCWLive || rbnFTLive
+func snapshotRBNFeed(enabled bool, client *rbn.Client) rbnFeedActivity {
+	if !enabled {
+		return rbnFeedActivity{}
+	}
+	snap := client.HealthSnapshot()
+	return classifyRBNFeed(snap.Connected, snap.LastHandoffAt, snap.HandoffSampledAt)
+}
+
+func formatRBNIngestStatus(label string, state rbnFeedState) string {
+	text, color := state.label()
+	if color == "" {
+		return label + " · " + text
+	}
+	return fmt.Sprintf("%s · [%s]%s[-]", label, color, text)
+}
+
+// Keep the native rate label compact so the final mode columns still fit.
+func formatNativeRBNRates(state rbnFeedState, total, cw, rtty, ft8, ft4, ft2 uint64) string {
+	text, color := state.label()
+	if color == "" {
+		return "RBN · " + text
+	}
+	label := fmt.Sprintf("[%s]RBN[-]", color)
+	return formatIngestLine(label, total, cw, rtty, ft8, ft4, ft2, 0, false)
+}
+
+func formatRBNIngestAggregate(state rbnFeedState) string {
+	switch state {
+	case rbnFeedReceiving:
+		return "RBN · Receiving"
+	case rbnFeedQuiet:
+		return "RBN · Quiet"
+	case rbnFeedDisconnected:
+		return "RBN · Disconnected"
+	default:
+		return ""
+	}
+}
+
+func formatHeadlessRBNRates(state rbnFeedState, total, cw, rtty, ft8, ft4, ft2 uint64) string {
+	text, _ := state.label()
+	return fmt.Sprintf("RBN: %s | %d TOTAL / %d CW / %d RTTY / %d FT8 / %d FT4 / %d FT2",
+		text, total, cw, rtty, ft8, ft4, ft2)
 }
 
 // Purpose: Report whether PSKReporter is connected and delivering messages recently.

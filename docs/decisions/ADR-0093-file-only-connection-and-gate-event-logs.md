@@ -49,4 +49,5 @@ Passwords, raw commands, raw peer frames, and payload bodies are not logged.
 - Related ADRs: ADR-0048, ADR-0090
 - Related TSRs: none
 - Code: `internal/cluster/event_file_log.go`, `telnet/server.go`, `peer/manager.go`, `internal/cluster/ingest_health.go`
+- Follow-up: [ADR-0407](ADR-0407-rbn-feed-activity.md) specifies the bounded ingest transition exception to event deduplication.
 - Config/docs: `data/config/app.yaml`, `data/config/README.md`, `docs/OPERATOR_GUIDE.md`

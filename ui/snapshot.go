@@ -10,6 +10,7 @@ type Snapshot struct {
 	OverviewLines    []string
 	EventsMemoryLine string
 	IngestLines      []string
+	IngestRBNStatus  string
 	PipelineLines    []string
 	NetworkLines     []string
 }

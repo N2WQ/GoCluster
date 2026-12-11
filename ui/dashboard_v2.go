@@ -161,6 +161,11 @@ type DashboardV2 struct {
 	overviewSourcesHeight  int
 }
 
+const (
+	ingestRatesTitle      = "Ingest Rates (per min)"
+	ingestRatesPaneHeight = 6
+)
+
 // NewDashboardV2 constructs the v2 dashboard if enabled.
 func NewDashboardV2(cfg config.UIConfig, enable bool) *DashboardV2 {
 	return newDashboardV2(cfg, enable, nil)
@@ -232,14 +237,14 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 		AddItem(newSpacer(), 1, 0, false).
 		AddItem(d.overviewNetwork, 0, 1, false)
 	d.ingestHdr = newBoxedTextView("Overview")
-	d.ingestIngest = newBoxedTextView("Ingest Rates (per min)")
+	d.ingestIngest = newBoxedTextView(ingestRatesTitle)
 	d.ingestValidation = newStreamPanelWithOptions("Validation", eventBufferOpts, true)
 	d.ingestUnlicensed = newStreamPanelWithOptions("Unlicensed", eventBufferOpts, true)
 	d.seedIngestPlaceholders()
 	d.ingestRoot = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(d.ingestHdr, 3, 0, false).
 		AddItem(newSpacer(), 1, 0, false).
-		AddItem(d.ingestIngest, 6, 0, false).
+		AddItem(d.ingestIngest, ingestRatesPaneHeight, 0, false).
 		AddItem(newSpacer(), 1, 0, false).
 		AddItem(d.ingestValidation.Primitive(), 28, 0, false).
 		AddItem(newSpacer(), 1, 0, false).
@@ -676,22 +681,23 @@ func (d *DashboardV2) renderSnapshot() {
 }
 
 type dashboardSnapshot struct {
-	GeneratedAt    time.Time
-	HasContent     bool
-	Header         string
-	Memory         string
-	EventsMemory   string
-	Ingest         string
-	IngestDetail   string
-	Pipeline       string
-	PipelineDetail string
-	Caches         string
-	Path           string
-	Sources        string
-	PipelineHeight int
-	CachesHeight   int
-	PathHeight     int
-	SourcesHeight  int
+	GeneratedAt     time.Time
+	HasContent      bool
+	Header          string
+	Memory          string
+	EventsMemory    string
+	Ingest          string
+	IngestDetail    string
+	IngestRBNStatus string
+	Pipeline        string
+	PipelineDetail  string
+	Caches          string
+	Path            string
+	Sources         string
+	PipelineHeight  int
+	CachesHeight    int
+	PathHeight      int
+	SourcesHeight   int
 }
 
 func cloneSnapshot(src Snapshot) *dashboardSnapshot {
@@ -699,6 +705,7 @@ func cloneSnapshot(src Snapshot) *dashboardSnapshot {
 	if snap.HasContent {
 		snap.EventsMemory = src.EventsMemoryLine
 		snap.IngestDetail = strings.Join(src.IngestLines, "\n")
+		snap.IngestRBNStatus = src.IngestRBNStatus
 		snap.PipelineDetail = strings.Join(src.PipelineLines, "\n")
 	}
 	return snap
@@ -1082,6 +1089,13 @@ func (d *DashboardV2) updateIngestSnapshot(snap *dashboardSnapshot) {
 		return
 	}
 	setBoxText(d.ingestHdr, snap.Header)
+	if d.ingestIngest != nil {
+		title := ingestRatesTitle
+		if snap.IngestRBNStatus != "" {
+			title += " | " + snap.IngestRBNStatus
+		}
+		d.ingestIngest.SetTitle(title)
+	}
 	if ingest := cmp.Or(snap.IngestDetail, snap.Ingest); ingest != "" {
 		setBoxText(d.ingestIngest, ingest)
 	}
@@ -1147,6 +1161,7 @@ func (d *DashboardV2) seedIngestPlaceholders() {
 	if d == nil || d.ingestHdr == nil || d.ingestIngest == nil {
 		return
 	}
+	d.ingestIngest.SetTitle(ingestRatesTitle)
 	setBoxText(d.ingestHdr, placeholderHeader)
 	setBoxText(d.ingestIngest, placeholderIngest+placeholderPathDetail)
 	d.ingestValidation.SetText(placeholderValidation)

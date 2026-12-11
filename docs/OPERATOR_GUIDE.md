@@ -1013,6 +1013,38 @@ remain discoverable.
 
 For config loader details, see `data/config/README.md`.
 
+### RBN feed activity
+
+The native console lists CW/RTTY and FT separately. **Receiving spots** means
+this connection put a valid spot into its per-feed receive queue within the
+last two minutes. **Awaiting first spot** and **Connected · no recent spots**
+are amber and still count as connected. Check the queue and drop counters when
+a connection is quiet. A previous connection's last handoff does not make a
+new connection green. Quiet does not trigger a reconnect.
+
+The combined RBN status is green if either enabled feed is receiving, amber if
+a socket is open and neither feed is receiving, and red if all enabled feeds
+are disconnected. It says **Disabled** when neither feed is enabled. The
+periodic headless RBN summary includes the same status in text.
+
+The system log reports sampled activity changes. The optional
+`ingest_connections` file records built-in RBN samples under
+`kind=rbn_feed_health`, with stable IDs `rbn:cw` and `rbn:digital`. A
+`sample=initial` record begins an observation segment for that feed.
+`sampled_at` is the UTC observation time and `last_handoff_at` is the last
+successful handoff time on that connection, or `none`. The outer timestamp
+records the log offer. Only the initial observation and sampled changes are
+recorded.
+
+The monitor samples every 30 seconds. For example, a last handoff at 03:30:00
+can leave a feed green at 03:32:00 and amber at a 03:32:30 sample. These are
+status observations. Short interruptions can fall entirely between samples.
+Missing records, restarts, and retention gaps leave periods of unknown
+coverage. Use `arrived_unix` in Prop Capture to locate gaps in captured
+path-learning arrivals when capture coverage is adequate. It records UTC at
+one-second precision downstream of the RBN receive queue. Exact per-socket
+outage boundaries require evidence from that socket.
+
 ### Inbound TCP listener errors
 
 If the Telnet or peer listener repeatedly fails to accept a connection,

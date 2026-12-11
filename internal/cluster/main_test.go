@@ -2597,7 +2597,7 @@ func TestBuildOverviewLinesIncludesRecentSupportByBand(t *testing.T) {
 		nil,
 		nil,
 		"N2WQ-2",
-		false,
+		rbnFeedDisabled,
 		false,
 		false,
 		nil,

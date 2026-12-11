@@ -139,6 +139,7 @@ func TestCWRetentionRecoveryFromStatsTicker(t *testing.T) {
 			}()
 			path := filepath.Join(dir, "system.log")
 			if name == "headless" {
+				waitForCWRetentionSystemLog(t, path, "RBN: Disabled | 0 TOTAL / 0 CW / 0 RTTY / 0 FT8 / 0 FT4 / 0 FT2", 1)
 				waitForCWRetentionSystemLog(t, path, "Telnet: 0 clients. Drops: 0 (Q) / 0 (C) / 0 (W).", 1)
 				waitForCWRetentionSystemLog(t, path, "Telnet command pacing waits: 0", 1)
 			}

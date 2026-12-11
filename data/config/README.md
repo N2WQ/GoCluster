@@ -469,6 +469,7 @@ File-only event logs:
   shared folders or active files, including conflicts discovered after startup.
   Logs are disposable; retention uses UTC calendar dates.
 - `retention_days: 0` inherits `logging.retention_days`; omitted `dedupe_window_seconds` inherits `logging.drop_dedupe_window_seconds`; explicit `dedupe_window_seconds: 0` disables de-dupe for that event log.
+- Built-in RBN health samples in `ingest_connections` are emitted for the first observation and observed changes. They bypass the event duplicate window so they do not consume dedupe keys used by ordinary connection and failure events. See [RBN feed activity](../../docs/OPERATOR_GUIDE.md#rbn-feed-activity).
 - Active event files use the directory basename, such as
   `login_attempts.log`; archives retain the date-only format, such as
   `07-Jun-2026.log`.

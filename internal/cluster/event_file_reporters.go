@@ -1,7 +1,11 @@
+// File role: Formats runtime gate and connection events for the file-only sinks.
+// Crawler notes: The built-in RBN reporter records observation and handoff times;
+// the ordinary ingest reporter continues to record connection attempts and failures.
 package cluster
 
 import (
 	"strings"
+	"time"
 
 	"dxcluster/reputation"
 	"dxcluster/telnet"
@@ -70,6 +74,38 @@ func (r *clusterRuntime) logIngestConnectionEvent(source, action, endpoint, reas
 		eventLogField{key: "endpoint", value: endpoint},
 		eventLogField{key: "state", value: state},
 		eventLogField{key: "reason", value: reason},
+	)
+}
+
+const rbnFeedHealthEventKind = "rbn_feed_health"
+
+func (r *clusterRuntime) logRBNFeedHealthEvent(event rbnFeedHealthEvent) {
+	if r == nil || r.eventFileLogger == nil {
+		return
+	}
+	activity := event.activity
+	sample := "transition"
+	if event.initial {
+		sample = "initial"
+	}
+	lastHandoff := "none"
+	if !activity.lastHandoff.IsZero() {
+		lastHandoff = activity.lastHandoff.UTC().Format(time.RFC3339Nano)
+	}
+	action, reason := ingestConnectionAction(activity.state.connected())
+	r.eventFileLogger.LogIngestConnection(
+		eventLogField{key: "event", value: "ingest_connection"},
+		eventLogField{key: "kind", value: rbnFeedHealthEventKind},
+		eventLogField{key: "source", value: event.name},
+		eventLogField{key: "source_id", value: event.id},
+		eventLogField{key: "action", value: action},
+		eventLogField{key: "endpoint", value: event.endpoint},
+		eventLogField{key: "state", value: ingestStateLabel(activity.state != rbnFeedReceiving)},
+		eventLogField{key: "reason", value: reason},
+		eventLogField{key: "activity", value: activity.state.eventValue()},
+		eventLogField{key: "sample", value: sample},
+		eventLogField{key: "sampled_at", value: activity.sampledAt.UTC().Format(time.RFC3339Nano)},
+		eventLogField{key: "last_handoff_at", value: lastHandoff},
 	)
 }
 

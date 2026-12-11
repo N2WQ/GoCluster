@@ -100,7 +100,7 @@ func TestBuildOverviewLinesIncludesFT2IngestRates(t *testing.T) {
 	snapshot := buildDashboardStatsSnapshot(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		"N2WQ-2",
-		true, true, false,
+		rbnFeedReceiving, true, false,
 		nil,
 		2420, 1337, 0, 981, 102, 18,
 		24711, 314, 0, 23651, 724, 336, 0, 0,
@@ -111,6 +111,9 @@ func TestBuildOverviewLinesIncludesFT2IngestRates(t *testing.T) {
 		nil,
 		"n/a",
 	)
+	if snapshot.IngestRBNStatus != "RBN · Receiving" {
+		t.Fatalf("RBN status missing from Ingest detail: %q", snapshot.IngestRBNStatus)
+	}
 	for _, lines := range [][]string{snapshot.OverviewLines, snapshot.IngestLines} {
 		joined := strings.Join(lines, "\n")
 		for _, want := range []string{
@@ -158,7 +161,7 @@ func buildDashboardSnapshotForStatsTest(voacapSSN pathreliability.VOACAPSSNProvi
 	return buildDashboardStatsSnapshot(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, voacapSSN, cache, nil,
 		"N2WQ-2",
-		false, false, false,
+		rbnFeedDisabled, false, false,
 		nil,
 		0, 0, 0, 0, 0, 0,
 		0, 0, 0, 0, 0, 0, 0, 0,
@@ -203,25 +206,6 @@ func TestWithIngestStatusLabel(t *testing.T) {
 	}
 	if got := withIngestStatusLabel("RBN", false); got != "[red]RBN[-]" {
 		t.Fatalf("expected offline label, got %q", got)
-	}
-}
-
-func TestRBNFeedFamilyLiveUsesEitherFeed(t *testing.T) {
-	cases := []struct {
-		name      string
-		rbnCWLive bool
-		rbnFTLive bool
-		want      bool
-	}{
-		{name: "both offline"},
-		{name: "cw live", rbnCWLive: true, want: true},
-		{name: "ft live", rbnFTLive: true, want: true},
-		{name: "both live", rbnCWLive: true, rbnFTLive: true, want: true},
-	}
-	for _, tc := range cases {
-		if got := rbnFeedFamilyLive(tc.rbnCWLive, tc.rbnFTLive); got != tc.want {
-			t.Fatalf("%s: expected %v, got %v", tc.name, tc.want, got)
-		}
 	}
 }
 
@@ -373,9 +357,9 @@ func TestDashboardIngestSourcesKeepsHumanFeedsDistinctFromBuiltins(t *testing.T)
 		{Label: "HUMAN/RBN", Enabled: true, Connected: true},
 		{Label: "HUMAN/BACKUP", Enabled: true, Connected: false},
 	}
-	sources := dashboardIngestSources(cfg, true, false, true, true, false, 0, nil, humans...)
+	sources := dashboardIngestSources(cfg, rbnFeedActivity{state: rbnFeedReceiving}, rbnFeedActivity{state: rbnFeedDisconnected}, true, true, false, 0, nil, humans...)
 
-	wantLabels := []string{"RBN", "RBN-FT", "HUMAN/RBN", "HUMAN/BACKUP", "PSKReporter", "DXSUMMIT", "Peers"}
+	wantLabels := []string{"RBN CW/RTTY", "RBN FT", "HUMAN/RBN", "HUMAN/BACKUP", "PSKReporter", "DXSUMMIT", "Peers"}
 	if len(sources) != len(wantLabels) {
 		t.Fatalf("source count = %d, want %d", len(sources), len(wantLabels))
 	}

@@ -100,4 +100,4 @@ decision. They already have source-specific health semantics in the dashboard.
 - Related tests: `rbn/client_test.go`, `internal/cluster/main_stats_test.go`
 - Related docs: `rbn/README.md`, `README.md`
 - Related TSRs: TSR-0031
-- Supersedes / superseded by: none
+- Supersedes / superseded by: [ADR-0407](ADR-0407-rbn-feed-activity.md) replaces the console liveness clauses. The startup and retry decisions remain in force.

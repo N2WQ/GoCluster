@@ -39,10 +39,20 @@ backoff, closes the active socket, joins the supervisor and generation workers,
 then closes the spot output channel exactly once. The optional raw passthrough
 channel is caller-owned and is never closed by the client.
 
-The console's top-level RBN source-family label is green when either the
-CW/RTTY RBN feed or the digital RBN feed is connected. The detailed ingest
-source rows remain per-feed: an operator can see one RBN feed green and the
-other red during a partial outage.
+The native console shows **RBN CW/RTTY** and **RBN FT** independently. Green
+means a valid spot entered that connection's receive queue within the last two
+minutes. An enabled feed with an open socket is amber while awaiting its first
+successful handoff, or when its last successful handoff is more than two
+minutes old. A disconnected enabled feed is red. The combined RBN label is
+green if either enabled feed is green, amber if a socket is open and neither
+feed is green, and red if every enabled feed is disconnected. When both feeds
+are disabled, the combined label says **Disabled**.
+
+The timestamp is local to the connection. A replacement starts without a
+handoff, and a parsed spot dropped by a full receive queue does not refresh it.
+Queue acceptance precedes downstream filtering and distribution. Quiet
+changes the displayed activity. The existing TCP read deadline and failure
+handling drive retry. See [operator diagnostics](../docs/OPERATOR_GUIDE.md#rbn-feed-activity).
 
 Human/upstream telnet ingest reuses the same client, minimal parser, bounded
 spot channel, and generation-safe lifecycle. The runtime creates one client

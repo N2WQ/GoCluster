@@ -98,6 +98,7 @@ contract and the startup lifecycle contract for production RBN clients.
 ## Links
 
 - Related ADRs: ADR-0181
+- Follow-up: [TSR-0155](TSR-0155-rbn-socket-green-without-spots.md) covers a connected socket without recent spot handoffs.
 - Related issues/PRs/commits: none
 - Related tests: `rbn/client_test.go`, `internal/cluster/main_stats_test.go`
 - Related docs: `README.md`, `rbn/README.md`

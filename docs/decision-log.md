@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0407 | RBN Feed Activity in the Console | Accepted | 2026-12-10 | RBN, native console, ingest health logs | ADR-0181 (console liveness), refines ADR-0093 | none | [ADR-0407](decisions/ADR-0407-rbn-feed-activity.md) |
 | ADR-0406 | Club Log ranking snapshots and safe downgrade | Accepted | 2026-12-10 | Club Log fetch, rank rules, history, JSON and rollback | extends ADR-0330 and ADR-0374 | none | [ADR-0406](decisions/ADR-0406-club-log-rankings.md) |
 | ADR-0404 | Per-broadcast shared delivery envelope | Accepted | 2026-12-07 | Telnet, live broadcast fanout, worker queues, retention | refines ADR-0118 worker job layout | none | [ADR-0404](decisions/ADR-0404-per-broadcast-shared-delivery-envelope.md) |
 | ADR-0403 | SondaML v4.4 weights cutover | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | updates embedded SondaML weights from ADR-0383 | none | [ADR-0403](decisions/ADR-0403-sondaml-v44-weights-cutover.md) |
@@ -248,7 +249,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0184 | VOACAP Forecast Cache Persistence | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | ADR-0162 memory-only restart behavior | ADR-0303 persisted capacity ordering; ADR-0347 identity/lifetime/restore compatibility | `docs/decisions/ADR-0184-voacap-forecast-cache-persistence.md` |
 | ADR-0183 | PSKReporter T3 Worker Budget | Accepted | 2026-06-16 | pskreporter, ingest, config, hot path, operations | - | - | `docs/decisions/ADR-0183-pskreporter-t3-worker-budget.md` |
 | ADR-0182 | VOACAP Runtime SSN State Persistence | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | ADR-0161 SSN runtime behavior | ADR-0347 flux state identity and contents | `docs/decisions/ADR-0182-voacap-runtime-ssn-state-persistence.md` |
-| ADR-0181 | RBN Startup Retry And Console Liveness | Accepted | 2026-06-16 | rbn, ingest, dashboard, lifecycle, operations | - | - | `docs/decisions/ADR-0181-rbn-startup-retry-and-console-liveness.md` |
+| ADR-0181 | RBN Startup Retry And Console Liveness | Accepted | 2026-06-16 | rbn, ingest, dashboard, lifecycle, operations | - | ADR-0407 (console liveness) | `docs/decisions/ADR-0181-rbn-startup-retry-and-console-liveness.md` |
 | ADR-0180 | VOACAP Runtime Output Cleanup | Accepted | 2026-06-16 | voacap, pathreliability, operations, file lifecycle | ADR-0158 process-wrapper cleanup contract; ADR-0169 runtime output-file behavior | - | `docs/decisions/ADR-0180-voacap-runtime-output-cleanup.md` |
 | ADR-0179 | Documentation-Only Validation Lane | Accepted | 2026-06-15 | workflow, validation, docs, Codex | - | - | `docs/decisions/ADR-0179-documentation-only-validation-lane.md` |
 | ADR-0178 | VOACAP Invalid Request Reason Diagnostics | Accepted | 2026-06-12 | pathreliability, telnet, voacap, operations, observability, supportability | ADR-0175 aggregate invalid_request wording | - | `docs/decisions/ADR-0178-voacap-invalid-request-reason-diagnostics.md` |

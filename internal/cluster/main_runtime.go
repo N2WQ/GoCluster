@@ -1750,10 +1750,10 @@ func (r *clusterRuntime) stopPSKReporterFeed() {
 func (r *clusterRuntime) startMonitors() {
 	ingestSources := make([]ingestHealthSource, 0, 4+len(r.humanTelnetFeeds))
 	if r.rbnClient != nil {
-		ingestSources = append(ingestSources, rbnHealthSourceWithID("rbn:cw", ingestSourceName(r.cfg.RBN.Name, "RBN"), r.rbnClient))
+		ingestSources = append(ingestSources, builtInRBNHealthSource("rbn:cw", ingestSourceName(r.cfg.RBN.Name, "RBN"), r.rbnClient))
 	}
 	if r.rbnDigitalClient != nil {
-		ingestSources = append(ingestSources, rbnHealthSourceWithID("rbn:digital", ingestSourceName(r.cfg.RBNDigital.Name, "RBN Digital"), r.rbnDigitalClient))
+		ingestSources = append(ingestSources, builtInRBNHealthSource("rbn:digital", ingestSourceName(r.cfg.RBNDigital.Name, "RBN Digital"), r.rbnDigitalClient))
 	}
 	for i := range r.humanTelnetFeeds {
 		feed := &r.humanTelnetFeeds[i]
@@ -1765,7 +1765,7 @@ func (r *clusterRuntime) startMonitors() {
 	if r.pskrClient != nil {
 		ingestSources = append(ingestSources, pskReporterHealthSource(ingestSourceName(r.cfg.PSKReporter.Name, "PSKReporter"), r.pskrClient))
 	}
-	startIngestHealthMonitorWithReporter(r.ctx, ingestSources, r.logIngestConnectionEvent)
+	startIngestHealthMonitorWithReporter(r.ctx, ingestSources, r.logIngestConnectionEvent, r.logRBNFeedHealthEvent)
 
 	statsInterval := time.Duration(r.cfg.Stats.DisplayIntervalSeconds) * time.Second
 	go displayStatsWithFCC(

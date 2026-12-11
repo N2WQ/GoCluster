@@ -3,12 +3,16 @@ package cluster
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"io"
 	"log"
+	"net"
 	"strings"
 	"testing"
 	"time"
 
 	"dxcluster/pskreporter"
+	"dxcluster/rbn"
 	"dxcluster/stats"
 	"dxcluster/ui"
 )
@@ -165,4 +169,96 @@ func TestConsoleStatsTickerPageDetails(t *testing.T) {
 			offset += index + len(want)
 		}
 	})
+}
+
+func TestConsoleStatsTickerRBNActivity(t *testing.T) {
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	deadline := time.Now().Add(8 * time.Second)
+	if err := listener.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	client := rbn.NewClient("127.0.0.1", listener.Addr().(*net.TCPAddr).Port, "N0CALL", "Test RBN", nil, false, 1)
+	if err := client.Connect(); err != nil {
+		t.Fatal(err)
+	}
+	defer client.Stop()
+	upstream, err := listener.AcceptTCP()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upstream.Close()
+	if err := upstream.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := dashboardIngestSourceConfig{RBNEnabled: true, RBNDigitalEnabled: true}
+	runTicker := func(ctx context.Context, surface ui.Surface) {
+		displayStatsWithFCC(ctx, 5*time.Millisecond,
+			stats.NewTracker(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+			nil, nil, nil, surface, nil, nil, "", nil, nil, nil, nil,
+			nil, client, nil, nil, nil, nil, nil, nil, "", "", cfg)
+	}
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	capture := &consoleStatsCapture{ctx: ctx, snapshots: make(chan ui.Snapshot), next: make(chan struct{})}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runTicker(ctx, capture)
+	}()
+	defer func() { cancel(); <-done }()
+
+	check := func(status, ratePrefix, row string) {
+		t.Helper()
+		select {
+		case snapshot := <-capture.snapshots:
+			overview := strings.Join(snapshot.OverviewLines, "\n")
+			if !strings.Contains(overview, row) || !strings.Contains(overview, "RBN FT · [red]Disconnected[-]") ||
+				!strings.Contains(overview, "1 / 2 connected") || len(snapshot.IngestLines) == 0 ||
+				snapshot.IngestRBNStatus != status || !strings.HasPrefix(snapshot.IngestLines[0], ratePrefix) {
+				t.Fatalf("unexpected RBN snapshot: %s / %v", overview, snapshot.IngestLines)
+			}
+		case <-ctx.Done():
+			t.Fatal("did not receive a console snapshot")
+		}
+	}
+	check("RBN · Quiet", "[yellow]RBN[-]:", "RBN CW/RTTY · [yellow]Awaiting first spot[-]")
+
+	login := make([]byte, len("N0CALL\r\n"))
+	if _, err := io.ReadFull(upstream, login); err != nil || string(login) != "N0CALL\r\n" {
+		t.Fatalf("RBN login = %q, %v", login, err)
+	}
+	if _, err := fmt.Fprintf(upstream, "DX de K1ABC: 3547.0 OZ4ADX CW 5 dB CQ %sZ\r\n", time.Now().UTC().Format("1504")); err != nil {
+		t.Fatal(err)
+	}
+	for client.HealthSnapshot().LastHandoffAt.IsZero() {
+		select {
+		case <-ctx.Done():
+			t.Fatal("did not receive the RBN handoff")
+		case <-time.After(time.Millisecond):
+		}
+	}
+	select {
+	case capture.next <- struct{}{}:
+	case <-ctx.Done():
+		t.Fatal("console ticker did not resume")
+	}
+	check("RBN · Receiving", "[green]RBN[-]:", "RBN CW/RTTY · [green]Receiving spots[-]")
+	cancel()
+	<-done
+
+	headlessCtx, stopHeadless := context.WithTimeout(t.Context(), time.Second)
+	defer stopHeadless()
+	output := &consoleStatsLogCapture{cancel: stopHeadless}
+	old := log.Writer()
+	log.SetOutput(output)
+	defer log.SetOutput(old)
+	runTicker(headlessCtx, nil)
+	log.SetOutput(old) // Synchronize concurrent log writers before inspecting the capture.
+	if !strings.Contains(output.String(), "RBN: Receiving spots | 0 TOTAL / 0 CW / 0 RTTY / 0 FT8 / 0 FT4 / 0 FT2") {
+		t.Fatalf("enabled RBN headless line missing:\n%s", output.String())
+	}
 }
