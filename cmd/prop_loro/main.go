@@ -1,14 +1,22 @@
 // File role: CLI entry point for cmd/prop_loro, an offline single-pass
-// LORO evaluator scoring embedded v5.1 internal/propprior (or an external
-// -weights candidate) on a captured live GoCluster spot + space-weather dataset.
+// arrival-time LORO evaluator scoring production-parity user-shown path classes
+// across Today (res-2 + res-1), Res-1 only, and SondaML-only reference arms.
 package main
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime/debug"
+	"sort"
 	"strings"
 	"time"
 
@@ -32,6 +40,7 @@ func main() {
 		maxNegBandHour = flag.Int("max-neg-per-band-hour", loroMaxNegPerBandHour, "Cap on active non-heard negative pairs sampled per band-hour")
 		weightsPath    = flag.String("weights", "", "Optional external HFPR v4/v5 prior_weights.bin path (defaults to embedded weights)")
 		oceanMaskPath  = flag.String("ocean-mask", "internal/propprior/assets/ocean_mask_0p5deg.bin", "Ocean mask binary path used with -weights")
+		adjRes2        = flag.Bool("adj-res2", false, "Enable Option A adjacent res-2 neighborhood arms (AdjRes2-Only and AdjRes2+Res1)")
 	)
 	flag.Parse()
 	if flag.NArg() > 0 {
@@ -52,6 +61,7 @@ func main() {
 		maxNegBandHour: *maxNegBandHour,
 		weightsPath:    *weightsPath,
 		oceanMaskPath:  *oceanMaskPath,
+		adjRes2:        *adjRes2,
 	}); err != nil {
 		log.Fatalf("prop_loro: %v", err)
 	}
@@ -71,6 +81,7 @@ type cliOptions struct {
 	maxNegBandHour int
 	weightsPath    string
 	oceanMaskPath  string
+	adjRes2        bool
 }
 
 func runCLI(opts cliOptions) error {
@@ -126,6 +137,20 @@ func runCLI(opts cliOptions) error {
 		return err
 	}
 
+	commitSHA := detectCommitSHA()
+	configHash, err := hashConfigDir(opts.configDir)
+	if err != nil {
+		return fmt.Errorf("hash config dir %q: %w", opts.configDir, err)
+	}
+
+	var res2Neighbors *res2NeighborTable
+	if opts.adjRes2 {
+		res2Neighbors, err = loadRes2NeighborTable(cfg.H3TablePath)
+		if err != nil {
+			return fmt.Errorf("load res-2 neighbor table (%q): %w", cfg.H3TablePath, err)
+		}
+	}
+
 	engine, err := newLOROEngine(loroConfig{
 		HoldoutUnit:    opts.holdoutUnit,
 		Folds:          opts.folds,
@@ -135,6 +160,10 @@ func runCLI(opts cliOptions) error {
 		PropPriorCRC32: propPriorCRC32,
 		MaxNegBandHour: opts.maxNegBandHour,
 		ProgressEvery:  30 * time.Second,
+		CommitSHA:      commitSHA,
+		ConfigDirHash:  configHash,
+		AdjRes2:        opts.adjRes2,
+		Res2Neighbors:  res2Neighbors,
 	}, cfg.PathReliability, model, timeline)
 	if err != nil {
 		return err
@@ -157,12 +186,66 @@ func runCLI(opts cliOptions) error {
 	if err != nil {
 		return err
 	}
-	log.Printf("prop_loro complete: matched=%d (fallback=%d, live=%d) -> %s, %s",
-		scorecard.Manifest.HeldOutHFMatched,
-		scorecard.RegimeBFallbackAll.MatchedCount,
-		scorecard.RegimeBCombined.MatchedCount,
+	log.Printf("prop_loro complete: headline=%d today_right=%.2f%% res1_right=%.2f%% diff=%.2f%% valid=%t peak_sys_mb=%.1f -> %s, %s",
+		scorecard.EndToEnd.Headline.Total,
+		100*scorecard.EndToEnd.Headline.Today.RightClassAll,
+		100*scorecard.EndToEnd.Headline.Res1.RightClassAll,
+		100*scorecard.EndToEnd.Headline.FullResultRate,
+		scorecard.Manifest.Invariants.Valid,
+		float64(scorecard.Manifest.PeakSysBytes)/(1024*1024),
 		jsonPath, mdPath)
 	return nil
+}
+
+func detectCommitSHA() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range bi.Settings {
+			if s.Key == "vcs.revision" && strings.TrimSpace(s.Value) != "" {
+				return strings.TrimSpace(s.Value)
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "rev-parse", "HEAD").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func hashConfigDir(dir string) (string, error) {
+	var paths []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		paths = append(paths, path)
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	sort.Strings(paths)
+	h := sha256.New()
+	for _, p := range paths {
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return "", err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return "", err
+		}
+		_, _ = h.Write([]byte(filepath.ToSlash(rel)))
+		_, _ = h.Write([]byte{0})
+		_, _ = h.Write(data)
+		_, _ = h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func parseOptionalRFC3339(raw string) (int64, error) {

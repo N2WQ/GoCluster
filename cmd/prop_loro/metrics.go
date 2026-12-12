@@ -206,17 +206,25 @@ func (h *headToHeadAccum) summary() headToHeadSummary {
 }
 
 type fallbackOutcomeCounts struct {
-	Total         uint64 `json:"total"`
-	Open          uint64 `json:"open"`
-	Closed        uint64 `json:"closed"`
-	Aligned       uint64 `json:"aligned"`
-	SparseUpgrade uint64 `json:"sparse_upgrade"`
-	Insufficient  uint64 `json:"insufficient"`
+	Total          uint64 `json:"total"`
+	BayesianFused  uint64 `json:"bayesian_fused"`
+	BayesianClosed uint64 `json:"bayesian_closed"`
+	Open           uint64 `json:"open"`
+	Closed         uint64 `json:"closed"`
+	Aligned        uint64 `json:"aligned"`
+	SparseUpgrade  uint64 `json:"sparse_upgrade"`
+	Insufficient   uint64 `json:"insufficient"`
 }
 
-func (c *fallbackOutcomeCounts) record(src pathreliability.PredictionSource) {
+func (c *fallbackOutcomeCounts) record(res pathreliability.Result) {
 	c.Total++
-	switch src {
+	switch res.Source {
+	case pathreliability.SourceBayesianFused:
+		if res.Class == "CLOSED" {
+			c.BayesianClosed++
+		} else {
+			c.BayesianFused++
+		}
 	case pathreliability.SourceVOACAPOpen:
 		c.Open++
 	case pathreliability.SourceVOACAPClosed:

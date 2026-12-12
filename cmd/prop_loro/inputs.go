@@ -1,6 +1,6 @@
 // File role: Streaming readers for Slice 1 capture artifacts (hourly UTC
 // spots-YYYY-MM-DD-HH.csv.gz and daily spaceweather-YYYY-MM-DD.jsonl) with
-// strict causal space-weather lookup and bounded hourly chronological sorting.
+// strict causal space-weather lookup and arrival-time chronological streaming.
 package main
 
 import (
@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"dxcluster/internal/propprior"
 )
@@ -35,22 +36,25 @@ type capturedSpot struct {
 	isBeacon      bool
 	deGridDerived bool
 	dxGridDerived bool
+	fileIdx       int
+	rowNum        int
 }
 
 type swSnapshot struct {
-	TSUnix      int64                          `json:"ts_unix"`
-	TSUTC       string                         `json:"ts_utc"`
-	Reason      string                         `json:"reason"`
-	Gen         uint64                         `json:"gen"`
-	SFINow      float64                        `json:"sfi_now"`
-	SFI72hMean  float64                        `json:"sfi_72h_mean"`
-	Hp30Lag1    float64                        `json:"hp30_lag1"`
-	Hp3012hMax  float64                        `json:"hp30_12h_max"`
-	Hp3024hMean float64                        `json:"hp30_24h_mean"`
-	BzSouth3h   float64                        `json:"bz_south_3h"`
-	Vsw3h       float64                        `json:"vsw_3h"`
-	DstNow      float64                        `json:"dst_now"`
-	Dst24hMin   float64                        `json:"dst_24h_min"`
+	TSUnix       int64   `json:"ts_unix"`
+	TSUTC        string  `json:"ts_utc"`
+	Reason       string  `json:"reason"`
+	Gen          uint64  `json:"gen"`
+	StartupEpoch uint64  `json:"-"`
+	SFINow       float64 `json:"sfi_now"`
+	SFI72hMean   float64 `json:"sfi_72h_mean"`
+	Hp30Lag1     float64 `json:"hp30_lag1"`
+	Hp3012hMax   float64 `json:"hp30_12h_max"`
+	Hp3024hMean  float64 `json:"hp30_24h_mean"`
+	BzSouth3h    float64 `json:"bz_south_3h"`
+	Vsw3h        float64 `json:"vsw_3h"`
+	DstNow       float64 `json:"dst_now"`
+	Dst24hMin    float64 `json:"dst_24h_min"`
 }
 
 func (s swSnapshot) features() propprior.SpaceWeatherFeatures {
@@ -118,7 +122,21 @@ func loadSpaceWeatherTimeline(dir string) (*swTimeline, []string, error) {
 		}
 		return snaps[i].Gen < snaps[j].Gen
 	})
+	assignStartupEpochs(snaps)
 	return &swTimeline{snaps: snaps}, files, nil
+}
+
+// assignStartupEpochs assigns a monotonically increasing epoch to each recorded
+// startup snapshot so replay-side prior caches clear across restarts just as
+// production starts with an empty cache.
+func assignStartupEpochs(snaps []swSnapshot) {
+	var epoch uint64
+	for i := range snaps {
+		if strings.EqualFold(strings.TrimSpace(snaps[i].Reason), "startup") {
+			epoch++
+		}
+		snaps[i].StartupEpoch = epoch
+	}
 }
 
 // lookupCausal returns the latest snapshot with TSUnix <= tsUnix (strictly causal).
@@ -151,22 +169,54 @@ func discoverSpotFiles(dir string) ([]string, error) {
 }
 
 type spotReadStats struct {
-	FilesRead int
-	RowsRead  int64
-	RowsBad   int64
+	FilesRead        int
+	RowsRead         int64
+	RowsBad          int64
+	RowsEmitted      int64
+	DroppedLateRows  int64
+	MaxCarryBuffered int
+	CrossHourCarried int64
+}
+
+const arrivalCarryMarginSec int64 = 120
+
+// parseSpotFileHour extracts the observed UTC hour start from a capture
+// filename of the form spots-YYYY-MM-DD-HH.csv.gz.
+func parseSpotFileHour(path string) (int64, bool) {
+	base := filepath.Base(path)
+	t, err := time.Parse("spots-2006-01-02-15.csv.gz", base)
+	if err != nil {
+		return 0, false
+	}
+	return t.UTC().Unix(), true
 }
 
 // streamSpotFiles reads hourly spots-*.csv.gz files in chronological file order,
-// sorts each file's records deterministically by observed_unix (preserving a
-// bounded trailing overlap across hour boundaries for late-arriving spots), and
-// invokes emit for every record within [startUnix, endUnix] (0 = unbounded).
+// buffers rows across observed-hour boundaries, and emits records in
+// (arrived_unix, file_index, row_number) order. After reading file H, only
+// buffered rows with arrived_unix < start(H+1) - 120s are emitted so late
+// arrivals in unread files cannot precede already-emitted rows. Any row whose
+// arrival precedes the last emitted row is counted and dropped. Window filters
+// [startUnix, endUnix] (0 = unbounded) apply to arrived_unix.
 func streamSpotFiles(files []string, startUnix, endUnix int64, emit func(capturedSpot) error) (spotReadStats, error) {
 	var stats spotReadStats
-	const overlapSec int64 = 120
 	var carry []capturedSpot
+	var lastEmittedArr int64
+	hasLastEmitted := false
 
-	for _, path := range files {
-		hourRecs, bad, err := readSpotGzipFile(path, startUnix, endUnix)
+	emitRow := func(rec capturedSpot) error {
+		if hasLastEmitted && rec.arrivedUnix < lastEmittedArr {
+			stats.DroppedLateRows++
+			return nil
+		}
+		lastEmittedArr = rec.arrivedUnix
+		hasLastEmitted = true
+		stats.RowsEmitted++
+		return emit(rec)
+	}
+
+	for fileIdx, path := range files {
+		hourRecs, bad, err := readSpotGzipFile(path, fileIdx, startUnix, endUnix)
 		if err != nil {
 			return stats, err
 		}
@@ -174,41 +224,54 @@ func streamSpotFiles(files []string, startUnix, endUnix int64, emit func(capture
 		stats.RowsRead += int64(len(hourRecs))
 		stats.RowsBad += bad
 
-		if len(carry) > 0 {
-			hourRecs = append(carry, hourRecs...)
-			carry = nil
+		if len(hourRecs) > 0 {
+			carry = append(carry, hourRecs...)
 		}
-		sortCapturedSpots(hourRecs)
-		if len(hourRecs) == 0 {
+		if len(carry) > stats.MaxCarryBuffered {
+			stats.MaxCarryBuffered = len(carry)
+		}
+		if len(carry) == 0 {
 			continue
 		}
 
-		// Hold back the final overlapSec window to merge cleanly with the next hour file.
-		cutoff := hourRecs[len(hourRecs)-1].observedUnix - overlapSec
-		splitIdx := len(hourRecs)
-		for splitIdx > 0 && hourRecs[splitIdx-1].observedUnix > cutoff {
-			splitIdx--
+		// Determine safe emission cutoff: start(H+1) - 120s.
+		hourStart, ok := parseSpotFileHour(path)
+		if !ok {
+			// Non-standard filename (e.g. unit test): hold until end of stream.
+			continue
 		}
+		nextHourStart := hourStart + 3600
+		cutoff := nextHourStart - arrivalCarryMarginSec
+
+		sortCapturedSpotsByArrival(carry)
+		splitIdx := sort.Search(len(carry), func(i int) bool {
+			return carry[i].arrivedUnix >= cutoff
+		})
 		for i := 0; i < splitIdx; i++ {
-			if err := emit(hourRecs[i]); err != nil {
+			if err := emitRow(carry[i]); err != nil {
 				return stats, err
 			}
 		}
-		if splitIdx < len(hourRecs) {
-			carry = append(carry[:0], hourRecs[splitIdx:]...)
+		if splitIdx < len(carry) {
+			remaining := len(carry) - splitIdx
+			stats.CrossHourCarried += int64(remaining)
+			copy(carry, carry[splitIdx:])
+			carry = carry[:remaining]
+		} else {
+			carry = carry[:0]
 		}
 	}
 
-	sortCapturedSpots(carry)
+	sortCapturedSpotsByArrival(carry)
 	for i := range carry {
-		if err := emit(carry[i]); err != nil {
+		if err := emitRow(carry[i]); err != nil {
 			return stats, err
 		}
 	}
 	return stats, nil
 }
 
-func readSpotGzipFile(path string, startUnix, endUnix int64) ([]capturedSpot, int64, error) {
+func readSpotGzipFile(path string, fileIdx int, startUnix, endUnix int64) ([]capturedSpot, int64, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, 0, fmt.Errorf("open %s: %w", path, err)
@@ -231,6 +294,7 @@ func readSpotGzipFile(path string, startUnix, endUnix int64) ([]capturedSpot, in
 
 	var out []capturedSpot
 	var bad int64
+	rowNum := 0
 	for {
 		row, err := cr.Read()
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
@@ -246,15 +310,18 @@ func readSpotGzipFile(path string, startUnix, endUnix int64) ([]capturedSpot, in
 		if len(row) == 0 || row[0] == "observed_unix" {
 			continue
 		}
+		rowNum++
 		rec, ok := parseCapturedSpotRow(row)
 		if !ok {
 			bad++
 			continue
 		}
-		if startUnix > 0 && rec.observedUnix < startUnix {
+		rec.fileIdx = fileIdx
+		rec.rowNum = rowNum
+		if startUnix > 0 && rec.arrivedUnix < startUnix {
 			continue
 		}
-		if endUnix > 0 && rec.observedUnix > endUnix {
+		if endUnix > 0 && rec.arrivedUnix > endUnix {
 			continue
 		}
 		out = append(out, rec)
@@ -304,27 +371,15 @@ func parseCapturedSpotRow(row []string) (capturedSpot, bool) {
 	}, true
 }
 
-func sortCapturedSpots(spots []capturedSpot) {
+func sortCapturedSpotsByArrival(spots []capturedSpot) {
 	sort.Slice(spots, func(i, j int) bool {
 		a, b := &spots[i], &spots[j]
-		if a.observedUnix != b.observedUnix {
-			return a.observedUnix < b.observedUnix
-		}
 		if a.arrivedUnix != b.arrivedUnix {
 			return a.arrivedUnix < b.arrivedUnix
 		}
-		if a.deHash != b.deHash {
-			return a.deHash < b.deHash
+		if a.fileIdx != b.fileIdx {
+			return a.fileIdx < b.fileIdx
 		}
-		if a.band != b.band {
-			return a.band < b.band
-		}
-		if a.dxGrid != b.dxGrid {
-			return a.dxGrid < b.dxGrid
-		}
-		if a.mode != b.mode {
-			return a.mode < b.mode
-		}
-		return a.rawSNRDB < b.rawSNRDB
+		return a.rowNum < b.rowNum
 	})
 }

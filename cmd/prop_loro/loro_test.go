@@ -258,9 +258,9 @@ func TestStreamSpotFilesConcatenatedGzipAndHeaders(t *testing.T) {
 	if stats.RowsRead != 2 || stats.RowsBad != 0 || len(got) != 2 {
 		t.Fatalf("unexpected stats/rows: stats=%+v len=%d", stats, len(got))
 	}
-	// Must be sorted chronologically ascending by observed_unix.
-	if got[0].observedUnix != 1795827490 || got[1].observedUnix != 1795827500 {
-		t.Fatalf("spots not chronologically sorted: %+v", got)
+	// Must be sorted chronologically ascending by arrived_unix.
+	if got[0].arrivedUnix != 1795827491 || got[1].arrivedUnix != 1795827501 {
+		t.Fatalf("spots not arrival-time sorted: %+v", got)
 	}
 }
 
@@ -436,11 +436,11 @@ func TestEvalPropPriorModeOffsetsBeaconAndOptionR3Parity(t *testing.T) {
 		t.Fatalf("newLOROEngine: %v", err)
 	}
 
-	userLat, userLon, ok := pathreliability.GridCenterLatLon("FN20")
+	userEP, ok := parsePropPriorGridEndpoint("FN20")
 	if !ok {
 		t.Fatal("FN20 parse failed")
 	}
-	dxLat, dxLon, ok := pathreliability.GridCenterLatLon("JO22")
+	dxEP, ok := parsePropPriorGridEndpoint("JO22")
 	if !ok {
 		t.Fatal("JO22 parse failed")
 	}
@@ -471,7 +471,7 @@ func TestEvalPropPriorModeOffsetsBeaconAndOptionR3Parity(t *testing.T) {
 
 	var ft8Eff, cwEff, bcnEff float64
 	for _, tc := range cases {
-		gotFC, _, ok := eng.evalPropPrior(100, 200, userLat, userLon, dxLat, dxLon, bandIdx, tc.mode, tc.isBeacon, utc, sw)
+		gotFC, _, ok := eng.evalPropPrior(userEP, dxEP, bandIdx, tc.mode, tc.isBeacon, utc, sw)
 		if !ok {
 			t.Fatalf("evalPropPrior(%q, beacon=%v) returned !ok", tc.mode, tc.isBeacon)
 		}
