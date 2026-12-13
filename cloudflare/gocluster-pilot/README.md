@@ -150,6 +150,8 @@ the grid when you return to **Openings**.
 
 ## Adjust the spot table
 
+The default desktop order is Time, Mode, DX, kHz, SNR, Conf, Path, Azimuth, Spotter, Where and Club Log. Via, Comment and Distance start hidden. Enable Comment to see inline CW speeds and split indicators when available. Saved column positions and explicit visibility choices take precedence.
+
 On a desktop, drag the vertical separator at the right edge of a column heading to resize it. Drag the label to reorder it. Spots and History share the layout in this browser. Use **Reset columns** in Settings to restore the default layout. On phones, spots use stacked rows.
 
 **Spotter** is the callsign that reported the spot. **Via** shows where GoCluster got the report, such as **RBN**, **PSKr** (PSK Reporter), **DXs** (DX Summit), a peer node's callsign, or **Local**. Use **Settings → Display → Columns** to show or hide each column independently.

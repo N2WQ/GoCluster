@@ -274,6 +274,55 @@ test("Club Log columns preserve alignment on old rows and label ranked spots at 
   await page.getByRole("dialog", { name: "Spot details for K1RANK" }).getByText("27 · World list", { exact: true }).waitFor();
 });
 
+test("default columns match across Spots, History, reset and saved visibility", async t => {
+  const page = await openPage(t, { width: 1600, height: 900 }, false);
+  const defaults = ["time", "mode", "dx", "freq", "rep", "conf", "path", "azimuth", "de", "where", "clubRank"];
+  const all = [...defaults.slice(0, 9), "via", "where", "clubRank", "cmt", "distance"];
+  const columns = () => page.locator(".spot-grid .thead > .th").evaluateAll(nodes => nodes.map(n => n.dataset.column));
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const showHidden = async () => {
+    await button(page, "Settings").click();
+    for (const name of ["Via", "Comment", "Distance"]) {
+      const toggle = settings.getByRole("switch", { name: "Show " + name, exact: true });
+      assert.equal(await toggle.getAttribute("aria-checked"), "false");
+      await toggle.click();
+    }
+    await button(settings, "Close settings").click();
+    await page.locator(".th-cmt").waitFor();
+  };
+  await simulatedNode(page, 1);
+  assert.deepEqual(await columns(), defaults);
+  await showHidden();
+  assert.deepEqual(await columns(), all);
+  await page.evaluate(record => {
+    record[9] = "UP 2";
+    record[10] = ["28"];
+    cluster.session.onJsonLine(JSON.stringify(record));
+  }, capture.find(record => record[0] === "s"));
+  await page.locator(".c-cmt .split-tag").waitFor();
+  assert.match(await page.locator(".c-cmt").first().textContent(), /28 WPM UP 2/);
+
+  await page.reload();
+  await simulatedNode(page, 1);
+  assert.deepEqual(await columns(), all);
+  await view(page, "History").click();
+  await button(page, "Search").click();
+  await page.locator(".hist .row").first().waitFor();
+  assert.deepEqual(await columns(), all);
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.locator(".th-cmt").waitFor({ state: "detached" });
+  assert.deepEqual(await columns(), all.filter(k => k !== "cmt"));
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.locator(".th-cmt").waitFor();
+  await button(page, "Settings").click();
+  await button(settings, "Move Mode left").click();
+  await button(settings, "Reset columns").click();
+  await button(settings, "Close settings").click();
+  assert.deepEqual(await columns(), defaults);
+  await showHidden();
+  assert.deepEqual(await columns(), all);
+});
+
 test("Spotter and Via keep independent preferences and identify the same report", async t => {
   const page = await openPage(t, { width: 1440, height: 900 }, false);
   await page.evaluate(() => localStorage.setItem("gcui.prefs", JSON.stringify({
@@ -288,7 +337,8 @@ test("Spotter and Via keep independent preferences and identify the same report"
   const columns = () => spots.locator(".thead > .th").evaluateAll(cells => cells.map(cell => cell.dataset.column));
   await button(page, "Settings").click();
   assert.equal(await toggle("Show Spotter").getAttribute("aria-checked"), "false");
-  assert.equal(await toggle("Show Via").getAttribute("aria-checked"), "true");
+  assert.equal(await toggle("Show Via").getAttribute("aria-checked"), "false");
+  await toggle("Show Via").click();
   await toggle("Show Spotter").click();
   await button(settings, "Close settings").click();
   await spots.locator(".th-de").waitFor();

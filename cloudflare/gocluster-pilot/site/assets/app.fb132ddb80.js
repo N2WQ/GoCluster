@@ -4431,9 +4431,9 @@ const COLUMNS = {
     const km = x.geometry?.km;
     return pathMetric("Distance", "distance", km == null ? null : `${Math.round(miles ? km / 1.609344 : km)} ${miles ? "mi" : "km"}`, x.derived);
   } },
-  cmt: { label: "Comment", tpl: "minmax(100px,1fr)", minW: 1040, cell: (s, r, x) => html`<span class="c-cmt" title=${x.group ? undefined : x.cmt}>${!x.group && x.split ? html`<span class="split-tag" title=${x.split.detail}>${x.split.tag}</span>` : null}${x.group ? "" : x.cmt}</span>` },
+  cmt: { label: "Comment", defaultHidden: true, tpl: "minmax(100px,1fr)", minW: 1040, cell: (s, r, x) => html`<span class="c-cmt" title=${x.group ? undefined : x.cmt}>${!x.group && x.split ? html`<span class="split-tag" title=${x.split.detail}>${x.split.tag}</span>` : null}${x.group ? "" : x.cmt}</span>` },
   de: { label: "Spotter", tpl: "minmax(96px,132px)", minW: 860, cell: (s, r, x) => html`<span class="c-de"><span class="mono" title=${s.deCall || undefined}>${s.deCall}</span>${x.group ? repeatCount(s.dxCall, x) : null}</span>` },
-  via: { label: "Via", tpl: "minmax(66px,96px)", minW: 860, cell: (s, r, x) => {
+  via: { label: "Via", defaultHidden: true, tpl: "minmax(66px,96px)", minW: 860, cell: (s, r, x) => {
     const summary = x.group ? viaSummary(x.group) : null;
     const label = summary ? summary.text : viaLabel(s);
     return html`<span class="c-via" title=${(summary ? summary.title : label) || undefined}>${label}</span>`;
@@ -4441,7 +4441,7 @@ const COLUMNS = {
   path: { label: "Path", tpl: "44px", align: "c", title: "Path to your grid", cell: (s, r, x) => html`<span class="c-path"><${PathGlyph} cls=${x.group ? x.best.path?.path : s.path} reportedBy=${x.best?.path?.deCall} /></span>` },
   conf: { label: "CONF", tpl: "48px", align: "c", title: "Callsign confidence", cell: (s, r, x) => html`<span class="c-conf"><${ConfBadge} conf=${x.group ? x.best.conf?.conf : s.conf} reportedBy=${x.best?.conf?.deCall} /></span>` },
 };
-const DEFAULT_ORDER = ["time", "dx", "clubRank", "freq", "mode", "rep", "path", "conf", "where", "azimuth", "de", "via", "cmt", "distance"];
+const DEFAULT_ORDER = ["time", "mode", "dx", "freq", "rep", "conf", "path", "azimuth", "de", "via", "where", "clubRank", "cmt", "distance"];
 function colOrder() {
   const o = (S.prefs.colOrder || []).filter(k => COLUMNS[k]);
   for (const k of DEFAULT_ORDER) {

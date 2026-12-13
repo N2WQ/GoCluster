@@ -2992,6 +2992,8 @@ test("grouped and individual DX calls share a left edge", async t => {
 test("operational text stays uniform across densities, map labels and Openings", async t => {
   const page = await editor(t, { rules: [] });
   await button(page, "Close filters").click();
+  // Split tags are part of the optional Comment column.
+  await page.evaluate(() => setPrefs({ colShow: { cmt: true } }));
   await feedReports(page, [
     ["W1ABC", "20m", "CW", 800, false, [], { freq: 14025, path: "HIGH", comment: "UP 2", snr: 18 }],
     mapReport("K1XYZ", "20m", 14025.1, { mode: "CW" }),
