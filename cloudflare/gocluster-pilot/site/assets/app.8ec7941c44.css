@@ -1091,7 +1091,7 @@ select.txt { appearance: auto; }
 .bm-zoom button { border: 0; background: transparent; width: 22px; height: 22px; display: grid; place-items: center; font: 700 13px/1 var(--mono); color: var(--text); }
 .bm-zoom button:hover:not(:disabled) { background: var(--sunken); }
 .bm-zoom span { padding: 0 5px; font: 600 var(--data-size) var(--mono); color: var(--muted); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
-.bm-vscroll { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; background: var(--surface); }
+.bm-vscroll { overflow-anchor: none; flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; background: var(--surface); }
 .bm-vcanvas { position: relative; width: 100%; min-height: 100%; }
 .bm-vaxis { position: absolute; left: 0; top: 0; bottom: 0; width: calc(52px + var(--axis-extra)); border-right: 1px solid var(--line); background: var(--surface-2); }
 .bm-vseg { position: absolute; right: 0; width: 4px; opacity: .75; }

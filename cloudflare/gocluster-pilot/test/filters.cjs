@@ -2542,6 +2542,254 @@ async function expectGroups(page, expected) {
   }, { selector: summaryRows, expected });
 }
 
+// Measure rendered displacement relative to the list, including when the
+// original singleton is replaced by a repeat summary during an insertion.
+async function traceSpot(page, call) {
+  await page.evaluate(call => {
+    const port = document.querySelector(".stream .spot-scroll");
+    const frames = window.spotFrames = [];
+    function sample(t) {
+      const row = port.querySelector('[data-call="' + call + '"]');
+      if (!row || frames !== window.spotFrames) return;
+      frames.push([t, row.getBoundingClientRect().top - port.getBoundingClientRect().top]);
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  }, call);
+  await page.waitForFunction(() => window.spotFrames.length >= 2);
+}
+const movingList = () => document.querySelector(".stream .tbody").getAnimations().length > 0;
+
+for (const width of [1280, 390]) test("spot glide moves continuously across incoming batches at " + width, async t => {
+  const page = await repeatPage(t, width);
+  await feedReports(page, [repeatSpot("K1REF", 0)]);
+  await expectGroups(page, ["K1REF"]);
+  await traceSpot(page, "K1REF");
+  for (let i = 1; i <= 4; i++) {
+    await feedReports(page, [repeatSpot("K" + i + "NEW", i)]);
+    await page.waitForFunction(n => document.querySelectorAll(".stream .row").length === n, i + 1);
+  }
+  await page.waitForTimeout(700);
+  const frames = await page.evaluate(() => window.spotFrames);
+  const distance = frames.at(-1)[1] - frames[0][1];
+  const height = await page.locator(summaryRows).first().evaluate(el => el.offsetHeight);
+  assert.ok(Math.abs(distance - height * 4) < 3);
+  const moving = frames.filter(([, y]) => y > frames[0][1] + .5 && y < frames.at(-1)[1] - .5);
+  assert.ok(moving.length > 12);
+  let lastChange = moving[0][0];
+  for (let i = 1; i < frames.length; i++) {
+    const dy = frames[i][1] - frames[i - 1][1];
+    assert.ok(dy >= -.5 && dy < height * .8, "frame displacement " + dy);
+    if (dy > .1) lastChange = frames[i][0];
+    if (frames[i][0] < moving.at(-1)[0]) assert.ok(frames[i][0] - lastChange < 165, "stalled between updates");
+  }
+  assert.equal(await page.evaluate(movingList), false);
+  assert.equal(await page.locator(".spot-scroll").evaluate(el => el.scrollTop), 0);
+});
+
+test("spot glide keeps repeat confidence still, limits bursts and respects reduced motion", async t => {
+  const page = await repeatPage(t);
+  const initial = Array.from({ length: 250 }, (_, i) => repeatSpot("W" + i + "DX", 0));
+  await feedReports(page, initial);
+  await page.waitForFunction(() => document.querySelectorAll(".stream .row").length === 250);
+  assert.equal(await page.evaluate(movingList), false);
+  const rep = repeatSpot("W249DX", 2);
+  rep[6].conf = "V";
+  await feedReports(page, [rep]);
+  await page.locator(".repeat-summary .conf-v").waitFor();
+  assert.equal(await page.evaluate(movingList), false);
+  await traceSpot(page, "W249DX");
+  await feedReports(page, [rep, repeatSpot("K1NEW", 3)]);
+  await page.waitForFunction(movingList);
+  await page.waitForTimeout(650);
+  const frames = await page.evaluate(() => window.spotFrames);
+  assert.equal(frames.at(-1)[1] - frames[0][1], 44);
+  await feedReports(page, initial.slice(0, 90).map((_, i) => repeatSpot("DL" + i + "DX", 6)));
+  await page.waitForFunction(movingList);
+  await page.waitForTimeout(650);
+  assert.equal(await page.evaluate(movingList), false);
+  assert.equal(await page.locator(summaryRows).first().getAttribute("data-call"), "DL89DX");
+  await page.evaluate(() => setPrefs({ groupRepeats: false }));
+  await page.locator(".repeat-summary").waitFor({ state: "detached" });
+  await feedReports(page, [rep]);
+  await page.waitForFunction(movingList);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => !document.querySelector(".stream .tbody").getAnimations().length);
+  await feedReports(page, [repeatSpot("K2NEW", 5)]);
+  await page.locator(".stream .row[data-call=K2NEW]").waitFor();
+  assert.equal(await page.evaluate(movingList), false);
+});
+
+test("spot glide yields to a small scroll, manual reading and a mid-motion click", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, Array.from({ length: 40 }, (_, i) => repeatSpot("W" + i + "DX", 0)));
+  await page.locator(".stream .row[data-call=W39DX]").waitFor();
+  await feedReports(page, [repeatSpot("K1NEW", 2)]);
+  await page.waitForFunction(movingList);
+  const port = page.locator(".stream .spot-scroll");
+  await port.evaluate(el => { el.scrollTop = 8; });
+  await page.waitForFunction(() => S.freezeId > 0);
+  assert.equal(await page.evaluate(movingList), false);
+  await port.evaluate(el => { el.scrollTop = 200; });
+  await feedReports(page, [repeatSpot("K2NEW", 3)]);
+  await button(page, "1 newer spot").waitFor();
+  assert.equal(await port.evaluate(el => el.scrollTop), 200);
+  await button(page, "1 newer spot").click();
+  await page.waitForFunction(() => S.freezeId === 0);
+  await page.locator(".stream .row[data-call=K2NEW]").waitFor();
+  assert.equal(await page.evaluate(movingList), false);
+  await feedReports(page, [repeatSpot("K3NEW", 4)]);
+  await page.waitForFunction(movingList);
+  const box = await page.locator(".stream .row[data-call=W39DX] .c-dx").boundingBox();
+  await page.mouse.move(box.x + 12, box.y + box.height / 2);
+  await page.mouse.down();
+  await feedReports(page, [repeatSpot("K4NEW", 5)]);
+  await page.locator(".stream .row[data-call=K4NEW]").waitFor();
+  await page.waitForTimeout(550);
+  await page.mouse.up();
+  await page.getByRole("dialog", { name: "Spot details for W39DX" }).waitFor();
+});
+
+test("spot glide cancels on reset and both glides stop when leaving the view", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [repeatSpot("K1OLD", 0)]);
+  await expectGroups(page, ["K1OLD"]);
+  await feedReports(page, [repeatSpot("K2OLD", 1)]);
+  await page.waitForFunction(movingList);
+  await page.evaluate(() => cluster.emit("reset"));
+  await page.locator(".stream .row").first().waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(movingList), false);
+  await feedReports(page, [mapReport("W1LOW", "20m", 14001), mapReport("W1HIGH", "20m", 14250)]);
+  await bandTile(page, "20m").click();
+  const port = page.locator(".bm-vscroll");
+  await port.waitFor();
+  await feedReports(page, [mapReport("W1NEW", "20m", 14025)]);
+  await page.waitForFunction(movingList);
+  await page.evaluate(() => {
+    const oldMap = document.querySelector(".bm-vscroll");
+    window.detachedWrites = 0;
+    const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+    Object.defineProperty(oldMap, "scrollTop", {
+      get() { return scroll.get.call(this); },
+      set(y) { if (!this.isConnected) window.detachedWrites++; scroll.set.call(this, y); },
+    });
+    window.oldList = document.querySelector(".stream .tbody");
+    oldMap.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 }));
+    showView("history");
+  });
+  await port.waitFor({ state: "detached" });
+  await page.waitForTimeout(230);
+  assert.equal(await page.evaluate(() => window.detachedWrites), 0);
+  assert.equal(await page.evaluate(() => oldList.getAnimations().length), 0);
+  await page.evaluate(() => showView("stream"));
+  await page.locator(".stream .row").first().waitFor();
+  assert.equal(await page.evaluate(movingList), false);
+});
+
+async function mapPosition(page) {
+  return page.locator(".bm-vscroll").evaluate(el => el.scrollTop);
+}
+
+async function traceMap(page) {
+  await page.evaluate(() => {
+    const frames = window.mapFrames = [];
+    function sample() {
+      if (frames !== window.mapFrames) return;
+      frames.push(document.querySelector(".bm-vscroll")?.scrollTop);
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+}
+
+test("band glide follows wheel detents and switches, holds the scale through new reports", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [
+    mapReport("W1LOW", "20m", 14001), mapReport("W1HIGH", "20m", 14310, { age: 5000 }),
+    mapReport("W2MID", "40m", 7140), mapReport("W2LOW", "40m", 7250),
+  ]);
+  await bandTile(page, "20m").click();
+  const port = page.locator(".bm-vscroll");
+  await port.hover();
+  await traceMap(page);
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(350);
+  assert.ok(Math.abs(await mapPosition(page) - 120) <= 1);
+  assert.ok(await page.evaluate(() => new Set(mapFrames).size > 4));
+  await page.mouse.wheel(0, 120);
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll").scrollTop > 130);
+  await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(320);
+  assert.ok(await mapPosition(page) < 120);
+  await port.evaluate(el => { el.scrollTop = 1850; });
+  const axis = page.locator(".bm-vtick").filter({ hasText: /^14250$/ });
+  const before = (await axis.boundingBox()).y;
+  await feedReports(page, [mapReport("W1HIGH", "20m", 14011)]);
+  await page.waitForFunction(() => parseFloat(document.querySelector('.bm-vspot[data-call="W1HIGH"]').style.top) < 120);
+  assert.equal((await axis.boundingBox()).y, before);
+  await feedReports(page, [mapReport("W1MORE", "20m", 14350)]);
+  await page.locator('.bm-vspot[data-call="W1MORE"]').waitFor();
+  assert.equal((await axis.boundingBox()).y, before);
+  await port.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const edge = page.locator(".bm-vtick").filter({ hasText: /^14350$/ });
+  const bottom = (await edge.boundingBox()).y;
+  await feedReports(page, [mapReport("W1MORE", "20m", 14025, { age: 0 })]);
+  await page.waitForFunction(() => parseFloat(document.querySelector('.bm-vspot[data-call="W1MORE"]').style.top) < 230);
+  assert.equal((await edge.boundingBox()).y, bottom);
+  await traceMap(page);
+  await bandTile(page, "40m").click();
+  await page.waitForTimeout(650);
+  assert.ok(Math.abs(await mapPosition(page) - 1054) < 2);
+  assert.ok(await page.evaluate(() => new Set(mapFrames).size > 6));
+  await port.hover();
+  await page.mouse.wheel(0, 120);
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll").scrollTop > 1060);
+  const center = await port.evaluate(el => {
+    const center = (el.scrollTop + el.clientHeight / 2 - 14) / 7.6;
+    el.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, cancelable: true, bubbles: true }));
+    return center;
+  });
+  await page.waitForTimeout(320);
+  const zoomed = await port.evaluate(el => (el.scrollTop + el.clientHeight / 2 - 14) / 15.2);
+  assert.ok(Math.abs(center - zoomed) < .1);
+});
+
+test("band glide gives empty bands, direct input and reduced motion priority", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [mapReport("W1MID", "20m", 14150), mapReport("W1TOP", "10m", 29250)]);
+  await bandTile(page, "20m").click();
+  const port = page.locator(".bm-vscroll");
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll")?.scrollTop > 15);
+  await port.evaluate(el => {
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    el.scrollTop = 47;
+  });
+  await page.waitForTimeout(550);
+  assert.equal(await mapPosition(page), 47);
+  await bandTile(page, "40m").click();
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll")?.scrollTop === 0);
+  await feedReports(page, [mapReport("W1NEW", "40m", 7190)]);
+  await page.locator('.bm-vspot[data-call="W1NEW"]').waitFor();
+  await page.waitForTimeout(600);
+  assert.equal(await mapPosition(page), 0);
+  const native = await port.evaluate(el => [-120, 3.5].map(deltaY =>
+    el.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true, bubbles: true }))));
+  assert.deepEqual(native, [true, true]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await bandTile(page, "10m").click();
+  await page.locator(".bm-rail").getByText("Upper", { exact: true }).click();
+  await page.locator('.bm-vspot[data-call="W1TOP"]').waitFor();
+  assert.ok(await mapPosition(page) > 1500);
+  await traceMap(page);
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="W1MID"]').waitFor();
+  const landed = await mapPosition(page);
+  assert.ok(landed > 500);
+  await page.waitForTimeout(300);
+  assert.equal(await mapPosition(page), landed);
+  assert.ok(await page.evaluate(() => new Set(mapFrames).size <= 2));
+});
+
 test("stable repeats keep order, summary and expansion across the report cap", async t => {
   const page = await repeatPage(t);
   const a = (sec, snr) => repeatSpot("K1AAA", sec, snr);

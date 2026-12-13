@@ -4671,6 +4671,101 @@ function ColumnHead({ k, drag, setDrag }) {
     onDragEnd=${() => setDrag(null)}><span class="col-label" draggable="true" onDragStart=${e => { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", k); } catch (x) { /* ignore */ } setDrag({ from: k }); }}><span class="grip" aria-hidden="true">⋮⋮</span>${c.headerIcon === "clublog" ? html`<span class="th-icon" aria-label=${c.label}><${ClubLogLogo} size=${16} /></span>` : c.headerIcon === "compass" ? html`<span class="th-icon" aria-label=${c.label}><${Icon} name="compass" size=${15} /></span>` : c.label}</span>${resizable ? html`<span class="resize-grip" role="separator" aria-orientation="vertical" aria-label=${"Resize " + c.label} title=${"Drag to resize " + c.label}
       onPointerDown=${start} onPointerMove=${move} onPointerUp=${e => finish(e, true)} onLostPointerCapture=${e => finish(e, false)} />` : null}</span>`;
 }
+// Animate only the incoming prefix. The stream remains the source of truth:
+// no queued reports, per-row timers, or synthetic scrolling while following.
+function useSpotGlide(port, display, enabled, context) {
+  const body = useRef(null);
+  const motion = useRef({ animation: null, held: false, previous: null });
+  const state = motion.current;
+  function stop() {
+    state.animation?.cancel();
+    state.animation = null;
+  }
+  function remaining() {
+    if (!state.animation || state.animation.playState === "finished") return 0;
+    const transform = getComputedStyle(body.current).transform;
+    return transform === "none" ? 0 : Math.max(0, -new DOMMatrixReadOnly(transform).m42);
+  }
+  useLayoutEffect(() => {
+    const el = port.current;
+    const reduce = state.reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    const reset = () => {
+      stop();
+      state.previous = null;
+      state.held = false;
+    };
+    // Keep the pressed target under the pointer until the click is dispatched.
+    const hold = e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      state.held = true;
+      if (state.animation?.playState === "running") state.animation.pause();
+    };
+    const release = e => {
+      if (!state.held || !e.isPrimary) return;
+      state.held = false;
+      if (state.animation?.playState === "paused") state.animation.play();
+    };
+    el.addEventListener("pointerdown", hold);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", reset);
+    window.addEventListener("resize", reset);
+    document.addEventListener("visibilitychange", reset);
+    reduce.addEventListener("change", reset);
+    return () => {
+      reset();
+      el.removeEventListener("pointerdown", hold);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", reset);
+      window.removeEventListener("resize", reset);
+      document.removeEventListener("visibilitychange", reset);
+      reduce.removeEventListener("change", reset);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = port.current, list = body.current;
+    const prev = state.previous;
+    const top = display[0]?.[0];
+    state.previous = enabled ? { top, context } : null;
+    if (!enabled || !top || !prev?.top || context.some((v, i) => v !== prev.context[i]) ||
+        el.scrollTop !== 0 || document.hidden || state.reduce.matches) {
+      stop();
+      return;
+    }
+    if (top === prev.top) return; // Includes confidence and repeat updates.
+    const anchor = display.findIndex(([id]) => id === prev.top);
+    if (anchor <= 0) { stop(); return; }
+
+    // Measure actual group heights (including wrapping on phones). Retarget
+    // from the current visual position even if the earlier glide is unfinished.
+    const first = list.getBoundingClientRect();
+    const delta = list.children[anchor].getBoundingClientRect().top - first.top;
+    const distance = Math.min(delta + remaining(), el.clientHeight);
+    stop();
+    if (distance <= 0) return;
+    // Near-linear travel over the normal 350 ms paint interval, then coast
+    // to rest if traffic stops. Catch up within one glide, even after a burst.
+    state.animation = list.animate([
+      { transform: "translateY(-" + distance + "px)", easing: "linear" },
+      { transform: "translateY(-" + distance / 6 + "px)", offset: 5 / 7, easing: "cubic-bezier(.333,.667,.667,1)" },
+      { transform: "translateY(0)" },
+    ], 525);
+    if (state.held) state.animation.pause();
+  });
+
+  function takeOver(el) {
+    if (!state.animation || el.scrollTop <= 0) return;
+    // Transfer the visual offset to native scrolling so grabbing a moving
+    // stream doesn't drop the unseen fraction of a row under the pointer.
+    const offset = remaining();
+    stop();
+    if (offset) el.scrollTop += offset;
+  }
+  return { body, takeOver };
+}
+
 function StreamView({ focusBand, preview }) {
   const ref = useRef(null);
   const secRef = useRef(null);
@@ -4702,15 +4797,20 @@ function StreamView({ focusBand, preview }) {
   ]) : rows.slice(-cap).reverse().map(r => [r.s.id, [r]]);
   const cols = colOrder().filter(k => colVisible(k));
   const layout = columnLayout(cols);
+  const glide = useSpotGlide(ref, display, !scrolled && !cell && !preview, [
+    S.spots, focusBand, S.focusCont, S.search, grouped, layout, S.prefs.density,
+    S.prefs.smallSpotRows, S.prefs.textSize, w,
+  ]);
   const updatePause = paused => {
     setScrolled(paused);
     S.freezeId = paused && rows.length ? rows[rows.length - 1].s.id : 0;
   };
   const onScroll = e => {
+    glide.takeOver(e.currentTarget);
     const { scrollTop, scrollHeight, clientHeight, clientWidth } = e.currentTarget;
     const previous = lastScrollSize.current;
     lastScrollSize.current = { height: clientHeight, width: clientWidth };
-    const paused = scrollTop > 60;
+    const paused = scrollTop > (cell || preview ? 60 : 0);
     // A viewport change can clamp the offset to the end of a now shorter scroll range.
     const resized = previous && (previous.height !== clientHeight || previous.width !== clientWidth);
     if (scrolled && !paused && resized && scrollTop >= scrollHeight - clientHeight - 1) return;
@@ -4718,8 +4818,9 @@ function StreamView({ focusBand, preview }) {
   };
   const resume = () => {
     // A clamped scrollport may already be at the top and emit no scroll event.
-    if (ref.current.scrollTop <= 60) updatePause(false);
-    ref.current.scrollTo({ top: 0, behavior: "smooth" });
+    if (ref.current.scrollTop <= (cell || preview ? 60 : 0)) updatePause(false);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ref.current.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });
   };
   const hiddenN = preview ? rows.slice(-cap).filter(r => !r.pass).length : 0;
   const auto = [];
@@ -4727,7 +4828,7 @@ function StreamView({ focusBand, preview }) {
     ${newer > 0 ? html`<button type="button" class="newer" onClick=${resume}><${Icon} name="chevronDown" size=${14} /> ${plural(newer, "newer spot")}</button>` : null}
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
     <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} drag=${drag} setDrag=${setDrag} />`)}</div>
-    <div class="tbody" role="rowgroup">
+    <div class="tbody" role="rowgroup" ref=${glide.body}>
       ${display.map(([id, group]) => {
         const r = group[group.length - 1];
         return group.length > 1
@@ -5094,6 +5195,70 @@ function VerticalOpeningsRail({ band }) {
   </aside>`;
 }
 
+// One cancellable motion per vertical map. Wheel detents accumulate against
+// the destination. Reversals and user input take over at the visible position.
+function useBandGlide(ref) {
+  const motion = useRef({ frame: 0 });
+  const state = motion.current;
+  function stop() {
+    cancelAnimationFrame(state.frame);
+    state.frame = 0;
+  }
+  function glide(target, wheel = false) {
+    stop();
+    const el = ref.current;
+    const start = el.scrollTop;
+    const end = Math.max(0, Math.min(target, el.scrollHeight - el.clientHeight));
+    const distance = end - start;
+    if (Math.abs(distance) < 1 || state.reduce.matches || document.hidden) {
+      el.scrollTop = end;
+      return;
+    }
+    const duration = wheel ? 185 : Math.min(520, 210 + Math.abs(distance) / 5);
+    const began = performance.now();
+    state.end = end;
+    state.wheel = wheel;
+    function step(now) {
+      const progress = Math.max(0, Math.min(1, (now - began) / duration));
+      const fraction = wheel ? 1 - (1 - progress) ** 2 : progress * progress * (3 - 2 * progress);
+      el.scrollTop = start + distance * fraction;
+      state.frame = progress < 1 ? requestAnimationFrame(step) : 0;
+    }
+    state.frame = requestAnimationFrame(step);
+  }
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const reduce = state.reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    const inputs = ["pointerdown", "touchstart", "keydown", "focusin"];
+    for (const name of inputs) el.addEventListener(name, stop, { passive: true });
+    document.addEventListener("visibilitychange", stop);
+    reduce.addEventListener("change", stop);
+    return () => {
+      stop();
+      for (const name of inputs) el.removeEventListener(name, stop);
+      document.removeEventListener("visibilitychange", stop);
+      reduce.removeEventListener("change", stop);
+    };
+  }, []);
+  function wheel(e) {
+    const el = ref.current;
+    // Browsers expose deltas, not the device. Leave fine pixel motion, page
+    // gestures and horizontal input native. Never trap the page at an edge.
+    const mode = e.deltaMode, dy = e.deltaY;
+    const detent = mode === 1 || (mode === 0 && (Math.abs(dy) === 100 || Math.abs(dy) === 120));
+    if (!detent || !dy || e.deltaX || e.shiftKey || e.metaKey || !e.cancelable || state.reduce.matches ||
+        (dy < 0 ? el.scrollTop <= 0 : el.scrollTop >= el.scrollHeight - el.clientHeight - 1)) {
+      stop();
+      return;
+    }
+    e.preventDefault();
+    const continuing = state.frame && state.wheel && (state.end - el.scrollTop) * dy > 0;
+    const from = continuing ? state.end : el.scrollTop;
+    glide(from + dy * (mode === 1 ? 32 : 1), true);
+  }
+  return { stop, glide, wheel };
+}
+
 function VerticalBandMapRail({ band }) {
   const [upper, setUpper] = useState(false);
   const [bmModes, setBmModes] = useState({ CW: true, SSB: true, RTTY: false, DIGI: false });
@@ -5102,15 +5267,17 @@ function VerticalBandMapRail({ band }) {
   const [tip, setTip] = useState(null);
   const scrollRef = useRef(null);
   const centerFreqRef = useRef(null);
-  const autoScrollKeyRef = useRef("");
+  const motion = useBandGlide(scrollRef);
+  const extent = useRef(null);
   useEffect(() => { setUpper(false); setTip(null); centerFreqRef.current = null; }, [band]);
   const toggleBmMode = k => setBmModes(m => ({ ...m, [k]: !m[k] }));
 
   const sample = cluster.sample, built = workingSet(), sw = workingSwitches();
   const focusCont = S.focusCont, q = S.search.trim().toUpperCase();
   const now = Date.now();
-  const range = bandMapWindow(band, upper);
+  const range = bandMapWindow(band, band === "10m" && upper);
   const { lo, hi } = range;
+  const scrollKey = band + "|" + lo;
 
   const bmBucket = m => {
     if (!m || m === "UNKNOWN") return "UNK";
@@ -5159,8 +5326,19 @@ function VerticalBandMapRail({ band }) {
     nextY = pillY + height + 2;
     return { s, trueY, pillY, center: pillY + height / 2, stacked, split, az };
   });
-  const maxDataFreq = ordered.length ? Math.min(hi, Math.max(ordered[ordered.length - 1].freq + 15, lo + 50)) : Math.min(hi, lo + 80);
-  const totalH = Math.max(460, Math.ceil(Math.max((maxDataFreq - lo) * pxPerKhz + 40, nextY + 18)));
+  // Retain only the axis extent for this band/range, never old labels or
+  // heat. A station moving lower must not shrink the map under the reader.
+  const dataEnd = ordered.length ? Math.max(ordered[ordered.length - 1].freq + 15, lo + 50) : lo + 80;
+  const prior = extent.current?.key === scrollKey ? extent.current : null;
+  const maxDataFreq = Math.min(hi, Math.max(dataEnd, prior?.end ?? lo, lo + (nextY - 22) / pxPerKhz));
+  // Crowded labels can extend below the last tick. Keep enough bottom space
+  // for that tick to stay put, but never retain screens of empty label space.
+  let totalH = Math.max(460, Math.ceil(Math.max((maxDataFreq - lo) * pxPerKhz + 40, nextY + 18)));
+  if (prior?.zoom === zoom && prior.height > totalH) {
+    const limit = Math.ceil((hi - lo) * pxPerKhz + TOP_PAD + scrollRef.current.clientHeight);
+    totalH = Math.max(totalH, Math.min(prior.height, limit));
+  }
+  extent.current = { key: scrollKey, zoom, end: maxDataFreq, height: totalH };
   const tickStep = zoom >= 8 ? 1 : zoom >= 4 ? 2 : zoom >= 2 ? 5 : (span <= 100 ? 5 : 10);
   const ticks = [];
   for (let f = Math.ceil(lo / tickStep) * tickStep; f <= maxDataFreq; f += tickStep) {
@@ -5209,6 +5387,7 @@ function VerticalBandMapRail({ band }) {
   };
   const steps = [1, 2, 4, 8, 16];
   const stepZoom = dir => {
+    motion.stop();
     const i = steps.indexOf(zoom);
     const next = Math.max(0, Math.min(steps.length - 1, i + dir));
     if (next !== i) {
@@ -5220,27 +5399,22 @@ function VerticalBandMapRail({ band }) {
       setZoom(steps[next]);
     }
   };
-  const scrollKey = `${band}|${upper ? 1 : 0}`;
+  // A band selection lands once. Even on an empty band, new reports
+  // must never choose a different frequency for the operator.
   useLayoutEffect(() => {
+    centerFreqRef.current = null;
+    motion.glide(placed.length ? placed[0].pillY - 24 : 0);
+  }, [scrollKey]);
+  useLayoutEffect(() => {
+    const f = centerFreqRef.current;
+    if (f == null) return;
+    centerFreqRef.current = null;
     const el = scrollRef.current;
-    if (!el) return;
-    if (centerFreqRef.current != null) {
-      const f = centerFreqRef.current;
-      centerFreqRef.current = null;
-      el.scrollTop = Math.max(0, TOP_PAD + (f - lo) * pxPerKhz - el.clientHeight / 2);
-      return;
-    }
-    if (autoScrollKeyRef.current !== scrollKey) {
-      if (placed.length > 0) {
-        el.scrollTop = Math.max(0, placed[0].pillY - 24);
-        autoScrollKeyRef.current = scrollKey;
-      } else {
-        el.scrollTop = 0;
-      }
-    }
-  }, [scrollKey, zoom, lo, pxPerKhz, placed.length]);
+    el.scrollTop = Math.max(0, TOP_PAD + (f - lo) * pxPerKhz - el.clientHeight / 2);
+  }, [zoom]);
   const onWheel = e => {
     if (e.ctrlKey) { e.preventDefault(); stepZoom(e.deltaY < 0 ? 1 : -1); }
+    else motion.wheel(e);
   };
   return html`<aside class="bm-rail" aria-label=${"Bandmap for " + band}>
     <div class="bm-rail-head">
