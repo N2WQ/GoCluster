@@ -292,7 +292,12 @@ async function feedReports(page, reports) {
       record[3] = options.freq ?? ({ "160m": 1825, "80m": 3525, "20m": 14025 }[band] ?? 7025);
       record[5] = band;
       record[6] = mode;
+      if (options.comment !== undefined) record[9] = options.comment;
+      if (options.snr !== undefined) record[8] = options.snr;
+      if (options.human !== undefined) record[14] = options.human;
       record[15] = beacon;
+      if (options.conf !== undefined) record[16] = options.conf;
+      if (options.spotter) record[19] = [options.spotter, ...sample[19].slice(1)];
       record[18] = [call, ...dx, ...sample[18].slice(1 + dx.length)];
       if (options.path !== undefined) record[21] = options.path;
       feed(record);
@@ -2484,7 +2489,298 @@ test("live rate starts fresh at the moment a pause ran out, even when the page n
   assertRate(await read(), batches, expiry, "expiry +75 s");
 });
 
-test("header antenna icon color-codes connection state, removes the node pill, and opens login", async t => {
+test("single-band Spots uses the local Atkinson pair and preserves the full DX call", async t => {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await page.setViewportSize({ width: 960, height: 720 });
+  const call = "EA8/DL1ABC/P";
+  await feedReports(page, [mapReport(call, "20m", 14025, { mode: "CW" })]);
+  await bandTile(page, "20m").click();
+  await page.locator(".bm-vcall").filter({ hasText: call }).waitFor();
+  assert.equal(await page.locator(".row .c-dx b").first().getAttribute("title"), call);
+  const type = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const font = selector => {
+      const style = getComputedStyle(document.querySelector(selector));
+      return [style.fontFamily.split(",")[0].replaceAll('"', ""), style.fontSize];
+    };
+    return {
+      loaded: [...document.fonts].filter(face => face.status === "loaded").map(face => face.family),
+      call: font(".c-dx b"), freq: font(".c-freq"), map: font(".bm-vcall"),
+      continent: font(".op-cname span:last-child"), time: font(".c-time"),
+    };
+  });
+  const mono = "Atkinson Hyperlegible Mono", next = "Atkinson Hyperlegible Next";
+  assert.ok(type.loaded.includes(mono) && type.loaded.includes(next));
+  assert.deepEqual(type.call, [mono, "14px"]);
+  assert.deepEqual(type.freq, [mono, "14px"]);
+  assert.deepEqual(type.time, [mono, "14px"]);
+  assert.deepEqual(type.map, [mono, "14px"]);
+  assert.deepEqual(type.continent, [next, "14px"]);
+});
+
+// Fixed report timestamps keep the wire boundaries independent of render timing.
+const repeatSpot = (call, seconds, snr = 10, freq = 14025, extraNs = 0n) => [
+  call, "20m", "CW", 0, false, [], {
+    human: false, freq, snr, timeNs: String(1800000000000000000n + BigInt(seconds) * 1000000000n + extraNs),
+  },
+];
+
+async function repeatPage(t, width = 1280) {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await page.setViewportSize({ width, height: 700 });
+  return page;
+}
+
+const summaryRows = ".stream .row:not(.repeat-member)";
+async function expectGroups(page, expected) {
+  await page.waitForFunction(({ selector, expected }) => {
+    const rows = [...document.querySelectorAll(selector)].map(el =>
+      el.dataset.call + (el.querySelector(".repeat-count")?.textContent || ""));
+    return JSON.stringify(rows) === JSON.stringify(expected);
+  }, { selector: summaryRows, expected });
+}
+
+test("stable repeats keep order, summary and expansion across the report cap", async t => {
+  const page = await repeatPage(t);
+  const a = (sec, snr) => repeatSpot("K1AAA", sec, snr);
+  const batch = [a(0, 45), repeatSpot("K1OLD", 1), repeatSpot("K1BBB", 2), a(59, 22), a(60, 11),
+    ...Array.from({ length: 245 }, () => repeatSpot("K1FFF", 60))];
+  const rollover = [repeatSpot("K1FFF", 60), repeatSpot("K1AAA", 60, 33, 14025, 1n)];
+  const final = ["K1AAA", "K1FFF×246", "K1BBB", "K1AAA×2"];
+  await feedReports(page, batch.slice(0, 3));
+  await expectGroups(page, ["K1BBB", "K1OLD", "K1AAA"]);
+  await feedReports(page, batch.slice(3));
+  await expectGroups(page, ["K1FFF×245", "K1BBB", "K1OLD", "K1AAA×3"]);
+  const group = page.locator(".repeat-group").filter({ hasText: "K1AAA" });
+  const summary = group.locator(".repeat-summary");
+  assert.equal(await summary.locator(".c-rep").textContent(), "45");
+  await summary.locator(".repeat-count").click();
+  await group.locator(".repeat-member").nth(2).waitFor();
+  await feedReports(page, rollover);
+  await expectGroups(page, final);
+  assert.equal(await summary.locator(".c-rep").textContent(), "22");
+  assert.equal(await group.locator(".repeat-member").count(), 2);
+  assert.equal(await summary.locator(".repeat-count").getAttribute("aria-expanded"), "true");
+  assert.equal(await summary.locator(".c-time").getAttribute("title"), new Date(1800000060000).toUTCString());
+
+  // Same wire sequence in a single flush, before the first rendered group.
+  const narrow = await repeatPage(t, 320);
+  await feedReports(narrow, [...batch, ...rollover]);
+  await expectGroups(narrow, final);
+});
+
+test("stable repeats survive a busy stream and release inactive groups", async t => {
+  const page = await repeatPage(t);
+  const stations = Array.from({ length: 24 }, (_, i) => "K" + i + "DX");
+  const order = stations.slice().reverse();
+  await feedReports(page, stations.map(call => repeatSpot(call, 0)));
+  await expectGroups(page, order);
+  // 8 batches of 240 reports roll both the 250-row display and the 1500-report source.
+  let extra = new Set(stations.slice(-10));
+  for (let batch = 1; batch <= 8; batch++) {
+    const reports = Array.from({ length: 240 }, (_, i) => repeatSpot(stations[(i + batch) % 24], batch));
+    await feedReports(page, reports);
+    // Ten reports per station plus the previous batch's ten surviving reports.
+    await expectGroups(page, order.map(call => call + (extra.has(call) ? "×11" : "×10")));
+    extra = new Set(reports.slice(-10).map(([call]) => call));
+  }
+  await feedReports(page, Array.from({ length: 250 }, () => repeatSpot("K1FFF", 10)));
+  await expectGroups(page, ["K1FFF×250"]);
+  await feedReports(page, [repeatSpot("K0DX", 11)]);
+  await expectGroups(page, ["K0DX", "K1FFF×249"]);
+});
+
+test("stable repeats keep the first anchor across a full source rollover in one paint", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [repeatSpot("K1AAA", 0), repeatSpot("K1BBB", 1)]);
+  await expectGroups(page, ["K1BBB", "K1AAA"]);
+  // A's first repeat arrives before its anchor falls out of the 1500-report
+  // stream. Retiring that anchor before processing the batch would promote A.
+  await feedReports(page, Array.from({ length: 1499 }, (_, i) =>
+    repeatSpot(i % 2 ? "K1BBB" : "K1AAA", 2 + Math.floor(i / 26))));
+  await expectGroups(page, ["K1BBB×125", "K1AAA×125"]);
+  await feedReports(page, [repeatSpot("K1AAA", 61)]);
+  await expectGroups(page, ["K1AAA", "K1BBB×124", "K1AAA×125"]);
+});
+
+test("stable repeats expire across excluded traffic before a new report arrives", async t => {
+  const page = await repeatPage(t);
+  const excluded = mapReport("W1ALT", "40m", 7025);
+  await feedReports(page, [repeatSpot("K1AAA", 0), excluded, repeatSpot("K1BBB", 1)]);
+  await bandTile(page, "20m").click();
+  await page.locator(".bm-vscroll").waitFor();
+  await expectGroups(page, ["K1BBB", "K1AAA"]);
+  // Excluded reports evict the old A before a matching A arrives in the same paint.
+  const otherBand = Array(1498).fill(excluded);
+  await feedReports(page, [...otherBand, repeatSpot("K1AAA", 59)]);
+  await expectGroups(page, ["K1AAA", "K1BBB"]);
+  await feedReports(page, [repeatSpot("K1AAA", 61)]);
+  await expectGroups(page, ["K1AAA×2"]);
+});
+
+test("stable repeats update confidence in place independently of the strongest report", async t => {
+  const page = await repeatPage(t);
+  const report = (second, conf, snr) => {
+    const row = repeatSpot("K1AAA", second, snr);
+    row[6].conf = conf;
+    row[6].spotter = "W" + second + "DX";
+    return row;
+  };
+  await feedReports(page, [report(0, "?", 45), repeatSpot("K1BBB", 1)]);
+  await expectGroups(page, ["K1BBB", "K1AAA"]);
+  const row = page.locator(summaryRows).last();
+  const badge = row.locator(".c-conf .conf");
+  assert.equal(await badge.textContent(), "?");
+  for (const [second, conf, count] of [[5, "S", 2], [30, "P", 3], [60, "V", 4]]) {
+    await feedReports(page, [report(second, conf, 10)]);
+    await expectGroups(page, ["K1BBB", "K1AAA×" + count]);
+    assert.equal(await badge.textContent(), conf);
+    assert.ok((await badge.getAttribute("title")).endsWith("W" + second + "DX"));
+    assert.equal(await row.locator(".c-rep").textContent(), "45");
+  }
+  // A delayed, lower-confidence report must not downgrade the verified group.
+  await feedReports(page, [report(55, "S", 50), report(61, "P", 17)]);
+  await expectGroups(page, ["K1AAA", "K1BBB", "K1AAA×5"]);
+  assert.equal(await badge.textContent(), "V");
+  assert.equal(await row.locator(".c-rep").textContent(), "50");
+  assert.equal(await page.locator(summaryRows).first().locator(".c-conf").textContent(), "P");
+});
+
+test("stable repeats rebuild when a filter preview rejects a previously grouped call", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [repeatSpot("K1AAA", 0), repeatSpot("K1BBB", 2), repeatSpot("K1AAA", 4)]);
+  await expectGroups(page, ["K1BBB", "K1AAA×2"]);
+  await page.evaluate(() => addCard("reject", "DXCALL=K1AAA"));
+  await expectGroups(page, ["K1AAA", "K1BBB", "K1AAA"]);
+  assert.equal(await page.locator(".stream .row.hidden").count(), 2);
+  await page.evaluate(() => discardDraft());
+  await expectGroups(page, ["K1BBB", "K1AAA×2"]);
+});
+
+test("stable repeats retain the original time when a single member survives a paused rollover", async t => {
+  const page = await repeatPage(t);
+  const stations = Array.from({ length: 30 }, (_, i) => "W" + i + "DX");
+  const order = stations.slice().reverse();
+  await feedReports(page, [repeatSpot("K1AAA", 0), ...stations.map(call => repeatSpot(call, 1))]);
+  await expectGroups(page, [...order, "K1AAA"]);
+  await page.locator(".spot-scroll").evaluate(el => { el.scrollTop = 180; });
+  await page.waitForFunction(() => S.freezeId > 0);
+  await feedReports(page, [...Array.from({ length: 219 }, () => repeatSpot("K1FFF", 2)), repeatSpot("K1AAA", 59)]);
+  await button(page, "220 newer spots").waitFor();
+  await expectGroups(page, [...order, "K1AAA"]);
+  await button(page, "220 newer spots").click();
+  await expectGroups(page, ["K1FFF×219", ...order, "K1AAA"]);
+  await feedReports(page, [repeatSpot("K1AAA", 61)]);
+  await expectGroups(page, ["K1AAA", "K1FFF×219", ...order.slice(0, -1), "K1AAA"]);
+});
+
+test("stable repeats respect delayed reports, QSY, new modes, search and ungrouped order", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [repeatSpot("K1AAA", 0), repeatSpot("K1AAA", 61), repeatSpot("K1BBB", 62)]);
+  await expectGroups(page, ["K1BBB", "K1AAA", "K1AAA"]);
+  // 30 fits both windows. The more recently formed group wins, without promotion.
+  await feedReports(page, [repeatSpot("K1AAA", 30, 31, 14025.1)]);
+  await expectGroups(page, ["K1BBB", "K1AAA×2", "K1AAA"]);
+  const summary = page.locator(".repeat-summary");
+  assert.equal(await summary.locator(".c-time").getAttribute("title"), new Date(1800000061000).toUTCString());
+  assert.equal(await summary.locator(".c-rep").textContent(), "31");
+  assert.match(await summary.locator(".c-freq").textContent(), /14025\.10/);
+  const otherMode = repeatSpot("K1AAA", 62);
+  otherMode[2] = "RTTY";
+  await feedReports(page, [repeatSpot("K1AAA", 62, 10, 14025.11), otherMode, repeatSpot("K1AAA", 63)]);
+  await expectGroups(page, ["K1AAA", "K1AAA", "K1BBB", "K1AAA×3", "K1AAA"]);
+  await page.evaluate(() => set({ search: "K1BBB" }));
+  await expectGroups(page, ["K1BBB"]);
+  await page.evaluate(() => set({ search: "" }));
+  await expectGroups(page, ["K1AAA", "K1AAA", "K1BBB", "K1AAA×3", "K1AAA"]);
+  await page.getByRole("switch", { name: "Group repeats" }).click();
+  await expectGroups(page, ["K1AAA", "K1AAA", "K1AAA", "K1AAA", "K1BBB", "K1AAA", "K1AAA"]);
+});
+
+test("stable repeats accumulate while scrolled and resume in original group order", async t => {
+  const page = await repeatPage(t);
+  const calls = Array.from({ length: 32 }, (_, i) => "W" + i + "DX");
+  await feedReports(page, calls.map((call, i) => repeatSpot(call, i)));
+  const order = calls.slice().reverse();
+  await expectGroups(page, order);
+  await page.locator(".spot-scroll").evaluate(el => { el.scrollTop = 200; });
+  await page.waitForFunction(() => S.freezeId > 0);
+  await feedReports(page, [repeatSpot("W0DX", 45), repeatSpot("K1NEW", 46)]);
+  await button(page, "2 newer spots").waitFor();
+  await expectGroups(page, order);
+  await button(page, "2 newer spots").click();
+  await expectGroups(page, ["K1NEW", ...order.slice(0, -1), "W0DX×2"]);
+  await page.locator(".spot-scroll").evaluate(el => { el.scrollTop = 210; });
+  await page.waitForFunction(() => S.freezeId > 0);
+  await page.evaluate(() => cluster.emit("reset"));
+  await feedReports(page, [repeatSpot("K1NEW", 47), repeatSpot("W0DX", 48)]);
+  await expectGroups(page, ["W0DX", "K1NEW"]);
+});
+
+test("grouped and individual DX calls share a left edge", async t => {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await feedReports(page, ["K7JH", "K7JH", "DL8NBM", "DL8NBM", "I2IOJ"].map(
+    (call, i) => [call, "80m", "CW", 5000 - i * 500, false, [], { human: false }]));
+  await expectGroups(page, ["I2IOJ", "DL8NBM×2", "K7JH×2"]);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const calls = await page.locator(".row .c-dx :is(b, .repeat-dx)").evaluateAll(async nodes => {
+      await document.fonts.ready;
+      return nodes.map(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return { grouped: node.matches(".repeat-dx"), left: range.getBoundingClientRect().left };
+      });
+    });
+    assert.equal(calls.length, 3);
+    assert.equal(calls.filter(c => c.grouped).length, 2);
+    assert.ok(calls.every(c => Math.abs(c.left - calls[0].left) < 1), JSON.stringify(calls));
+  }
+});
+
+test("operational text stays uniform across densities, map labels and Openings", async t => {
+  const page = await editor(t, { rules: [] });
+  await button(page, "Close filters").click();
+  await feedReports(page, [
+    ["W1ABC", "20m", "CW", 800, false, [], { freq: 14025, path: "HIGH", comment: "UP 2", snr: 18 }],
+    mapReport("K1XYZ", "20m", 14025.1, { mode: "CW" }),
+    mapReport("VE3XYZ", "20m", 14350, { mode: "USB" }),
+  ]);
+  await bandTile(page, "20m").click();
+  await page.locator(".bm-vsplit").waitFor();
+  const checkSizes = async selectors => {
+    const mismatches = await page.evaluate(list => list.filter(selector => {
+      const items = [...document.querySelectorAll(selector)];
+      return !items.length || items.some(el => getComputedStyle(el).fontSize !== "14px");
+    }), selectors.split(", "));
+    assert.deepEqual(mismatches, []);
+  };
+  for (const [width, density, height] of [[1440, "comfortable", 44], [960, "compact", 32], [1280, "small", 28], [320, "compact", null]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(d => setPrefs({ density: d === "small" ? "comfortable" : d, smallSpotRows: d === "small" }), density);
+    if (height) await page.waitForFunction(h => document.querySelector(".stream .row").offsetHeight === h, height);
+    await checkSizes(".bt .bc, .bt-rate, .bt-sub, .c-dx b, .c-time, .c-freq, .freq-dec, .row .mode, .c-where .ent, .op-card .n, .op-tag, .bm-vcall, .bm-vtick, .bm-vmode, .bm-vsplit");
+    if (height) await checkSizes(".c-rep .mono, .split-tag");
+    const bounds = await page.locator(".bm-vspot").evaluateAll(items => items.map(el => {
+      const rect = el.getBoundingClientRect();
+      return [rect.top, rect.bottom, el.scrollWidth <= el.clientWidth + 1];
+    }));
+    assert.equal(bounds.length, 3);
+    assert.ok(bounds.every(([top, , fits], i) => fits && (!i || bounds[i-1][1] <= top)));
+  }
+  await openOpenings(page);
+  await page.locator(".cell .op-tag").first().waitFor();
+  await checkSizes(".cell .n, .cell .op-tag, .op-band-btn");
+  // The standalone map is still addressable by its route.
+  await page.evaluate(() => showView("bandmap", { focusBand: "20m" }));
+  await page.locator(".bm-spot").first().waitFor();
+  await checkSizes(".bm-spot, .bm-spot b, .bm-axis span");
+});
+
+test("header signal dot color-codes connection state, removes the node pill, and opens login", async t => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   t.after(() => page.close());
   page.setDefaultTimeout(7000);
@@ -2492,38 +2788,52 @@ test("header antenna icon color-codes connection state, removes the node pill, a
   await page.evaluate(() => set({ connectOpen: false }));
 
   const brandBtn = page.locator(".topbar .brand-btn");
-  const bgFill = () => brandBtn.locator(".brand-bg").getAttribute("fill");
+  const dot = brandBtn.locator(".brand-status");
+  const statusFill = async () => {
+    assert.ok(await dot.isVisible());
+    assert.equal(await brandBtn.locator("path").getAttribute("stroke"), "#4de6c4");
+    return dot.getAttribute("fill");
+  };
 
   await brandBtn.waitFor({ state: "visible" });
   assert.equal(await page.locator(".topbar .node").count(), 0);
   assert.equal(await page.locator(".topbar .spark").count(), 0);
-  assert.equal(await bgFill(), "#ffffff");
+  assert.equal(await statusFill(), "#ffffff");
   assert.equal(await brandBtn.evaluate(el => el.classList.contains("conn-off")), true);
+  assert.match(await brandBtn.getAttribute("aria-label"), /Not connected/);
+  assert.equal(await page.locator(".bname .byline").textContent(), "by N2WQ");
   assert.equal(await page.locator(".bandstrip .bt.all .bt-rate").count(), 0);
 
   for (const phase of ["connecting", "login", "negotiating"]) {
     await page.evaluate(p => { cluster.mode = "live"; cluster.setPhase(p); }, phase);
     await page.locator(".topbar .brand-btn.conn-connecting").waitFor();
-    assert.equal(await bgFill(), "#ffda67");
+    assert.equal(await statusFill(), "#ffda67");
+    assert.match(await brandBtn.getAttribute("aria-label"), /Connecting/);
   }
 
   await page.evaluate(() => { cluster.mode = "live"; cluster.setPhase("live"); });
   await page.locator(".topbar .brand-btn.conn-live").waitFor();
-  assert.equal(await bgFill(), "#176337");
+  assert.equal(await statusFill(), "#176337");
+  assert.equal(await dot.getAttribute("stroke"), "#ffffff");
+  assert.match(await brandBtn.getAttribute("aria-label"), /Connected/);
   assert.equal(await page.locator(".bandstrip .bt.all .bt-rate").textContent(), "0/m");
 
   // Live session with delivery paused stays green (still connected).
   await page.evaluate(() => { cluster.pausedUntil = Date.now() + 60_000; cluster.changed(); });
   await page.locator(".bandstrip .bt.all .bt-rate.paused").waitFor();
-  assert.equal(await bgFill(), "#176337");
+  assert.equal(await statusFill(), "#176337");
 
   // Replay is not a live connection, so it displays white and hides the live rate.
   await page.evaluate(() => { cluster.pausedUntil = 0; cluster.mode = "replay"; cluster.setPhase("replaying"); });
   await page.locator(".topbar .brand-btn.conn-off").waitFor();
-  assert.equal(await bgFill(), "#ffffff");
+  assert.equal(await statusFill(), "#ffffff");
   assert.equal(await page.locator(".bandstrip .bt.all .bt-rate").count(), 0);
 
-  // Clicking the antenna icon opens the Connect / login dialog.
+  assert.match(await brandBtn.getAttribute("aria-label"), /Replaying/);
+  await page.setViewportSize({ width: 320, height: 600 });
+  assert.equal(await page.locator(".bwords").isVisible(), false);
+  assert.equal(await statusFill(), "#ffffff");
+  // Clicking the signal opens the Connect / login dialog.
   await brandBtn.click();
   await page.getByRole("dialog", { name: "Connect to GoCluster", exact: true }).waitFor();
 });

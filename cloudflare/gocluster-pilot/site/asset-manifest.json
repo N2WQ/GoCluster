@@ -7,13 +7,13 @@
     "access_check": "on"
   },
   "files": {
-    "assets/app.b0d77e5f91.css": {
-      "bytes": 83865,
-      "sha256": "b0d77e5f9190c6c131b076828065c9c14e38a6b42d04d289ca6f9c7f230e0057"
+    "assets/app.2695d67c9d.js": {
+      "bytes": 375011,
+      "sha256": "2695d67c9d43fcf73c53f1781ca9ad36201c16e8310948b61f7757115d84a2c1"
     },
-    "assets/app.c735cf8a0b.js": {
-      "bytes": 342406,
-      "sha256": "c735cf8a0b265f841acafb18eb97d9ee3a8121568800148a94f1436e6380e30a"
+    "assets/app.47469ad1bc.css": {
+      "bytes": 111033,
+      "sha256": "47469ad1bc835b78190bc32e474e3af54e121d41c490538714ddf181b52380df"
     },
     "assets/favicon.svg": {
       "bytes": 612,
@@ -30,6 +30,18 @@
     "assets/fonts/atkinson-hyperlegible-mono-latin.woff2": {
       "bytes": 17752,
       "sha256": "2706b1ee4f452e744ea91f7e4908cbde9c5d35521bf5ffffc71a382a2de89613"
+    },
+    "assets/fonts/atkinson-hyperlegible-next-OFL.txt": {
+      "bytes": 4599,
+      "sha256": "474a034e99845062f661855caaa505880d0e9009deddc2727a92795eab374955"
+    },
+    "assets/fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2": {
+      "bytes": 19092,
+      "sha256": "7dae0c6c66af1aec82e096186aeb1f0e6fa36ab8061ed65422f2b7daf4dd93f3"
+    },
+    "assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2": {
+      "bytes": 33996,
+      "sha256": "18b2a1a39a2fa298b0ba5390aca68462669826c90925656f1c1f6796e0e1bbaf"
     },
     "assets/fonts/geist-mono-latin-400-normal.woff2": {
       "bytes": 14712,
@@ -76,8 +88,8 @@
       "sha256": "62c4ffea400078c0eda7f435b22726b4961ebdf74c8506f188e92bec41d8ac51"
     },
     "index.html": {
-      "bytes": 1123,
-      "sha256": "58ebfb99060e6c0dad52c176416db657cb5e079fec36dcf36914f43ac800b2e6"
+      "bytes": 1148,
+      "sha256": "e6b0613c0055ec1565df333ccc8a7d38db9d385bc7e80e0db1080797c1b25ae2"
     },
     "replay/session.jsonl": {
       "bytes": 1724,

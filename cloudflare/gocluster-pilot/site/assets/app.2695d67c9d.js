@@ -2841,6 +2841,7 @@ const DEFAULT_PREFS = {
   theme: "system", contrast: "system", textSize: "normal", density: "comfortable", timeMode: "utc", rowCap: 250, watch: ["VP8", "ZD7", "T32"],
   groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false,
   distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {}, openingsTags: "country",
+  bandmapClubLog: true, clubLogStyle: "A", clubLogDisplay: "symbols", opCollapsed: false,
 };
 
 // ---------------------------------------------------------------- the store
@@ -2916,7 +2917,7 @@ const pad2 = n => String(n).padStart(2, "0");
 function fmtTime(t, mode = S.prefs.timeMode) {
   if (t == null) return "—";
   const d = new Date(t);
-  return mode === "local" ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : `${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}Z`;
+  return mode === "local" ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}Z`;
 }
 function fmtAge(t) {
   if (t == null) return "";
@@ -3008,18 +3009,20 @@ const ICONS = {
   download: "M12 3v12M7 10l5 5 5-5M5 21h14",
   layers: "M12 3l9 5-9 5-9-5 9-5ZM3 13l9 5 9-5",
   wand: "M15 4V2M15 10V8M11 6h2M17 6h2M3 21l12-12",
+  compass: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12Z",
 };
 function Icon({ name, size = 18, stroke = 1.8, title }) {
   return html`<svg class="ic" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${stroke} stroke-linecap="round" stroke-linejoin="round" aria-hidden=${title ? undefined : "true"} role=${title ? "img" : undefined}>${title ? html`<title>${title}</title>` : null}<path d=${ICONS[name] || ""} /></svg>`;
 }
-const BRAND_COLORS = {
-  off: ["#ffffff", "#0b1528"],
-  connecting: ["#ffda67", "#392b06"],
-  live: ["#176337", "#ffffff"],
-};
+// The signal stays turquoise. The outlined dot reports the connection even
+// when the compact header hides the wordmark and server version.
+const BRAND_STATUS = { off: "#ffffff", connecting: "#ffda67", live: "#176337" };
 function BrandMark({ size = 28, state = "off" }) {
-  const [bg, ink] = BRAND_COLORS[state] || BRAND_COLORS.off;
-  return html`<svg width=${size} height=${size} viewBox="0 0 64 64" aria-hidden="true"><rect class="brand-bg" width="64" height="64" rx="16" fill=${bg}/><g fill="none" stroke=${ink} stroke-width="4.4" stroke-linecap="round"><path d="M20 44a17 17 0 0 1 0-24" opacity=".6"/><path d="M44 20a17 17 0 0 1 0 24" opacity=".6"/><path d="M26 38a8.5 8.5 0 0 1 0-12"/><path d="M38 26a8.5 8.5 0 0 1 0 12"/></g><circle cx="32" cy="32" r="4.4" fill=${ink}/></svg>`;
+  return html`<svg width=${size} height=${size} viewBox="0 0 30 30" aria-hidden="true">
+    <path d="M2 15h2M9 9v12M15 3v24M21 8v14M26 15h2" stroke="#4de6c4" stroke-width="3.6" stroke-linecap="round" />
+    <circle cx="24" cy="24" r="6" fill="#0b1528" />
+    <circle class="brand-status" cx="24" cy="24" r="4.5" fill=${BRAND_STATUS[state] || BRAND_STATUS.off} stroke=${state === "live" ? "#ffffff" : "#0b1528"} stroke-width="1.25" />
+  </svg>`;
 }
 
 // ---------------------------------------------------------------- small shared components
@@ -3039,7 +3042,129 @@ function ConfBadge({ conf, big, reportedBy }) {
   return html`<span class=${cls("conf", "conf-" + (conf === "?" ? "q" : conf.toLowerCase()), big && "big")} title=${reportedBy ? `${label} · ${reportedBy}` : label}>${conf}</span>`;
 }
 function ModeBadge({ mode }) {
-  return html`<span class=${"mode m-" + (DATA.MODE_FAMILY[mode] || "unk")}>${mode === "UNKNOWN" ? "?" : mode}</span>`;
+  const empty = !mode || mode === "UNKNOWN";
+  return html`<span class=${"mode m-" + (empty ? "unk" : (DATA.MODE_FAMILY[mode] || "unk"))}>${empty ? "—" : mode}</span>`;
+}
+function ClubLogLogo({ size = 16 }) {
+  return html`<svg class="ic clublog-logo" width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true">
+    <path class="cl-cap" d="M7.6 3.5C13.6 1.5 20.6 5.6 21.5 12.6c.1.7-.4 1.1-1.1 1-4.8-.8-10.3-3.2-13.2-6.5-1.2-1.4-1.1-3.1.4-3.6Z" fill="#d94e14" />
+    <path d="M4.3 6.2c-.3 3.4 3.5 6.8 9.2 8.7 3.2 1.1 6.1 1.4 8 .9-1.8 1.9-5.3 2.7-9.6 1.7-5.6-1.3-9.5-5-9.2-8.2.1-1.1.8-2.2 1.6-3.1Z" fill="currentColor" opacity=".88" />
+    <path d="M2.5 12.6c1.8 2.8 5.6 4.7 10 5.1 3.4.3 6.4-.4 8.5-1.9-1.5 2.5-4.8 4.1-8.9 3.9-5.2-.3-9.1-3.2-9.6-7.1Z" fill="currentColor" opacity=".76" />
+    <path d="M6.2 19.6c2.5 1.3 5.7 1.6 8.6.7 1.9-.6 3.5-1.6 4.6-2.8-1.4 2.4-4.2 4-7.4 4-2.2 0-4.3-.7-5.8-1.9Z" fill="currentColor" opacity=".68" />
+  </svg>`;
+}
+function ClubGlyph({ rank, scope, style = "A" }) {
+  if (rank == null || rank > 100) return null;
+  const tier = rank <= 10 ? "t10" : rank <= 50 ? "t50" : "t100";
+  const tierTxt = tier === "t10" ? "Top 10" : tier === "t50" ? "Top 50" : "Top 100";
+  const scopeTxt = scope === "world" ? "World list" : "Band & mode";
+  const title = `Club Log #${rank} (${tierTxt} · ${scopeTxt})`;
+  let svg;
+  if (style === "C") {
+    if (tier === "t10") svg = html`<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 L9.9 6.1 L15 8 L9.9 9.9 L8 15 L6.1 9.9 L1 8 L6.1 6.1 Z" fill="currentColor" /></svg>`;
+    else if (tier === "t50") svg = html`<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 L14 8 L8 14 L2 8 Z" fill="currentColor" /></svg>`;
+    else svg = html`<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 L13.5 8 L8 13.5 L2.5 8 Z" fill="none" stroke="currentColor" stroke-width="1.7" /></svg>`;
+  } else {
+    if (tier === "t10") svg = html`<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 L14 8 L8 14 L2 8 Z" fill="currentColor" /></svg>`;
+    else if (tier === "t50") svg = html`<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 L14.2 8 L8 14.2 L1.8 8 Z" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M8 5 L11 8 L8 11 L5 8 Z" fill="currentColor" /></svg>`;
+    else svg = html`<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 L13.5 8 L8 13.5 L2.5 8 Z" fill="none" stroke="currentColor" stroke-width="1.7" /></svg>`;
+  }
+  return html`<span class=${"club-glyph " + tier} title=${title} role="img" aria-label=${title}>${svg}</span>`;
+}
+function ClubCell({ rank, scope, display = "symbols", style = "A" }) {
+  if (rank == null) return null;
+  const scopeTxt = scope === "world" ? "World list" : scope === "band_mode" ? "Band & mode" : "";
+  const title = `Club Log #${rank}${scopeTxt ? " · " + scopeTxt : ""}`;
+  if (display === "numbers") {
+    return html`<span class=${cls("club-num mono", rank <= 100 && "rare")} title=${title}>${rank}</span>`;
+  }
+  if (rank <= 100) return html`<${ClubGlyph} rank=${rank} scope=${scope} style=${style} />`;
+  if (display === "mixed") {
+    return html`<span class="club-num mono" title=${title}>${rank}</span>`;
+  }
+  return null;
+}
+function FreqVal({ freq }) {
+  const s = fmtFreq(freq);
+  const i = s.indexOf(".");
+  if (i < 0) return s;
+  return html`${s.slice(0, i)}<span class="freq-dec">${s.slice(i)}</span>`;
+}
+function BearingArrow({ deg }) {
+  return html`<svg class="bearing-arrow" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style=${`transform:rotate(${deg}deg)`}><path d="M8 1.5 L12.2 13.5 L8 10.8 L3.8 13.5 Z" fill="currentColor" /></svg>`;
+}
+let _hiCall = null;
+function highlightCall(call) {
+  if (_hiCall === call) return;
+  _hiCall = call || null;
+  document.querySelectorAll(".call-hi").forEach(el => el.classList.remove("call-hi"));
+  if (!_hiCall) return;
+  document.querySelectorAll("[data-call]").forEach(el => {
+    if (el.dataset.call === _hiCall) el.classList.add("call-hi");
+  });
+}
+function parseSplit(cmt) {
+  if (!cmt || typeof cmt !== "string") return null;
+  let m = cmt.match(/\bQSX\s+(\d{3,6}(?:\.\d{1,3})?)/i);
+  if (m) return { tag: "QSX", detail: "QSX " + m[1] };
+  m = cmt.match(/\bUP\s+(\d+(?:\.\d+)?(?:\s*[-\u2013/]\s*\d+(?:\.\d+)?)?)/i);
+  if (m) {
+    const v = m[1].replace(/\s+/g, "");
+    return { tag: v.length <= 5 ? "UP " + v : "UP", detail: "UP " + v };
+  }
+  m = cmt.match(/\b(?:DN|DOWN)\s+(\d+(?:\.\d+)?(?:\s*[-\u2013/]\s*\d+(?:\.\d+)?)?)/i);
+  if (m) {
+    const v = m[1].replace(/\s+/g, "");
+    return { tag: v.length <= 5 ? "DN " + v : "DN", detail: "DN " + v };
+  }
+  if (/\bQSX\b/i.test(cmt)) return { tag: "QSX", detail: "QSX" };
+  if (/\bUP\b(?!\s+(?:TO|IN|ON|AT|FOR|FROM|WITH|AND|OR|THE|A|HERE|NOW|AGAIN)\b)/i.test(cmt)) return { tag: "UP", detail: "UP" };
+  if (/\b(?:DN|DOWN)\b(?!\s+(?:TO|IN|ON|AT|FOR|FROM|WITH|AND|OR|THE|A|HERE|NOW)\b)/i.test(cmt)) return { tag: "DN", detail: "DN" };
+  if (/\b(?:SPLIT|SPL)\b/i.test(cmt)) return { tag: "SPL", detail: "SPLIT" };
+  return null;
+}
+const LOW_BANDS = new Set(["160m", "80m", "40m"]);
+function solarElevAt(latRad, lonRad, nowMs) {
+  const rad = Math.PI / 180;
+  const d = nowMs / 86400000 - 10957.5;
+  const g = (357.529 + 0.98560028 * d) * rad;
+  const q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+  const e = 23.439 * rad;
+  const sinDec = Math.sin(e) * Math.sin(L);
+  const cosDec = Math.sqrt(Math.max(0, 1 - sinDec * sinDec));
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const gmst = (((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360) * rad;
+  const ha = gmst + lonRad - ra;
+  const sinEl = Math.sin(latRad) * sinDec + Math.cos(latRad) * cosDec * Math.cos(ha);
+  return { elev: Math.asin(Math.max(-1, Math.min(1, sinEl))) * 180 / Math.PI, sunrise: Math.sin(ha) < 0 };
+}
+function spotSolarState(s, nowMs) {
+  if (!s || !s.dxGrid) return null;
+  const pt = locatorCenter(s.dxGrid);
+  if (!pt) return null;
+  const { elev, sunrise } = solarElevAt(pt.lat, pt.lon, nowMs);
+  const deg = Math.round(elev);
+  const sign = deg > 0 ? "+" : "";
+  if (LOW_BANDS.has(s.band) && elev >= -12 && elev <= 6) {
+    const ph = sunrise ? "sunrise" : "sunset";
+    return { kind: "greyline", deg, sunrise, label: `Greyline (${ph}, ${sign}${deg}°)`, title: `DX in greyline (${ph}, ${sign}${deg}° solar elev · ${s.dxGrid})` };
+  }
+  if (elev > 6) {
+    return { kind: "sun", deg, sunrise, label: `Sunlit (+${deg}°)`, title: `DX sunlit (+${deg}° solar elev · ${s.dxGrid})` };
+  }
+  const ph = elev >= -12 ? "Twilight" : "Night";
+  return { kind: "night", deg, sunrise, label: `${ph} (${sign}${deg}°)`, title: `DX in ${ph.toLowerCase()} (${sign}${deg}° solar elev · ${s.dxGrid})` };
+}
+function SolarIcon({ state, size = 12 }) {
+  if (!state) return null;
+  if (state.kind === "greyline") {
+    return html`<span class="sol-ic greyline" title=${state.title} aria-label=${state.title}><svg width=${size} height=${size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 11.5h12" /><path d="M4.5 11.5a3.5 3.5 0 0 1 7 0" fill="currentColor" fill-opacity=".25" /><path d="M8 3.2v2.1M4.2 5.3l1.3 1.3M11.8 5.3l-1.3 1.3" /></svg></span>`;
+  }
+  if (state.kind === "sun") {
+    return html`<span class="sol-ic sun" title=${state.title} aria-label=${state.title}><svg width=${size} height=${size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor" fill-opacity=".25" /><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M12.4 3.6l-1.3 1.3M4.9 11.1l-1.3 1.3" /></svg></span>`;
+  }
+  return html`<span class="sol-ic night" title=${state.title} aria-label=${state.title}><svg width=${size} height=${size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.8 9.8A5.2 5.2 0 0 1 6.2 3.2a5.2 5.2 0 1 0 6.6 6.6Z" fill="currentColor" fill-opacity=".22" /></svg></span>`;
 }
 function Toggle({ on, onChange, label, id, disabled }) {
   return html`<button type="button" id=${id} class=${cls("toggle", on && "on")} role="switch" aria-checked=${on ? "true" : "false"} aria-label=${label} disabled=${disabled} onClick=${() => onChange(!on)}><i></i></button>`;
@@ -3883,10 +4008,15 @@ function recordRate(count) {
   r.v = r.v * Math.exp(-RATE_LAMBDA * (now - r.t)) + count;
   r.t = now;
 }
-cluster.on("reset", () => { openingsMatchMemo = null; S.spots = []; S.rate = null; S.selSpot = null; S.draft = null; S.editing = null; S.messages = []; if (S.drawer === "spot") S.drawer = null; notify(true); });
+const STREAM_LIMIT = 1500, PREVIEW_LIMIT = 1800;
+cluster.on("reset", () => { openingsMatchMemo = null; S.spots = []; S.freezeId = 0; S.rate = null; S.selSpot = null; S.draft = null; S.editing = null; S.messages = []; if (S.drawer === "spot") S.drawer = null; notify(true); });
 cluster.on("spots", batch => {
+  // Live arrivals alone advance the stream window. Row ids can also include
+  // History results, which must never expire a live group.
+  let seq = S.spots.at(-1)?.streamSeq ?? 0;
+  for (const spot of batch) spot.streamSeq = ++seq;
   S.spots.push(...batch);
-  if (S.spots.length > 1500) S.spots.splice(0, S.spots.length - 1500);
+  if (S.spots.length > STREAM_LIMIT) S.spots.splice(0, S.spots.length - STREAM_LIMIT);
   recordRate(batch.length);
   notify();
 });
@@ -3913,7 +4043,7 @@ function rowsForView(focusBand, preview) {
   if (cell) return openingCellRows(cell);
   let base;
   if (preview) {
-    base = cluster.sample.slice(-1800).map(s => {
+    base = cluster.sample.slice(-PREVIEW_LIMIT).map(s => {
       const d = decideWith(preview.set, preview.switches, s);
       return { s, pass: d.pass, by: d.by };
     });
@@ -3975,13 +4105,13 @@ function TopBar() {
   const subtitle = visitorIP ? `${versionLabel} ${visitorIP}` : versionLabel;
   const presenceLabel = loggerConnected ? "Browser and Telnet share this profile" : "Browser only";
   return html`<header class="topbar">
-    <div class="brand"><button type="button" class=${cls("brand-btn", "conn-" + connState)} aria-label=${connLabel} title=${connLabel} onClick=${() => set({ connectOpen: true })}><${BrandMark} size=${30} state=${connState} /></button><div class="bwords"><span class="bname">GoCluster by N2WQ</span>${buildVersion ? html`<span class="bsub mono" title=${subtitle}>
+    <div class="brand"><button type="button" class=${cls("brand-btn", "conn-" + connState)} aria-label=${connLabel} title=${connLabel} onClick=${() => set({ connectOpen: true })}><${BrandMark} size=${30} state=${connState} /></button><div class="bwords"><span class="bname">GoCluster <span class="byline">by N2WQ</span></span>${buildVersion ? html`<span class="bsub mono" title=${subtitle}>
       <span class="bsub-version">${versionLabel}</span>
       <span class="bsub-presence" role="img" aria-label=${presenceLabel} title=${presenceLabel}><${Icon} name=${loggerConnected ? "sync" : "globe"} size=${13} /></span>
       ${visitorIP ? html`<span class="bsub-ip">${visitorIP}</span>` : null}
     </span>` : null}</div></div>
     <nav class="views" aria-label="View">
-      ${[["stream", "Spots", "list"], ["history", "History", "history"], ["bandmap", "Band map", "map"], ["openings", "Openings", "grid"]].map(([v, l, ic]) => html`<a href=${"#" + v} class="tool-btn" aria-label=${l} aria-current=${S.view === v ? "page" : undefined} onClick=${e => { e.preventDefault(); location.hash = v; showView(v); }}><${ToolbarIcon} icon=${ic} hint=${l} /></a>`)}
+      ${[["stream", "Spots", "list"], ["history", "History", "history"], ["openings", "Openings", "grid"]].map(([v, l, ic]) => html`<a href=${"#" + v} class="tool-btn" aria-label=${l} aria-current=${S.view === v ? "page" : undefined} onClick=${e => { e.preventDefault(); location.hash = v; showView(v); }}><${ToolbarIcon} icon=${ic} hint=${l} /></a>`)}
     </nav>
     <div class="search"><${Icon} name="search" size=${16} /><input id="q" type="search" placeholder="Call, prefix, country" aria-label="Find a call, prefix or country" value=${S.search} onInput=${e => set({ search: e.target.value })} /><kbd>/</kbd></div>
     <div class="actions">
@@ -4169,16 +4299,24 @@ function SubBar({ profile, preview, bands, focusBand }) {
     activity ? `All bands: ${activity.total} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : "All bands: band count unavailable",
     live ? (paused ? "live delivery paused" : `${rate} spots/min arriving`) : null,
   ].filter(Boolean).join(" · ");
+  const pickBand = b => {
+    if (S.view === "openings" || S.view === "history") {
+      location.hash = "stream";
+      showView("stream", { focusBand: b, focusCont: "", openingFocus: null });
+      return;
+    }
+    set({ focusBand: b === "ALL" ? "ALL" : (focusBand === b ? "ALL" : b), focusCont: "", openingFocus: null });
+  };
   return html`<div class="subbar">
     <${FilterStatusLine} profile=${profile} preview=${preview} />
     <div class="bandstrip" role="tablist" aria-label="Focus on a band (display only)">
-      <button type="button" role="tab" aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => set({ focusBand: "ALL" })}>
+      <button type="button" role="tab" aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => pickBand("ALL")}>
         <span class="bt-top"><span class="bl">All</span><span class="bc mono">${activity ? fmtCount(activity.total) : ""}</span></span>
         <span class="bt-bot"><span class="bt-sub">${cov || 15}m</span>${live ? html`<span class=${cls("bt-rate", "mono", paused && "paused")}>${paused ? "paused" : `${rate}/m`}</span>` : null}</span></button>
       ${bands.map(b => {
         const stat = activity?.byBand.get(b);
         return html`<button type="button" role="tab" key=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${stat ? `${b}: ${stat.count} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : `${b}: band count unavailable`}
-            class=${cls("bt", focusBand === b && "on", !stat?.count && "quiet")} style=${`--bc:${BAND_COLOR[b]}`} onClick=${() => set({ focusBand: focusBand === b ? "ALL" : b })}>
+            class=${cls("bt", focusBand === b && "on", !stat?.count && "quiet")} style=${`--bc:${BAND_COLOR[b]}`} onClick=${() => pickBand(b)}>
           <span class="bt-top"><span class="bl">${b}</span><span class="bc mono">${stat?.count ? fmtCount(stat.count) : ""}</span></span>
           ${stat ? html`<span class="bt-bars" aria-hidden="true">${stat.hist.map(v => html`<i style=${`height:${v ? 12 + (v / activity.peak) * 88 : 6}%`} class=${v ? "" : "z"}></i>`)}</span>` : null}</button>`;
       })}
@@ -4272,28 +4410,28 @@ function clubRankSource(s) {
   return s.clubScope === "world" ? "World list" : s.clubScope === "band_mode" ? "Band and mode list" : "";
 }
 const COLUMNS = {
-  time: { label: "UTC", tpl: "58px", minW: 0, cell: (s, r, x) => {
+  time: { label: "Time", tpl: "62px", minW: 0, cell: (s, r, x) => {
     // A group shows its newest report time, which is not always the last one to arrive.
     const u = x.newest || s;
-    return html`<span class="c-time mono" title=${u.t != null ? new Date(u.t).toUTCString() : "No time"}>${fmtTime(u.t)}<i class="age">${fmtAge(u.t)}</i></span>`;
+    return html`<span class="c-time mono" title=${u.t != null ? new Date(u.t).toUTCString() : "No time"}>${fmtTime(u.t)}</span>`;
   } },
-  dx: { label: "DX", tpl: "minmax(104px,148px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
-    ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono">${s.dxCall}</b>`}
+  dx: { label: "DX", tpl: "minmax(104px,140px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
+    ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono" title=${s.dxCall}>${s.dxCall}</b>`}
     ${x.group && !x.showSpotter ? repeatCount(s.dxCall, x) : null}${x.watch ? html`<span class="wtag" title="On your watch list">watch</span>` : null}${x.own ? html`<span class="wtag own">you</span>` : null}${!r.pass ? html`<span class="why" title=${reasonWords(r.by, workingCards())}><${Icon} name="eyeOff" size=${12} />${r.by && r.by.startsWith("REJECT") ? "Hide #" + r.by.slice(7) : r.by === "no PASS matched" ? "no Show" : r.by}</span>` : null}${x.member && !x.showSpotter ? html`<span class="repeat-member-call mono" title=${"Heard by " + s.deCall}>${s.deCall}</span>` : null}</span>` },
-  freq: { label: "kHz", tpl: "94px", align: "r", cell: s => html`<span class="c-freq mono">${fmtFreq(s.freq)}</span>` },
-  mode: { label: "Mode", align: "c", tpl: "62px", cell: s => html`<span class="c-mode"><${ModeBadge} mode=${s.mode} /></span>` },
-  clubRank: { label: "Club Log", tpl: "110px", align: "r", defaultHidden: true, title: "Club Log rank", cell: s =>
-    html`<span class="c-clubrank" title=${clubRankSource(s) || undefined}>${s.clubRank == null ? null : html`<span class="metric-label">Club Log </span><span class="mono">${s.clubRank}${s.clubScope === "world" ? " world" : ""}</span>`}</span>` },
-  rep: { label: "SNR", align: "c", tpl: "72px", minW: 720, cell: (s, r, x) => html`<span class="c-rep" title=${x.best?.snr ? `Best SNR: ${fmtReport(x.best.snr)} dB · ${x.best.snr.deCall}` : undefined}>${s.snr != null ? html`<span class="mono">${fmtReport(s)}</span><span class="meter-s"><i style=${`width:${Math.round(snrMeter(s) * 100)}%`}></i></span>` : null}</span>` },
-  where: { label: "Where", tpl: "minmax(150px,1.3fr)", minW: 600, cell: s => html`<span class="c-where"><span class="cont" style=${`--ch:${CONT_HUE[s.dxCont] || "#94a3b8"}`}>${s.dxCont || "?"}</span><span class="ent">${s.dxEntity || ""}</span><span class="grid mono">${s.dxGrid || ""}</span>${s.events.map(e => html`<span class="ev">${e}</span>`)}</span>` },
-  azimuth: { label: "Azimuth", tpl: "74px", align: "r", title: "Initial short-path bearing from true north", cell: (s, r, x) =>
+  clubRank: { label: "Club Log", headerIcon: "clublog", tpl: "46px", align: "c", title: "Club Log Most Wanted", cell: s =>
+    html`<span class="c-clubrank"><${ClubCell} rank=${s.clubRank} scope=${s.clubScope} display=${S.prefs.clubLogDisplay || "symbols"} style=${S.prefs.clubLogStyle} /></span>` },
+  freq: { label: "kHz", tpl: "88px", align: "r", cell: s => html`<span class="c-freq mono"><${FreqVal} freq=${s.freq} /></span>` },
+  mode: { label: "Mode", align: "c", tpl: "58px", cell: s => html`<span class="c-mode"><${ModeBadge} mode=${s.mode} /></span>` },
+  rep: { label: "SNR", align: "c", tpl: "56px", minW: 720, cell: (s, r, x) => html`<span class="c-rep" title=${x.best?.snr ? `Best SNR: ${fmtReport(x.best.snr)} dB · ${x.best.snr.deCall}` : undefined}>${s.snr != null ? html`<span class="mono">${fmtReport(s)}</span>` : null}</span>` },
+  where: { label: "Where", tpl: "minmax(140px,1.2fr)", minW: 600, cell: (s, r, x) => html`<span class="c-where"><span class="cont" style=${`--ch:${CONT_HUE[s.dxCont] || "#94a3b8"}`}>${s.dxCont || "?"}</span><span class="ent">${s.dxEntity || ""}</span><span class="grid mono">${s.dxGrid || ""}</span><${SolarIcon} state=${x.solar} size=${12} />${s.events.map(e => html`<span class="ev">${e}</span>`)}</span>` },
+  azimuth: { label: "Azimuth", headerIcon: "compass", tpl: "52px", align: "r", title: "Initial short-path bearing from true north", cell: (s, r, x) =>
     pathMetric("Azimuth", "azimuth", x.geometry?.bearing == null ? null : `${String(x.geometry.bearing).padStart(3, "0")}°`, x.derived) },
   distance: { label: "Distance", tpl: "96px", align: "r", defaultHidden: true, title: "Short-path distance", cell: (s, r, x) => {
     const miles = S.prefs.distanceUnit === "mi";
     const km = x.geometry?.km;
     return pathMetric("Distance", "distance", km == null ? null : `${Math.round(miles ? km / 1.609344 : km)} ${miles ? "mi" : "km"}`, x.derived);
   } },
-  cmt: { label: "Comment", tpl: "minmax(100px,1fr)", minW: 1040, cell: (s, r, x) => html`<span class="c-cmt" title=${x.group ? undefined : x.cmt}>${x.group ? "" : x.cmt}</span>` },
+  cmt: { label: "Comment", tpl: "minmax(100px,1fr)", minW: 1040, cell: (s, r, x) => html`<span class="c-cmt" title=${x.group ? undefined : x.cmt}>${!x.group && x.split ? html`<span class="split-tag" title=${x.split.detail}>${x.split.tag}</span>` : null}${x.group ? "" : x.cmt}</span>` },
   de: { label: "Spotter", tpl: "minmax(96px,132px)", minW: 860, cell: (s, r, x) => html`<span class="c-de"><span class="mono" title=${s.deCall || undefined}>${s.deCall}</span>${x.group ? repeatCount(s.dxCall, x) : null}</span>` },
   via: { label: "Via", tpl: "minmax(66px,96px)", minW: 860, cell: (s, r, x) => {
     const summary = x.group ? viaSummary(x.group) : null;
@@ -4303,7 +4441,7 @@ const COLUMNS = {
   path: { label: "Path", tpl: "44px", align: "c", title: "Path to your grid", cell: (s, r, x) => html`<span class="c-path"><${PathGlyph} cls=${x.group ? x.best.path?.path : s.path} reportedBy=${x.best?.path?.deCall} /></span>` },
   conf: { label: "CONF", tpl: "48px", align: "c", title: "Callsign confidence", cell: (s, r, x) => html`<span class="c-conf"><${ConfBadge} conf=${x.group ? x.best.conf?.conf : s.conf} reportedBy=${x.best?.conf?.deCall} /></span>` },
 };
-const DEFAULT_ORDER = ["time", "dx", "freq", "mode", "rep", "where", "cmt", "de", "via", "path", "conf", "azimuth", "distance", "clubRank"];
+const DEFAULT_ORDER = ["time", "dx", "clubRank", "freq", "mode", "rep", "path", "conf", "where", "azimuth", "de", "via", "cmt", "distance"];
 function colOrder() {
   const o = (S.prefs.colOrder || []).filter(k => COLUMNS[k]);
   for (const k of DEFAULT_ORDER) {
@@ -4335,12 +4473,16 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle }) {
     : s.dx?.gridDerived ? "a derived DX locator" : "";
   const openDetails = () => set({ selSpot: best?.snr || s, drawer: "spot" });
   const reported = best?.snr || s;
+  const solarMin = Math.floor(Date.now() / 60000);
+  const solar = useMemo(() => spotSolarState(s, solarMin * 60000), [s.dxGrid, s.band, solarMin]);
+  const split = useMemo(() => parseSplit(s.comment), [s.comment]);
   const x = {
     own: SIM.baseCallOf(s.dxCall) === S.snap.baseCall, watch: watchHit(s.dxCall),
     cmt: (s.cwSpeeds && s.cwSpeeds.length ? fmtCw(s) + " " : "") + (s.comment || ""),
-    group, best, member, expanded, toggle, openDetails, newest: group ? newestReport(group) : null, showSpotter: cols.includes("de"), geometry, derived,
+    group, best, member, expanded, toggle, openDetails, newest: group ? newestReport(group) : null, showSpotter: cols.includes("de"), geometry, derived, solar, split,
   };
-  return html`<div role="row" tabindex=${group ? undefined : "0"} class=${cls("row", group && "repeat-summary", member && "repeat-member", !r.pass && "hidden", sel && "sel", x.own && "own", x.watch && "watch", s.beacon && "beacon")} style=${`--bc:${BAND_COLOR[s.band] || "var(--line)"}`}
+  return html`<div role="row" tabindex=${group ? undefined : "0"} data-call=${s.dxCall} class=${cls("row", group && "repeat-summary", member && "repeat-member", !r.pass && "hidden", sel && "sel", x.own && "own", x.watch && "watch", s.beacon && "beacon")} style=${`--bc:${BAND_COLOR[s.band] || "var(--line)"}`}
+      onMouseEnter=${() => highlightCall(s.dxCall)} onMouseLeave=${() => highlightCall(null)}
       onClick=${group ? undefined : openDetails} onKeyDown=${group ? undefined : e => { if (e.key === "Enter") openDetails(); }}>
     ${cols.map(k => COLUMNS[k].cell(k === "clubRank" || k === "freq" || k === "rep" || k === "de" || k === "via" ? reported : s, r, x))}
   </div>`;
@@ -4348,42 +4490,83 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle }) {
 
 const REPEAT_FREQUENCY_SPAN = 10; // Table frequency in hundredths of a kHz (100 Hz total).
 const REPEAT_TIME_SPAN = 60_000_000_000n;
-// Only the current display window is grouped. Original reports remain owned by the stream.
-function repeatGroups(rows) {
-  const groups = [];
-  const bySignal = new Map();
-  for (const row of rows) {
+// One index per active Spots list. Keep only group identities and bounds for
+// the report window. Summaries always use the currently displayed reports.
+function repeatGroups(rows, cap, sourceLimit, ref, context) {
+  let index = ref.current;
+  if (!index || context.some((value, i) => value !== index.context[i])) {
+    index = ref.current = { context, members: new Map(), signals: new Map() };
+  }
+  const { members, signals } = index;
+  function remove(seq, group) {
+    members.delete(seq);
+    if (!group || --group.count) return;
+    const candidates = signals.get(group.key);
+    candidates.splice(candidates.indexOf(group), 1);
+    if (!candidates.length) signals.delete(group.key);
+  }
+
+  function add(row) {
     const s = row.s;
     if (!row.pass || !s.automated || !s.band || s.band === "???" || s.mode === "UNKNOWN" ||
         !/^-?\d{1,25}$/.test(s.timeNs)) {
-      groups.push([row]);
-      continue;
+      members.set(s.streamSeq, null);
+      return;
     }
     const key = JSON.stringify([s.dxCall, s.band, s.mode]);
     const freq = Math.round(Number(fmtFreq(s.freq)) * 100);
     const time = BigInt(s.timeNs);
-    let candidates = bySignal.get(key);
+    let candidates = signals.get(key);
     if (!candidates) {
       candidates = [];
-      bySignal.set(key, candidates);
+      signals.set(key, candidates);
     }
-    // Compare to both extremes. Comparing only adjacent reports can hide a QSY
-    // or merge several minutes of activity into one continuously growing group.
+    // Compare both extremes so adjacent reports cannot bridge a QSY or
+    // turn a fixed minute into a sliding window.
     let group = candidates.find(g => freq >= g.freqMax - REPEAT_FREQUENCY_SPAN &&
       freq <= g.freqMin + REPEAT_FREQUENCY_SPAN && time >= g.timeMax - REPEAT_TIME_SPAN &&
       time <= g.timeMin + REPEAT_TIME_SPAN);
     if (!group) {
-      group = { rows: [], freqMin: freq, freqMax: freq, timeMin: time, timeMax: time };
+      group = { id: s.id, key, count: 0, freqMin: freq, freqMax: freq, timeMin: time, timeMax: time };
       candidates.unshift(group);
-      groups.push(group.rows);
     }
-    group.rows.push(row);
+    members.set(s.streamSeq, group);
+    group.count++;
     group.freqMin = Math.min(group.freqMin, freq);
     group.freqMax = Math.max(group.freqMax, freq);
     if (time < group.timeMin) group.timeMin = time;
     if (time > group.timeMax) group.timeMax = time;
   }
-  return groups.sort((a, b) => b[b.length - 1].s.id - a[a.length - 1].s.id);
+
+  // Replay unseen arrivals before pruning the source. One paint can cross
+  // both caps, with repeats arriving before their first report was evicted.
+  let start = rows.length;
+  while (start && !members.has(rows[start - 1].s.streamSeq)) start--;
+  function expireBefore(first) {
+    for (const [seq, group] of members) {
+      if (seq >= first) break;
+      remove(seq, group);
+    }
+  }
+  for (let i = start; i < rows.length; i++) {
+    // Excluded traffic also advances the source. Retire anchors already
+    // absent before this arrival, then let it replace a simultaneous eviction.
+    expireBefore(rows[i].s.streamSeq - sourceLimit);
+    add(rows[i]);
+    if (members.size > cap) {
+      const seq = members.keys().next().value;
+      remove(seq, members.get(seq));
+    }
+  }
+  // A sparse filter or frozen list can lose reports without adding any.
+  expireBefore(rows[0]?.s.streamSeq ?? Infinity);
+  const display = new Map();
+  for (const row of rows.slice(-cap)) {
+    const id = members.get(row.s.streamSeq)?.id ?? row.s.id;
+    if (!display.has(id)) display.set(id, []);
+    display.get(id).push(row);
+  }
+  return [...display].sort(([a], [b]) => b - a);
 }
 
 const CONFIDENCE_ORDER = ["?", "S", "P", "V"];
@@ -4430,11 +4613,12 @@ function diagText(s, mode) {
     default: return s.comment;
   }
 }
+const isResizableCol = k => !/^\d+px$/.test(COLUMNS[k].tpl);
 function columnLayout(cols) {
   const widths = S.prefs.colWidths || {};
   let minimum = 35 + 12 * (cols.length - 1);
   const tracks = cols.map(k => {
-    const width = widths[k];
+    const width = isResizableCol(k) ? widths[k] : null;
     if (Number.isFinite(width) && width >= 32 && width <= 1600) {
       minimum += width;
       return width + "px";
@@ -4447,9 +4631,10 @@ function columnLayout(cols) {
 }
 function ColumnHead({ k, drag, setDrag }) {
   const c = COLUMNS[k];
+  const resizable = isResizableCol(k);
   const gesture = useRef(null);
   function start(e) {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (!resizable || e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     const header = e.currentTarget.parentNode;
     const grid = header.closest(".spot-grid");
@@ -4473,22 +4658,26 @@ function ColumnHead({ k, drag, setDrag }) {
     gesture.current = null;
     g.grid.style.removeProperty("--cols");
     g.grid.style.removeProperty("min-width");
-    if (save && g.widths[k] !== g.start)
-      setPrefs({ colWidths: { ...S.prefs.colWidths, ...g.widths } });
+    if (save && g.widths[k] !== g.start) {
+      const saved = Object.fromEntries(Object.entries(g.widths).filter(([col]) => isResizableCol(col)));
+      setPrefs({ colWidths: { ...S.prefs.colWidths, ...saved } });
+    }
   }
   const over = drag && drag.over === k && drag.from !== k ? (drag.after ? "drop-after" : "drop-before") : "";
   return html`<span data-column=${k} class=${cls("th", "th-" + k, c.align === "r" && "r", c.align === "c" && "c", drag && drag.from === k && "dragging", over)} title=${c.title || "Drag to reorder"}
 
     onDragOver=${e => { e.preventDefault(); const rc = e.currentTarget.getBoundingClientRect(); const after = e.clientX > rc.left + rc.width / 2; if (!drag || drag.over !== k || drag.after !== after) setDrag({ ...(drag || {}), over: k, after }); }}
     onDrop=${e => { e.preventDefault(); if (drag && drag.from && drag.from !== k) moveCol(drag.from, k, drag.after); setDrag(null); }}
-    onDragEnd=${() => setDrag(null)}><span class="col-label" draggable="true" onDragStart=${e => { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", k); } catch (x) { /* ignore */ } setDrag({ from: k }); }}><span class="grip" aria-hidden="true">⋮⋮</span>${c.label}</span><span class="resize-grip" role="separator" aria-orientation="vertical" aria-label=${"Resize " + c.label} title=${"Drag to resize " + c.label}
-      onPointerDown=${start} onPointerMove=${move} onPointerUp=${e => finish(e, true)} onLostPointerCapture=${e => finish(e, false)} /></span>`;
+    onDragEnd=${() => setDrag(null)}><span class="col-label" draggable="true" onDragStart=${e => { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", k); } catch (x) { /* ignore */ } setDrag({ from: k }); }}><span class="grip" aria-hidden="true">⋮⋮</span>${c.headerIcon === "clublog" ? html`<span class="th-icon" aria-label=${c.label}><${ClubLogLogo} size=${16} /></span>` : c.headerIcon === "compass" ? html`<span class="th-icon" aria-label=${c.label}><${Icon} name="compass" size=${15} /></span>` : c.label}</span>${resizable ? html`<span class="resize-grip" role="separator" aria-orientation="vertical" aria-label=${"Resize " + c.label} title=${"Drag to resize " + c.label}
+      onPointerDown=${start} onPointerMove=${move} onPointerUp=${e => finish(e, true)} onLostPointerCapture=${e => finish(e, false)} />` : null}</span>`;
 }
 function StreamView({ focusBand, preview }) {
   const ref = useRef(null);
   const secRef = useRef(null);
   const lastScrollSize = useRef(null);
+  const repeatIndex = useRef(null);
   const [scrolled, setScrolled] = useState(false);
+  useEffect(() => { setScrolled(false); }, [S.spots]);
   const [w, setW] = useState(1400);
   const [drag, setDrag] = useState(null);
   useEffect(() => {
@@ -4501,11 +4690,17 @@ function StreamView({ focusBand, preview }) {
   const total = rows.length;
   let newer = 0;
   if (scrolled && S.freezeId) { const before = rows.length; rows = rows.filter(r => r.s.id <= S.freezeId); newer = before - rows.length; }
-  rows = rows.slice(-S.prefs.rowCap);
-  const grouped = S.prefs.groupRepeats;
-  const display = grouped ? repeatGroups(rows) : rows.slice().reverse().map(r => [r]);
-  const mobile = window.matchMedia && window.matchMedia("(max-width: 760px)").matches; // phone layout stacks cells itself
-  const cols = colOrder().filter(k => colVisible(k) && (mobile || !COLUMNS[k].minW || w >= COLUMNS[k].minW));
+  const cell = activeOpeningCell(focusBand);
+  const grouped = S.prefs.groupRepeats && !cell;
+  const cap = S.prefs.rowCap;
+  // Opening cells already have one row per station. A changed filter defines
+  // a different list, so its rejected or hidden reports cannot anchor a group.
+  if (!grouped) repeatIndex.current = null;
+  const display = grouped ? repeatGroups(rows, cap, preview ? PREVIEW_LIMIT : STREAM_LIMIT, repeatIndex, [
+    S.spots, cap, focusBand, S.focusCont, S.search.trim().toUpperCase(),
+    preview?.set, preview?.switches, preview && cluster.nearby, preview && cluster.operating,
+  ]) : rows.slice(-cap).reverse().map(r => [r.s.id, [r]]);
+  const cols = colOrder().filter(k => colVisible(k));
   const layout = columnLayout(cols);
   const updatePause = paused => {
     setScrolled(paused);
@@ -4526,25 +4721,24 @@ function StreamView({ focusBand, preview }) {
     if (ref.current.scrollTop <= 60) updatePause(false);
     ref.current.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const cell = activeOpeningCell(focusBand);
-  const hiddenN = preview ? rows.filter(r => !r.pass).length : 0;
-  const auto = mobile ? [] : colOrder().filter(k => colVisible(k) && COLUMNS[k].minW && w < COLUMNS[k].minW);
+  const hiddenN = preview ? rows.slice(-cap).filter(r => !r.pass).length : 0;
+  const auto = [];
   return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, S.prefs.smallSpotRows === true && "small-spot-rows", drag && "is-dragging")} style=${layout} aria-label="Spots">
     ${newer > 0 ? html`<button type="button" class="newer" onClick=${resume}><${Icon} name="chevronDown" size=${14} /> ${plural(newer, "newer spot")}</button>` : null}
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
     <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} drag=${drag} setDrag=${setDrag} />`)}</div>
     <div class="tbody" role="rowgroup">
-      ${display.map(group => {
+      ${display.map(([id, group]) => {
         const r = group[group.length - 1];
         return group.length > 1
-          ? html`<${RepeatGroup} key=${"group-" + group[0].s.id} group=${group} cols=${cols} />`
+          ? html`<${RepeatGroup} key=${"group-" + id} group=${group} cols=${cols} />`
           : html`<${SpotRow} key=${r.s.id} cols=${cols} r=${r} sel=${S.selSpot && S.selSpot.id === r.s.id} />`;
       })}
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "" } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
-    <footer class="tfoot muted small"><span>${cell ? openingCellFooter(cell, total) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, 1800), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · newest first</span>
-      <span class="grow"></span><span>${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
+    <footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · ${grouped ? "newest groups first" : "newest first"}</span>
+      <span class="grow"></span><span class="tfoot-hint">${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
   </section>`;
 }
 
@@ -4628,7 +4822,10 @@ function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
   const spots = [...(reports?.values() ?? [])].filter(s => inBandMapWindow(s, range)).sort((a, b) => a.freq - b.freq);
   const segments = (DATA.SEGMENTS[band] || []).map(([a, b, kind]) => [Math.max(a, lo), Math.min(b, hi), kind])
     .filter(([a, b]) => a < b);
-  const W = 1000, LABEL = 86;
+  // Reserve the same space for each label in the lane calculation and CSS.
+  // Five-digit ticks need room even at the narrowest supported canvas size.
+  const step = span <= 60 ? 5 : span <= 150 ? 10 : span <= 400 ? 25 : 50;
+  const W = Math.max(760, Math.ceil(span / step) * 58), LABEL = 180;
   const lanes = [];
   const placed = spots.map(s => {
     const x = ((s.freq - lo) / span) * W;
@@ -4637,7 +4834,6 @@ function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
     lanes[lane] = x + LABEL;
     return { s, x, lane };
   });
-  const step = span <= 60 ? 5 : span <= 150 ? 10 : span <= 400 ? 25 : 50;
   const ticks = [];
   for (let f = Math.ceil(lo / step) * step; f <= hi; f += step) ticks.push(f);
   return html`<section class="bandmap" aria-label=${"Band map for " + band}>
@@ -4651,7 +4847,7 @@ function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
       </div>` : null}
     </div>
     <div class="bm-scroll" key=${lo}>
-      <div class="bm-canvas" style=${`--lanes:${Math.max(lanes.length, 6)}`}>
+      <div class="bm-canvas" style=${`--map-width:${W}px;--label-width:${LABEL}px;--lanes:${Math.max(lanes.length, 6)}`}>
         <div class="bm-segs">${segments.map(([a, b, k]) => html`<div class=${"seg-" + k} style=${`left:${((a - lo) / span) * 100}%;width:${((b - a) / span) * 100}%`}><span>${k === "data" ? "digital" : k}</span></div>`)}</div>
         <div class="bm-axis">${ticks.map(f => html`<span style=${`left:${((f - lo) / span) * 100}%`}>${f}</span>`)}</div>
         <div class="bm-spots">${placed.map(({ s, x, lane }) => {
@@ -4692,7 +4888,7 @@ function openingsTag(s, mode) {
   return { label: OPENINGS_SPLIT_ADIF.has(s.dxAdif) && s.dxZone > 0 ? `${base}·${s.dxZone}` : base, zone: 0 };
 }
 
-function summarizeOpeningsCell(stations, mode) {
+function summarizeOpeningsCell(stations, mode, maxTags = 5) {
   if (!stations || !stations.size) return { n: 0, tags: [], more: 0, unrated: 0 };
   const groups = new Map();
   let unrated = 0;
@@ -4728,8 +4924,8 @@ function summarizeOpeningsCell(stations, mode) {
   ratedGroups.sort((a, b) => b.rank - a.rank || b.count - a.count || a.zone - b.zone || a.label.localeCompare(b.label, "en"));
   return {
     n: stations.size,
-    tags: ratedGroups.slice(0, 5),
-    more: Math.max(0, ratedGroups.length - 5),
+    tags: ratedGroups.slice(0, maxTags),
+    more: Math.max(0, ratedGroups.length - maxTags),
     unrated,
   };
 }
@@ -4828,7 +5024,7 @@ function OpeningsView({ bands }) {
       <span class="op-note muted">${gridNote}${draftCue ? html` · <span class="op-cue">${draftCue}</span>` : null}</span></div>
     <div class="op-scroll">${bands.length ? html`<table class="op-table"><colgroup><col class="bandcol" />${conts.map(() => html`<col />`)}</colgroup>
       <thead><tr><th></th>${conts.map(c => html`<th scope="col">${DATA.CONT_NAME[c]}</th>`)}</tr></thead>
-      <tbody>${bands.map(b => html`<tr><th scope="row"><span class="bdot" style=${`--bc:${BAND_COLOR[b]}`}></span>${b}</th>${conts.map(c => {
+      <tbody>${bands.map(b => html`<tr><th scope="row"><button type="button" class="op-band-btn" title=${`Open ${b} bandmap`} onClick=${() => { location.hash = "stream"; showView("stream", { focusBand: b, focusCont: "", openingFocus: null }); }}><span class="bdot" style=${`--bc:${BAND_COLOR[b]}`}></span>${b}</button></th>${conts.map(c => {
         const summary = summarizeOpeningsCell(cells.get(b + "|" + c), mode);
         const parts = [`${b} to ${DATA.CONT_NAME[c]}: ${plural(summary.n, "station")}`];
         if (summary.tags.length) {
@@ -4848,6 +5044,282 @@ function OpeningsView({ bands }) {
   </section>`;
 }
 
+// ---------------------------------------------------------------- contextual single-band rails
+function VerticalOpeningsRail({ band }) {
+  const [drawerOverride, setDrawerOverride] = useState(false);
+  useEffect(() => { if (!S.drawer) setDrawerOverride(false); }, [S.drawer]);
+  const collapsed = S.prefs.opCollapsed === true || (!!S.drawer && !drawerOverride);
+  const toggleCollapse = () => {
+    if (S.drawer) setDrawerOverride(v => !v);
+    else setPrefs({ opCollapsed: !S.prefs.opCollapsed });
+  };
+  if (collapsed) {
+    return html`<aside class="op-rail collapsed" aria-label=${"Openings on " + band + " (collapsed)"}>
+      <button type="button" class="op-expand-strip" title="Expand Openings rail" aria-label="Expand Openings rail" onClick=${toggleCollapse}>
+        <span class="op-chev" aria-hidden="true">›</span>
+        <span class="op-vert-label">Openings · ${band}${S.focusCont ? ` (${S.focusCont})` : ""}</span>
+        ${S.focusCont ? html`<span class="op-active-dot" aria-hidden="true"></span>` : null}
+      </button>
+    </aside>`;
+  }
+  const now = Date.now();
+  const { matches } = openingsMatches();
+  const cells = openingsCells(matches, new Set([band]), now);
+  const mode = openingsTagMode();
+  const opGrid = S.snap.operatingGrid || S.snap.settings.grid || "";
+  return html`<aside class="op-rail" aria-label=${"Openings on " + band}>
+    <div class="rail-head">
+      <div class="rail-title"><span>Openings · ${band}</span><button type="button" class="op-collapse-btn" title="Collapse Openings rail" aria-label="Collapse Openings rail" onClick=${toggleCollapse}>‹</button></div>
+      <${Seg} small label="Openings tag grouping" value=${mode} onChange=${v => setPrefs({ openingsTags: v })} options=${[["country", "Cty"], ["cq", "CQ"], ["itu", "ITU"]]} />
+    </div>
+    <div class="rail-scroll">
+      ${OPENINGS_CONTS.map(c => {
+        const sum = summarizeOpeningsCell(cells.get(band + "|" + c), mode, 12);
+        const active = S.focusCont === c;
+        return html`<button type="button" key=${c} class=${cls("op-card", !sum.n && "zero", active && "on")} disabled=${!sum.n}
+          onClick=${() => set({ focusCont: active ? "" : c, openingFocus: active ? null : { band, cont: c } })}>
+          <div class="op-card-top">
+            <span class="op-cname"><span class="mono">${c}</span><span>${DATA.CONT_NAME[c]}</span></span>
+            <span class="n">${sum.n || "·"}</span>
+          </div>
+          ${sum.tags.length ? html`<div class="op-tags">
+            ${sum.tags.map(t => html`<span class=${"op-tag p-" + t.cls.toLowerCase()} title=${`${t.label}: ${t.word} (${plural(t.count, "station")})`}>${t.label} ${t.count}</span>`)}
+            ${sum.more ? html`<span class="op-more">+${sum.more}</span>` : null}
+          </div>` : null}
+          ${sum.unrated ? html`<span class="op-unrated">${sum.unrated} not rated</span>` : null}
+        </button>`;
+      })}
+    </div>
+    <div class="rail-foot">15m${opGrid ? ` · ${opGrid}` : ""} · Click to filter</div>
+  </aside>`;
+}
+
+function VerticalBandMapRail({ band }) {
+  const [upper, setUpper] = useState(false);
+  const [bmModes, setBmModes] = useState({ CW: true, SSB: true, RTTY: false, DIGI: false });
+  const [zoom, setZoom] = useState(2);
+  const [showHeat, setShowHeat] = useState(true);
+  const [tip, setTip] = useState(null);
+  const scrollRef = useRef(null);
+  const centerFreqRef = useRef(null);
+  const autoScrollKeyRef = useRef("");
+  useEffect(() => { setUpper(false); setTip(null); centerFreqRef.current = null; }, [band]);
+  const toggleBmMode = k => setBmModes(m => ({ ...m, [k]: !m[k] }));
+
+  const sample = cluster.sample, built = workingSet(), sw = workingSwitches();
+  const focusCont = S.focusCont, q = S.search.trim().toUpperCase();
+  const now = Date.now();
+  const range = bandMapWindow(band, upper);
+  const { lo, hi } = range;
+
+  const bmBucket = m => {
+    if (!m || m === "UNKNOWN") return "UNK";
+    const fam = DATA.MODE_FAMILY[m];
+    if (fam === "cw" || m === "CW") return "CW";
+    if (fam === "ssb" || m === "SSB" || m === "USB" || m === "LSB" || m === "AM" || m === "FM") return "SSB";
+    if (fam === "rtty" || m === "RTTY") return "RTTY";
+    return "DIGI";
+  };
+  const anyModeOn = Object.values(bmModes).some(Boolean);
+  const latest = new Map();
+  const heatSamples = [];
+  for (let i = built.error ? sample.length : Math.max(0, sample.length - RECENT_WINDOW_REPORTS); i < sample.length; i++) {
+    const s = sample[i];
+    const age = now - s.t;
+    if (!(age >= 0 && age <= BAND_MAP_AGE_MS) || s.band !== band || !inBandMapWindow(s, range)) continue;
+    if (!matchingMapSpot(s, built.set, sw, focusCont, q)) continue;
+    const b = bmBucket(s.mode);
+    if (b === "UNK" ? !anyModeOn : !bmModes[b]) continue;
+    heatSamples.push({ freq: s.freq, w: 0.35 + 0.65 * (1 - age / BAND_MAP_AGE_MS) });
+    const prev = latest.get(s.dxCall);
+    if (!prev || s.t > prev.t || (s.t === prev.t && (s.timeNs === prev.timeNs || bandMapSpotTime(s) >= bandMapSpotTime(prev)))) {
+      latest.set(s.dxCall, s);
+    }
+  }
+  const ordered = [...latest.values()].sort((a, b) => a.freq - b.freq);
+
+  const span = Math.max(20, hi - lo);
+  const basePxPerKhz = span <= 60 ? 7.5 : span <= 150 ? 4.5 : span <= 350 ? 3.8 : 2.2;
+  const pxPerKhz = basePxPerKhz * zoom;
+  const TOP_PAD = 14;
+  const userGrid = S.snap.operatingGrid || S.snap.settings.grid || "";
+  const showClubOnBm = S.prefs.bandmapClubLog !== false;
+  // Reserve a second line only for labels that can crowd the call on the
+  // narrow rail. Use the same height for placement and the leader endpoint.
+  let nextY = TOP_PAD;
+  const placed = ordered.map(s => {
+    const trueY = TOP_PAD + (s.freq - lo) * pxPerKhz;
+    const split = parseSplit(s.comment);
+    const bearing = shortPath(userGrid, s.dxGrid || "")?.bearing;
+    const az = bearing == null ? "" : String(bearing).padStart(3, "0") + "°";
+    const ranked = showClubOnBm && s.clubRank != null && s.clubRank <= 100;
+    const stacked = !!split || (!!az && (ranked || lo >= 100000 || (s.mode || "").length > 3));
+    const height = stacked ? 44 : 24;
+    const pillY = Math.max(trueY, nextY);
+    nextY = pillY + height + 2;
+    return { s, trueY, pillY, center: pillY + height / 2, stacked, split, az };
+  });
+  const maxDataFreq = ordered.length ? Math.min(hi, Math.max(ordered[ordered.length - 1].freq + 15, lo + 50)) : Math.min(hi, lo + 80);
+  const totalH = Math.max(460, Math.ceil(Math.max((maxDataFreq - lo) * pxPerKhz + 40, nextY + 18)));
+  const tickStep = zoom >= 8 ? 1 : zoom >= 4 ? 2 : zoom >= 2 ? 5 : (span <= 100 ? 5 : 10);
+  const ticks = [];
+  for (let f = Math.ceil(lo / tickStep) * tickStep; f <= maxDataFreq; f += tickStep) {
+    ticks.push({ f, y: TOP_PAD + (f - lo) * pxPerKhz });
+  }
+  const segs = (DATA.SEGMENTS[band] || []).map(([a, b, k]) => [Math.max(a, lo), Math.min(b, maxDataFreq), k]).filter(([a, b]) => a < b);
+
+  let heatFillPath = "", heatEdgePath = "";
+  if (showHeat && heatSamples.length) {
+    const binKhz = span <= 80 ? 1 : span <= 200 ? 2 : 3;
+    const nBins = Math.max(4, Math.ceil((maxDataFreq - lo) / binKhz) + 1);
+    const raw = new Float32Array(nBins);
+    for (const hs of heatSamples) {
+      const idx = Math.floor((hs.freq - lo) / binKhz);
+      if (idx >= 0 && idx < nBins) raw[idx] += hs.w;
+    }
+    const sm = new Float32Array(nBins);
+    let peak = 0;
+    for (let i = 0; i < nBins; i++) {
+      const v = (i > 0 ? raw[i - 1] * 0.25 : 0) + raw[i] * 0.5 + (i + 1 < nBins ? raw[i + 1] * 0.25 : 0);
+      sm[i] = v;
+      if (v > peak) peak = v;
+    }
+    if (peak > 0) {
+      const scale = Math.min(1, peak / 2.5);
+      const pts = [];
+      for (let i = 0; i < nBins; i++) {
+        const y = TOP_PAD + (i + 0.5) * binKhz * pxPerKhz;
+        const norm = Math.pow(sm[i] / peak, 0.72) * scale;
+        const x = 52 + (norm > 0.01 ? 1.2 + norm * 14.3 : 0);
+        pts.push([x, y]);
+      }
+      const firstY = TOP_PAD.toFixed(1);
+      const lastPtY = pts[pts.length - 1][1].toFixed(1);
+      const coords = pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`);
+      heatFillPath = `M 52 ${firstY} L ` + coords.join(" L ") + ` L 52 ${lastPtY} Z`;
+      heatEdgePath = `M ` + coords.join(" L ");
+    }
+  }
+  const hoverText = (s, split, solar, az) => {
+    const snr = s.snr != null ? `${fmtReport(s)} dB` : "—";
+    const parts = [`${fmtFreq(s.freq)} kHz`, `DE ${s.deCall}`, snr, az || "—"];
+    if (split) parts.push(split.detail);
+    if (solar) parts.push(solar.label);
+    return parts.join(" · ");
+  };
+  const steps = [1, 2, 4, 8, 16];
+  const stepZoom = dir => {
+    const i = steps.indexOf(zoom);
+    const next = Math.max(0, Math.min(steps.length - 1, i + dir));
+    if (next !== i) {
+      const el = scrollRef.current;
+      if (el) {
+        const centerY = el.scrollTop + el.clientHeight / 2;
+        centerFreqRef.current = lo + (centerY - TOP_PAD) / pxPerKhz;
+      }
+      setZoom(steps[next]);
+    }
+  };
+  const scrollKey = `${band}|${upper ? 1 : 0}`;
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (centerFreqRef.current != null) {
+      const f = centerFreqRef.current;
+      centerFreqRef.current = null;
+      el.scrollTop = Math.max(0, TOP_PAD + (f - lo) * pxPerKhz - el.clientHeight / 2);
+      return;
+    }
+    if (autoScrollKeyRef.current !== scrollKey) {
+      if (placed.length > 0) {
+        el.scrollTop = Math.max(0, placed[0].pillY - 24);
+        autoScrollKeyRef.current = scrollKey;
+      } else {
+        el.scrollTop = 0;
+      }
+    }
+  }, [scrollKey, zoom, lo, pxPerKhz, placed.length]);
+  const onWheel = e => {
+    if (e.ctrlKey) { e.preventDefault(); stepZoom(e.deltaY < 0 ? 1 : -1); }
+  };
+  return html`<aside class="bm-rail" aria-label=${"Bandmap for " + band}>
+    <div class="bm-rail-head">
+      <div class="bm-rtop">
+        <h2><span class="bdot" style=${`--bc:${BAND_COLOR[band] || "var(--accent)"}`}></span>${band}${focusCont ? html`<button type="button" class="bm-cont-pill" title=${"Clear " + focusCont + " filter"} onClick=${() => set({ focusCont: "", openingFocus: null })}>${focusCont} ×</button>` : null}</h2>
+        <span class="muted small mono">${ordered.length} stn · ${lo}–${hi}</span>
+      </div>
+      <div class="bm-controls">
+        <div class="bm-chips" role="group" aria-label="Mode filter">
+          ${[["CW", "CW"], ["SSB", "SSB"], ["RTTY", "RTTY"], ["DIGI", "Digi"]].map(([k, l]) => html`<button type="button" key=${k} aria-pressed=${bmModes[k] ? "true" : "false"} class=${cls("bm-chip", bmModes[k] && "on")} onClick=${() => toggleBmMode(k)}>${l}</button>`)}
+        </div>
+        <div class="bm-zoom" role="group" aria-label="Bandmap zoom">
+          <button type="button" aria-label="Zoom out" disabled=${zoom <= 1} onClick=${() => stepZoom(-1)}>−</button>
+          <span>${zoom}×</span>
+          <button type="button" aria-label="Zoom in" disabled=${zoom >= 16} onClick=${() => stepZoom(1)}>+</button>
+        </div>
+      </div>
+      ${band === "10m" ? html`<div class="bm-chips" role="group" aria-label="10m range">
+        <button type="button" class=${cls("bm-chip", !upper && "on")} onClick=${() => setUpper(false)}>Lower</button>
+        <button type="button" class=${cls("bm-chip", upper && "on")} onClick=${() => setUpper(true)}>Upper</button>
+      </div>` : null}
+    </div>
+    <div class="bm-vscroll" ref=${scrollRef} onScroll=${() => tip && setTip(null)} onWheel=${onWheel}>
+      <div class="bm-vcanvas" style=${`height:${totalH}px;--axis-extra:${lo >= 100000 ? 10 : 0}px`}>
+        <div class="bm-vaxis">
+          ${segs.map(([a, b, k]) => html`<div class=${"bm-vseg " + k} style=${`top:${TOP_PAD + (a - lo) * pxPerKhz}px;height:${(b - a) * pxPerKhz}px`}></div>`)}
+          ${ticks.map(t => html`<span class="bm-vtick" key=${t.f} style=${`top:${t.y}px`}>${t.f}</span>`)}
+        </div>
+        <svg class="bm-vsvg" height=${totalH} style=${`height:${totalH}px`} aria-hidden="true">
+          ${heatFillPath ? html`<defs>
+            <linearGradient id="bm-heat-fill" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity=".08" />
+              <stop offset="35%" stop-color="#22d3ee" stop-opacity=".36" />
+              <stop offset="70%" stop-color="#fbbf24" stop-opacity=".62" />
+              <stop offset="100%" stop-color="#f97316" stop-opacity=".88" />
+            </linearGradient>
+            <linearGradient id="bm-heat-edge" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity=".25" />
+              <stop offset="45%" stop-color="#22d3ee" stop-opacity=".75" />
+              <stop offset="78%" stop-color="#fbbf24" stop-opacity=".95" />
+              <stop offset="100%" stop-color="#fb923c" stop-opacity="1" />
+            </linearGradient>
+          </defs>` : null}
+          ${ticks.map(t => html`<line key=${"g" + t.f} class="bm-vgrid" x1="52" x2="100%" y1=${t.y.toFixed(1)} y2=${t.y.toFixed(1)} />`)}
+          ${heatFillPath ? html`<path class="bm-heat-fill" d=${heatFillPath} fill="url(#bm-heat-fill)" /><path class="bm-heat-edge" d=${heatEdgePath} fill="none" stroke="url(#bm-heat-edge)" stroke-width="1.25" stroke-linejoin="round" />` : null}
+          ${placed.map(({ s, trueY, center }) => html`<path key=${s.id} d=${`M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke="var(--line-2)" stroke-width="1" opacity=".55" />`)}
+        </svg>
+        ${placed.map(({ s, pillY, stacked, split, az }) => {
+          const isWatch = watchHit(s.dxCall);
+          const isSel = S.selSpot && S.selSpot.id === s.id;
+          const ageMs = now - s.t;
+          const ageCls = ageMs > 360_000 ? "age-old" : ageMs > 120_000 ? "age-mid" : "";
+          const solar = spotSolarState(s, now);
+          const text = s.dxCall + " - " + hoverText(s, split, solar, az);
+          return html`<button type="button" key=${s.id} data-call=${s.dxCall} class=${cls("bm-vspot", stacked && "stacked", isWatch && "watch", isSel && "sel", ageCls)} style=${`top:${pillY}px`}
+            onMouseEnter=${e => { highlightCall(s.dxCall); const r = e.currentTarget.getBoundingClientRect(); setTip({ text, x: Math.min(window.innerWidth - 320, r.right + 8), y: Math.max(8, r.top - 2) }); }}
+            onMouseLeave=${() => { highlightCall(null); setTip(null); }}
+            onClick=${() => { setTip(null); set({ selSpot: s, drawer: "spot" }); }}>
+            ${showClubOnBm ? html`<${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} />` : null}
+            <span class="bm-vcall">${s.dxCall}</span>
+            ${split ? html`<span class="bm-vsplit" title=${split.detail}>${split.tag}</span>` : null}
+            <span class="bm-readings">
+            ${az ? html`<span class="bm-vaz">${az}</span>` : null}
+            <${SolarIcon} state=${solar} size=${11} />
+            <span class="bm-vmode">${!s.mode || s.mode === "UNKNOWN" ? "—" : s.mode}</span>
+            <${PathGlyph} cls=${s.path} size="sm" />
+            </span>
+          </button>`;
+        })}
+      </div>
+    </div>
+    <div class="bm-rail-foot">
+      <div class="bm-leg"><span><i style="background:#3b82f6"></i>CW</span><span><i style="background:#8b5cf6"></i>Digi</span><span><i style="background:#f59e0b"></i>Phone</span></div>
+      <div class="bm-foot-r"><button type="button" class=${cls("bm-heat-btn", showHeat && "on")} aria-pressed=${showHeat ? "true" : "false"} title="Toggle 10-minute spot activity heat ribbon" onClick=${() => setShowHeat(v => !v)}>Heat</button><span class="mono">${tickStep} kHz</span></div>
+    </div>
+    ${tip ? html`<div class="bm-tooltip show" role="tooltip" style=${`left:${tip.x}px;top:${tip.y}px`}>${tip.text}</div>` : null}
+  </aside>`;
+}
+
 // ---------------------------------------------------------------- spot drawer
 function SpotDrawer() {
   const s = S.selSpot;
@@ -4860,24 +5332,31 @@ function SpotDrawer() {
   const showHistory = () => { try { cluster.historySearch({ selector: s.dxCall, count: 10 }); location.hash = "history"; showView("history", { drawer: null }); } catch (e) { toast(e.message, "error"); } };
   const d = decideWith(workingSet().set, workingSwitches(), s);
   const close = () => set({ drawer: null, selSpot: null });
+  const sdGrid = S.snap.operatingGrid || S.snap.settings.grid || "";
+  const sdGeo = useMemo(() => shortPath(sdGrid, s.dxGrid || ""), [sdGrid, s.dxGrid]);
+  const sdSplit = useMemo(() => parseSplit(s.comment), [s.comment]);
+  const sdSolar = useMemo(() => spotSolarState(s, Date.now()), [s.dxGrid, s.band]);
+  const miles = S.prefs.distanceUnit === "mi";
+  const sdDist = sdGeo?.km != null ? `${Math.round(miles ? sdGeo.km / 1.609344 : sdGeo.km).toLocaleString()} ${miles ? "mi" : "km"}` : null;
   return html`<aside class="drawer right spot-dr" role="dialog" aria-label=${"Spot details for " + s.dxCall} style=${`--bc:${BAND_COLOR[s.band] || "var(--accent)"}`}>
     <header class="dr-head">
-      <div><h2 class="mono callsign">${s.dxCall}</h2><div class="sd-sub"><span class="cont" style=${`--ch:${CONT_HUE[s.dxCont] || "#94a3b8"}`}>${s.dxCont}</span><span>${s.dxEntity || "Unknown entity"}</span>${s.dxZone != null ? html`<span>·</span><span>CQ ${s.dxZone}</span>` : null}${s.dxState ? html`<span>· ${s.dxState}</span>` : null}${s.kind === "history" ? html`<span class="ev">history</span>` : null}${s.events.map(e => html`<span class="ev">${e}</span>`)}</div></div>
+      <div><button type="button" class="copy-hit" title="Copy callsign" onClick=${() => copyText(s.dxCall, "Callsign copied")}><h2 class="mono callsign">${s.dxCall}</h2></button><div class="sd-sub"><span class="cont" style=${`--ch:${CONT_HUE[s.dxCont] || "#94a3b8"}`}>${s.dxCont}</span><span>${s.dxEntity || "Unknown entity"}</span>${s.dxZone != null ? html`<span>·</span><span>CQ ${s.dxZone}</span>` : null}${s.dxState ? html`<span>· ${s.dxState}</span>` : null}${s.kind === "history" ? html`<span class="ev">history</span>` : null}${s.events.map(e => html`<span class="ev">${e}</span>`)}</div></div>
       <button type="button" class="icon-btn" aria-label="Close" onClick=${close}><${Icon} name="close" /></button>
     </header>
     <div class="dr-scroll">
       <div class="sd-freq">
-        <div><div class="fbig mono">${fmtFreq(s.freq)}<span>kHz</span></div><div class="muted">${s.band} · <${ModeBadge} mode=${s.mode} />${s.snr != null ? html` · <span class="mono">${fmtReport(s)} dB</span>` : null}${s.cwSpeeds && s.cwSpeeds.length ? ` · ${fmtCw(s)}` : ""}${s.obsFreq != null ? html` · <span class="mono" title="Frequency as observed">obs ${fmtFreq(s.obsFreq)}</span>` : null}</div></div>
+        <div><button type="button" class="copy-hit" title="Copy frequency" onClick=${() => copyText(fmtFreq(s.freq), "Frequency copied")}><div class="fbig mono"><${FreqVal} freq=${s.freq} /><span>kHz</span></div></button><div class="muted">${s.band} · <${ModeBadge} mode=${s.mode} />${sdSplit ? html` · <span class="sd-split" title=${sdSplit.detail}>${sdSplit.detail}</span>` : null}${s.snr != null ? html` · <span class="mono">${fmtReport(s)} dB</span>` : null}${s.cwSpeeds && s.cwSpeeds.length ? ` · ${fmtCw(s)}` : ""}${s.obsFreq != null ? html` · <span class="mono" title="Frequency as observed">obs ${fmtFreq(s.obsFreq)}</span>` : null}</div></div>
         <button type="button" class="btn" onClick=${() => copyText(fmtFreq(s.freq), "Frequency copied")}><${Icon} name="copy" size=${15} /> Copy</button>
       </div>
       ${s.comment ? html`<p class="sd-cmt">“${s.comment}”</p>` : null}
 
       <dl class="facts">
         <div><dt>Heard by</dt><dd><span class="mono">${s.deCall}</span>${s.deEntity ? ` · ${s.deEntity}` : ""}${s.deCont ? ` (${s.deCont})` : ""}${s.deGrid ? html` · <span class="mono">${s.deGrid}</span>` : null}</dd></div>
-        ${s.clubRank != null ? html`<div><dt>Club Log rank</dt><dd><span class="mono">${s.clubRank}</span>${clubRankSource(s) ? " · " + clubRankSource(s) : ""}</dd></div>` : null}
+        ${sdGeo?.bearing != null ? html`<div><dt>Bearing</dt><dd class="sd-bearing"><${BearingArrow} deg=${sdGeo.bearing} /><span class="mono">${String(sdGeo.bearing).padStart(3, "0")}°</span>${sdDist ? html`<span class="muted mono">· ${sdDist}</span>` : null}</dd></div>` : null}
+        ${s.clubRank != null ? html`<div><dt>Club Log rank</dt><dd class="sd-club"><${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} /><span class="mono">#${s.clubRank}</span>${clubRankSource(s) ? " · " + clubRankSource(s) : ""} · <a class="link" href="https://clublog.org/mostwanted.php" target="_blank" rel="noopener">Club Log</a></dd></div>` : null}
         <div><dt>Source</dt><dd>${s.feed || "Unknown"}${s.human ? ", posted by a person" : ", automated skimmer"}${s.beacon ? ", beacon" : ""}${s.node ? ` · node ${s.node}` : ""}</dd></div>
         <div><dt>Time</dt><dd class="mono" title=${s.timeNs ? s.timeNs + " ns" : ""}>${fmtTime(s.t, "utc")} · ${fmtAge(s.t)} ago</dd></div>
-        <div><dt>Grid</dt><dd class="mono">${s.dxGrid ? s.dxGrid + (s.dx && s.dx.gridDerived ? " (derived)" : "") : "unknown"}${s.dx && s.dx.iaru ? html` <span class="muted">· IARU ${s.dx.iaru}</span>` : null}</dd></div>
+        <div><dt>Grid</dt><dd class="sd-grid"><span class="mono">${s.dxGrid ? s.dxGrid + (s.dx && s.dx.gridDerived ? " (derived)" : "") : "unknown"}</span>${s.dx && s.dx.iaru ? html` <span class="muted nowrap">· IARU ${s.dx.iaru}</span>` : null}${sdSolar ? html` <span class="sd-solar muted nowrap"><${SolarIcon} state=${sdSolar} size=${13} />${sdSolar.label}</span>` : null}</dd></div>
       </dl>
 
       <section class="sd-card">
@@ -5016,7 +5495,21 @@ function SettingsDrawer() {
       <section class="sgroup">
         <h3>Display <span class="muted small">this browser</span></h3>
         <div class="field"><span class="flabel">Time</span><${Seg} label="Time" value=${S.prefs.timeMode} onChange=${v => setPrefs({ timeMode: v })} options=${[["utc", "UTC"], ["local", "Local"]]} /></div>
-        <div class="field"><span class="flabel">Columns</span><${ColumnEditor} /><p class="hint">Or drag the column titles in the spot list. Narrow desktop windows hide some columns to fit.</p></div>
+        <div class="field row">
+          <div><label for="bm-club">Club Log symbol on Bandmap</label><p class="hint">Shows rarity tier glyph beside callsigns on the vertical Bandmap (entities > #100 stay blank).</p></div>
+          <${Toggle} id="bm-club" on=${S.prefs.bandmapClubLog !== false} label="Club Log symbol on Bandmap" onChange=${v => setPrefs({ bandmapClubLog: v })} />
+        </div>
+        <div class="field">
+          <span class="flabel">Club Log column</span>
+          <${Seg} label="Club Log column" value=${S.prefs.clubLogDisplay || "symbols"} onChange=${v => setPrefs({ clubLogDisplay: v })} options=${[["symbols", "Symbols (≤100)"], ["mixed", "Symbols + #"], ["numbers", "Numbers"]]} />
+          <p class="hint">Show glyphs only for Top 100 (common entities blank), glyphs plus rank numbers for > #100, or numeric ranks for all entities.</p>
+        </div>
+        <div class="field">
+          <span class="flabel">Club Log symbol set</span>
+          <${Seg} label="Club Log symbol set" value=${S.prefs.clubLogStyle || "A"} onChange=${v => setPrefs({ clubLogStyle: v })} options=${[["A", html`<span class="cl-opt"><span>Diamonds</span><span class="cl-prev"><${ClubGlyph} rank=${1} style="A" /><${ClubGlyph} rank=${25} style="A" /><${ClubGlyph} rank=${75} style="A" /></span></span>`], ["C", html`<span class="cl-opt"><span>Star & Diamonds</span><span class="cl-prev"><${ClubGlyph} rank=${1} style="C" /><${ClubGlyph} rank=${25} style="C" /><${ClubGlyph} rank=${75} style="C" /></span></span>`]]} />
+          <p class="hint">Used for Top 100 tiers (≤ 10, ≤ 50, ≤ 100) in the table and Bandmap.</p>
+        </div>
+        <div class="field"><span class="flabel">Columns</span><${ColumnEditor} /><p class="hint">Or drag the column titles in the spot list. Scroll horizontally when columns exceed the visible width.</p></div>
         <div class="field"><span class="flabel">Distance units</span><${Seg} label="Distance units" value=${S.prefs.distanceUnit} onChange=${v => setPrefs({ distanceUnit: v })} options=${[["km", "Kilometers"], ["mi", "Miles"]]} /></div>
         <div class="field">
           <label for="watch">Watch list</label>
@@ -5464,7 +5957,7 @@ function App() {
       ${left ? html`<${FiltersDrawer} />` : null}
       <main class="main" id="main">
         <${ConnectionBanner} />
-        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} bands=${bands} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
+        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} bands=${bands} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : focusBand !== "ALL" ? html`<div class="split-single-band" style=${`--bc:${BAND_COLOR[focusBand] || "var(--accent)"}`}><${VerticalOpeningsRail} band=${focusBand} /><${VerticalBandMapRail} band=${focusBand} /><${StreamView} focusBand=${focusBand} preview=${preview} /></div>` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
       </main>
       ${S.drawer === "settings" ? html`<${SettingsDrawer} />` : S.drawer === "activity" ? html`<${ActivityDrawer} />` : S.drawer === "spot" ? html`<${SpotDrawer} key=${S.selSpot && S.selSpot.id} />` : null}
       ${(left || right) ? html`<button type="button" class="scrim" tabindex="-1" aria-hidden="true" onClick=${() => set({ drawer: null })}></button>` : null}
@@ -5486,6 +5979,24 @@ function routeFromHash() {
   else if (hash) notify(true);
 }
 window.addEventListener("hashchange", routeFromHash);
+function stepActiveBand(dir) {
+  const dirty = isDirty();
+  const preview = previewDraft(dirty);
+  const profile = stripProfile(preview, dirty);
+  const bands = stripBands(profile.set);
+  const activity = stripActivity(profile, bands, Date.now());
+  const active = activity ? bands.filter(b => (activity.byBand.get(b)?.count || 0) > 0) : [];
+  const list = ["ALL", ...(active.length ? active : bands)];
+  if (list.length <= 1) return;
+  const cur = list.indexOf(S.focusBand);
+  const next = cur < 0 ? (dir > 0 ? 1 : list.length - 1) : (cur + dir + list.length) % list.length;
+  if (S.view === "openings" || S.view === "history") {
+    location.hash = "stream";
+    showView("stream", { focusBand: list[next], focusCont: "", openingFocus: null });
+    return;
+  }
+  set({ focusBand: list[next], focusCont: "", openingFocus: null });
+}
 window.addEventListener("keydown", e => {
   const tag = (e.target.tagName || "").toLowerCase();
   const typing = tag === "input" || tag === "textarea" || tag === "select";
@@ -5496,6 +6007,8 @@ window.addEventListener("keydown", e => {
   if (e.key === "/") { e.preventDefault(); const q = document.getElementById("q"); if (q) q.focus(); }
   else if (e.key === "f" || e.key === "F") set({ drawer: S.drawer === "filters" ? null : "filters" });
   else if (e.key === "s" || e.key === "S") set({ drawer: S.drawer === "settings" ? null : "settings" });
+  else if (e.key === "[") { e.preventDefault(); stepActiveBand(-1); }
+  else if (e.key === "]") { e.preventDefault(); stepActiveBand(1); }
   else if (e.key === "`") { set({ consoleOpen: true }); setTimeout(() => { const c = document.getElementById("cmd"); if (c) c.focus(); }, 30); }
 });
 try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); window.matchMedia("(prefers-contrast: more)").addEventListener("change", applyTheme); } catch (e) { /* old browsers */ }

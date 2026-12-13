@@ -2,6 +2,7 @@ const consoleOrigin = "https://ui.n2wq.com";
 const clusterHost = "gocluster-pilot.n2wq-api.workers.dev";
 const clusterOrigin = `https://${clusterHost}`;
 const legacyOrigin = "https://gocluster-pilot.n2wq-api.workers.dev";
+const previewOriginRe = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?-gocluster-pilot\.n2wq-api\.workers\.dev$/;
 
 function visitorIPv4(request) {
   const ip = request.headers.get("CF-Connecting-IP")?.replace(/^::ffff:/i, "");
@@ -67,7 +68,7 @@ async function upgrade(request, env, headers, browserOrigin) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const allowedOrigin = url.origin === consoleOrigin || url.origin === legacyOrigin;
+    const allowedOrigin = url.origin === consoleOrigin || url.origin === legacyOrigin || previewOriginRe.test(url.origin);
     const socketPolicy = allowedOrigin ? ` wss://${url.hostname}/ws` : "";
     const headers = {
       "Cache-Control": "no-store",

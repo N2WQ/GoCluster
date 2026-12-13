@@ -2,7 +2,7 @@
 
 Open the [production console](https://ui.n2wq.com/). Choose **Live** and enter your callsign and SSID. Use the same callsign and SSID as your logger to share its profile. **Replay** opens recorded data without a cluster connection. Live is public and uses the same callsign login as Telnet.
 
-The GoCluster antenna icon at the top left shows your cluster connection state: white means not connected (including Replay), yellow means connecting, and green means connected. Select the icon to open the login dialog. The blue globe beside the server version marks a browser-only session. Blue arrows mean a browser and a Telnet logger are connected on the same callsign and SSID and share one profile.
+The dot on the turquoise GoCluster signal at the top left shows your cluster connection state: white means not connected (including Replay), yellow means connecting, and green means connected. Select the signal to open the login dialog. The console uses locally served Atkinson Hyperlegible Mono for radio data and Atkinson Hyperlegible Next for controls and descriptive text. The blue globe beside the server version marks a browser-only session. Blue arrows mean a browser and a Telnet logger are connected on the same callsign and SSID and share one profile.
 
 A second browser using the same callsign and SSID takes over the browser connection. The logger stays connected. The displaced browser offers **Reconnect** so you can take over manually. For an ordinary connection loss the browser tries to reconnect automatically, with up to eight attempts shared across short-lived reconnects. A connection that stays live for 60 seconds earns a fresh set of attempts.
 
@@ -37,6 +37,10 @@ setting for the spot list.
 
 Choose **Small** under **Row density** for 28 px desktop Spots rows at Normal
 text size, including in Replay. **Text size** controls text and interface scale.
+At Normal, operational data uses 14 px in Spots, History rows, the band strip,
+the bandmap and Openings on desktop and mobile. Row density changes spacing.
+Large and Extra large still scale the console. Navigation, controls and branding
+keep their own typography.
 History, touch, and narrow layouts use your last **Comfortable** or **Compact**
 selection.
 
@@ -158,7 +162,7 @@ On a short screen, scroll the page to move between the views and the command con
 
 The call confidence badge shows `?` and `B` in red, `S` in yellow, `P` in light green, `V` in dark green, and `C` in blue. An unrated spot shows a neutral dot.
 
-In Spots, **Group repeats** combines automated reports of the same DX callsign, band, and mode when the whole group spans at most 100 Hz and 60 seconds. Click the count, such as **×8**, to expand or collapse the original reports. Click the DX callsign to open spot details. The summary shows the best SNR, call confidence, and path icon, with the reporting callsign in each value's tooltip. The tuning frequency comes from the strongest SNR report when one is available. Turn grouping off for individual spots in newest-first order. This browser remembers your choice.
+In Spots, **Group repeats** combines automated reports of the same DX callsign, band, and mode when the whole group spans at most 100 Hz and 60 seconds. New groups appear at the top. Repeats update the existing row in place, including the latest report time, without restarting the minute. For example, reports at 12:00:00 and 12:00:59 can share a row. A report at 12:01:01 starts another row. The window uses report timestamps, including delayed reports. A group keeps its position and original limits as older reports leave the list, but the summary counts and ranks only reports still in the list. Expanded groups stay open while at least two members remain. Click the count, such as **×8**, to expand or collapse the original reports. Click the DX callsign to open spot details. The summary shows the best SNR, call confidence, and path icon, with the reporting callsign in each value's tooltip. The tuning frequency comes from the strongest SNR report when one is available. Turn grouping off for individual spots in newest-first order. This browser remembers your choice.
 
 ## Connect the production node
 
