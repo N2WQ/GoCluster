@@ -108,6 +108,14 @@ the Go packages and runner fixtures. `windows-command-oracle` runs the offline
 controls before integration and uploads `windows-command-receipts` even on
 failure when files exist. A Go failure no longer prevents command diagnostics.
 
+For discovery failures, inspect the paired files in `tool-logs` in the
+receipt artifact. For `go env` and `go list`, `<id>.log` holds stdout and
+`<id>.stderr.log` holds diagnostics, including module download progress.
+The package output must equal `dxcluster/telnet` after trimming whitespace.
+Both streams share the 8 MiB per-command limit. The runner polls their sizes
+and checks again after the Windows job retires, before reading the result.
+See [TSR-0135](../troubleshooting/TSR-0135-ci-fixture-inputs-and-synchronization.md).
+
 Qualification requires independently inventoried leaves, strict envelope types
 and raw framing, complete correlated replies, remote logout, immediate disk and
 restart evidence, and successful cleanup. Malformed output remains failure even

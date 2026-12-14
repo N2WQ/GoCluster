@@ -90,27 +90,39 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def command(args, *, timeout=180, cwd=ROOT, env=None):
-    """Bound diagnostic output during execution, including failed builds."""
+def command(args, *, timeout=180, cwd=ROOT, env=None, stdout_only=False):
+    """Keep diagnostics out of structured results while sharing one log budget."""
     require(os.name == "nt", "checkout command-fix runner requires native Windows")
     log_dir = plain_output(ROOT / ".tmp" / "command-fixes" / "tool-logs")
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / (uuid.uuid4().hex + ".log")
+    error_path = log_path.with_suffix(".stderr.log") if stdout_only else None
+
+    def check_size():
+        size = log_path.stat().st_size
+        if error_path:
+            size += error_path.stat().st_size
+        require(size <= MAX_LOG, "command output exceeds log limit")
+
     from command_fixture_process import ToolJob
     job = ToolJob()
     process = None
     try:
-        with log_path.open("wb") as log:
+        with contextlib.ExitStack() as files:
+            log = files.enter_context(log_path.open("wb"))
+            errors = files.enter_context(error_path.open("wb")) if error_path else subprocess.STDOUT
             launch = [sys.executable, str(ROOT / "scripts" / "command_fixture_process.py"), *args]
-            process = subprocess.Popen(launch, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
+            process = subprocess.Popen(launch, cwd=cwd, stdout=log, stderr=errors,
                                        env={**os.environ, **(env or {}), "GOCLUSTER_TEST_TOOL_JOB": job.name})
             deadline = time.monotonic() + timeout
             while process.poll() is None:
                 require(time.monotonic() < deadline, f"command timed out: {args[0]}")
-                require(log_path.stat().st_size <= MAX_LOG, "command output exceeds log limit")
+                check_size()
                 time.sleep(.05)
-            require(log_path.stat().st_size <= MAX_LOG, "command output exceeds log limit")
+            check_size()
             job.join()
+            # Descendants can inherit both handles and write after the wrapper exits.
+            check_size()
     finally:
         try:
             if process:
@@ -123,7 +135,13 @@ def command(args, *, timeout=180, cwd=ROOT, env=None):
             finally:
                 job.close()
     text = log_path.read_text(encoding="utf-8", errors="replace")
-    require(process.returncode == 0, f"command failed ({process.returncode}): {args!r}\n{text[-4000:]}")
+    if process.returncode != 0:
+        detail = text[-4000:]
+        if error_path:
+            with error_path.open("rb") as errors:
+                errors.seek(max(0, error_path.stat().st_size - 2000))
+                detail = f"stdout: {text[-2000:]}\nstderr: {errors.read(2000).decode('utf-8', errors='replace')}"
+        raise ValueError(f"command failed ({process.returncode}): {args!r}\n{detail}")
     return text.strip()
 
 
@@ -221,11 +239,13 @@ def source_manifest():
 
 
 def build(race):
-    environment = json.loads(command(["go", "env", "-json", "GOOS", "GOHOSTOS", "GOARCH", "GOHOSTARCH", "GOROOT"]))
+    # Go may download modules on stderr even when discovery succeeds.
+    environment = json.loads(command(["go", "env", "-json", "GOOS", "GOHOSTOS", "GOARCH", "GOHOSTARCH", "GOROOT"],
+                                     stdout_only=True))
     require(environment["GOOS"] == environment["GOHOSTOS"] and
             environment["GOARCH"] == environment["GOHOSTARCH"], "native Go target required")
     os.environ["PATH"] = str(Path(environment["GOROOT"]) / "bin") + os.pathsep + os.environ["PATH"]
-    package = command(["go", "list", "-f", "{{.ImportPath}}", "./telnet"])
+    package = command(["go", "list", "-f", "{{.ImportPath}}", "./telnet"], stdout_only=True)
     require(package == "dxcluster/telnet", "unexpected checkout module identity")
     binary = plain_output(OUTPUT / package / "package.test.exe")
     binary.parent.mkdir(parents=True, exist_ok=True)

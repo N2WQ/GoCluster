@@ -10,6 +10,28 @@ Led To ADR(s): none
 
 ## RCA Summary
 
+### 2026-12-14 Windows command discovery rejected the correct package
+
+In [job 151376618149](https://github.com/N2WQ/GoCluster/actions/runs/49206693806/job/151376618149)
+and [job 151634287454](https://github.com/N2WQ/GoCluster/actions/runs/49284144295/job/151634287454),
+171 offline tests passed. Integration then stopped before compilation with
+`unexpected checkout module identity`. Each tool log contained 33 Go download
+messages followed by the expected `dxcluster/telnet`. The runner merged
+stderr with stdout before comparing the entire string. A populated module
+cache can hide the failure.
+
+The runner now parses stdout alone for Go environment and package discovery.
+It keeps the diagnostic stream and checks the combined byte count again
+after descendants exit. Nonzero exit, malformed JSON and extra package
+lines still fail. Keep exact identity checks even when the last line looks
+correct.
+
+Use the [command integration procedure](../runbooks/testing-architecture.md#command-collection-and-fixture-isolation)
+with an empty private `GOMODCACHE`, then repeat with that cache populated.
+Check the paired logs for download progress on stderr and the package name
+on stdout. Confirm all six profiles against the same source digest. A
+successful build alone does not establish command qualification.
+
 ### 2026-12-13 parallel listener collisions
 
 Two Linux race-test processes selected port 37683. The custom SCP capacity

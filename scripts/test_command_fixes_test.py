@@ -2498,6 +2498,88 @@ class DriverControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             support.plain_output(Path(tempfile.gettempdir()) / "command-fixture-unowned")
 
+    def test_discovery_streams_through_build(self):
+        # Substitute the tool only. Keep the real wrapper, handles and Windows job.
+        popen = subprocess.Popen
+        native = json.dumps(dict(GOOS="windows", GOHOSTOS="windows", GOARCH="amd64",
+                                 GOHOSTARCH="amd64", GOROOT=sys.prefix))
+        package = "dxcluster/telnet"
+        for environment, output, diagnostic, code, refusal in (
+                (native, package, "go: downloading example.org/tool v1.0.0", 0, None),
+                ("invalid", package, native, 0, "Expecting value"),
+                (native, "", package, 0, "module identity"),
+                (native, "other/telnet", package, 0, "module identity"),
+                (native, "other\n" + package, "", 0, "module identity"),
+                (native, package, "diagnostic", 3, "command failed")):
+            calls = []
+
+            def launch(argv, **kwargs):
+                self.assertEqual(Path(argv[1]).name, "command_fixture_process.py")
+                self.assertEqual(argv[2], "go")
+                calls.append(argv[3:])
+                stdout, stderr, status = {
+                    "env": (environment, native if environment != native else "env warning", 0),
+                    "list": (output, diagnostic, code),
+                    "test": ("", "", 0),
+                }[argv[3]]
+                script = f"import sys; print({stdout!r}); print({stderr!r},file=sys.stderr); sys.exit({status})"
+                return popen([*argv[:2], sys.executable, "-c", script], **kwargs)
+
+            with self.subTest(output=output, refusal=refusal), support.runner_lock(), \
+                    mock.patch.dict(os.environ), mock.patch.object(subprocess, "Popen", launch), \
+                    mock.patch.object(support, "source_manifest", return_value={"digest": "fixture"}):
+                if refusal:
+                    with self.assertRaisesRegex(ValueError, refusal) as caught:
+                        support.build(True)
+                    self.assertEqual([args[0] for args in calls], ["env"] if environment != native else ["env", "list"])
+                    if code:
+                        self.assertIn("stdout: " + package, str(caught.exception))
+                        self.assertIn("stderr: diagnostic", str(caught.exception))
+                else:
+                    binary, _ = support.build(True)
+                    self.assertEqual(calls[1], ["list", "-f", "{{.ImportPath}}", "./telnet"])
+                    self.assertEqual(calls[2], ["test", "-c", "-o", str(binary), "-race", package])
+
+    def test_discovery_shared_log_limit_and_default_merge(self):
+        with support.runner_lock(), mock.patch.object(support, "MAX_LOG", 32):
+            for out, err in ((16, 16), (33, 0), (0, 33), (17, 16)):
+                script = f"import os; os.write(1,b'a'*{out}); os.write(2,b'b'*{err})"
+                args = [sys.executable, "-c", script]
+                with self.subTest(out=out, err=err):
+                    if out + err > 32:
+                        with self.assertRaisesRegex(ValueError, "output exceeds"):
+                            support.command(args, stdout_only=True)
+                    else:
+                        self.assertEqual(support.command(args, stdout_only=True), "a"*out)
+                        self.assertEqual(support.command(args), "a"*out + "b"*err)
+
+    def test_discovery_counts_late_descendant_output(self):
+        join = process_support.ToolJob.join
+        with support.runner_lock(), tempfile.TemporaryDirectory(dir=support.ROOT / ".tmp") as directory:
+            gate = Path(directory) / "release"
+            written = Path(directory) / "written"
+            child = ("import os,pathlib,time\n"
+                     f"while not pathlib.Path({str(gate)!r}).exists(): time.sleep(.01)\n"
+                     f"pathlib.Path({str(written)!r}).write_text(str(os.write(2,b'x'*17)))")
+            parent = ("import subprocess,sys,os; os.write(1,b'x'*16); "
+                      f"subprocess.Popen([sys.executable,'-c',{child!r}], stdin=subprocess.DEVNULL, "
+                      "stdout=sys.stdout, stderr=sys.stderr)")
+
+            def release(job, terminate=False):
+                if not terminate:
+                    gate.touch()
+                join(job, terminate)
+                if not terminate:
+                    self.assertEqual(written.read_text(), "17")
+
+            # A Windows venv redirector can retire its own descendants on exit.
+            # Use the underlying interpreter so only the tool job owns this tree.
+            with mock.patch.object(sys, "executable", sys._base_executable), \
+                    mock.patch.object(process_support.ToolJob, "join", release), \
+                    mock.patch.object(support, "MAX_LOG", 32), self.assertRaisesRegex(ValueError, "output exceeds"):
+                support.command([sys.executable, "-c", parent], stdout_only=True, timeout=5)
+            self.assertTrue(gate.exists())
+
     def test_cross_compilation_refused_before_build(self):
         value = dict(GOOS="other", GOHOSTOS="windows", GOARCH="amd64", GOHOSTARCH="amd64", GOROOT="unused")
         with mock.patch.object(support, "command", return_value=json.dumps(value)) as command:
