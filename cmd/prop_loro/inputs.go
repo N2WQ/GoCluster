@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -216,17 +217,16 @@ func streamSpotFiles(files []string, startUnix, endUnix int64, emit func(capture
 	}
 
 	for fileIdx, path := range files {
-		hourRecs, bad, err := readSpotGzipFile(path, fileIdx, startUnix, endUnix)
+		before := len(carry)
+		rows, bad, err := appendSpotGzipFile(carry, path, fileIdx, startUnix, endUnix)
 		if err != nil {
 			return stats, err
 		}
+		carry = rows
 		stats.FilesRead++
-		stats.RowsRead += int64(len(hourRecs))
+		stats.RowsRead += int64(len(carry) - before)
 		stats.RowsBad += bad
 
-		if len(hourRecs) > 0 {
-			carry = append(carry, hourRecs...)
-		}
 		if len(carry) > stats.MaxCarryBuffered {
 			stats.MaxCarryBuffered = len(carry)
 		}
@@ -252,14 +252,7 @@ func streamSpotFiles(files []string, startUnix, endUnix int64, emit func(capture
 				return stats, err
 			}
 		}
-		if splitIdx < len(carry) {
-			remaining := len(carry) - splitIdx
-			stats.CrossHourCarried += int64(remaining)
-			copy(carry, carry[splitIdx:])
-			carry = carry[:remaining]
-		} else {
-			carry = carry[:0]
-		}
+		carry = stats.compactSpotCarry(carry, splitIdx)
 	}
 
 	sortCapturedSpotsByArrival(carry)
@@ -271,7 +264,17 @@ func streamSpotFiles(files []string, startUnix, endUnix int64, emit func(capture
 	return stats, nil
 }
 
-func readSpotGzipFile(path string, fileIdx int, startUnix, endUnix int64) ([]capturedSpot, int64, error) {
+// compactSpotCarry keeps the unread suffix in the stream's reusable buffer.
+// Delete clears the obsolete slots so they cannot pin earlier CSV strings.
+func (stats *spotReadStats) compactSpotCarry(carry []capturedSpot, split int) []capturedSpot {
+	carry = slices.Delete(carry, 0, split)
+	stats.CrossHourCarried += int64(len(carry))
+	return carry
+}
+
+// appendSpotGzipFile appends directly to the stream's carry buffer. Its prefix
+// belongs to earlier files and must survive even a completely empty hour.
+func appendSpotGzipFile(out []capturedSpot, path string, fileIdx int, startUnix, endUnix int64) ([]capturedSpot, int64, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, 0, fmt.Errorf("open %s: %w", path, err)
@@ -282,7 +285,7 @@ func readSpotGzipFile(path string, fileIdx int, startUnix, endUnix int64) ([]cap
 	if err != nil {
 		// An empty 0-byte file just created by a live writer has no gzip header yet.
 		if errors.Is(err, io.EOF) {
-			return nil, 0, nil
+			return out, 0, nil
 		}
 		return nil, 0, fmt.Errorf("gzip reader %s: %w", path, err)
 	}
@@ -292,7 +295,6 @@ func readSpotGzipFile(path string, fileIdx int, startUnix, endUnix int64) ([]cap
 	cr.FieldsPerRecord = -1
 	cr.ReuseRecord = true
 
-	var out []capturedSpot
 	var bad int64
 	rowNum := 0
 	for {

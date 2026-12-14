@@ -42,6 +42,7 @@ func main() {
 		weightsPath    = flag.String("weights", "", "Optional external HFPR v4/v5 prior_weights.bin path (defaults to embedded weights)")
 		oceanMaskPath  = flag.String("ocean-mask", "internal/propprior/assets/ocean_mask_0p5deg.bin", "Ocean mask binary path used with -weights")
 		adjRes2        = flag.Bool("adj-res2", false, "Enable Option A adjacent res-2 neighborhood arms (AdjRes2-Only and AdjRes2+Res1)")
+		exactRes2Only  = flag.Bool("exact-res2-only", false, "Evaluate un-starved exact res-2 (no fine_only_weight: 20, no ring-1 neighbor pooling) alongside Res-1 fallback")
 	)
 	flag.Parse()
 	if flag.NArg() > 0 {
@@ -64,6 +65,7 @@ func main() {
 		weightsPath:    *weightsPath,
 		oceanMaskPath:  *oceanMaskPath,
 		adjRes2:        *adjRes2,
+		exactRes2Only:  *exactRes2Only,
 	}); err != nil {
 		log.Fatalf("prop_loro: %v", err)
 	}
@@ -85,6 +87,7 @@ type cliOptions struct {
 	weightsPath    string
 	oceanMaskPath  string
 	adjRes2        bool
+	exactRes2Only  bool
 }
 
 func runCLI(opts cliOptions) error {
@@ -150,7 +153,7 @@ func runCLI(opts cliOptions) error {
 	}
 
 	var res2Neighbors *res2NeighborTable
-	if opts.adjRes2 {
+	if opts.adjRes2 && !opts.exactRes2Only {
 		res2Neighbors, err = loadRes2NeighborTable(cfg.H3TablePath)
 		if err != nil {
 			return fmt.Errorf("load res-2 neighbor table (%q): %w", cfg.H3TablePath, err)
@@ -168,7 +171,7 @@ func runCLI(opts cliOptions) error {
 		ProgressEvery:  30 * time.Second,
 		CommitSHA:      commitSHA,
 		ConfigDirHash:  configHash,
-		AdjRes2:        opts.adjRes2,
+		AdjRes2:        opts.adjRes2 || opts.exactRes2Only,
 		Res2Neighbors:  res2Neighbors,
 	}, cfg.PathReliability, model, timeline)
 	if err != nil {

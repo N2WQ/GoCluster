@@ -26,7 +26,7 @@ func initTestH3AndModel(t *testing.T) *propprior.Model {
 	return model
 }
 
-func writeGzipCSV(t *testing.T, path, body string) {
+func writeGzipCSV(t testing.TB, path, body string) {
 	t.Helper()
 	f, err := os.Create(path)
 	if err != nil {
