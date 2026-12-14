@@ -484,7 +484,9 @@ foreach ($job in $windowsChecks.Keys) {
     }
   }
 }
+Require-Pattern ".github/workflows/ci.yml" $ciWorkflow '(?m)^      - name: Validate commit titles\r?\n        run: python3 -B scripts/commit_titles\.py history HEAD\r?$' "CI unconditional commit title check missing"
 foreach ($command in @(
+  'python3 -B scripts/test_commit_titles.py',
   'go run ./cmd/codemap check -all',
   'go test ./...',
   'go vet ./...',

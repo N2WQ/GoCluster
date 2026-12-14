@@ -28,6 +28,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | ADR-0408 | Conjugate Gaussian Bayesian Fusion for Sparse HF Skywave Paths | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | refines sparse fallback rules on SondaML v4.4 | none | [ADR-0408](decisions/ADR-0408-bayesian-sparse-path-fusion.md) |
+| ADR-0409 | Forward-only commit title enforcement | Accepted | 2026-12-13 | workflow, Git hooks, CI | none | none | [ADR-0409](decisions/ADR-0409-commit-titles.md) |
 | ADR-0407 | RBN Feed Activity in the Console | Accepted | 2026-12-10 | RBN, native console, ingest health logs | ADR-0181 (console liveness), refines ADR-0093 | none | [ADR-0407](decisions/ADR-0407-rbn-feed-activity.md) |
 | ADR-0406 | Club Log ranking snapshots and safe downgrade | Accepted | 2026-12-10 | Club Log fetch, rank rules, history, JSON and rollback | extends ADR-0330 and ADR-0374 | none | [ADR-0406](decisions/ADR-0406-club-log-rankings.md) |
 | ADR-0404 | Per-broadcast shared delivery envelope | Accepted | 2026-12-07 | Telnet, live broadcast fanout, worker queues, retention | refines ADR-0118 worker job layout | none | [ADR-0404](decisions/ADR-0404-per-broadcast-shared-delivery-envelope.md) |

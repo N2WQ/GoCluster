@@ -15,6 +15,7 @@ A Non-trivial change passes only when current evidence establishes that:
   resolved or reported;
 - the smallest correct change was implemented without speculative additions;
 - the final diff was reviewed against current source and approved scope;
+- verified changes have a checked, copyable [commit title](docs/runbooks/commit-titles.md);
 - when independent implementation review applied, the review covered the
   relevant diff and test inputs, and material findings were resolved before
   the selected final lane started. Report any explicit owner acceptance of

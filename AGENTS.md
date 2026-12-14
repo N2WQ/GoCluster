@@ -199,6 +199,11 @@ as independent.
 
 ## Implementation And Closeout
 
+* Follow [commit titles](docs/runbooks/commit-titles.md) for all new commits,
+  including merges and reverts. After verifying a change, propose a copyable
+  title checked with `python -B scripts/commit_titles.py title "<title>"`.
+  Check the actual title before an authorized commit. A title suggestion
+  does not authorize committing or pushing.
 * Implement the smallest correct approved change. Do not add speculative
   abstractions, compatibility behavior, fallbacks, future-proofing, or unrelated
   cleanup.
