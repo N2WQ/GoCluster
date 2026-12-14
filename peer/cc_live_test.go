@@ -33,7 +33,7 @@ func TestCCLiveProductionSession(t *testing.T) {
 		t.Fatal("invalid live endpoint port")
 	}
 	cfg := completeProtocolTestConfig(config.PeeringConfig{
-		Enabled: true, NodeBuild: "633", KeepaliveSeconds: 10,
+		Enabled: true, KeepaliveSeconds: 10,
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 15, InitSeconds: 20, IdleSeconds: 30},
 		Peers: []config.PeeringPeer{{Enabled: true, Family: config.PeeringPeerFamilyCCluster,
 			Direction: "outbound", Host: host, Port: port, LoginCallsign: local,
@@ -54,6 +54,7 @@ func TestCCLiveProductionSession(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 130*time.Second)
 	defer cancel()
+	setTestPeerIdentity(t, m)
 	if err := m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -343,7 +343,7 @@ func newPeerAdmissionSockets(t *testing.T, ingest chan<- *spot.Spot, forward boo
 		t.Fatal(err)
 	}
 	t.Cleanup(manager.Stop)
-	if err := manager.SetBuildIdentity("test", "", "", "", ""); err != nil {
+	if err := manager.SetBuildIdentity("test", "", "", "2026-10-01T12:00:00Z", ""); err != nil {
 		t.Fatal(err)
 	}
 	manager.SetMembershipProvider(func() peer.LocalMembership { return peer.LocalMembership{Complete: true} })

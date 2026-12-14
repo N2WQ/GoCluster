@@ -12,10 +12,11 @@ import (
 
 func initialRetryOwner(t *testing.T) (*protocolController, *session, *time.Time) {
 	t.Helper()
-	m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{NodeVersion: "5457", NodeBuild: "633", PC92Bitmap: 5, HopCount: 99}, "N0CALL"), "N0CALL", nil, 0, nil)
+	m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{PC92Bitmap: 5, HopCount: 99}, "N0CALL"), "N0CALL", nil, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	setTestPeerIdentity(t, m)
 	local, remote := net.Pipe()
 	ep := PeerEndpoint{host: "pipe", remoteCall: "N1REM", family: config.PeeringPeerFamilyDXSpider}
 	s := newSession(local, dirOutbound, m, ep, m.sessionSettings(ep))

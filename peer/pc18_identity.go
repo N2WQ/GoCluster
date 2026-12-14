@@ -4,32 +4,60 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 const maxPC18BannerBytes = 1024
 
-// BuildPC18Banner uses the actual startup build identity, independently of the
-// numeric compatibility version/build in PC92. Values use reversible \xHH byte
-// escapes where DXSpider's unanchored software/capability regexes could mistake
-// metadata for a claim. No value is truncated or replaced by a fabricated one.
-// The caller must fail startup with peering enabled when this envelope fails.
-func BuildPC18Banner(version, releaseTag, commit, buildTime, goVersion string) (string, error) {
-	values := []string{version, releaseTag, commit, buildTime, goVersion}
+type peeringIdentity struct {
+	banner, version, build, descriptor string
+}
+
+// BuildPC18Banner derives the wire date from the selected timestamp even if the
+// local executable version was overridden. Metadata retains reversible escapes.
+func BuildPC18Banner(_ string, releaseTag, commit, buildTime, goVersion string) (string, error) {
+	id, err := newPeeringIdentity(releaseTag, commit, buildTime, goVersion)
+	return id.banner, err
+}
+
+func newPeeringIdentity(releaseTag, commit, buildTime, goVersion string) (peeringIdentity, error) {
+	if len(buildTime) > maxPC18BannerBytes {
+		return peeringIdentity{}, errors.New("peering build timestamp exceeds 1024 bytes")
+	}
+	stamp, err := time.Parse(time.RFC3339, strings.TrimSpace(buildTime))
+	if err != nil {
+		return peeringIdentity{}, errors.New("peering requires an RFC3339 BuildTime or embedded vcs.time")
+	}
+	utc := stamp.UTC()
+	// DXSpider accepts exactly four digits for A/C/D versions. January
+	// 2047 would produce 10001 and invalidate the entire publication.
+	if utc.Year() < 2000 || utc.Year() > 2046 {
+		return peeringIdentity{}, errors.New("peering requires a UTC build year in 2000–2046")
+	}
+	id := peeringIdentity{
+		version:    fmt.Sprint(5300 + (utc.Year()-2000)*100 + int(utc.Month())),
+		build:      utc.Format("021504"),
+		descriptor: "GoCluster/" + utc.Format("060102-1504"),
+	}
+	values := []string{releaseTag, commit, utc.Format(time.RFC3339Nano), goVersion}
 	for i, value := range values {
 		if len(value) > maxPC18BannerBytes {
-			return "", errors.New("PC18 build identity exceeds 1024 bytes")
+			return peeringIdentity{}, errors.New("PC18 build identity exceeds 1024 bytes")
 		}
 		values[i] = encodePC18Metadata(value)
 	}
-	banner := "GoCluster Version: " + values[0]
-	if values[1] != "" {
-		banner += " Release tag: " + values[1]
+	if commit != "" && strings.Trim(commit, "0123456789abcdefABCDEF") == "" {
+		id.descriptor += "-g" + commit[:min(len(commit), 12)]
 	}
-	banner += fmt.Sprintf(" Commit: %s Built: %s Go: %s", values[2], values[3], values[4])
-	if len(banner) > maxPC18BannerBytes {
-		return "", errors.New("PC18 build identity exceeds 1024 bytes after safe encoding")
+	id.banner = "GoCluster Version: " + utc.Format("060102") + " Build: " + id.build
+	if values[0] != "" {
+		id.banner += " Release tag: " + values[0]
 	}
-	return banner, nil
+	id.banner += fmt.Sprintf(" Commit: %s Built: %s Go: %s", values[1], values[2], values[3])
+	if len(id.banner) > maxPC18BannerBytes {
+		return peeringIdentity{}, errors.New("PC18 build identity exceeds 1024 bytes after safe encoding")
+	}
+	return id, nil
 }
 
 func encodePC18Metadata(value string) string {

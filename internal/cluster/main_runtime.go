@@ -1214,7 +1214,7 @@ func (r *clusterRuntime) initializePeerManager() bool {
 	// Retain ownership immediately: failed identity validation must still close
 	// any optional topology projection opened by manager construction.
 	r.peerManager = pm
-	if err := pm.SetBuildIdentity(r.versionInfo.Version, r.versionInfo.ReleaseTag, r.versionInfo.Commit, r.versionInfo.BuildTime, r.versionInfo.GoVersion); err != nil {
+	if err := pm.SetBuildIdentity(r.versionInfo.Version, r.versionInfo.ReleaseTag, r.versionInfo.Commit, r.versionInfo.peeringBuildTime(), r.versionInfo.GoVersion); err != nil {
 		return r.failStartup("Invalid peering build identity: %v", err)
 	}
 	return true

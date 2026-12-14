@@ -35,7 +35,7 @@ func TestPC92RestartProcessHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.PeeringConfig{
-		NodeVersion: "5457", NodeBuild: "633", PC92Bitmap: 5, HopCount: 99,
+		PC92Bitmap: 5, HopCount: 99,
 		WriteQueueSize: 128, MaxLineLength: 65536, PC92MaxBytes: 65536,
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 10, InitSeconds: 10},
 		Backoff:  config.PeeringBackoff{BaseMS: 2000, MaxMS: 300000},
@@ -47,7 +47,7 @@ func TestPC92RestartProcessHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetBuildIdentity("restart-test", "", "test", "2026-10-01", "go1.26"); err != nil {
+	if err := m.SetBuildIdentity("restart-test", "", "test", "2026-10-01T12:00:00Z", "go1.26"); err != nil {
 		t.Fatal(err)
 	}
 	user := LocalUser{SessionID: 1, Login: os.Getenv("GOCLUSTER_PC92_RESTART_USER"), IP: "192.0.2.7"}

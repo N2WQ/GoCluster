@@ -32,7 +32,6 @@ func TestManagerStartDialsOutboundAndBothPeersOnly(t *testing.T) {
 	manager, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{
 		LocalCallsign:  "N0CALL",
 		ListenPort:     0,
-		NodeVersion:    "5457",
 		LegacyVersion:  "5457",
 		PC92Bitmap:     5,
 		HopCount:       99,
@@ -95,6 +94,7 @@ func TestManagerStartDialsOutboundAndBothPeersOnly(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	setTestPeerIdentity(t, manager)
 	if err := manager.Start(ctx); err != nil {
 		t.Fatalf("Start() error: %v", err)
 	}
@@ -108,7 +108,6 @@ func TestManagerStartDialsOutboundAndBothPeersOnly(t *testing.T) {
 
 func TestAuthorizeInboundRejectsDuplicateActivePeer(t *testing.T) {
 	manager, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{
-		NodeVersion:   "5457",
 		LegacyVersion: "5457",
 		Peers: []config.PeeringPeer{{
 			Enabled:        true,

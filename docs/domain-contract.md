@@ -474,8 +474,13 @@ These rules must be explicit, deterministic, and testable.
   progress; timestamp retries after A resume K without duplicating A. Neither
   handshake exchange substitutes for post-establishment C/A recovery. See
   [ADR-0260](decisions/ADR-0260-cccluster-outbound-handshake.md).
-- PC18 uses truthful runtime product/build identity independently of numeric
-  compatibility metadata. Invalid enabled identity fails startup.
+- [ADR-0411](decisions/ADR-0411-peering-identity-and-visibility.md) governs
+  service identity. UTC build time or embedded commit time supplies PC18
+  YYMMDD, shared numeric 5300 + YYMM and DDHHMM, and PC92 K product metadata.
+  Retired identity keys warn and have no effect. Invalid enabled identity fails startup.
+- Required records precede optional user-only A/D supplements to DXSpider PC9x
+  sessions for mixed membership. They share the existing hop and resource limits.
+  Optional admission neither registers recovery nor retries on refusal.
 - PC92 supports A/C/D/K. Complete C is atomic; unsupported F/R and unknown
   actions grant neither topology nor freshness. CCCluster receives direct local
   publication but is excluded from transit PC92 broadcasts.

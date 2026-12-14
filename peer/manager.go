@@ -67,6 +67,9 @@ type Manager struct {
 	announceBroadcast func(kind, line, from string, receivedAt time.Time)
 	directMessage     func(to, line string)
 	reconnects        atomic.Uint64
+	// Per-recipient admission totals, never evidence of downstream delivery.
+	supplementAdmitted atomic.Uint64
+	supplementSkipped  atomic.Uint64
 	// Active diagnostic borrows use this lock until the logger Service is
 	// detached. After Stop, the pointer-free summary belongs to this Manager.
 	diagnosticsMu              sync.RWMutex
@@ -79,7 +82,7 @@ type Manager struct {
 	blockedPeers               *boundedIndex[string, bool]
 	membershipFn               func() LocalMembership
 	currentDirect              func(string, uint64, uint64, string, string, time.Time) bool
-	pc18Banner                 string
+	identity                   peeringIdentity
 	pc9xGated                  atomic.Bool
 	stopping                   bool
 	wg                         sync.WaitGroup
@@ -211,6 +214,10 @@ func (m *Manager) start(ctx context.Context, loopback bool) error {
 		m.mu.Unlock()
 		return fmt.Errorf("peer manager already started or stopped")
 	}
+	if m.identity.banner == "" {
+		m.mu.Unlock()
+		return fmt.Errorf("peer manager requires a build identity before startup")
+	}
 	startCtx, cancel := context.WithCancel(ctx)
 	m.ctx, m.cancel = startCtx, cancel
 	m.initializeContextOwnersLocked()
@@ -288,9 +295,9 @@ func (m *Manager) Stop() {
 			_ = m.listener.Close()
 		}
 		if m.ctx != nil && m.ctx.Err() == nil {
-			req := protocolRequest{kind: "withdraw", done: make(chan error, 1)}
 			withdrawDeadline := time.Now().Add(2 * time.Second)
-			timer := time.NewTimer(2 * time.Second)
+			req := protocolRequest{kind: "withdraw", done: make(chan error, 1), deadline: withdrawDeadline}
+			timer := time.NewTimer(time.Until(withdrawDeadline))
 			select {
 			case m.protocol.lifecycle <- req:
 				select {
@@ -1020,8 +1027,6 @@ func (m *Manager) sessionSettings(peer PeerEndpoint) sessionSettings {
 	return sessionSettings{
 		localCall:       m.resolveLocalCall(peer),
 		preferPC9x:      peer.preferPC9x,
-		nodeVersion:     m.cfg.NodeVersion,
-		nodeBuild:       m.cfg.NodeBuild,
 		legacyVersion:   m.cfg.LegacyVersion,
 		pc92Bitmap:      m.cfg.PC92Bitmap,
 		nodeCount:       m.cfg.NodeCount,

@@ -23,7 +23,7 @@ func retryV14WireManager(t *testing.T) *Manager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.pc18Banner = "GoCluster Version: test"
+	setTestPeerIdentity(t, m)
 	old := retryV14Candidate(t, m, "N1PEER")
 	m.sessions.Set(old.id, old)
 	m.retryRefused(old, admissionAuthority, time.Now().Add(-3*time.Second))

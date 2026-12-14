@@ -40,7 +40,7 @@ var publicTextSettings = map[string]string{
 		prop_prior_feeds.dst_primary_url prop_prior_feeds.hp30_fallback_url prop_prior_feeds.hp30_primary_url
 		prop_prior_feeds.rtsw_mag_url prop_prior_feeds.rtsw_wind_url prop_prior_feeds.sfi_fallback_url
 		prop_prior_feeds.sfi_primary_url prop_prior_feeds.user_agent receiver_contribution_mode`,
-	"peering.yaml": `peering.legacy_version peering.local_callsign peering.node_build peering.node_version
+	"peering.yaml": `peering.legacy_version peering.local_callsign
 		peering.peers.direction peering.peers.family peering.peers.host peering.peers.login_callsign
 		peering.peers.password peering.peers.remote_callsign peering.telnet_transport`,
 	"pipeline.yaml": `call_correction.adaptive_min_reports.groups.bands call_correction.adaptive_min_reports.groups.name

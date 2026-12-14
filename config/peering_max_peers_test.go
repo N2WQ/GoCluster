@@ -83,7 +83,7 @@ func TestPeeringMaxPeersLoadPopulation(t *testing.T) {
 func TestActivePeeringMaxPeersBoundaries(t *testing.T) {
 	for _, n := range []int{-1, 0, 1, 2, 8, 63, 64, 65} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
-			cfg := PeeringConfig{MaxPeers: n, LocalCallsign: "N0CALL", NodeVersion: "5457", LegacyVersion: "5401", PC92Bitmap: 5}
+			cfg := PeeringConfig{MaxPeers: n, LocalCallsign: "N0CALL", LegacyVersion: "5401", PC92Bitmap: 5}
 			if n < 1 || n > 64 {
 				if _, _, err := NormalizeActivePeeringWireContract(cfg, "N0CALL"); err == nil || !strings.Contains(err.Error(), "peering.max_peers") {
 					t.Fatalf("invalid constructor cap accepted: %v", err)

@@ -12,10 +12,11 @@ import (
 func controllerTestOwner(t *testing.T) (*protocolController, *session, *session, time.Time) {
 	t.Helper()
 	m := &Manager{
-		localCall: "N0LOCAL", cfg: config.PeeringConfig{MaxPeers: 64, PC92Bitmap: 5, NodeVersion: "5457", NodeBuild: "633", HopCount: 99},
+		localCall: "N0LOCAL", cfg: config.PeeringConfig{MaxPeers: 64, PC92Bitmap: 5, HopCount: 99},
 		sessions: newFixedIndex[string, *session](64), candidates: newFixedIndex[*session, *candidateState](128), blockedPeers: newFixedIndex[string, bool](64),
 		admissionFailures: newFixedIndex[string, admissionFailure](64),
 	}
+	setTestPeerIdentity(t, m)
 	p := newProtocolController(m)
 	m.protocol = p
 	addSession := func(call string) *session {

@@ -27,7 +27,7 @@ type nativeDecoder struct {
 
 func newNativeDecoder() (*nativeDecoder, error) {
 	q := peer.NewSpotIngress()
-	cfg := config.PeeringConfig{MaxPeers: 1, LocalCallsign: "N0CALL-1", NodeVersion: "5457", LegacyVersion: "5401", PC92Bitmap: 5, MaxLineLength: peer.MaxPeerFrameBytes, PC92MaxBytes: peer.MaxPeerFrameBytes}
+	cfg := config.PeeringConfig{MaxPeers: 1, LocalCallsign: "N0CALL-1", LegacyVersion: "5401", PC92Bitmap: 5, MaxLineLength: peer.MaxPeerFrameBytes, PC92MaxBytes: peer.MaxPeerFrameBytes}
 	m, err := peer.NewManager(cfg, "N0CALL-1", q, 0, nil)
 	if err != nil {
 		q.Close()

@@ -310,13 +310,35 @@ freshness. CCCluster retains its documented startup and direct local
 publication, and is excluded from transit PC92 broadcasts. This does not claim
 complete CCCluster interoperability or a full legacy topology bridge.
 
-PC18 identifies GoCluster using the startup-resolved UTC YYMMDD version
-(for example, 261003), with separate commit and build time, plus the
-Go version. Release-script builds include a separate release tag (261006r9abc);
-plain and PGO builds omit it. These fields are distinct from numeric compatibility
-version/build (`5457`/`633` by default). An explicitly empty `node_build` is
-omitted. Enabled peering rejects invalid identities and metadata at startup;
-it does not silently continue with an invented banner.
+Enabled peering derives one identity before networking. The UTC build timestamp
+wins, with the embedded Git commit time as fallback if the build time is absent
+or malformed. No usable timestamp or a selected UTC year outside 2000–2046
+stops startup with a diagnostic. Disabled peering needs no wire identity.
+The service ignores retired `peering.node_version` and `peering.node_build`
+and warns on startup even if disabled. Remove both keys from private YAML.
+Keep the previous configuration for rollback with the previous binary.
+
+For 2026-12-14 12:16 UTC, PC18 advertises `GoCluster Version: 261214 Build: 141216`
+plus the optional release tag, commit, selected timestamp and Go version.
+Its numeric field is 7912 (5300 plus decimal YYMM). Locally originated
+PC92 A/C/D/K carry the same 7912 and six-digit DDHHMM build, e.g.
+`5N2WQ-1:7912:141216`. K leaves the optional address empty and uses the
+branch/revision slot for `GoCluster/261214-1216-g09e233bd231e`.
+GoCluster is the product label in that slot. The suffix uses up to 12 hex
+digits and is absent without a usable revision. Spider can still label the
+node Spider, normalize leading zeros or show different versions by interface.
+
+DXSpider 83bb149 can reject a whole record naming the receiver. Keep the
+same authoritative topology for everyone. After mandatory publication, offer
+DXSpider PC9x neighbors an additional user-only A for mixed C/A recovery,
+and user-only copies of mixed additions or withdrawals, including shutdown.
+They use the configured hops and independent timestamps. Pure batches, initial
+handshake A/K, direct CCCluster output and legacy sessions get no extras.
+Optional work yields to timestamp, control queue and shutdown limits without
+retry. Manager.ProtocolStats exposes cumulative per-recipient SupplementAttempts,
+SupplementAdmitted and SupplementSkipped. These measure local queue admission.
+Missed withdrawals can still leave stale users. See [ADR-0411](../docs/decisions/ADR-0411-peering-identity-and-visibility.md)
+and [receiver diagnostics](../docs/troubleshooting/TSR-0156-pc92-self-reference.md).
 
 PC92 membership comes from current telnet sessions. Available user/peer IPs
 are published; there is currently no per-user IP-publication preference.

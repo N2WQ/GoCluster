@@ -14,6 +14,10 @@ const membershipServiceInterval = 100 * time.Millisecond
 // queue. Startup still has its fixed deadline if competing candidates cannot fit.
 func (p *protocolController) nonMembershipCapacity(needed int) error {
 	wall := p.authorityWallNow().UTC()
+	return p.nonMembershipCapacityAt(wall, needed)
+}
+
+func (p *protocolController) nonMembershipCapacityAt(wall time.Time, needed int) error {
 	remaining, err := p.timestamps.RemainingAt(wall)
 	if err != nil {
 		return err
@@ -41,11 +45,10 @@ func membershipDelta(previous, current *boundedIndex[string, PC92Entry]) (remove
 
 // Check the complete delta before its first enqueue. An exhausted second must
 // not leave D repeatedly reissued while its matching A waits for a later slot.
-func (p *protocolController) publishDelta(recipients []*session, previous, current *boundedIndex[string, PC92Entry]) error {
+func (p *protocolController) publishDelta(recipients []*session, removed, added []PC92Entry) error {
 	if len(recipients) == 0 {
 		return nil
 	}
-	removed, added := membershipDelta(previous, current)
 	needed := 0
 	if len(removed) != 0 {
 		needed++
@@ -79,21 +82,33 @@ func (p *protocolController) publishMembership(entries *boundedIndex[string, PC9
 			normal = append(normal, s)
 		}
 	}
-	if p.dirty {
-		if err := p.publishDelta(normal, p.published, entries); err != nil {
+	var extras membershipSupplements
+	if p.dirty && len(normal) != 0 {
+		extras.removed, extras.added = membershipDelta(p.published, entries)
+		if err := p.publishDelta(normal, extras.removed, extras.added); err != nil {
 			p.publicationError(err, now)
 			return
 		}
+		extras.normal = normal
 	}
 	// This generation is now admitted for every non-recovering owner. Recovery
 	// owns its independent baseline; pacing it must not resend normal deltas or
 	// let unrelated recoveries postpone the next ordinary membership obligation.
 	p.published = entries
 	p.dirty = false
-	if err := p.finishRecoveries(entries); err != nil {
-		p.publicationError(err, now)
-		return
+	err := p.finishRecoveries(entries, &extras)
+	if err == nil {
+		err = p.publishKeepalives()
 	}
+	if err != nil {
+		p.publicationError(err, now)
+	}
+	// Completed batches still count as skipped if a later mandatory
+	// publication used the remaining capacity or gated the controller.
+	p.publishSupplements(&extras, entries, err != nil)
+}
+
+func (p *protocolController) publishKeepalives() error {
 	// Identical root/count K records share one allocation and ordered enqueue
 	// across every due peer. Pending state remains bounded by configured peers.
 	var keepalive []*session
@@ -105,22 +120,21 @@ func (p *protocolController) publishMembership(entries *boundedIndex[string, PC9
 		}
 	}
 	if len(keepalive) == 0 {
-		return
+		return nil
 	}
 	if err := p.nonMembershipCapacity(1); err != nil {
-		p.publicationError(err, now)
-		return
+		return err
 	}
 	if err := p.sendRecord(keepalive, "K", nil, false); err != nil {
-		p.publicationError(err, now)
-		return
+		return err
 	}
 	for _, s := range keepalive {
 		p.pendingK.Delete(s)
 	}
+	return nil
 }
 
-func (p *protocolController) finishRecoveries(entries *boundedIndex[string, PC92Entry]) error {
+func (p *protocolController) finishRecoveries(entries *boundedIndex[string, PC92Entry], extras *membershipSupplements) error {
 	peers := make([]*session, 0, p.recovering.Len())
 	for s := range p.recovering.All() {
 		peers = append(peers, s)
@@ -138,7 +152,7 @@ func (p *protocolController) finishRecoveries(entries *boundedIndex[string, PC92
 		if state.phase == 0 {
 			continue
 		}
-		if err := p.finishRecovery(s, state, entries); err != nil {
+		if err := p.finishRecovery(s, state, entries, extras); err != nil {
 			return err
 		}
 	}
@@ -177,10 +191,12 @@ func (p *protocolController) finishRecoveries(entries *boundedIndex[string, PC92
 	for _, s := range starting {
 		p.recovering.Delete(s)
 	}
+	extras.recovered = append(extras.recovered, starting...)
+	extras.members = members
 	return nil
 }
 
-func (p *protocolController) finishRecovery(s *session, state recoveryState, entries *boundedIndex[string, PC92Entry]) error {
+func (p *protocolController) finishRecovery(s *session, state recoveryState, entries *boundedIndex[string, PC92Entry], extras *membershipSupplements) error {
 	f, err := ParseFrame(state.metadata)
 	if err != nil {
 		return fmt.Errorf("invalid retained recovery: %w", err)
@@ -200,8 +216,16 @@ func (p *protocolController) finishRecovery(s *session, state recoveryState, ent
 	for _, entry := range r.Members {
 		baseline.Set(entry.Call, entry)
 	}
-	if err := p.publishDelta([]*session{s}, baseline, entries); err != nil {
+	removed, added := membershipDelta(baseline, entries)
+	if err := p.publishDelta([]*session{s}, removed, added); err != nil {
 		return err
+	}
+	pureUserAdd := len(added) != 0 && !added[0].IsNode() && !mixedMembership(added)
+	if mixedMembership(removed) || pureUserAdd {
+		extras.interrupted = append(extras.interrupted, interruptedSupplement{s, state.metadata, pureUserAdd})
+	}
+	if !pureUserAdd {
+		extras.recovered = append(extras.recovered, s)
 	}
 	p.recovering.Delete(s)
 	return nil

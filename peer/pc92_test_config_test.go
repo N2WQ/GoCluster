@@ -12,9 +12,6 @@ func completeProtocolTestConfig(cfg config.PeeringConfig, localCall string) conf
 	if cfg.LocalCallsign == "" {
 		cfg.LocalCallsign = localCall
 	}
-	if cfg.NodeVersion == "" {
-		cfg.NodeVersion = "5457"
-	}
 	if cfg.LegacyVersion == "" {
 		cfg.LegacyVersion = "5457"
 	}

@@ -90,6 +90,36 @@ func (d *LoadDiagnostics) addError(message string) {
 	d.Errors = append(d.Errors, message)
 }
 
+// retiredPeeringDiagnostics replaces generic extra-key warnings with migration
+// advice before merging runtime files. Check the decoded mapping too, since
+// YAML aliases can supply settings the syntax-only unknown-field walk misses.
+func retiredPeeringDiagnostics(file string, doc map[string]any, unknown []yamlconfig.Diagnostic) []yamlconfig.Diagnostic {
+	for _, key := range []string{"node_version", "node_build"} {
+		if _, present := yamlValueAt(doc, "peering", key); !present {
+			continue
+		}
+		path := "peering." + key
+		warning := yamlconfig.Diagnostic{
+			Severity: yamlconfig.DiagnosticWarning,
+			Source:   file,
+			Path:     path,
+			Message:  fmt.Sprintf("retired YAML key %q is ignored. Remove it from the configuration. PC18 and PC92 identity comes from the executable.", path),
+		}
+		replaced := false
+		for i, diag := range unknown {
+			if diag.Path == path && diag.Severity == yamlconfig.DiagnosticWarning {
+				unknown[i] = warning
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			unknown = append(unknown, warning)
+		}
+	}
+	return unknown
+}
+
 func (d *LoadDiagnostics) appendYAMLDiagnostics(diags []yamlconfig.Diagnostic) {
 	for _, diag := range diags {
 		message := diag.Error()
@@ -216,7 +246,6 @@ var runtimeAllowEmptySettings = map[string]struct{}{
 	"telnet.dialect_welcome_message": {},
 	"telnet.path_status_message":     {},
 	"peering.topology.db_path":       {},
-	"peering.node_build":             {},
 	"reputation.ipinfo_api_token":    {},
 }
 

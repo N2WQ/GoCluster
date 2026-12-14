@@ -79,7 +79,14 @@ func TestPC92V11ChangedOwnershipEnvelope(t *testing.T) {
 	const priorLocalWork = 5783936
 	const recoveryWires = 64 * 65536
 	const baselineScratch = 512 << 10
-	local := priorLocalWork + recoveryWires + baselineScratch
+	// One turn can retain both normal delta slices and one recovery
+	// generation while filtering users. Interrupted recoveries borrow the
+	// charged wires above and decode serially. Allow six simultaneous slices
+	// rounded up to twice the member cap, and another parser/encoder workspace.
+	const maxMembers = 1000 + 64
+	extras := 6*dedupeOracleAllocation(2*maxMembers*int(unsafe.Sizeof(PC92Entry{}))+8) +
+		(512 << 10) + (16 << 10) // controller lists and interrupted references
+	local := priorLocalWork + recoveryWires + baselineScratch + extras
 	if local > localPublicationReservedBytes {
 		t.Fatalf("local publication overlap %d exceeds %d", local, localPublicationReservedBytes)
 	}

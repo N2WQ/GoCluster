@@ -345,7 +345,7 @@ func startPSKRZeroPeer(ctx context.Context) (*pskrZeroPeer, error) {
 		return nil, err
 	}
 	cfg := config.PeeringConfig{Enabled: true, MaxPeers: 1, LocalCallsign: "N0CALL", ListenPort: 0,
-		ForwardSpots: true, HopCount: 99, NodeVersion: "5457", NodeBuild: "633", LegacyVersion: "5401", PC92Bitmap: 5,
+		ForwardSpots: true, HopCount: 99, LegacyVersion: "5401", PC92Bitmap: 5,
 		TelnetTransport: config.TelnetTransportNative, WriteQueueSize: 32, MaxLineLength: pskrZeroFrameBytes, PC92MaxBytes: pskrZeroFrameBytes,
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 5, InitSeconds: 5},
 		Peers: []config.PeeringPeer{{Enabled: true, Direction: config.PeeringPeerDirectionOutbound, Family: config.PeeringPeerFamilyDXSpider,
@@ -355,7 +355,7 @@ func startPSKRZeroPeer(ctx context.Context) (*pskrZeroPeer, error) {
 	if err != nil {
 		return nil, errors.Join(err, socket.close())
 	}
-	if err := manager.SetBuildIdentity("s5-zero-fixture", "", "", "", ""); err != nil {
+	if err := manager.SetBuildIdentity("s5-zero-fixture", "", "", "2026-10-01T12:00:00Z", ""); err != nil {
 		manager.Stop()
 		return nil, errors.Join(err, socket.close())
 	}

@@ -76,8 +76,9 @@ func TestCCV2V8EffectiveOffFingerprint(t *testing.T) {
 	// Derived by marshaling the actual 21c763e5 config.go through a Go source
 	// overlay before adding this setting, not by deleting a field at test time.
 	const oldCorrection = "189fa83f3a4e73ef8aeb2d7c396536233237a730bc0a1de0c790bb12ae7165ba"
-	// Updated after Slice B1 removed retired PathReliability.VOACAPFallback from config.Config.
-	const oldPipeline = "359e1a9d05276762f07460b4dc78c2a19906083a41240aae84522fd64bde02e9"
+	// ADR-0411 removed Peering.NodeVersion and NodeBuild. Reinserting only
+	// those two empty strings in the serialized config restores the prior hash.
+	const oldPipeline = "0d4070c185f704bb608cd06aa5e2de2cd0de4e4b3b1fcf48ee0f2ef06c4d5239"
 	cfg := config.Config{}
 	if hashAnyStable(cfg.CallCorrection) != oldCorrection {
 		t.Fatal("false changed the legacy correction fingerprint")

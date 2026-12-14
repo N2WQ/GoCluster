@@ -40,3 +40,20 @@ startup-second wait against the same running DXSpider receiver and its retained
 following second's C/A. This is a sender-component restart, not an OS-process or
 full-daemon reconnect test. Only the receiver's normal runtime clock input is
 controlled; its route membership and freshness state are never rewritten.
+
+## Two-revision visibility check
+
+Use the same Perl runtime and library paths as above. Set `DXSPIDER_PERL`
+to the executable, `DXSPIDER_ROOT` to the clean 3e9b362 checkout and
+`DXSPIDER_SQLITE_ROOT` to a separate clean checkout of
+`83bb14958536748a81ba22bb205536ab761250d1`. Include the Perl DLL directory
+on PATH and install DBD::SQLite in the test runtime. From the repository root run
+
+```powershell
+./scripts/test-windows.ps1 -Packages ./peer -Run 'TestDXSpiderReferenceGoSessionStartup|TestDXSpiderSQLiteSession'
+```
+
+Both suites must execute both PC9x directions and both legacy controls. The
+SQLite PC9x cases inspect the rejected mixed baseline and accepted supplement
+and feed actual forwarded K and A into a second isolated site. A skipped case
+provides no evidence. The original full qualification pin is unchanged.

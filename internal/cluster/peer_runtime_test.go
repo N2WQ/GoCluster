@@ -13,7 +13,7 @@ import (
 func peerRuntimeTestConfig() *config.Config {
 	return &config.Config{Peering: config.PeeringConfig{
 		Enabled: true, MaxPeers: 64, LocalCallsign: "N0CALL-1", HopCount: 99,
-		NodeVersion: "5457", NodeBuild: "633", LegacyVersion: "5401", PC92Bitmap: 5,
+		LegacyVersion: "5401", PC92Bitmap: 5,
 		MaxLineLength: 65536, PC92MaxBytes: 65536, WriteQueueSize: 128,
 	}}
 }
@@ -31,11 +31,16 @@ func TestPeerInvalidBuildIdentityFailsBeforeNetworkStartup(t *testing.T) {
 		name   string
 		mutate func(*BuildInfo)
 	}{
-		{"oversized", func(build *BuildInfo) { build.Version = strings.Repeat("x", 4096) }},
+		{"oversized", func(build *BuildInfo) { build.GoVersion = strings.Repeat("x", 4096) }},
+		{"missing timestamp", func(build *BuildInfo) { build.BuildTime = "unknown" }},
+		{"invalid timestamps", func(build *BuildInfo) { build.BuildTime, build.VCSTime = "bad", "also bad" }},
+		{"unsupported year", func(build *BuildInfo) {
+			build.BuildTime, build.VCSTime = "2047-01-01T00:00:00Z", build.BuildTime
+		}},
 		{"oversized release tag", func(build *BuildInfo) { build.ReleaseTag = strings.Repeat("x", 4096) }},
 		{"escaped expansion", func(build *BuildInfo) { build.Commit = strings.Repeat("^", 300) }},
 		{"combined fields", func(build *BuildInfo) {
-			build.Version = strings.Repeat("v", 400)
+			build.ReleaseTag = strings.Repeat("v", 400)
 			build.Commit = strings.Repeat("a", 400)
 			build.GoVersion = strings.Repeat("g", 400)
 		}},
@@ -58,6 +63,20 @@ func TestPeerInvalidBuildIdentityFailsBeforeNetworkStartup(t *testing.T) {
 				t.Fatal("telnet started before peer identity was validated")
 			}
 		})
+	}
+}
+
+func TestPeerBuildTimeFallback(t *testing.T) {
+	build := peerRuntimeTestBuild()
+	build.VCSTime = "2025-12-01T23:59:59Z"
+	if got := build.peeringBuildTime(); got != build.BuildTime {
+		t.Fatalf("valid linker time lost to VCS: %q", got)
+	}
+	build.BuildTime = "malformed"
+	r := newClusterRuntime(build, peerRuntimeTestConfig(), "", config.LoadDiagnostics{})
+	t.Cleanup(r.close)
+	if !r.initializePeerManager() || r.peerManager == nil || r.versionInfo.BuildTime != "malformed" {
+		t.Fatalf("VCS fallback failed or changed local version: %+v, %v", r.versionInfo, r.startupErr)
 	}
 }
 

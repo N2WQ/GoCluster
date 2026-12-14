@@ -37,7 +37,7 @@ func newQ5Rig(t *testing.T) *q5Rig {
 	t.Helper()
 	port := q6Port(t)
 	r := &q5Rig{addr: fmt.Sprintf("127.0.0.1:%d", port)}
-	cfg := config.PeeringConfig{Enabled: true, ForwardSpots: true, ListenPort: port, LocalCallsign: "N0CALL", NodeVersion: "5457", NodeBuild: "633", PC92Bitmap: 5, HopCount: 99, MaxLineLength: 65536, PC92MaxBytes: 65536, WriteQueueSize: 128, KeepaliveSeconds: 600, ConfigSeconds: 1800,
+	cfg := config.PeeringConfig{Enabled: true, ForwardSpots: true, ListenPort: port, LocalCallsign: "N0CALL", PC92Bitmap: 5, HopCount: 99, MaxLineLength: 65536, PC92MaxBytes: 65536, WriteQueueSize: 128, KeepaliveSeconds: 600, ConfigSeconds: 1800,
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 60, InitSeconds: 60, IdleSeconds: 3600}}
 	for _, call := range []string{"GB7SRC", "GB7DST", "GB7HEALTH"} {
 		cfg.Peers = append(cfg.Peers, config.PeeringPeer{Enabled: true, Family: config.PeeringPeerFamilyDXSpider, Direction: config.PeeringPeerDirectionInbound, PreferPC9x: true, RemoteCallsign: call})
@@ -48,7 +48,7 @@ func newQ5Rig(t *testing.T) *q5Rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.m.SetBuildIdentity("v7-q5", "", "local", "2026-10-01", "go1.26"); err != nil {
+	if err := r.m.SetBuildIdentity("v7-q5", "", "local", "2026-10-01T12:00:00Z", "go1.26"); err != nil {
 		t.Fatal(err)
 	}
 	r.m.SetAnnouncementBroadcast(func(line string) {

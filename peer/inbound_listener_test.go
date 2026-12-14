@@ -42,7 +42,6 @@ func (inboundAcceptDiagnostics) Status(uint8) peerdiag.StreamStatus { return pee
 func TestInboundListenerRejectsPeerIPBeforePC18(t *testing.T) {
 	diagnostics := inboundAcceptDiagnostics{records: make(chan string, 8)}
 	manager, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{
-		NodeVersion:    "5457",
 		LegacyVersion:  "5457",
 		PC92Bitmap:     5,
 		HopCount:       99,

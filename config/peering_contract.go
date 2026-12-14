@@ -148,15 +148,8 @@ func validatePeeringWireContract(cfg *PeeringConfig) error {
 		return fmt.Errorf("invalid peering.local_callsign: requires a DXSpider callsign of at most 15 bytes")
 	}
 	cfg.LocalCallsign = call
-	for _, entry := range []struct{ name, value string }{
-		{"node_version", cfg.NodeVersion}, {"node_build", cfg.NodeBuild}, {"legacy_version", cfg.LegacyVersion},
-	} {
-		if entry.value == "" && entry.name == "node_build" {
-			continue
-		}
-		if !peerNumericMetadata(entry.value) {
-			return fmt.Errorf("invalid peering.%s: requires 1 to 10 decimal digits", entry.name)
-		}
+	if !peerNumericMetadata(cfg.LegacyVersion) {
+		return fmt.Errorf("invalid peering.legacy_version: requires 1 to 10 decimal digits")
 	}
 	if cfg.HopCount < 0 || cfg.HopCount > 99 {
 		return fmt.Errorf("invalid peering.hop_count: must be between 0 and 99")

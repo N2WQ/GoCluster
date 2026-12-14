@@ -9,10 +9,9 @@ func TestPC92V14RetryGrantToStartupGateBarrier(t *testing.T) {
 	for _, inbound := range []bool{false, true} {
 		p, old, _, _, base := recoveryV12Owner(t)
 		m := p.manager
-		m.pc18Banner = "GoCluster Version: test"
 		m.retryRefused(old, admissionAuthority, base)
 		s := retryV14Ready(t, p, old, base.Add(time.Second), true)
-		s.nodeVersion, s.phaseDeadline = "5457", time.Now().Add(time.Second)
+		s.phaseDeadline = time.Now().Add(time.Second)
 		s.priorityLineCh = make(chan string, 128)
 		p.serviceAdmissionRecovery(base.Add(time.Second))
 		if !m.retrySessionAllowed(s) {

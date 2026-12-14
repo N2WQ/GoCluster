@@ -24,6 +24,7 @@ type binaryVersion struct {
 	releaseTag string
 	commit     string
 	buildTime  string
+	vcsTime    string
 	goVersion  string
 }
 
@@ -58,20 +59,19 @@ func resolveBinaryVersion() binaryVersion {
 	}
 
 	vcsRevision := ""
-	vcsTime := ""
 	for _, setting := range buildInfo.Settings {
 		switch setting.Key {
 		case "vcs.revision":
 			vcsRevision = strings.TrimSpace(setting.Value)
 		case "vcs.time":
-			vcsTime = strings.TrimSpace(setting.Value)
+			info.vcsTime = strings.TrimSpace(setting.Value)
 		}
 	}
 	if info.commit == "unknown" && vcsRevision != "" {
 		info.commit = shortRevision(vcsRevision)
 	}
-	if info.buildTime == "unknown" && vcsTime != "" {
-		info.buildTime = vcsTime
+	if info.buildTime == "unknown" && info.vcsTime != "" {
+		info.buildTime = info.vcsTime
 	}
 	if info.version == "dev" {
 		switch generated := compileDateVersion(info.buildTime); {
@@ -163,6 +163,7 @@ func (info binaryVersion) clusterBuildInfo() cluster.BuildInfo {
 		ReleaseTag: info.releaseTag,
 		Commit:     info.commit,
 		BuildTime:  info.buildTime,
+		VCSTime:    info.vcsTime,
 		GoVersion:  info.goVersion,
 	}
 }

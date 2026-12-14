@@ -46,6 +46,7 @@ func runPC92V12RecoveryCostGate(t *testing.T, sustained, baseline bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	setTestPeerIdentity(t, m)
 	ctx, cancel := context.WithCancel(t.Context())
 	m.ctx, m.cancel = ctx, cancel
 	p := m.protocol

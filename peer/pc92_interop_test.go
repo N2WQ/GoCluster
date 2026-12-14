@@ -23,7 +23,11 @@ import (
 
 const dxSpiderReferenceCommit = "3e9b3621d94dd45c68702e4a0f896aac33f2a91d"
 
+const dxSpiderSQLiteCommit = "83bb14958536748a81ba22bb205536ab761250d1"
+
 type dxReferenceResult struct {
+	Forwarded []string
+
 	TX            []string                  `json:"tx"`
 	Channel       map[string]any            `json:"channel"`
 	Routes        map[string]map[string]any `json:"routes"`
@@ -49,17 +53,29 @@ type dxReference struct {
 // script executes this suite with all prerequisites and a pinned clean checkout.
 func startDXReference(t *testing.T, outbound bool, call string) (*dxReference, dxReferenceResult) {
 	t.Helper()
-	root, perl := os.Getenv("DXSPIDER_ROOT"), os.Getenv("DXSPIDER_PERL")
+	return startDXSite(t, outbound, call, "")
+}
+
+func startDXSite(t *testing.T, outbound bool, call, site string) (*dxReference, dxReferenceResult) {
+	t.Helper()
+	root, want := os.Getenv("DXSPIDER_ROOT"), dxSpiderReferenceCommit
+	if site != "" {
+		root, want = os.Getenv("DXSPIDER_SQLITE_ROOT"), dxSpiderSQLiteCommit
+		if root == "" {
+			t.Skip("set DXSPIDER_SQLITE_ROOT to the clean 83bb149 checkout")
+		}
+	}
+	perl := os.Getenv("DXSPIDER_PERL")
 	if root == "" || perl == "" {
 		t.Skip("external DXSpider evidence requires DXSPIDER_ROOT and DXSPIDER_PERL; run scripts/pc92-dxspider-interop.ps1")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	commit, err := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "HEAD").Output()
-	if err != nil || strings.TrimSpace(string(commit)) != dxSpiderReferenceCommit {
+	if err != nil || strings.TrimSpace(string(commit)) != want {
 		cancel()
-		t.Fatalf("reference checkout must be %s: %s %v", dxSpiderReferenceCommit, commit, err)
+		t.Fatalf("reference checkout must be %s: %s %v", want, commit, err)
 	}
-	if err := exec.CommandContext(ctx, "git", "-C", root, "diff", "--quiet", dxSpiderReferenceCommit, "--", "perl", "data/prefix_data.pl").Run(); err != nil {
+	if err := exec.CommandContext(ctx, "git", "-C", root, "diff", "--quiet", want, "--", "perl", "data/prefix_data.pl").Run(); err != nil {
 		cancel()
 		t.Fatalf("reference receiver code or prefix data differs from pinned source: %v", err)
 	}
@@ -73,8 +89,11 @@ func startDXReference(t *testing.T, outbound bool, call string) (*dxReference, d
 		args = append(args, "-I", lib)
 	}
 	args = append(args, filepath.Join(repo, "scripts", "pc92-dxspider-interop.pl"))
+	if site != "" {
+		args = append(args, site)
+	}
 	command := exec.CommandContext(ctx, perl, args...)
-	command.Env = append(os.Environ(), "DXSPIDER_TEST_STATE="+t.TempDir(), "GOCLUSTER_ROOT="+repo, "LC_ALL=C")
+	command.Env = append(os.Environ(), "DXSPIDER_ROOT="+root, "DXSPIDER_TEST_STATE="+t.TempDir(), "GOCLUSTER_ROOT="+repo, "LC_ALL=C")
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	input, err := command.StdinPipe()
@@ -137,11 +156,12 @@ func (r *dxReference) frameAt(line string, at time.Time, calls ...string) dxRefe
 // startup test separately exercises Run and both handshake directions.
 func referencePublicationSender(t *testing.T, wall *time.Time) (*protocolController, *session, func() string) {
 	t.Helper()
-	cfg := config.PeeringConfig{NodeVersion: "5457", NodeBuild: "633", PC92Bitmap: 5, HopCount: 99, WriteQueueSize: 128, MaxLineLength: 65536, PC92MaxBytes: 65536}
+	cfg := config.PeeringConfig{PC92Bitmap: 5, HopCount: 99, WriteQueueSize: 128, MaxLineLength: 65536, PC92MaxBytes: 65536}
 	manager, err := NewManager(completeProtocolTestConfig(cfg, "N0CALL"), "N0CALL", nil, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	setTestPeerIdentity(t, manager)
 	local, remote := net.Pipe()
 	endpoint := PeerEndpoint{remoteCall: "GB7REF", family: config.PeeringPeerFamilyDXSpider, preferPC9x: true}
 	s := newSession(local, dirOutbound, manager, endpoint, manager.sessionSettings(endpoint))
@@ -365,41 +385,41 @@ func TestDXSpiderReferencePC18IdentityAndK(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			line, err := FormatPC18(banner, "5457", true)
+			line, err := FormatPC18(banner, "7910", true)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := "PC18^GoCluster Version: 261003"
+			want := "PC18^GoCluster Version: 261003 Build: 031642"
 			if tc.releaseTag != "" {
 				want += " Release tag: 261003r2"
 			}
-			want += ` Commit: \x391abcdef0123 Built: 2026-10-03T16:42:10Z Go: go1.26.4 pc9x^5457^`
+			want += ` Commit: \x391abcdef0123 Built: 2026-10-03T16:42:10Z Go: go1.26.4 pc9x^7910^`
 			if line != want {
 				t.Fatalf("receiver input = %q, want %q", line, want)
 			}
 			result := reference.frame(line)
-			referenceField(t, result.Channel, "version", "54.57")
+			referenceField(t, result.Channel, "version", "79.1")
 			referenceField(t, result.Channel, "sort", "A")
 			referenceField(t, result.Channel, "do_pc9x", "1")
 			referenceField(t, result.Channel, "do_pc91", "false")
-			referenceField(t, result.Users["N0CALL"], "version", "54.57")
+			referenceField(t, result.Users["N0CALL"], "version", "79.1")
 			stamp, err := NewTimestampGenerator().Next()
 			if err != nil {
 				t.Fatal(err)
 			}
-			wire, err := EncodePC92(&PC92Record{Origin: "N0CALL", Timestamp: stamp, Action: "K", Subject: PC92Entry{Call: "N0CALL", Flags: 5, Version: "5457", Build: "633"}, Hop: 99})
+			wire, err := EncodePC92(&PC92Record{Origin: "N0CALL", Timestamp: stamp, Action: "K", Subject: PC92Entry{Call: "N0CALL", Flags: 5, Version: "7910", Build: "031642"}, Extensions: []string{"", "GoCluster/261003-1642-g91abcdef0123"}, Hop: 99})
 			if err != nil {
 				t.Fatal(err)
 			}
 			result = reference.frame(wire)
-			referenceField(t, result.Channel, "version", "54.57")
+			referenceField(t, result.Channel, "version", "79.1")
 			referenceField(t, result.Channel, "sort", "A")
 			referenceField(t, result.Channel, "do_pc9x", "1")
 			referenceField(t, result.Channel, "do_pc91", "false")
-			referenceField(t, result.Users["N0CALL"], "version", "54.57")
+			referenceField(t, result.Users["N0CALL"], "version", "79.1")
 			referenceField(t, result.Users["N0CALL"], "sort", "S")
-			referenceField(t, result.Routes["N0CALL"], "version", "5457")
-			referenceField(t, result.Routes["N0CALL"], "build", "633")
+			referenceField(t, result.Routes["N0CALL"], "version", "7910")
+			referenceField(t, result.Routes["N0CALL"], "build", "31642")
 			t.Logf("real DXSpider PC18/K: channel=%v user=%v route=%v", result.Channel, result.Users["N0CALL"], result.Routes["N0CALL"])
 		})
 	}
@@ -467,6 +487,14 @@ func TestDXSpiderReferenceCThenAMetadataRecovery(t *testing.T) {
 }
 
 func TestDXSpiderReferenceGoSessionStartup(t *testing.T) {
+	testDXSession(t, "")
+}
+
+func TestDXSpiderSQLiteSession(t *testing.T) {
+	testDXSession(t, "GB7REF")
+}
+
+func testDXSession(t *testing.T, site string) {
 	for _, tc := range []struct {
 		name      string
 		direction direction
@@ -478,8 +506,9 @@ func TestDXSpiderReferenceGoSessionStartup(t *testing.T) {
 		{"Go inbound legacy", dirInbound, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			reference, first := startDXReference(t, tc.direction == dirInbound, "EA8/N0CALL/P-00")
-			cfg := config.PeeringConfig{MaxPeers: 64, NodeVersion: "5457", NodeBuild: "633", LegacyVersion: "5457", PC92Bitmap: 5, HopCount: 99, WriteQueueSize: 128, MaxLineLength: 65536, PC92MaxBytes: 65536,
+			reference, first := startDXSite(t, tc.direction == dirInbound, "EA8/N0CALL/P-00", site)
+			var forwarded []string
+			cfg := config.PeeringConfig{MaxPeers: 64, LegacyVersion: "5457", PC92Bitmap: 5, HopCount: 99, WriteQueueSize: 128, MaxLineLength: 65536, PC92MaxBytes: 65536,
 				Timeouts: config.PeeringTimeouts{LoginSeconds: 10, InitSeconds: 10},
 				Peers:    []config.PeeringPeer{{Enabled: true, RemoteCallsign: "GB7REF", Direction: config.PeeringPeerDirectionInbound, Family: config.PeeringPeerFamilyDXSpider, PreferPC9x: tc.pc9x}}}
 			cfg.LocalCallsign = "EA8/N0CALL/P-00"
@@ -491,6 +520,9 @@ func TestDXSpiderReferenceGoSessionStartup(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithCancel(context.Background())
+			manager.SetMembershipProvider(func() LocalMembership {
+				return LocalMembership{Complete: true, RawCount: 1, Users: []LocalUser{{Login: "K1ABC", IP: "192.0.2.5"}}}
+			})
 			if err := manager.Start(ctx); err != nil {
 				cancel()
 				t.Fatal(err)
@@ -535,17 +567,17 @@ func TestDXSpiderReferenceGoSessionStartup(t *testing.T) {
 				}
 				write("GB7REF")
 				line := read()
-				want := `PC18^GoCluster Version: 261003 Release tag: 261003r2 Commit: \x391abcdef0123 Built: 2026-10-03T16:42:10Z Go: go1.26.4`
+				want := `PC18^GoCluster Version: 261003 Build: 031642 Release tag: 261003r2 Commit: \x391abcdef0123 Built: 2026-10-03T16:42:10Z Go: go1.26.4`
 				if tc.pc9x {
 					want += " pc9x"
 				}
-				want += "^5457^"
+				want += "^7910^"
 				if line != want {
 					t.Fatalf("session PC18 = %q, want %q", line, want)
 				}
 				result := reference.frame(line)
-				referenceField(t, result.Channel, "version", "54.57")
-				referenceField(t, result.Users["N0CALL"], "version", "54.57")
+				referenceField(t, result.Channel, "version", "79.1")
+				referenceField(t, result.Users["N0CALL"], "version", "79.1")
 				if tc.pc9x {
 					referenceField(t, result.Channel, "do_pc9x", "1")
 					referenceField(t, result.Channel, "do_pc91", "false")
@@ -564,6 +596,7 @@ func TestDXSpiderReferenceGoSessionStartup(t *testing.T) {
 			for i := 0; i < 10; i++ {
 				line := read()
 				result = reference.frame(line)
+				forwarded = append(forwarded, result.Forwarded...)
 				for _, reply := range result.TX {
 					write(reply)
 				}
@@ -580,10 +613,26 @@ func TestDXSpiderReferenceGoSessionStartup(t *testing.T) {
 					if !pc92TypeLine(action).match(line) {
 						t.Fatalf("recovery %s missing: %s", action, line)
 					}
-					result = reference.frame(line)
+					if !strings.Contains(line, "5GB7REF") || !strings.Contains(line, "1K1ABC:192.0.2.5") {
+						t.Fatalf("incomplete authoritative %s", line)
+					}
+					result = reference.frame(line, "K1ABC")
+					forwarded = append(forwarded, result.Forwarded...)
+				}
+				if site != "" && result.RouteUsers["K1ABC"] != nil {
+					t.Fatal("self-conflicting snapshot unexpectedly admitted")
+				}
+				line := read()
+				if !strings.HasSuffix(line, "^A^5N0CALL:7910:031642^1K1ABC:192.0.2.5^H99^") {
+					t.Fatalf("supplement = %q", line)
+				}
+				result = reference.frame(line, "K1ABC")
+				referenceField(t, result.RouteUsers["K1ABC"], "ip", "192.0.2.5")
+				if site != "" {
+					verifySpiderNextHop(t, append(forwarded, result.Forwarded...))
 				}
 				referenceField(t, result.Channel, "do_pc9x", "1")
-				referenceField(t, result.Routes["N0CALL"], "version", "5457")
+				referenceField(t, result.Routes["N0CALL"], "version", "7910")
 			} else {
 				referenceField(t, result.Channel, "do_pc9x", "0")
 			}
@@ -591,4 +640,35 @@ func TestDXSpiderReferenceGoSessionStartup(t *testing.T) {
 			t.Logf("actual DXSpider receiver transcript:\n%s", strings.Join(wire, "\n"))
 		})
 	}
+}
+
+// Feed captured broadcasts to a second isolated receiver. A successful local
+// write alone does not prove that either neighbor accepted the membership.
+func verifySpiderNextHop(t *testing.T, lines []string) {
+	t.Helper()
+	next, _ := startDXSite(t, false, "GB7REF", "GB7XYZ")
+	stamp, err := NewTimestampGenerator().Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	next.frame("PC92^GB7REF^" + stamp + "^K^5GB7REF:5457:46^2^0^H99^")
+	next.frame("PC20^")
+	var observed []string
+	var r dxReferenceResult
+	for _, line := range lines {
+		if !strings.HasPrefix(line, "PC92^N0CALL^") {
+			continue
+		}
+		if !strings.HasSuffix(line, "^H98^") {
+			t.Fatalf("forwarded hops: %s", line)
+		}
+		observed = append(observed, strings.Split(line, "^")[3])
+		r = next.frame(line, "N0CALL", "K1ABC")
+	}
+	if fmt.Sprint(observed) != "[K A]" {
+		t.Fatalf("forwarded records: %v", lines)
+	}
+	referenceField(t, r.RouteNodes["N0CALL"], "gitbranch", "GoCluster")
+	referenceField(t, r.RouteNodes["N0CALL"], "gitversion", "261003-1642-g91abcdef0123")
+	referenceField(t, r.RouteUsers["K1ABC"], "ip", "192.0.2.5")
 }

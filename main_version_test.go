@@ -54,6 +54,14 @@ func TestResolveBinaryVersionDateOnlyPreservesMetadata(t *testing.T) {
 	}
 }
 
+func TestPeeringBuildTimePreservesLocalIdentity(t *testing.T) {
+	info := binaryVersion{version: "local", buildTime: "bad-linker-date", vcsTime: "2026-10-01T00:00:00Z"}
+	build := info.clusterBuildInfo()
+	if build.BuildTime != info.buildTime || build.VCSTime != info.vcsTime || build.Version != info.version {
+		t.Fatalf("lost independent build metadata: %+v", build)
+	}
+}
+
 func TestPrintVersionReleaseMetadata(t *testing.T) {
 	for _, releaseTag := range []string{"", "261003r2"} {
 		t.Run(releaseTag, func(t *testing.T) {

@@ -36,13 +36,21 @@ func TestHandleFramePC92QueueFailureClosesWithoutAuthority(t *testing.T) {
 		t.Fatal("refused input changed authority")
 	}
 }
+func setTestPeerIdentity(t *testing.T, m *Manager) {
+	t.Helper()
+	if err := m.SetBuildIdentity("261214", "", "abcdef123456", "2026-12-14T12:16:27Z", "go1.27.1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func newProtocolTestManager(t *testing.T) *Manager {
 	t.Helper()
-	m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{NodeVersion: "5457", NodeBuild: "633", PC92Bitmap: 5, HopCount: 99, MaxLineLength: 65536, PC92MaxBytes: 65536}, "N0LOCAL"), "N0LOCAL", nil, 0, nil)
+	m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{PC92Bitmap: 5, HopCount: 99, MaxLineLength: 65536, PC92MaxBytes: 65536}, "N0LOCAL"), "N0LOCAL", nil, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(m.Stop)
+	setTestPeerIdentity(t, m)
 	return m
 }
 func utcSecond(now time.Time) int { u := now.UTC(); return u.Hour()*3600 + u.Minute()*60 + u.Second() }

@@ -720,8 +720,6 @@ type PeeringConfig struct {
 	LocalCallsign string `yaml:"local_callsign"`
 	ListenPort    int    `yaml:"listen_port"`
 	HopCount      int    `yaml:"hop_count"`
-	NodeVersion   string `yaml:"node_version"`
-	NodeBuild     string `yaml:"node_build"`
 	LegacyVersion string `yaml:"legacy_version"`
 	PC92Bitmap    int    `yaml:"pc92_bitmap"`
 	NodeCount     int    `yaml:"node_count"`
@@ -3068,9 +3066,6 @@ func normalizePeeringConfig(cfg *Config) error {
 	if cfg.Peering.HopCount <= 0 {
 		cfg.Peering.HopCount = 99
 	}
-	if strings.TrimSpace(cfg.Peering.NodeVersion) == "" {
-		cfg.Peering.NodeVersion = "5457"
-	}
 	if strings.TrimSpace(cfg.Peering.LegacyVersion) == "" {
 		cfg.Peering.LegacyVersion = "5401"
 	}
@@ -3711,7 +3706,7 @@ func loadConfigDir(path string) (loadedConfigDir, LoadDiagnostics, error) {
 		if err != nil {
 			return loadedConfigDir{}, diagnostics, fmt.Errorf("failed to inspect config file %q: %w", file, err)
 		}
-		diagnostics.appendYAMLDiagnostics(unknown)
+		diagnostics.appendYAMLDiagnostics(retiredPeeringDiagnostics(file, doc, unknown))
 		legacyHumanUnknown, err := legacyHumanTelnetUnknownFieldDiagnostics(file, data)
 		if err != nil {
 			return loadedConfigDir{}, diagnostics, fmt.Errorf("failed to inspect legacy human telnet config file %q: %w", file, err)

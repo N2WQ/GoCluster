@@ -4,6 +4,8 @@
 - Date: 2026-10-03
 - Decision Origin: Design
 
+[ADR-0411](ADR-0411-peering-identity-and-visibility.md) supersedes service PC18/PC92 numeric identity and timestamp selection only.
+
 ## Context
 
 The owner selected exactly `YYMMDD` for generated, displayed, and PC18 build

@@ -23,7 +23,7 @@ func entryValues(entries *boundedIndex[string, PC92Entry]) []PC92Entry {
 }
 func (p *protocolController) rootEntry() PC92Entry {
 	m := p.manager
-	return PC92Entry{Call: m.localCall, Flags: uint8(m.cfg.PC92Bitmap), Version: m.cfg.NodeVersion, Build: m.cfg.NodeBuild}
+	return PC92Entry{Call: m.localCall, Flags: uint8(m.cfg.PC92Bitmap), Version: m.identity.version, Build: m.identity.build}
 }
 func (p *protocolController) membershipEntries() (*boundedIndex[string, PC92Entry], bool) {
 	m := p.manager
@@ -119,6 +119,8 @@ func (p *protocolController) encodeRecord(action, stamp string, members []PC92En
 		}
 	}
 	if action == "K" {
+		// DXSpider expects a positional IP slot before branch/revision.
+		r.Extensions = []string{"", p.manager.identity.descriptor}
 		current, ok := p.membershipEntries()
 		if !ok {
 			return "", fmt.Errorf("local membership unavailable")

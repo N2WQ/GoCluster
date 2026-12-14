@@ -14,7 +14,7 @@ func newTransportTestSession(t *testing.T) (*session, net.Conn) {
 	t.Helper()
 	local, remote := net.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &session{conn: local, writer: bufio.NewWriter(local), ctx: ctx, cancel: cancel, localCall: "N0CALL", remoteCall: "N1REM", nodeVersion: "5457", remoteVersion: "5457", pc92Bitmap: 5, hopCount: 99,
+	s := &session{conn: local, writer: bufio.NewWriter(local), ctx: ctx, cancel: cancel, localCall: "N0CALL", remoteCall: "N1REM", remoteVersion: "5457", pc92Bitmap: 5, hopCount: 99,
 		writeCh: make(chan string, 8), priorityLineCh: make(chan string, defaultPriorityQueue), priorityRawCh: make(chan []byte, defaultPriorityQueue)}
 	t.Cleanup(func() { s.close(); remote.Close(); s.workers.Wait() })
 	return s, remote

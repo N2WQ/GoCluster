@@ -13,6 +13,7 @@ type admissionFailure struct {
 // ProtocolStats is a sampled immutable view. Counters distinguish byte/count
 // refusal from ordinary duplicates and expose every controller-owned index.
 type ProtocolStats struct {
+	SupplementAttempts, SupplementAdmitted, SupplementSkipped                                              uint64
 	Nodes, Users, Edges, Ingress, Freshness                                                                int
 	GraphChargedBytes                                                                                      int
 	ParseScratchBytes, ParseScratchPeakBytes                                                               int64
@@ -30,11 +31,16 @@ func (m *Manager) ProtocolStats() ProtocolStats {
 	if m == nil {
 		return ProtocolStats{}
 	}
-	stats := m.protocolStats.Load()
-	if stats == nil {
-		return ProtocolStats{}
+	var stats ProtocolStats
+	if sampled := m.protocolStats.Load(); sampled != nil {
+		stats = *sampled
 	}
-	return *stats
+	// Shutdown withdrawal can follow the final maintenance sample. Derive
+	// attempts from the same two totals returned even during active publication.
+	stats.SupplementAdmitted = m.supplementAdmitted.Load()
+	stats.SupplementSkipped = m.supplementSkipped.Load()
+	stats.SupplementAttempts = stats.SupplementAdmitted + stats.SupplementSkipped
+	return stats
 }
 func (p *protocolController) sampleStats() {
 	g := p.graph

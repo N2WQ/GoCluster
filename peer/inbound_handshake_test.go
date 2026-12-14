@@ -18,9 +18,9 @@ func currentStartupPC92() string {
 }
 
 func inboundLoginSteps(pc9x bool) []handshakeStep {
-	banner := "PC18^GoCluster Version: test^5457^"
+	banner := "PC18^GoCluster Version: 261214 Build: 141216 Commit: abcdef123456 Built: 2026-12-14T12:16:27Z Go: go1.27.1^7912^"
 	if pc9x {
-		banner = "PC18^GoCluster Version: test pc9x^5457^"
+		banner = "PC18^GoCluster Version: 261214 Build: 141216 Commit: abcdef123456 Built: 2026-12-14T12:16:27Z Go: go1.27.1 pc9x^7912^"
 	}
 	return []handshakeStep{
 		{kind: handshakeExpectTx, matcher: exactLine("login:")},

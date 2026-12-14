@@ -82,8 +82,6 @@ type session struct {
 	pc9x                 bool
 	preferPC9x           bool
 	password             string
-	nodeVersion          string
-	nodeBuild            string
 	legacyVer            string
 	pc92Bitmap           int
 	nodeCount            int
@@ -145,8 +143,6 @@ func newSession(conn net.Conn, dir direction, manager *Manager, peer PeerEndpoin
 		remoteCall:      peer.remoteCall,
 		preferPC9x:      settings.preferPC9x,
 		password:        settings.password,
-		nodeVersion:     settings.nodeVersion,
-		nodeBuild:       settings.nodeBuild,
 		legacyVer:       settings.legacyVersion,
 		pc92Bitmap:      settings.pc92Bitmap,
 		nodeCount:       settings.nodeCount,
@@ -618,7 +614,8 @@ func (s *session) runInboundHandshake() error {
 }
 
 func (s *session) sendInboundStartup() (err error) {
-	line, err := FormatPC18(s.manager.pc18Banner, s.nodeVersion, s.preferPC9x)
+	identity := s.manager.identity
+	line, err := FormatPC18(identity.banner, identity.version, s.preferPC9x)
 	if err != nil {
 		return err
 	}
@@ -811,8 +808,6 @@ func (s *session) sendInit(sendEnd bool) error {
 type sessionSettings struct {
 	localCall       string
 	preferPC9x      bool
-	nodeVersion     string
-	nodeBuild       string
 	legacyVersion   string
 	pc92Bitmap      int
 	nodeCount       int

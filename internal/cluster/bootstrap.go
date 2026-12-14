@@ -90,7 +90,18 @@ type BuildInfo struct {
 	ReleaseTag string
 	Commit     string
 	BuildTime  string
+	VCSTime    string
 	GoVersion  string
+}
+
+// Peering requires a timestamp even when a malformed linker value is retained
+// for local version reporting. A valid but unsupported year must fail the wire
+// contract, never silently switch to a different date.
+func (b BuildInfo) peeringBuildTime() string {
+	if _, err := time.Parse(time.RFC3339, strings.TrimSpace(b.BuildTime)); err != nil {
+		return b.VCSTime
+	}
+	return b.BuildTime
 }
 
 var currentBuildInfo = BuildInfo{

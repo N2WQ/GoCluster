@@ -130,19 +130,27 @@ func (m *Manager) SetCurrentDirectMessage(fn func(string, uint64, uint64, string
 	}
 	m.mu.Unlock()
 }
-func (m *Manager) SetBuildIdentity(version, releaseTag, commit, buildTime, goVersion string) error {
-	banner, err := BuildPC18Banner(version, releaseTag, commit, buildTime, goVersion)
+
+// SetBuildIdentity publishes the entire identity under the startup lock.
+// Once start sets m.ctx, sessions and the controller can read it lock-free.
+func (m *Manager) SetBuildIdentity(_ string, releaseTag, commit, buildTime, goVersion string) error {
+	identity, err := newPeeringIdentity(releaseTag, commit, buildTime, goVersion)
 	if err != nil {
 		return err
 	}
-	line, err := FormatPC18(banner, m.cfg.NodeVersion, true)
+	line, err := FormatPC18(identity.banner, identity.version, true)
 	if err != nil {
 		return err
 	}
 	if m.cfg.MaxLineLength > 0 && len(line) > m.cfg.MaxLineLength {
 		return fmt.Errorf("PC18 exceeds transport limit")
 	}
-	m.pc18Banner = banner
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ctx != nil || m.stopping {
+		return fmt.Errorf("cannot change peering identity after startup or stop")
+	}
+	m.identity = identity
 	return nil
 }
 func (m *Manager) membership() LocalMembership {
@@ -385,7 +393,12 @@ func (p *protocolController) request(req protocolRequest) error {
 		return nil
 	case "withdraw":
 		p.quiescing = true
-		return p.sendRecord(p.sessions(), "D", entryValues(p.published), false)
+		recipients, members := p.sessions(), entryValues(p.published)
+		if err := p.sendRecord(recipients, "D", members, false); err != nil {
+			return err
+		}
+		p.supplement(recipients, "D", members, req.deadline, false)
+		return nil
 	default:
 		return fmt.Errorf("unknown controller request")
 	}

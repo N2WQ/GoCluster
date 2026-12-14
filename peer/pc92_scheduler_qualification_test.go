@@ -188,6 +188,7 @@ func TestPC92SchedulerCombinedMembershipAndMaintenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	setTestPeerIdentity(t, m)
 	ctx, cancel := context.WithCancel(t.Context())
 	m.ctx, m.cancel = ctx, cancel
 	p := m.protocol

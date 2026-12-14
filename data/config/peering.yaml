@@ -11,8 +11,6 @@ peering:
   local_callsign: "N0CALL-1"       # Our node callsign sent in PC92/PC19 frames
   listen_port: 6300                # Optional inbound listen port for peers
   hop_count: 99                    # Hop limit we advertise and decrement on forward
-  node_version: "5457"             # Numeric protocol compatibility version (1-10 digits), separate from GoCluster identity
-  node_build: "633"                # Numeric compatibility build (1-10 digits); explicit empty string omits it
   legacy_version: "5401"           # Legacy PC19 version string
   pc92_bitmap: 5                   # Capabilities bitmap in PC92 entries
   node_count: 1                    # Legacy fallback only; PC92 K derives the actual published direct population

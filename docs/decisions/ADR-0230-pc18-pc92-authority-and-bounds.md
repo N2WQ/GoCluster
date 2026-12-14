@@ -4,6 +4,8 @@
 - Date: 2026-10-01
 - Decision Origin: Design
 
+[ADR-0411](ADR-0411-peering-identity-and-visibility.md) supersedes service PC18/PC92 numeric identity and timestamp selection only.
+
 ## Context
 
 Subsequent [ADR-0234](ADR-0234-peer-owned-resources-and-exact-spot-keys.md)

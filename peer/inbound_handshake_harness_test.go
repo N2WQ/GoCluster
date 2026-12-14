@@ -138,7 +138,6 @@ func newInboundHarnessManager(t *testing.T, scenario inboundScenario) (*Manager,
 
 	ingest := make(chan *spot.Spot, 8)
 	cfg := config.PeeringConfig{
-		NodeVersion:    "5457",
 		LegacyVersion:  "5457",
 		PC92Bitmap:     5,
 		HopCount:       99,
@@ -164,7 +163,7 @@ func newInboundHarnessManager(t *testing.T, scenario inboundScenario) (*Manager,
 	if err != nil {
 		t.Fatalf("%s: NewManager() error: %v", scenario.name, err)
 	}
-	manager.pc18Banner = "GoCluster Version: test"
+	setTestPeerIdentity(t, manager)
 	ctx, cancel := context.WithCancel(context.Background())
 	if err := manager.Start(ctx); err != nil {
 		cancel()
@@ -202,7 +201,6 @@ func runInboundScenario(t *testing.T, scenario inboundScenario) {
 	manager, ingest := newInboundHarnessManager(t, scenario)
 	settings := sessionSettings{
 		localCall:     "N0CALL",
-		nodeVersion:   "5457",
 		legacyVersion: "5457",
 		pc92Bitmap:    5,
 		nodeCount:     1,

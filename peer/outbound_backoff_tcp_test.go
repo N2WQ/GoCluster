@@ -72,6 +72,7 @@ func TestOutboundTCPBackoffAfterEstablishedDisconnect(t *testing.T) {
 					dropped.Store(true)
 				}
 			})
+			setTestPeerIdentity(t, m)
 			if err = m.Start(context.Background()); err != nil {
 				t.Fatal(err)
 			}
