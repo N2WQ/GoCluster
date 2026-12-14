@@ -19,6 +19,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate commit titles
+        run: python3 -B scripts/commit_titles.py history HEAD
+
+      - name: Exercise Git title hooks
+        run: python3 -B scripts/test_commit_titles.py
+
       - name: Setup Go
         uses: actions/setup-go@v6
         with:

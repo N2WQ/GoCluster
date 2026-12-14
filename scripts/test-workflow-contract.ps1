@@ -258,6 +258,8 @@ try {
   Invoke-MutationFixture $ciPath { Replace-Once $ciPath "throw 'Command oracle tests failed.'" "Write-Host 'ignored'" } { Invoke-Fixture 1 'windows-command-oracle must propagate qualification failures' 'offline failures stop integration' }
 
   foreach ($case in @(
+    @{ From='python3 -B scripts/commit_titles.py history HEAD'; To='echo skipped'; Expected='CI unconditional commit title check missing'; Label='CI checks commit titles' },
+    @{ From='python3 -B scripts/test_commit_titles.py'; To='echo skipped'; Expected='CI required command missing: python3 -B scripts/test_commit_titles.py'; Label='CI exercises title hooks' },
     @{ From='go run ./cmd/codemap check -all'; To='go run ./cmd/codemap list'; Expected='CI required command missing: go run ./cmd/codemap check -all'; Label='CI requires code-map check' },
     @{ From='go test ./...'; To='go test ./cmd/codemap'; Expected='CI required command missing: go test ./...'; Label='CI requires full tests' },
     @{ From='go vet ./...'; To='go vet ./cmd/codemap'; Expected='CI required command missing: go vet ./...'; Label='CI requires full vet' },

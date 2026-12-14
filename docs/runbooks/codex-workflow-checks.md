@@ -5,6 +5,9 @@ does not select a validation lane; `docs/dev-runbook.md` remains authoritative.
 
 Run only checks triggered by the changed surface:
 
+- `python -B scripts/test_commit_titles.py` and
+  `python -B scripts/commit_titles.py history HEAD` for changes to
+  [commit title enforcement](commit-titles.md), its hooks or CI wiring;
 - `scripts/check-workflow-contract.ps1 -BaselineRevision <approved-baseline>`
   for shared authority, routing, retired-requirement, reference, and Claude
   skill/reviewer invariants, plus mechanically representable push-CI, Codex-contract-CI,
