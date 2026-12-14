@@ -8,6 +8,20 @@ on beacon spots display as `BEACON` in telnet and newly archived rows while
 leaving the original peer-forwarded comment unchanged. `NCDXF B` source-class
 spots use `NCDXF BEACON` as that blank-comment display/archive fallback.
 
+## Digital mode observations
+
+For each frequency and mode, GoCluster remembers up to 2,048 distinct
+skimmers. Repeated reports from one skimmer refresh its timestamp and count
+as one observation. If the group is still full after expired observations
+are removed, a new skimmer replaces one of the oldest observations. An observation
+exactly `mode_inference.digital_window_seconds` old still counts.
+
+Each frequency and mode tracks the earliest time a remaining report could
+have arrived. Updates and mode lookups skip the scan while even that report
+is within the window. Refreshing or evicting the oldest skimmer can trigger
+an early scan. The scan removes expired reports and finds the oldest survivor
+in one pass.
+
 ## Human Spot Comments
 
 `ParseHumanSpotComment` shares mode and EVENT recognition with the

@@ -1,3 +1,7 @@
+// File role: Assign modes and track recent evidence in the output pipeline.
+// For surprising digital assignments, check the DX cache first, then the
+// frequency's distinct skimmers, expiration window and configured seeds.
+// See TestDigitalSpotterCapacity for refresh and eviction at the limit.
 package spot
 
 import (
@@ -421,7 +425,10 @@ type digitalFreqEntry struct {
 }
 
 type digitalModeEvidence struct {
-	spotters     map[string]time.Time
+	spotters map[string]time.Time
+	// While nonempty, oldestBound is no later than any stored timestamp.
+	// A refresh or eviction can leave it early, costing only an extra scan.
+	oldestBound  time.Time
 	seedUntil    time.Time
 	lastExplicit time.Time
 }
@@ -481,7 +488,14 @@ func (m *digitalFreqMap) Observe(freq int, mode string, spotter string, now time
 	evidence := entry.ensureMode(mode)
 	m.pruneSpotters(evidence, now)
 	if len(evidence.spotters) >= maxDigitalSpottersPerMode {
-		m.evictOldestSpotter(evidence)
+		// A refresh needs no slot. Evicting here would discard a different
+		// skimmer's still-valid evidence when the incoming call is not oldest.
+		if _, present := evidence.spotters[spotter]; !present {
+			m.evictOldestSpotter(evidence)
+		}
+	}
+	if len(evidence.spotters) == 0 || now.Before(evidence.oldestBound) {
+		evidence.oldestBound = now
 	}
 	evidence.spotters[spotter] = now
 	evidence.lastExplicit = now
@@ -652,11 +666,26 @@ func (m *digitalFreqMap) pruneSpotters(evidence *digitalModeEvidence, now time.T
 		return
 	}
 	cutoff := now.Add(-m.window)
+	if !evidence.oldestBound.Before(cutoff) {
+		return
+	}
+	// Rebuild the bound in the same pass. Zero is a valid observation time.
+	var oldest time.Time
+	found := false
 	for call, seen := range evidence.spotters {
+		// A report at least as recent as a known survivor is also valid
+		// and cannot move the bound earlier.
+		if found && !seen.Before(oldest) {
+			continue
+		}
 		if seen.Before(cutoff) {
 			delete(evidence.spotters, call)
+			continue
 		}
+		oldest = seen
+		found = true
 	}
+	evidence.oldestBound = oldest
 }
 
 func (m *digitalFreqMap) evictOldestSpotter(evidence *digitalModeEvidence) {
