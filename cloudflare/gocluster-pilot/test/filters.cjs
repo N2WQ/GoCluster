@@ -2526,6 +2526,168 @@ const repeatSpot = (call, seconds, snr = 10, freq = 14025, extraNs = 0n) => [
   },
 ];
 
+test("paired rails expire on an idle tick, including heat, tags and focused rows", async t => {
+  const page = await repeatPage(t);
+  const now = new Date("2026-12-09T12:00:00Z");
+  await page.clock.setFixedTime(now);
+  await feedReports(page, [tenEU("DL1A", 899999, 28001), tenEU("DL2B", 900000, 28002)]);
+  await bandTile(page, "10m").click();
+  await checkRail(page, 1);
+  await page.locator(".op-tag").getByText("DL 1", { exact: true }).click();
+  await waitForSpotCalls(page, ["DL1A"]);
+  assert.equal(await page.locator(".bm-heat-fill").count(), 1);
+  await page.clock.setFixedTime(new Date(+now + 1));
+  await checkRail(page, 0);
+  await waitForSpotCalls(page, []);
+  assert.equal(await page.locator(".bm-heat-fill, .bm-vspot, .op-tag").count(), 0);
+  await page.locator(".op-card.on").click();
+  await page.locator(".bm-cont-pill").waitFor({ state: "detached" });
+});
+
+test("paired rails share search, edited rules and Unknown focus when a band drops", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=40m OR BAND=20m")] });
+  await button(page, "Close filters").click();
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await feedReports(page, [
+    ["X1A", "40m", "CW", 1000, false, [1, "", "XX"]],
+    ["X2B", "20m", "CW", 1000, false, [1, "", ""]],
+    ["DL1C", "40m", "USB", 1000, false, germanyDX],
+  ]);
+  await bandTile(page, "40m").click();
+  await checkRail(page, 2);
+  const search = page.getByRole("searchbox");
+  await search.fill("DL1C");
+  await checkRail(page, 1);
+  assert.deepEqual(await page.locator(".bm-vcall").allTextContents(), ["DL1C"]);
+  await search.fill("");
+  await checkRail(page, 2);
+  const filters = page.getByRole("button", { name: /^Filters(?: \(|$)/ });
+  await filters.click();
+  await editRule(page, 1, "MODE=CW");
+  await button(page, "Close filters").click();
+  await checkRail(page, 1);
+  await page.locator(".op-card").filter({ hasText: "Unknown" }).click();
+  await waitForSpotCalls(page, ["X1A"]);
+  await filters.click();
+  await card(page, 1).getByLabel("Expression", { exact: true }).fill("BAND=20m");
+  await bandTile(page, "All").and(page.locator('[aria-selected="true"]')).waitFor();
+  await waitForSpotCalls(page, ["X2B", "X1A"]);
+});
+
+async function checkRail(page, total) {
+  await page.waitForFunction(n => {
+    const count = document.querySelector(".bm-rtop .muted")?.textContent;
+    const badges = [...document.querySelectorAll(".op-card-top .n")];
+    return count?.startsWith(n + " stn") && badges.length >= 6 &&
+      badges.reduce((sum, el) => sum + (Number(el.textContent) || 0), 0) === n;
+  }, total);
+}
+
+test("paired rails keep 83 stations across age and high traffic with Digi rejected", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW")] });
+  await button(page, "Close filters").click();
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await feedReports(page, [
+    ...Array.from({ length: 83 }, (_, i) => ["K1A" + i, "40m", "CW", i < 66 ? 1000 : 720000, false, usaDX]),
+    ["K1DIG", "40m", "FT8", 1000, false, usaDX],
+    ["K1OLD", "40m", "CW", 900000, false, usaDX],
+    ["K1NEXT", "40m", "CW", -60000, false, usaDX],
+    ["K1HIGH", "40m", "CW", 500, false, usaDX, { freq: 7400 }],
+  ]);
+  await bandTile(page, "40m").click();
+  await checkRail(page, 83);
+  await page.locator(".bm-chip").getByText("Digi").click();
+  await feedReports(page, Array.from({ length: 4000 }, () => ["K2B", "20m", "CW", 1000]));
+  await checkRail(page, 83);
+  assert.equal(await page.locator(".bm-vspot").count(), 83);
+  await page.locator(".op-card").filter({ hasText: "North America" }).click();
+  await waitForSpotCalls(page, Array.from({ length: 83 }, (_, i) => "K1A" + (82 - i)));
+});
+
+test("paired rails choose one latest continent before focus and clear empty selections", async t => {
+  const page = await repeatPage(t);
+  const stamp = BigInt(Date.now() - 5000) * 1000000n;
+  await feedReports(page, [
+    ["DL1A", "40m", "CW", 1000, false, germanyDX],
+    ["K1A", "40m", "CW", 0, false, usaDX, { timeNs: String(stamp + 1n) }],
+    ["K1A", "40m", "CW", 0, false, germanyDX, { timeNs: String(stamp) }],
+    ["K1A", "40m", "FT8", 500, false, germanyDX],
+    ["VK0A", "40m", "UNKNOWN", 1000, false, [1, "Antarctica", "AN"]],
+    ["X1A", "40m", "RTTY", 1000, false, [1, "", "XX"]],
+  ]);
+  await bandTile(page, "40m").click();
+  await checkRail(page, 3);
+  const card = name => page.locator(".op-card").filter({ hasText: name });
+  await card("Antarctica").waitFor();
+  await card("Europe").click();
+  await checkRail(page, 1);
+  await waitForSpotCalls(page, ["DL1A"]);
+  const toggle = name => page.locator(".bm-chip").getByText(name, { exact: true }).click();
+  await toggle("Digi");
+  await checkRail(page, 2);
+  await waitForSpotCalls(page, ["K1A", "DL1A"]);
+  await page.locator(".bm-cont-pill").click();
+  await toggle("RTTY");
+  await checkRail(page, 4);
+  await card("Unknown").click();
+  await waitForSpotCalls(page, ["X1A"]);
+  assert.match(await spotsFooter(page).textContent(), /to Unknown/);
+  await toggle("RTTY");
+  await checkRail(page, 0);
+  await waitForSpotCalls(page, []);
+  await page.locator(".bm-cont-pill").click();
+  for (const mode of ["CW", "Digi", "SSB"]) await toggle(mode);
+  await checkRail(page, 0);
+});
+
+test("paired rails separate 10m range clicks from full grid clicks", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [tenEU("DL1A", 1000, 28700), tenEU("DL1B", 2000, 28700.1), tenEU("DL1C", 3000, 29700)]);
+  await bandTile(page, "10m").click();
+  await checkRail(page, 1);
+  await page.locator(".op-card").filter({ hasText: "Europe" }).click();
+  await waitForSpotCalls(page, ["DL1A"]);
+  await page.locator(".bm-chip").getByText("Upper").click();
+  await checkRail(page, 2);
+  await waitForSpotCalls(page, ["DL1C", "DL1B"]);
+  await page.locator(".bm-cont-pill").click();
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 3 stations. DL: Favorable, 3 stations").click();
+  await waitForSpotCalls(page, ["DL1C", "DL1B", "DL1A"]);
+  await checkRail(page, 1);
+});
+
+test("paired rails keep 30000 distinct stations reachable with bounded labels", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [["K1OLD", "40m", "CW", 1000, false, usaDX]]);
+  await bandTile(page, "40m").click();
+  await checkRail(page, 1);
+  await page.evaluate(sample => {
+    sample[2] = String(BigInt(Date.now() - 10000) * 1000000n);
+    sample[5] = "40m";
+    sample[6] = "CW";
+    sample[15] = false;
+    for (let i = 0; i < 30000; i++) {
+      sample[1] = i + 2;
+      sample[3] = 7000 + i / 100;
+      sample[18][0] = "K" + i;
+      cluster.session.feed(JSON.stringify(sample) + "\n");
+    }
+  }, capture.find(r => r[0] === "s"));
+  await checkRail(page, 30000);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const i of [0, 29999]) {
+      await page.locator(".bm-vscroll").evaluate((el, end) => { el.scrollTop = end ? el.scrollHeight : 0; }, i);
+      const label = page.locator('.bm-vspot[data-call="K' + i + '"]');
+      await label.click();
+      await page.locator("h2.callsign").getByText("K" + i, { exact: true }).waitFor();
+      await page.locator('button[aria-label="Close"]').first().click();
+      assert.ok(await page.locator(".bm-vspot").count() < 150);
+    }
+  }
+});
+
 async function repeatPage(t, width = 1280) {
   const page = await editor(t, { rules: [] });
   await button(page, "Close filters").click();

@@ -85,7 +85,17 @@ current clock.
 
 ## Read the Band Map
 
-The map places each station at its latest passing spot on the selected band
+In **Spots**, select one band to see the vertical bandmap and Openings
+side by side. Both use the latest qualifying report per callsign from
+the last 15 minutes, within the newest 30,000 reports across all bands.
+Your rules, search, range and map mode buttons apply to both panels.
+CW and SSB start enabled. Unknown modes appear when any mode is on.
+The total includes stations outside the visible scroll area. Antarctica
+and Unknown appear when needed so every station belongs to one badge.
+Click a badge to list its stations in Spots, subject to your row limit.
+Clear the continent filter with ×. The heat trace includes repeat reports.
+
+The separate horizontal Band Map places each station at its latest passing spot on the selected band
 from the last ten minutes of the newest 4,000 retained reports. A callsign counts once on
 each band, even when it was spotted in several modes. Under **All**, the map
 opens the band with the most stations it can draw in that band's opening
