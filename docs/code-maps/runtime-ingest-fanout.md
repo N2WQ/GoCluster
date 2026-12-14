@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `0d4f2185bb7e5e57`
+- Source fingerprint: `3507ef3082d33298`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -13,7 +13,7 @@
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 67 | 236 |
-| `dxcluster/peer` | `peer` | 63 | 140 |
+| `dxcluster/peer` | `peer` | 64 | 141 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
 | `dxcluster/telnet` | `telnet` | 96 | 209 |
 
@@ -497,6 +497,7 @@ Source files:
 - `peer/pc92_resources.go`
 - `peer/pc92_retry.go`
 - `peer/pc92_scheduler.go`
+- `peer/pc92_supplement.go`
 - `peer/pc93.go`
 - `peer/protocol.go`
 - `peer/qualification_admission.go`
@@ -621,6 +622,7 @@ Test files:
 - `peer/pc92_scratch_regression_test.go`
 - `peer/pc92_staging_allocation_test.go`
 - `peer/pc92_storage_lifecycle_test.go`
+- `peer/pc92_supplement_test.go`
 - `peer/pc92_test_config_test.go`
 - `peer/pc92_wire_v11_test.go`
 - `peer/pc93_test.go`
@@ -1130,6 +1132,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| ADR-0411 | Accepted | 2026-12-14 | peer, config, recovery | `area:peer` |
 | ADR-0408 | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | `area:telnet` |
 | ADR-0404 | Accepted | 2026-12-07 | Telnet, live broadcast fanout, worker queues, retention | `area:telnet` |
 | ADR-0399 | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | `area:spot` |
