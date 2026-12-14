@@ -2480,7 +2480,9 @@ const CONN = (() => {
 
     // ------------------------------------------------------------ spots
     onSpot(s) {
-      if (s.t == null) s.t = Date.now();
+      // Stamp receipt before batching. Keep source times for original reports.
+      s.receivedAt = Date.now();
+      if (s.t == null) s.t = s.receivedAt;
       this.spotBuf.push(s);
       if (!this.spotTimer) this.spotTimer = setTimeout(() => this.flushSpots(), 150);
     }
@@ -4334,9 +4336,10 @@ function snrMeter(s) {
   return Math.max(0.06, Math.min(1, ft ? (s.snr + 24) / 36 : s.snr / 40));
 }
 function repeatCount(call, { group, expanded, toggle }) {
-  const label = `${expanded ? "Collapse" : "Expand"} ${call}, ${plural(group.length, "report")}`;
+  const count = new Set(group.map(r => r.s.deCall)).size;
+  const label = `${expanded ? "Collapse" : "Expand"} ${call}, ${plural(count, "spotter")}, ${plural(group.length, "report")}`;
   return html`<button type="button" class="repeat-count mono" title=${label} aria-label=${label}
-    aria-expanded=${expanded ? "true" : "false"} aria-controls=${"repeat-" + group[0].s.id} onClick=${toggle}>×${group.length}</button>`;
+    aria-expanded=${expanded ? "true" : "false"} aria-controls=${"repeat-" + group[0].s.id} onClick=${toggle}>×${count}</button>`;
 }
 function locatorCenter(grid) {
   if (typeof grid !== "string") return null;
@@ -4392,28 +4395,13 @@ function viaSummary(group) {
     .map(([label, n]) => `${label} ${n}`);
   return { text: parts.join(" · "), title: `${group.length} reports: ${parts.join(", ")}` };
 }
-// The report with the latest time. Arrival order can differ, so ties and missing
-// times fall back to the arrival id.
-function newestReport(group) {
-  const timeOf = s => (typeof s.timeNs === "string" && /^-?\d{1,25}$/.test(s.timeNs) ? BigInt(s.timeNs) : null);
-  let best = group[0].s;
-  for (const row of group) {
-    const s = row.s, a = timeOf(s), b = timeOf(best);
-    const newer = a !== null && b !== null && a !== b ? a > b
-      : (a === null) !== (b === null) ? a !== null
-      : s.id > best.id;
-    if (newer) best = s;
-  }
-  return best;
-}
 function clubRankSource(s) {
   return s.clubScope === "world" ? "World list" : s.clubScope === "band_mode" ? "Band and mode list" : "";
 }
 const COLUMNS = {
   time: { label: "Time", tpl: "62px", minW: 0, cell: (s, r, x) => {
-    // A group shows its newest report time, which is not always the last one to arrive.
-    const u = x.newest || s;
-    return html`<span class="c-time mono" title=${u.t != null ? new Date(u.t).toUTCString() : "No time"}>${fmtTime(u.t)}</span>`;
+    const t = x.receipt ? s.receivedAt : s.t;
+    return html`<span class="c-time mono" title=${t != null ? new Date(t).toUTCString() : "No time"}>${fmtTime(t)}</span>`;
   } },
   dx: { label: "DX", tpl: "minmax(104px,140px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
     ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono" title=${s.dxCall}>${s.dxCall}</b>`}
@@ -4463,7 +4451,7 @@ function moveCol(from, to, after) {
   setPrefs({ colOrder: o });
 }
 
-function SpotRow({ r, sel, cols, group, best, member, expanded, toggle }) {
+function SpotRow({ r, sel, cols, group, best, member, expanded, toggle, receipt }) {
   const s = r.s;
   const userGrid = S.snap.operatingGrid;
   const dxGrid = s.dxGrid || "";
@@ -4471,25 +4459,33 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle }) {
   const geometry = useMemo(() => showGeometry ? shortPath(userGrid, dxGrid) : null, [showGeometry, userGrid, dxGrid]);
   const derived = S.snap.operatingGridDerived ? (s.dx?.gridDerived ? "derived user and DX locators" : "a derived user locator")
     : s.dx?.gridDerived ? "a derived DX locator" : "";
-  const openDetails = () => set({ selSpot: best?.snr || s, drawer: "spot" });
-  const reported = best?.snr || s;
+  const openDetails = () => set({ selSpot: s, drawer: "spot" });
   const solarMin = Math.floor(Date.now() / 60000);
   const solar = useMemo(() => spotSolarState(s, solarMin * 60000), [s.dxGrid, s.band, solarMin]);
   const split = useMemo(() => parseSplit(s.comment), [s.comment]);
   const x = {
     own: SIM.baseCallOf(s.dxCall) === S.snap.baseCall, watch: watchHit(s.dxCall),
-    cmt: (s.cwSpeeds && s.cwSpeeds.length ? fmtCw(s) + " " : "") + (s.comment || ""),
-    group, best, member, expanded, toggle, openDetails, newest: group ? newestReport(group) : null, showSpotter: cols.includes("de"), geometry, derived, solar, split,
+    cmt: (s.cwSpeeds && s.cwSpeeds.length ? fmtCw(s) + " " : "") + (member && s.human ? "" : s.comment || ""),
+    group, best, member, expanded, toggle, openDetails, receipt, showSpotter: cols.includes("de"), geometry, derived, solar, split,
   };
   return html`<div role="row" tabindex=${group ? undefined : "0"} data-call=${s.dxCall} class=${cls("row", group && "repeat-summary", member && "repeat-member", !r.pass && "hidden", sel && "sel", x.own && "own", x.watch && "watch", s.beacon && "beacon")} style=${`--bc:${BAND_COLOR[s.band] || "var(--line)"}`}
       onMouseEnter=${() => highlightCall(s.dxCall)} onMouseLeave=${() => highlightCall(null)}
       onClick=${group ? undefined : openDetails} onKeyDown=${group ? undefined : e => { if (e.key === "Enter") openDetails(); }}>
-    ${cols.map(k => COLUMNS[k].cell(k === "clubRank" || k === "freq" || k === "rep" || k === "de" || k === "via" ? reported : s, r, x))}
+    ${cols.map(k => COLUMNS[k].cell(k === "rep" && best?.snr ? best.snr : s, r, x))}
   </div>`;
 }
 
-const REPEAT_FREQUENCY_SPAN = 10; // Table frequency in hundredths of a kHz (100 Hz total).
-const REPEAT_TIME_SPAN = 60_000_000_000n;
+// Compare the full span at table precision (hundredths of a kHz).
+function repeatSpan(mode) {
+  if (mode === "CW" || mode === "RTTY") return 25;
+  if (mode === "USB" || mode === "LSB") return 50;
+  return 10;
+}
+function canGroup(row) {
+  const s = row.s;
+  return row.pass && (s.automated || s.human) && s.band && s.band !== "???" &&
+    s.mode !== "UNKNOWN" && /^-?\d{1,25}$/.test(s.timeNs);
+}
 // One index per active Spots list. Keep only group identities and bounds for
 // the report window. Summaries always use the currently displayed reports.
 function repeatGroups(rows, cap, sourceLimit, ref, context) {
@@ -4508,34 +4504,31 @@ function repeatGroups(rows, cap, sourceLimit, ref, context) {
 
   function add(row) {
     const s = row.s;
-    if (!row.pass || !s.automated || !s.band || s.band === "???" || s.mode === "UNKNOWN" ||
-        !/^-?\d{1,25}$/.test(s.timeNs)) {
+    if (!canGroup(row)) {
       members.set(s.streamSeq, null);
       return;
     }
     const key = JSON.stringify([s.dxCall, s.band, s.mode]);
     const freq = Math.round(Number(fmtFreq(s.freq)) * 100);
-    const time = BigInt(s.timeNs);
+    const span = repeatSpan(s.mode);
     let candidates = signals.get(key);
     if (!candidates) {
       candidates = [];
       signals.set(key, candidates);
     }
-    // Compare both extremes so adjacent reports cannot bridge a QSY or
-    // turn a fixed minute into a sliding window.
-    let group = candidates.find(g => freq >= g.freqMax - REPEAT_FREQUENCY_SPAN &&
-      freq <= g.freqMin + REPEAT_FREQUENCY_SPAN && time >= g.timeMax - REPEAT_TIME_SPAN &&
-      time <= g.timeMin + REPEAT_TIME_SPAN);
+    // Only time rolls. Preserve both frequency extremes to prevent drift.
+    // Candidates stay in creation order even when their rows move.
+    let group = candidates.find(g => freq >= g.freqMax - span && freq <= g.freqMin + span &&
+      s.receivedAt >= g.last && s.receivedAt - g.last <= 60000);
     if (!group) {
-      group = { id: s.id, key, count: 0, freqMin: freq, freqMax: freq, timeMin: time, timeMax: time };
+      group = { id: s.id, key, count: 0, freqMin: freq, freqMax: freq };
       candidates.unshift(group);
     }
     members.set(s.streamSeq, group);
     group.count++;
     group.freqMin = Math.min(group.freqMin, freq);
     group.freqMax = Math.max(group.freqMax, freq);
-    if (time < group.timeMin) group.timeMin = time;
-    if (time > group.timeMax) group.timeMax = time;
+    group.last = s.receivedAt;
   }
 
   // Replay unseen arrivals before pruning the source. One paint can cross
@@ -4566,7 +4559,8 @@ function repeatGroups(rows, cap, sourceLimit, ref, context) {
     if (!display.has(id)) display.set(id, []);
     display.get(id).push(row);
   }
-  return [...display].sort(([a], [b]) => b - a);
+  // Sequence breaks ties for arrivals in the same millisecond.
+  return [...display].sort(([, a], [, b]) => b.at(-1).s.streamSeq - a.at(-1).s.streamSeq);
 }
 
 const CONFIDENCE_ORDER = ["?", "S", "P", "V"];
@@ -4593,11 +4587,13 @@ function bestRepeatReports(group) {
 function RepeatGroup({ group, cols }) {
   const [expanded, setExpanded] = useState(false);
   return html`<div role="presentation" class="repeat-group">
-    <${SpotRow} r=${group[group.length - 1]} cols=${cols} group=${group} best=${bestRepeatReports(group)}
+    <${SpotRow} r=${group[group.length - 1]} cols=${cols} group=${group} receipt=${true} best=${bestRepeatReports(group)}
       expanded=${expanded} toggle=${() => setExpanded(!expanded)} />
     <div role="presentation" class="repeat-members" id=${"repeat-" + group[0].s.id} hidden=${!expanded}>
-      ${expanded ? group.slice().reverse().map(r => html`<${SpotRow} key=${r.s.id} r=${r} cols=${cols}
-        member=${true} sel=${S.selSpot && S.selSpot.id === r.s.id} />`) : null}
+      ${expanded ? group.slice().reverse().map(r => html`<div key=${r.s.id}>
+        <${SpotRow} r=${r} cols=${cols} member=${true} sel=${S.selSpot && S.selSpot.id === r.s.id} />
+        ${r.s.human && r.s.comment ? html`<div class="repeat-comment">${r.s.comment}</div>` : null}
+      </div>`) : null}
     </div>
   </div>`;
 }
@@ -4673,10 +4669,15 @@ function ColumnHead({ k, drag, setDrag }) {
 }
 // Animate only the incoming prefix. The stream remains the source of truth:
 // no queued reports, per-row timers, or synthetic scrolling while following.
-function useSpotGlide(port, display, enabled, context) {
+function useSpotGlide(port, display, enabled, grouped, context) {
   const body = useRef(null);
   const motion = useRef({ animation: null, held: false, previous: null });
   const state = motion.current;
+  // Hold one rendered list through a press. Pausing the animation alone
+  // cannot prevent a promotion replacing the row under the pointer.
+  if (grouped && state.held && state.context.every((v, i) => v === context[i])) display = state.display;
+  state.display = display;
+  state.context = context;
   function stop() {
     state.animation?.cancel();
     state.animation = null;
@@ -4703,6 +4704,7 @@ function useSpotGlide(port, display, enabled, context) {
     const release = e => {
       if (!state.held || !e.isPrimary) return;
       state.held = false;
+      notify(true);
       if (state.animation?.playState === "paused") state.animation.play();
     };
     el.addEventListener("pointerdown", hold);
@@ -4763,7 +4765,7 @@ function useSpotGlide(port, display, enabled, context) {
     stop();
     if (offset) el.scrollTop += offset;
   }
-  return { body, takeOver };
+  return { body, takeOver, display };
 }
 
 function StreamView({ focusBand, preview, rail }) {
@@ -4797,8 +4799,8 @@ function StreamView({ focusBand, preview, rail }) {
   ]) : rows.slice(-cap).reverse().map(r => [r.s.id, [r]]);
   const cols = colOrder().filter(k => colVisible(k));
   const layout = columnLayout(cols);
-  const glide = useSpotGlide(ref, display, !scrolled && !cell && !preview, [
-    S.spots, focusBand, S.focusCont, S.search, grouped, layout, S.prefs.density,
+  const glide = useSpotGlide(ref, display, !scrolled && !cell && !preview, grouped, [
+    S.spots, focusBand, S.focusCont, S.search, grouped, preview?.set, preview?.switches, cell, cap, layout, S.prefs.density,
     S.prefs.smallSpotRows, S.prefs.textSize, w,
   ]);
   const updatePause = paused => {
@@ -4829,16 +4831,16 @@ function StreamView({ focusBand, preview, rail }) {
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
     <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} drag=${drag} setDrag=${setDrag} />`)}</div>
     <div class="tbody" role="rowgroup" ref=${glide.body}>
-      ${display.map(([id, group]) => {
+      ${glide.display.map(([id, group]) => {
         const r = group[group.length - 1];
         return group.length > 1
           ? html`<${RepeatGroup} key=${"group-" + id} group=${group} cols=${cols} />`
-          : html`<${SpotRow} key=${r.s.id} cols=${cols} r=${r} sel=${S.selSpot && S.selSpot.id === r.s.id} />`;
+          : html`<${SpotRow} key=${r.s.id} cols=${cols} r=${r} receipt=${grouped && canGroup(r)} sel=${S.selSpot && S.selSpot.id === r.s.id} />`;
       })}
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "", openingFocus: null } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
-    <footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total, rail) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · ${grouped ? "newest groups first" : "newest first"}</span>
+    <footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total, rail) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · ${grouped ? "latest arrivals first" : "newest first"}</span>
       <span class="grow"></span><span class="tfoot-hint">${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
   </section>`;
 }

@@ -300,7 +300,10 @@ async function feedReports(page, reports) {
       if (options.spotter) record[19] = [options.spotter, ...sample[19].slice(1)];
       record[18] = [call, ...dx, ...sample[18].slice(1 + dx.length)];
       if (options.path !== undefined) record[21] = options.path;
-      feed(record);
+      // Vary receipt independently of wire time, even within a single flush.
+      const now = Date.now;
+      if (options.receivedAt != null) Date.now = () => options.receivedAt;
+      try { feed(record); } finally { Date.now = now; }
     }
   }, { records: capture, reports });
   await page.waitForFunction(() => !cluster.spotTimer);
@@ -2806,10 +2809,11 @@ test("spot glide yields to a small scroll, manual reading and a mid-motion click
   await page.mouse.move(box.x + 12, box.y + box.height / 2);
   await page.mouse.down();
   await feedReports(page, [repeatSpot("K4NEW", 5)]);
-  await page.locator(".stream .row[data-call=K4NEW]").waitFor();
+  await page.waitForFunction(() => S.spots.at(-1).dxCall === "K4NEW");
   await page.waitForTimeout(550);
   await page.mouse.up();
   await page.getByRole("dialog", { name: "Spot details for W39DX" }).waitFor();
+  await page.locator(".stream .row[data-call=K4NEW]").waitFor();
 });
 
 test("spot glide cancels on reset and both glides stop when leaving the view", async t => {
@@ -2952,17 +2956,113 @@ test("band glide gives empty bands, direct input and reduced motion priority", a
   assert.ok(await page.evaluate(() => new Set(mapFrames).size <= 2));
 });
 
-test("stable repeats keep order, summary and expansion across the report cap", async t => {
+test("rolling repeats use receipt time through delays, exact timeout and new activity", async t => {
+  const page = await repeatPage(t);
+  const base = Date.UTC(2026, 11, 14, 12, 30);
+  function report(ms, second, spotter) {
+    const row = repeatSpot("OK1IF", second, 10, 14060.50);
+    Object.assign(row[6], { receivedAt: base + ms, spotter });
+    return row;
+  }
+  const other = repeatSpot("W1ALT", 20);
+  other[2] = "UNKNOWN";
+  await feedReports(page, [report(0, 500, "LZ5DI"), other]);
+  await expectGroups(page, ["W1ALT", "OK1IF"]);
+  const times = page.locator(".stream .c-time");
+  assert.equal(await times.first().getAttribute("title"), new Date(1800000020000).toUTCString());
+  assert.equal(await times.last().getAttribute("title"), new Date(base).toUTCString());
+  await feedReports(page, [report(45000, 90, "GI4DOH"), report(75000, 3, "RK3TD"), report(135000, 2, "RK3TD")]);
+  await expectGroups(page, ["OK1IF×3", "W1ALT"]);
+  assert.equal(await times.first().getAttribute("title"), new Date(base + 135000).toUTCString());
+  await feedReports(page, [report(195001, 4, "RK3TD")]);
+  await expectGroups(page, ["OK1IF", "OK1IF×3", "W1ALT"]);
+  // Only the last member of the older group survives the 250-report cap.
+  await feedReports(page, Array.from({ length: 248 }, () => repeatSpot("K1BUSY", 10)));
+  await expectGroups(page, ["K1BUSY×1", "OK1IF", "OK1IF"]);
+  assert.equal(await times.last().getAttribute("title"), new Date(base + 135000).toUTCString());
+});
+
+test("rolling repeats apply mode-specific total spans at table precision", async t => {
+  const page = await repeatPage(t);
+  const rows = [], expected = [];
+  for (const [mode, hz] of [["CW", 250], ["RTTY", 250], ["USB", 500], ["LSB", 500], ["FT8", 100]]) {
+    const call = "W" + expected.length + "DX";
+    for (const delta of [0, hz, hz + 10]) {
+      const row = repeatSpot(call, 0, 10, 14025 + delta / 1000);
+      row[2] = mode;
+      rows.push(row);
+    }
+    expected.unshift(call, call + "×1");
+  }
+  await feedReports(page, rows);
+  await expectGroups(page, expected);
+  for (const [i, mode] of ["FT8", "LSB", "USB", "RTTY", "CW"].entries()) {
+    assert.equal(await page.locator(".repeat-summary .c-mode").nth(i).textContent(), mode);
+  }
+});
+
+test("rolling repeats keep mixed reports, latest details and visible human comments", async t => {
+  const page = await repeatPage(t);
+  const first = repeatSpot("W2QXR", 80, 45, 14048);
+  Object.assign(first[6], { spotter: "W1NT", conf: "V", path: "MEDIUM" });
+  const bestPath = repeatSpot("W2QXR", 50, 15, 14048.02);
+  Object.assign(bestPath[6], { spotter: "I7JW", conf: "P", path: "HIGH" });
+  const last = repeatSpot("W2QXR", 1, null, 14048.13);
+  const comment = "Working split " + "up".repeat(50);
+  Object.assign(last[6], { human: true, spotter: "W5ZN", comment, conf: "S", path: "MEDIUM" });
+  await feedReports(page, [first, bestPath, repeatSpot("K1BBB", 2), last]);
+  await expectGroups(page, ["W2QXR×3", "K1BBB"]);
+  const summary = page.locator(".repeat-summary");
+  assert.equal(await summary.locator(".c-freq").textContent(), "14048.13");
+  assert.equal(await summary.locator(".c-de .mono").first().textContent(), "W5ZN");
+  assert.equal(await summary.locator(".c-conf").textContent(), "V");
+  assert.equal(await summary.locator(".c-rep").textContent(), "45");
+  assert.match(await summary.locator(".c-rep").getAttribute("title"), /W1NT/);
+  assert.match(await summary.locator(".c-path .p-high").getAttribute("title"), /I7JW/);
+  await summary.locator(".repeat-count").click();
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const note = page.locator(".repeat-members").getByText(comment, { exact: true });
+    await note.waitFor();
+    assert.ok(await note.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
+      el.getBoundingClientRect().bottom <= el.parentElement.nextElementSibling.getBoundingClientRect().top));
+  }
+  await summary.locator(".repeat-dx").click();
+  await page.getByRole("dialog", { name: "Spot details for W2QXR" }).waitFor();
+  assert.deepEqual(await page.evaluate(() => [S.selSpot.freq, S.selSpot.comment]), [14048.13, comment]);
+});
+
+test("rolling repeats keep a pressed call targeted during promotions", async t => {
+  for (const reduced of [false, true]) {
+    const page = await repeatPage(t);
+    if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
+    const calls = ["W1OLD", "W2MID", "W3NEW"];
+    await feedReports(page, calls.flatMap(call => [repeatSpot(call, 0), repeatSpot(call, 1)]));
+    await expectGroups(page, ["W3NEW×1", "W2MID×1", "W1OLD×1"]);
+    const box = await page.locator(".repeat-dx").nth(1).boundingBox();
+    await page.mouse.move(box.x + 8, box.y + box.height / 2);
+    await page.mouse.down();
+    const promoted = reduced ? "W1OLD" : "W2MID";
+    await feedReports(page, [repeatSpot(promoted, 3, 10, 14025.20)]);
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    await page.getByRole("dialog", { name: "Spot details for W2MID" }).waitFor();
+    assert.equal(await page.evaluate(() => S.selSpot.freq), 14025);
+    await page.waitForFunction(call => document.querySelector(".repeat-dx").textContent === call, promoted);
+  }
+});
+
+test("rolling repeats update order, summary and expansion across the report cap", async t => {
   const page = await repeatPage(t);
   const a = (sec, snr) => repeatSpot("K1AAA", sec, snr);
   const batch = [a(0, 45), repeatSpot("K1OLD", 1), repeatSpot("K1BBB", 2), a(59, 22), a(60, 11),
     ...Array.from({ length: 245 }, () => repeatSpot("K1FFF", 60))];
   const rollover = [repeatSpot("K1FFF", 60), repeatSpot("K1AAA", 60, 33, 14025, 1n)];
-  const final = ["K1AAA", "K1FFF×246", "K1BBB", "K1AAA×2"];
+  const final = ["K1AAA×1", "K1FFF×1", "K1BBB"];
   await feedReports(page, batch.slice(0, 3));
   await expectGroups(page, ["K1BBB", "K1OLD", "K1AAA"]);
   await feedReports(page, batch.slice(3));
-  await expectGroups(page, ["K1FFF×245", "K1BBB", "K1OLD", "K1AAA×3"]);
+  await expectGroups(page, ["K1FFF×1", "K1AAA×1", "K1BBB", "K1OLD"]);
   const group = page.locator(".repeat-group").filter({ hasText: "K1AAA" });
   const summary = group.locator(".repeat-summary");
   assert.equal(await summary.locator(".c-rep").textContent(), "45");
@@ -2970,10 +3070,10 @@ test("stable repeats keep order, summary and expansion across the report cap", a
   await group.locator(".repeat-member").nth(2).waitFor();
   await feedReports(page, rollover);
   await expectGroups(page, final);
-  assert.equal(await summary.locator(".c-rep").textContent(), "22");
-  assert.equal(await group.locator(".repeat-member").count(), 2);
+  assert.equal(await summary.locator(".c-rep").textContent(), "33");
+  assert.equal(await group.locator(".repeat-member").count(), 3);
   assert.equal(await summary.locator(".repeat-count").getAttribute("aria-expanded"), "true");
-  assert.equal(await summary.locator(".c-time").getAttribute("title"), new Date(1800000060000).toUTCString());
+  assert.equal(await group.locator(".repeat-member .c-time").first().getAttribute("title"), new Date(1800000060000).toUTCString());
 
   // Same wire sequence in a single flush, before the first rendered group.
   const narrow = await repeatPage(t, 320);
@@ -2981,7 +3081,7 @@ test("stable repeats keep order, summary and expansion across the report cap", a
   await expectGroups(narrow, final);
 });
 
-test("stable repeats survive a busy stream and release inactive groups", async t => {
+test("rolling repeats survive a busy stream and release inactive groups", async t => {
   const page = await repeatPage(t);
   const stations = Array.from({ length: 24 }, (_, i) => "K" + i + "DX");
   const order = stations.slice().reverse();
@@ -2993,29 +3093,32 @@ test("stable repeats survive a busy stream and release inactive groups", async t
     const reports = Array.from({ length: 240 }, (_, i) => repeatSpot(stations[(i + batch) % 24], batch));
     await feedReports(page, reports);
     // Ten reports per station plus the previous batch's ten surviving reports.
-    await expectGroups(page, order.map(call => call + (extra.has(call) ? "×11" : "×10")));
+    const latest = reports.slice(-24).reverse().map(([call]) => call);
+    await expectGroups(page, latest.map(call => call + "×1"));
+    const labels = await page.locator(".repeat-count").evaluateAll(els => els.map(e => e.title));
+    assert.deepEqual(labels, latest.map(call => "Expand " + call + ", 1 spotter, " + (extra.has(call) ? 11 : 10) + " reports"));
     extra = new Set(reports.slice(-10).map(([call]) => call));
   }
   await feedReports(page, Array.from({ length: 250 }, () => repeatSpot("K1FFF", 10)));
-  await expectGroups(page, ["K1FFF×250"]);
+  await expectGroups(page, ["K1FFF×1"]);
   await feedReports(page, [repeatSpot("K0DX", 11)]);
-  await expectGroups(page, ["K0DX", "K1FFF×249"]);
+  await expectGroups(page, ["K0DX", "K1FFF×1"]);
 });
 
-test("stable repeats keep the first anchor across a full source rollover in one paint", async t => {
+test("rolling repeats keep the first anchor across a full source rollover in one paint", async t => {
   const page = await repeatPage(t);
   await feedReports(page, [repeatSpot("K1AAA", 0), repeatSpot("K1BBB", 1)]);
   await expectGroups(page, ["K1BBB", "K1AAA"]);
   // A's first repeat arrives before its anchor falls out of the 1500-report
-  // stream. Retiring that anchor before processing the batch would promote A.
+  // stream. The original low frequency must still limit later drift.
   await feedReports(page, Array.from({ length: 1499 }, (_, i) =>
-    repeatSpot(i % 2 ? "K1BBB" : "K1AAA", 2 + Math.floor(i / 26))));
-  await expectGroups(page, ["K1BBB×125", "K1AAA×125"]);
-  await feedReports(page, [repeatSpot("K1AAA", 61)]);
-  await expectGroups(page, ["K1AAA", "K1BBB×124", "K1AAA×125"]);
+    repeatSpot(i % 2 ? "K1BBB" : "K1AAA", 2 + Math.floor(i / 26), 10, 14025.20)));
+  await expectGroups(page, ["K1AAA×1", "K1BBB×1"]);
+  await feedReports(page, [repeatSpot("K1AAA", 61, 10, 14025.26)]);
+  await expectGroups(page, ["K1AAA", "K1AAA×1", "K1BBB×1"]);
 });
 
-test("stable repeats expire across excluded traffic before a new report arrives", async t => {
+test("rolling repeats expire across excluded traffic before a new report arrives", async t => {
   const page = await repeatPage(t);
   const excluded = mapReport("W1ALT", "40m", 7025);
   await feedReports(page, [repeatSpot("K1AAA", 0), excluded, repeatSpot("K1BBB", 1)]);
@@ -3027,10 +3130,10 @@ test("stable repeats expire across excluded traffic before a new report arrives"
   await feedReports(page, [...otherBand, repeatSpot("K1AAA", 59)]);
   await expectGroups(page, ["K1AAA", "K1BBB"]);
   await feedReports(page, [repeatSpot("K1AAA", 61)]);
-  await expectGroups(page, ["K1AAA×2"]);
+  await expectGroups(page, ["K1AAA×1"]);
 });
 
-test("stable repeats update confidence in place independently of the strongest report", async t => {
+test("rolling repeats promote confidence independently of the strongest report", async t => {
   const page = await repeatPage(t);
   const report = (second, conf, snr) => {
     const row = repeatSpot("K1AAA", second, snr);
@@ -3040,36 +3143,35 @@ test("stable repeats update confidence in place independently of the strongest r
   };
   await feedReports(page, [report(0, "?", 45), repeatSpot("K1BBB", 1)]);
   await expectGroups(page, ["K1BBB", "K1AAA"]);
-  const row = page.locator(summaryRows).last();
+  const row = page.locator(summaryRows + "[data-call=K1AAA]");
   const badge = row.locator(".c-conf .conf");
   assert.equal(await badge.textContent(), "?");
   for (const [second, conf, count] of [[5, "S", 2], [30, "P", 3], [60, "V", 4]]) {
     await feedReports(page, [report(second, conf, 10)]);
-    await expectGroups(page, ["K1BBB", "K1AAA×" + count]);
+    await expectGroups(page, ["K1AAA×" + count, "K1BBB"]);
     assert.equal(await badge.textContent(), conf);
     assert.ok((await badge.getAttribute("title")).endsWith("W" + second + "DX"));
     assert.equal(await row.locator(".c-rep").textContent(), "45");
   }
   // A delayed, lower-confidence report must not downgrade the verified group.
   await feedReports(page, [report(55, "S", 50), report(61, "P", 17)]);
-  await expectGroups(page, ["K1AAA", "K1BBB", "K1AAA×5"]);
+  await expectGroups(page, ["K1AAA×6", "K1BBB"]);
   assert.equal(await badge.textContent(), "V");
   assert.equal(await row.locator(".c-rep").textContent(), "50");
-  assert.equal(await page.locator(summaryRows).first().locator(".c-conf").textContent(), "P");
 });
 
-test("stable repeats rebuild when a filter preview rejects a previously grouped call", async t => {
+test("rolling repeats rebuild when a filter preview rejects a previously grouped call", async t => {
   const page = await repeatPage(t);
   await feedReports(page, [repeatSpot("K1AAA", 0), repeatSpot("K1BBB", 2), repeatSpot("K1AAA", 4)]);
-  await expectGroups(page, ["K1BBB", "K1AAA×2"]);
+  await expectGroups(page, ["K1AAA×1", "K1BBB"]);
   await page.evaluate(() => addCard("reject", "DXCALL=K1AAA"));
   await expectGroups(page, ["K1AAA", "K1BBB", "K1AAA"]);
   assert.equal(await page.locator(".stream .row.hidden").count(), 2);
   await page.evaluate(() => discardDraft());
-  await expectGroups(page, ["K1BBB", "K1AAA×2"]);
+  await expectGroups(page, ["K1AAA×1", "K1BBB"]);
 });
 
-test("stable repeats retain the original time when a single member survives a paused rollover", async t => {
+test("rolling repeats resume with a single surviving member after a paused rollover", async t => {
   const page = await repeatPage(t);
   const stations = Array.from({ length: 30 }, (_, i) => "W" + i + "DX");
   const order = stations.slice().reverse();
@@ -3081,35 +3183,34 @@ test("stable repeats retain the original time when a single member survives a pa
   await button(page, "220 newer spots").waitFor();
   await expectGroups(page, [...order, "K1AAA"]);
   await button(page, "220 newer spots").click();
-  await expectGroups(page, ["K1FFF×219", ...order, "K1AAA"]);
+  await expectGroups(page, ["K1AAA", "K1FFF×1", ...order]);
   await feedReports(page, [repeatSpot("K1AAA", 61)]);
-  await expectGroups(page, ["K1AAA", "K1FFF×219", ...order.slice(0, -1), "K1AAA"]);
+  await expectGroups(page, ["K1AAA×1", "K1FFF×1", ...order.slice(0, -1)]);
 });
 
-test("stable repeats respect delayed reports, QSY, new modes, search and ungrouped order", async t => {
+test("rolling repeats respect delayed reports, QSY, new modes, search and ungrouped order", async t => {
   const page = await repeatPage(t);
-  await feedReports(page, [repeatSpot("K1AAA", 0), repeatSpot("K1AAA", 61), repeatSpot("K1BBB", 62)]);
-  await expectGroups(page, ["K1BBB", "K1AAA", "K1AAA"]);
-  // 30 fits both windows. The more recently formed group wins, without promotion.
-  await feedReports(page, [repeatSpot("K1AAA", 30, 31, 14025.1)]);
-  await expectGroups(page, ["K1BBB", "K1AAA×2", "K1AAA"]);
-  const summary = page.locator(".repeat-summary");
-  assert.equal(await summary.locator(".c-time").getAttribute("title"), new Date(1800000061000).toUTCString());
-  assert.equal(await summary.locator(".c-rep").textContent(), "31");
-  assert.match(await summary.locator(".c-freq").textContent(), /14025\.10/);
-  const otherMode = repeatSpot("K1AAA", 62);
+  const a = freq => repeatSpot("K1AAA", 1, 10, freq);
+  await feedReports(page, [a(14025), a(14025.40), repeatSpot("K1BBB", 2), a(14025)]);
+  await expectGroups(page, ["K1AAA×1", "K1BBB", "K1AAA"]);
+  // Both groups fit. The newer group wins even though the older one just moved up.
+  await feedReports(page, [a(14025.20)]);
+  await expectGroups(page, ["K1AAA×1", "K1AAA×1", "K1BBB"]);
+  await page.locator(".repeat-count").first().click();
+  assert.equal(await page.locator(".repeat-member .c-freq").last().textContent(), "14025.40");
+  const otherMode = a(14025);
   otherMode[2] = "RTTY";
-  await feedReports(page, [repeatSpot("K1AAA", 62, 10, 14025.11), otherMode, repeatSpot("K1AAA", 63)]);
-  await expectGroups(page, ["K1AAA", "K1AAA", "K1BBB", "K1AAA×3", "K1AAA"]);
+  await feedReports(page, [otherMode]);
+  await expectGroups(page, ["K1AAA", "K1AAA×1", "K1AAA×1", "K1BBB"]);
   await page.evaluate(() => set({ search: "K1BBB" }));
   await expectGroups(page, ["K1BBB"]);
   await page.evaluate(() => set({ search: "" }));
-  await expectGroups(page, ["K1AAA", "K1AAA", "K1BBB", "K1AAA×3", "K1AAA"]);
+  await expectGroups(page, ["K1AAA", "K1AAA×1", "K1AAA×1", "K1BBB"]);
   await page.getByRole("switch", { name: "Group repeats" }).click();
-  await expectGroups(page, ["K1AAA", "K1AAA", "K1AAA", "K1AAA", "K1BBB", "K1AAA", "K1AAA"]);
+  await expectGroups(page, ["K1AAA", "K1AAA", "K1AAA", "K1BBB", "K1AAA", "K1AAA"]);
 });
 
-test("stable repeats accumulate while scrolled and resume in original group order", async t => {
+test("rolling repeats accumulate while scrolled and resume in arrival order", async t => {
   const page = await repeatPage(t);
   const calls = Array.from({ length: 32 }, (_, i) => "W" + i + "DX");
   await feedReports(page, calls.map((call, i) => repeatSpot(call, i)));
@@ -3121,7 +3222,7 @@ test("stable repeats accumulate while scrolled and resume in original group orde
   await button(page, "2 newer spots").waitFor();
   await expectGroups(page, order);
   await button(page, "2 newer spots").click();
-  await expectGroups(page, ["K1NEW", ...order.slice(0, -1), "W0DX×2"]);
+  await expectGroups(page, ["K1NEW", "W0DX×1", ...order.slice(0, -1)]);
   await page.locator(".spot-scroll").evaluate(el => { el.scrollTop = 210; });
   await page.waitForFunction(() => S.freezeId > 0);
   await page.evaluate(() => cluster.emit("reset"));
@@ -3134,7 +3235,7 @@ test("grouped and individual DX calls share a left edge", async t => {
   await button(page, "Close filters").click();
   await feedReports(page, ["K7JH", "K7JH", "DL8NBM", "DL8NBM", "I2IOJ"].map(
     (call, i) => [call, "80m", "CW", 5000 - i * 500, false, [], { human: false }]));
-  await expectGroups(page, ["I2IOJ", "DL8NBM×2", "K7JH×2"]);
+  await expectGroups(page, ["I2IOJ", "DL8NBM×1", "K7JH×1"]);
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 });
     const calls = await page.locator(".row .c-dx :is(b, .repeat-dx)").evaluateAll(async nodes => {

@@ -1,6 +1,6 @@
-// Local checks that need no browser: whole-number rule wording and grouped-row Via/UTC choices.
+// Local checks that need no browser: whole-number rule wording and grouped-row Via choices.
 // The bundle is a browser script, so the rule engine (the `GC` block, which is
-// DOM free) is run as is and the three small group helpers are cut from the same
+// DOM free) is run as is and the two small group helpers are cut from the same
 // file by name. This tests the bundle text, not a copy kept in this test.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
@@ -27,7 +27,7 @@ const gcEnd = source.indexOf('if (typeof module !== "undefined") module.exports 
 assert.notEqual(gcEnd, -1);
 const GC = vm.runInNewContext(`${source.slice(0, gcEnd)}\nGC;`, {});
 const helpers = vm.runInNewContext(
-  ["viaLabel", "viaSummary", "newestReport"].map(functionSource).join("\n") + "\n({ viaLabel, viaSummary, newestReport });",
+  ["viaLabel", "viaSummary"].map(functionSource).join("\n") + "\n({ viaLabel, viaSummary });",
   {});
 
 const OVERFLOW = "9223372036854775808"; // 2^63
@@ -76,20 +76,4 @@ test("Via lists each source with its count only when sources differ", () => {
   // One source, including one reported by several digital modes, keeps the ordinary label.
   assert.equal(helpers.viaSummary([row(1, "RBN", "", "1"), row(2, "FT8", "", "2")]), null);
   assert.equal(helpers.viaSummary([row(1, "PSKREPORTER", "", "1"), row(2, "PSKREPORTER", "", "2")]), null);
-});
-
-test("a group takes its newest report time even when it arrived earlier", () => {
-  const second = 1000000000n;
-  // Arrival order 1..3; the last arrival carries the oldest time (a late PSKr report).
-  const late = [row(1, "RBN", "", String(60n * second)), row(2, "RBN", "", String(43n * second)), row(3, "PSKREPORTER", "", String(1n * second))];
-  assert.equal(helpers.newestReport(late).id, 1);
-  // Equal times fall back to the latest arrival.
-  const tie = [row(1, "RBN", "", "5"), row(2, "RBN", "", "5"), row(3, "RBN", "", "5")];
-  assert.equal(helpers.newestReport(tie).id, 3);
-  // In order arrival is unchanged.
-  const ordered = [row(1, "RBN", "", "1"), row(2, "RBN", "", "2")];
-  assert.equal(helpers.newestReport(ordered).id, 2);
-  // A missing time never beats a real one (unreachable for grouped rows, kept defensive).
-  const missing = [row(1, "RBN", "", "9"), { s: { id: 2, source: "RBN", feed: "RBN", timeNs: null, t: null } }];
-  assert.equal(helpers.newestReport(missing).id, 1);
 });

@@ -947,6 +947,7 @@ select.txt { appearance: auto; }
 :is(.repeat-count, .repeat-dx):focus-visible { outline-offset: -2px; }
 .repeat-members { background: var(--surface-2); }
 .repeat-member { border-bottom-style: dashed; }
+.repeat-comment { padding: 3px 12px 6px; overflow-wrap: anywhere; white-space: pre-wrap; font-size: var(--data-size); }
 .repeat-member::before { opacity: .4; }
 .repeat-member .c-dx b { color: var(--muted); font-weight: 500; }
 .repeat-member-call { overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: var(--data-size); }

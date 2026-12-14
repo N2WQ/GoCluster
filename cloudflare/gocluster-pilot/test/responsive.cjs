@@ -394,7 +394,7 @@ test("Spotter and Via keep independent preferences and identify the same report"
   }
   const group = spots.locator(".repeat-group").filter({ hasText: "K1RBN" });
   // The two reports come from different sources, so the summary lists both with counts.
-  await cells(group.locator(".repeat-summary"), "EA8BFK-#", "EA2CW-1 1 · RBN 1");
+  await cells(group.locator(".repeat-summary"), "UA9BA", "EA2CW-1 1 · RBN 1");
   assert.equal(await group.locator(".repeat-summary .c-via").getAttribute("title"), "2 reports: EA2CW-1 1, RBN 1");
   await group.getByRole("button", { name: /2 reports/ }).click();
   await cells(group.locator(".repeat-member").first(), "UA9BA", "EA2CW-1");
