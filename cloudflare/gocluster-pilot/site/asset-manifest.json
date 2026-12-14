@@ -88,8 +88,8 @@
       "sha256": "62c4ffea400078c0eda7f435b22726b4961ebdf74c8506f188e92bec41d8ac51"
     },
     "index.html": {
-      "bytes": 1148,
-      "sha256": "ba06789b5add431f7abf498ba0d5d0e1b9024fb2f06f824220ad0a49fa082c68"
+      "bytes": 1123,
+      "sha256": "c25d82fab90b266761a350c2e53c272f45e7767e59e7490526f64edc02685616"
     },
     "replay/session.jsonl": {
       "bytes": 1724,
