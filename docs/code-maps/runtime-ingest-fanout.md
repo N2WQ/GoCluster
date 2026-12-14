@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `c801b553eaeb609a`
+- Source fingerprint: `80a18b185d26b823`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,10 +12,10 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 234 |
-| `dxcluster/peer` | `peer` | 63 | 139 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 236 |
+| `dxcluster/peer` | `peer` | 63 | 140 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
-| `dxcluster/telnet` | `telnet` | 96 | 208 |
+| `dxcluster/telnet` | `telnet` | 96 | 209 |
 
 ## In-Scope Package Edges
 
@@ -262,6 +262,7 @@ Test files:
 - `internal/cluster/correction_decision_delivery_helpers_test.go`
 - `internal/cluster/correction_decision_delivery_test.go`
 - `internal/cluster/correction_evidence_delivery_test.go`
+- `internal/cluster/correction_fixtures_test.go`
 - `internal/cluster/correction_loss_delivery_test.go`
 - `internal/cluster/correction_numeric_delivery_test.go`
 - `internal/cluster/correction_numeric_runtime_test.go`
@@ -330,6 +331,7 @@ Test files:
 - `internal/cluster/logging_close_owner_test.go`
 - `internal/cluster/logging_root_test.go`
 - `internal/cluster/logging_test.go`
+- `internal/cluster/loopback_start_test.go`
 - `internal/cluster/main_executable_fixture_test.go`
 - `internal/cluster/main_executable_handoff_windows_test.go`
 - `internal/cluster/main_executable_other_test.go`
@@ -550,6 +552,7 @@ Test files:
 - `peer/keys_test.go`
 - `peer/local_spot_publication_fuzz_test.go`
 - `peer/local_spot_publication_test.go`
+- `peer/loopback_start_test.go`
 - `peer/manager_drop_test.go`
 - `peer/manager_legacy_test.go`
 - `peer/manager_test.go`
@@ -1009,6 +1012,7 @@ Test files:
 - `telnet/latency_test.go`
 - `telnet/login_ssid_test.go`
 - `telnet/login_startup_test.go`
+- `telnet/loopback_start_test.go`
 - `telnet/machine_commands_test.go`
 - `telnet/machine_cw_speed_test.go`
 - `telnet/machine_deadline_lifecycle_test.go`

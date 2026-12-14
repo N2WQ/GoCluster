@@ -57,27 +57,6 @@ func expireRetentionPopulation(t *testing.T, r *spot.SignalResolver, d *spot.Sig
 	}
 }
 
-// Windows UTC may remain equal across several real scheduler checks. Wait for
-// the independent observation clock boundary, rather than sleeping an assumed
-// duration or polling the production projection for the desired answer.
-func retentionClockAfter(t *testing.T, boundary time.Time) time.Time {
-	t.Helper()
-	tick := time.NewTicker(time.Millisecond)
-	defer tick.Stop()
-	deadline := time.NewTimer(time.Second)
-	defer deadline.Stop()
-	for {
-		if now := time.Now().UTC(); now.After(boundary) {
-			return now
-		}
-		select {
-		case <-tick.C:
-		case <-deadline.C:
-			t.Fatal("UTC did not cross fixture observation boundary")
-		}
-	}
-}
-
 func TestStabilizerRetentionFreshEvidenceAndReasonBudget(t *testing.T) {
 	for _, floor := range []bool{false, true} {
 		for _, action := range []string{stabilizerTimeoutRelease, stabilizerTimeoutSuppress, "retry_overflow", "thinned"} {

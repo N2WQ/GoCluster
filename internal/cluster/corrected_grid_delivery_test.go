@@ -7,7 +7,6 @@ package cluster
 import (
 	"database/sql"
 	"fmt"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -28,33 +27,6 @@ type correctedGridCase struct {
 	oldDerived, targetDerived, wantDerived bool
 	percent                                int
 	ctySameGrid, invalidCTY, rotateCTY     bool
-}
-
-func correctedGridCTY(t testing.TB) *cty.CTYDatabase {
-	return correctedGridCTYAt(t, 48, -11) // JN58; CTY longitude is west-positive.
-}
-
-func correctedGridCTYAt(t testing.TB, latitude, westLongitude float64) *cty.CTYDatabase {
-	t.Helper()
-	db, err := cty.LoadCTYDatabaseFromReader(strings.NewReader(fmt.Sprintf(`<plist><dict>
-<key>K1ABC</key><dict><key>Country</key><string>Alpha</string><key>ADIF</key><integer>230</integer><key>Continent</key><string>EU</string><key>CQZone</key><integer>1</integer><key>ITUZone</key><integer>2</integer></dict>
-<key>K1ABD</key><dict><key>Country</key><string>Beta</string><key>ADIF</key><integer>281</integer><key>Continent</key><string>NA</string><key>CQZone</key><integer>9</integer><key>ITUZone</key><integer>15</integer><key>Latitude</key><real>%g</real><key>Longitude</key><real>%g</real></dict>
-<key>N0AAA</key><dict><key>Country</key><string>Alpha</string><key>ADIF</key><integer>230</integer><key>Continent</key><string>EU</string><key>CQZone</key><integer>1</integer><key>ITUZone</key><integer>2</integer></dict>
-</dict></plist>`, latitude, westLongitude)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return db
-}
-
-func correctedGridSource(at time.Time, derived bool) *spot.Spot {
-	s := newDeliveryTestSpot("K1ABC", "N0AAA", at)
-	s.SourceType, s.SourceNode = spot.SourcePSKReporter, "PSKREPORTER"
-	s.DXMetadata = spot.CallMetadata{Country: "Alpha", ADIF: 230, Continent: "EU", CQZone: 1, ITUZone: 2, Grid: "FN31", GridDerived: derived}
-	s.DEMetadata = spot.CallMetadata{Country: "Alpha", ADIF: 230, Continent: "EU", CQZone: 1, ITUZone: 2, Grid: "FN20", State: "AA"}
-	s.InvalidateMetadataCache()
-	hydrateSpotPathCells(s)
-	return s
 }
 
 func TestCorrectedGridPolicyAndWriteback(t *testing.T) {
@@ -438,39 +410,4 @@ func TestCorrectedGridDelayedDoesNotRepeatPathLearning(t *testing.T) {
 	if result := pathTimestampPrediction(predictor, recent[0], time.Now().UTC()); result.RawCount != 0 {
 		t.Fatalf("delayed correction learned a second path: %+v", result)
 	}
-}
-
-func correctedGridHeldInput(t *testing.T, configure func(*outputPipeline, *spot.Spot)) (*outputPipeline, *telnetStabilizerEnvelope) {
-	t.Helper()
-	at := time.Now().UTC().Truncate(time.Second)
-	r, d, key := correctionLossResolver(t, 4, 8)
-	p := newDeliveryTestPipeline(buffer.NewRingBuffer(4), nil, telnet.NewServer(telnet.ServerOptions{BroadcastQueue: 4}, nil))
-	db := correctedGridCTY(t)
-	p.ctyLookup = func() *cty.CTYDatabase { return db }
-	p.correctionCfg = correctionLossConfig()
-	p.signalResolver = r
-	p.correctionCfg.StabilizerEnabled, p.correctionCfg.StabilizerMaxChecks = true, 1
-	p.stabilizerEnabled = true
-	p.telnetStabilizer = newTelnetSpotStabilizer(time.Nanosecond, 2)
-	p.telnetStabilizer.Start()
-	t.Cleanup(p.telnetStabilizer.Stop)
-	s := correctedGridSource(at, false)
-	if configure != nil {
-		configure(p, s)
-	}
-	p.processSpot(s, nil)
-	envelope := temporalDeliveryReceiveRetry(t, p.telnetStabilizer, key, 0)
-	seedCorrectedGridWinner(t, r, d, key)
-	return p, envelope
-}
-
-func seedCorrectedGridWinner(t *testing.T, r *spot.SignalResolver, d *spot.SignalResolverDriver, key spot.ResolverSignalKey) {
-	t.Helper()
-	if d.Drain() != 1 {
-		t.Fatal("initial held source was not genuinely enqueued to resolver")
-	}
-	initial := correctionLossPopulation(t, r, key, 1, map[string]int{"K1ABC": 1})
-	at := retentionClockAfter(t, initial.EvaluatedAt.Add(time.Nanosecond))
-	correctionLossAdmit(t, r, d, key, "K1ABD", 14020, at, time.Minute, "N0BBB", "N0CCC", "N0FFF")
-	correctionLossPopulation(t, r, key, 4, map[string]int{"K1ABC": 1, "K1ABD": 3})
 }

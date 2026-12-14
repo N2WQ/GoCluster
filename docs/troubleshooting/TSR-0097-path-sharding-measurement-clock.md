@@ -202,6 +202,23 @@ maintenance owner must retire before capture and the clock domain close.
   all retained safety checks still precede the S4 checkpoint. This task-specific
   exception does not waive S5-S7 gates or establish production performance.
 
+### Short runtime preflight scheduling (2026-12-13)
+
+In CI runs 48838984856 and 48919192498 the second Compact started after a
+writer finished. With GOMAXPROCS=1 on Linux, the original 16,384-operation
+runtime preflight also reproduced disjoint roles without maintenance. The
+initial start signal made workers runnable but did not keep their work spans
+overlapping. This failure can occur with a valid monotonic clock.
+
+Only the short contended preflights coordinate after the first successful
+operation. Each Compact releases a fresh batch before API timing begins.
+Each role must complete work after the call before moving on. The measured
+intervals still have to overlap. This exercises scheduling and correctness,
+without proving simultaneous lock contention or producing performance data.
+Keep the shared-clock preflight, profiles and scored campaign free of these
+gates. For regression checks run TestPathShardRuntimePreflight and the
+TestPathShardPreflight tests on one and multiple CPUs, including under race.
+
 ## References
 
 - Issue(s): owner first-wave request and Approved v3.

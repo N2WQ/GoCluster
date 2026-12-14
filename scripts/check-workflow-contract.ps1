@@ -454,6 +454,36 @@ Require-Pattern ".github/workflows/ci.yml" $ciWorkflow '(?ms)^on:\s*\n\s+push:\s
 Forbid-Pattern ".github/workflows/ci.yml" $ciWorkflow '(?m)^\s*pull_request:' "CI pull-request trigger remains"
 Require-Pattern ".github/workflows/ci.yml" $ciWorkflow '(?ms)^permissions:\s*\n\s+contents: read' "CI least-privilege permissions missing"
 Require-Text ".github/workflows/ci.yml" $ciWorkflow "fetch-depth: 0" "CI full-history checkout missing"
+# Restrict each ordered command check to its own job. A command elsewhere
+# in CI cannot qualify a missing Windows step. Actionlint checks YAML syntax.
+$windowsChecks = @{
+  'windows-product' = @('./scripts/test-windows.ps1', './scripts/test-test-windows.ps1')
+  'windows-command-oracle' = @(
+    '& $python -m unittest discover -s scripts -p ''test*_test.py''',
+    '& $python scripts/test-command-fixes.py'
+  )
+}
+foreach ($job in $windowsChecks.Keys) {
+  $body = Get-PatternGroup 'ci.yml' $ciWorkflow "(?ms)^  ${job}:\s*\n(?<body>.*?)(?=^  [\w-]+:|\z)" 'body' "Missing $job"
+  Require-Pattern 'ci.yml' $body '(?m)^    runs-on: windows-latest\s*$' "$job requires Windows"
+  Forbid-Pattern 'ci.yml' $body '(?m)^    (needs|if):' "$job must run independently"
+  # A skipped step still contains the commands. Only the diagnostic
+  # upload after qualification may be conditional.
+  $qualification = ($body -split '(?m)^      - uses: actions/upload-artifact@', 2)[0]
+  Forbid-Pattern 'ci.yml' $qualification '(?m)^      (?:- |  )if\s*:' "$job qualification must be unconditional"
+  $lines = @($qualification -split '\n' | ForEach-Object { $_.Trim() })
+  $first = [array]::IndexOf($lines, $windowsChecks[$job][0])
+  $second = [array]::IndexOf($lines, $windowsChecks[$job][1])
+  if ($first -lt 0 -or $second -le $first) {
+    Add-Failure "$job qualification missing or out of order"
+  } elseif ($job -eq 'windows-command-oracle') {
+    foreach ($index in @($first, $second)) {
+      if ($lines[$index + 1] -notmatch '^if \(\$LASTEXITCODE\) \{ throw ') {
+        Add-Failure "$job must propagate qualification failures"
+      }
+    }
+  }
+}
 foreach ($command in @(
   'go run ./cmd/codemap check -all',
   'go test ./...',

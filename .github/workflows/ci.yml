@@ -124,9 +124,28 @@ jobs:
           if ($LASTEXITCODE) { throw 'Native Windows C compiler unavailable.' }
           ./scripts/test-windows.ps1
           ./scripts/test-test-windows.ps1
+
+  # Each job owns its checkout. The command driver and product runner
+  # share a binary path and exclusive lock when run in the same checkout.
+  windows-command-oracle:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
       - name: Run command oracles and source-bound integration
         shell: pwsh
         run: |
+          if ((go env CGO_ENABLED) -ne '1') { throw 'Native CGO is required for Windows command qualification.' }
+          gcc --version
+          if ($LASTEXITCODE) { throw 'Native Windows C compiler unavailable.' }
           python -m venv .tmp/telnet-test-venv
           if ($LASTEXITCODE) { throw 'Python environment creation failed.' }
           $python = '.tmp/telnet-test-venv/Scripts/python.exe'

@@ -98,8 +98,15 @@ Use PyYAML 6.0.3 in the pinned environment, without optimized Python:
 ```
 
 The driver builds current source and runs native/ziutek command, reputation and
-dedupe profiles. Run offline fixtures, the driver and native runner sequentially:
-offline controls genuinely exercise their shared exclusive lock.
+dedupe profiles. In one checkout, run offline fixtures, the driver and the
+native runner sequentially. The offline controls exercise the shared exclusive
+lock and both builders write the same telnet test executable.
+
+On GitHub, two Windows jobs check out the same revision on separate runners.
+Require both results when assessing Windows coverage. `windows-product` runs
+the Go packages and runner fixtures. `windows-command-oracle` runs the offline
+controls before integration and uploads `windows-command-receipts` even on
+failure when files exist. A Go failure no longer prevents command diagnostics.
 
 Qualification requires independently inventoried leaves, strict envelope types
 and raw framing, complete correlated replies, remote logout, immediate disk and

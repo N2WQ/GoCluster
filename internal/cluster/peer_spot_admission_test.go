@@ -329,17 +329,8 @@ func assertPeerAdmissionSpot(t *testing.T, got *spot.Spot, dx string, at time.Ti
 
 func newPeerAdmissionSockets(t *testing.T, ingest chan<- *spot.Spot, forward bool, maxAgeSeconds int) (*peerAdmissionSocket, *peerAdmissionSocket) {
 	t.Helper()
-	lc := net.ListenConfig{}
-	reserved, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := reserved.Addr().(*net.TCPAddr).Port
-	if err := reserved.Close(); err != nil {
-		t.Fatal(err)
-	}
 	cfg := peerRuntimeTestConfig().Peering
-	cfg.MaxPeers, cfg.ListenPort, cfg.ForwardSpots = 2, port, forward
+	cfg.MaxPeers, cfg.ForwardSpots = 2, forward
 	cfg.TelnetTransport = config.TelnetTransportNative
 	cfg.Timeouts = config.PeeringTimeouts{LoginSeconds: 5, InitSeconds: 5, IdleSeconds: 30}
 	cfg.Peers = []config.PeeringPeer{
@@ -356,7 +347,8 @@ func newPeerAdmissionSockets(t *testing.T, ingest chan<- *spot.Spot, forward boo
 		t.Fatal(err)
 	}
 	manager.SetMembershipProvider(func() peer.LocalMembership { return peer.LocalMembership{Complete: true} })
-	if err := manager.Start(t.Context()); err != nil {
+	port, err := manager.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	address := fmt.Sprintf("127.0.0.1:%d", port)

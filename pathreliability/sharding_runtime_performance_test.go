@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+	"time"
 
 	"dxcluster/internal/testsupport"
 )
@@ -222,7 +223,7 @@ func runFixedPathShardWorkload(t *testing.T, mode, scenario string, operations i
 
 func runPathShardWorkload(t *testing.T, mode, scenario string, operations int, profileDir string) pathShardRunResult {
 	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	return runPathShardWorkloadWithClock(ctx, t, cancel, nil, mode, scenario, operations, profileDir)
 }
@@ -268,6 +269,9 @@ func runPathShardWorkloadWithClock(ctx context.Context, t testing.TB, cancel con
 	result.ClockSource, result.ClockFrequencyHz = clock.Source(), clock.FrequencyHz()
 	if f.maintenance {
 		f.prepareMaintenance(t)
+	}
+	if shared == nil && scenario != "Serial" {
+		f.preflight = newPathShardPreflight()
 	}
 	execution := f.prepareExecution(ctx, cancel, scenario, operations, roleClocks, maintenanceClock, &result)
 	stopProfiles := func() {}
@@ -341,10 +345,22 @@ func runPathShardWorkloadWithClock(ctx context.Context, t testing.TB, cancel con
 }
 
 func (f *pathShardFixture) runRole(ctx context.Context, cancel context.CancelFunc, role, operations int, epoch int64, clock *testsupport.Clock, result pathShardRoleResult, active chan<- struct{}) pathShardRoleResult {
+	result.StartNS = clock.NowNS() - epoch
+	if f.preflight != nil {
+		result.err = f.preflight.run(ctx, operations, f.maintenance, func(end int) error {
+			result = f.runRoleBatch(ctx, cancel, role, operations, end, epoch, clock, result, active)
+			return result.err
+		})
+		return result
+	}
+	return f.runRoleBatch(ctx, cancel, role, operations, operations, epoch, clock, result, active)
+}
+
+// Keep the absolute iteration and full operation count across short preflight
+// batches. Both determine the fixture input and must match accountWork.
+func (f *pathShardFixture) runRoleBatch(ctx context.Context, cancel context.CancelFunc, role, operations, end int, epoch int64, clock *testsupport.Clock, result pathShardRoleResult, active chan<- struct{}) pathShardRoleResult {
 	done := ctx.Done()
-	start := clock.NowNS()
-	result.StartNS = start - epoch
-	for iteration := 0; iteration < operations; iteration++ {
+	for iteration := result.Operations; iteration < end; iteration++ {
 		select {
 		case <-done:
 			result.err = ctx.Err()

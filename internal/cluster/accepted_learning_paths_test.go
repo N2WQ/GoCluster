@@ -41,12 +41,12 @@ func acceptedLearningPathsFixture(t *testing.T, source string, custom bool, dela
 	}
 	var srv *telnet.Server
 	if withTelnet {
-		port := runtimeQualificationPort(t)
-		srv = telnet.NewServer(telnet.ServerOptions{Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
+		srv = telnet.NewServer(telnet.ServerOptions{LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
 			MaxConnections: 4, BroadcastWorkers: 1, BroadcastQueue: 8, WorkerQueue: 8, ClientBuffer: 8,
 			DefaultDedupePolicy: "FAST", DedupeFastEnabled: true, DedupeMedEnabled: true, DedupeSlowEnabled: true,
 			BroadcastBatchIntervalSet: true}, nil)
-		if err := srv.Start(); err != nil {
+		port, err := srv.StartLoopback(t.Context())
+		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(srv.Stop)

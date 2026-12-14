@@ -181,6 +181,28 @@ func NewManager(cfg config.PeeringConfig, localCall string, ingress *SpotIngress
 
 // Start creates all state owners before listeners or dialers can deliver traffic.
 func (m *Manager) Start(ctx context.Context) error {
+	return m.start(ctx, false)
+}
+
+// StartLoopback starts a local fixture with the usual protocol owners and an
+// OS-assigned IPv4 loopback listener instead of the configured inbound port.
+// The caller serializes startup and Stop. Stop owns the original bound socket.
+func (m *Manager) StartLoopback(ctx context.Context) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if err := m.start(ctx, true); err != nil {
+		return 0, err
+	}
+	addr, ok := m.listener.Addr().(*net.TCPAddr)
+	if !ok {
+		m.Stop()
+		return 0, fmt.Errorf("peering loopback listener has no TCP address")
+	}
+	return addr.Port, nil
+}
+
+func (m *Manager) start(ctx context.Context, loopback bool) error {
 	if m == nil {
 		return fmt.Errorf("nil manager")
 	}
@@ -222,9 +244,13 @@ func (m *Manager) Start(ctx context.Context) error {
 		m.Stop()
 		return err
 	}
-	if m.cfg.ListenPort > 0 {
+	if loopback || m.cfg.ListenPort > 0 {
+		network, address := "tcp", fmt.Sprintf(":%d", m.cfg.ListenPort)
+		if loopback {
+			network, address = "tcp4", "127.0.0.1:0"
+		}
 		var lc net.ListenConfig
-		ln, err := lc.Listen(startCtx, "tcp", fmt.Sprintf(":%d", m.cfg.ListenPort))
+		ln, err := lc.Listen(startCtx, network, address)
 		if err != nil {
 			m.Stop()
 			return fmt.Errorf("peering listen: %w", err)

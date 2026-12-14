@@ -21,11 +21,11 @@ import (
 
 // Construct actual runtime validator/flood/admission wiring; a standalone peer
 // manager with a plain channel cannot prove that relay obeys the flood verdict.
-func floodPeerConfig(t *testing.T, action string, enabled bool) *config.Config {
+func floodPeerConfig(action string, enabled bool) *config.Config {
 	cfg := activityWiringConfig(enabled, action)
 	cfg.Dedup.OutputBufferSize = 16
 	cfg.Peering = peerRuntimeTestConfig().Peering
-	cfg.Peering.MaxPeers, cfg.Peering.ListenPort, cfg.Peering.ForwardSpots = 3, runtimeQualificationPort(t), true
+	cfg.Peering.MaxPeers, cfg.Peering.ForwardSpots = 3, true
 	cfg.Peering.TelnetTransport = config.TelnetTransportNative
 	cfg.Peering.Timeouts = config.PeeringTimeouts{LoginSeconds: 5, InitSeconds: 5, IdleSeconds: 30}
 	cfg.Peering.Peers = []config.PeeringPeer{
@@ -42,7 +42,7 @@ func floodPeerRuntime(t *testing.T, action string) (*clusterRuntime, *peerAdmiss
 }
 func floodPeerRuntimeForward(t *testing.T, action string, enabled, forward bool) (*clusterRuntime, *peerAdmissionSocket, *peerAdmissionSocket, *peerAdmissionSocket) {
 	t.Helper()
-	cfg := floodPeerConfig(t, action, enabled)
+	cfg := floodPeerConfig(action, enabled)
 	cfg.Peering.ForwardSpots = forward
 	return floodPeerRuntimeConfig(t, cfg)
 }
@@ -58,7 +58,6 @@ func floodPeerRuntimeConfig(t *testing.T, cfg *config.Config) (*clusterRuntime, 
 
 func startFloodPeerSockets(t *testing.T, r *clusterRuntime) (*clusterRuntime, *peerAdmissionSocket, *peerAdmissionSocket, *peerAdmissionSocket) {
 	t.Helper()
-	cfg := r.cfg
 	if !r.initializePeerManager() {
 		t.Fatal(r.startupErr)
 	}
@@ -77,10 +76,11 @@ func startFloodPeerSockets(t *testing.T, r *clusterRuntime) (*clusterRuntime, *p
 			r.cancel()
 		}
 	})
-	if err := r.peerManager.Start(t.Context()); err != nil {
+	port, err := r.peerManager.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
-	address := fmt.Sprintf("127.0.0.1:%d", cfg.Peering.ListenPort)
+	address := fmt.Sprintf("127.0.0.1:%d", port)
 	source := peerAdmissionLogin(t, address, "N1REM", false)
 	modern := peerAdmissionLogin(t, address, "N2DST", true)
 	legacy := peerAdmissionLogin(t, address, "N3OLD", false)
@@ -94,7 +94,7 @@ func startFloodPeerSockets(t *testing.T, r *clusterRuntime) (*clusterRuntime, *p
 // existing lookup seam fixed before Start. The factory path is proved above.
 func consumerPeerRuntime(t *testing.T, rejectLicense, refusePrimary bool) (*clusterRuntime, *peerAdmissionSocket, *peerAdmissionSocket, *peerAdmissionSocket) {
 	t.Helper()
-	cfg := floodPeerConfig(t, config.FloodActionSuppress, true)
+	cfg := floodPeerConfig(config.FloodActionSuppress, true)
 	r := newClusterRuntime(peerRuntimeTestBuild(), cfg, "", config.LoadDiagnostics{})
 	r.ctyDB.Store(loadIngestCTY(t))
 	r.peerIngress = peer.NewSpotIngress()
@@ -177,9 +177,9 @@ func TestPeerFloodSingleVerdictActualRecipients(t *testing.T) {
 					}
 				}
 				wantIndices = append(wantIndices, 3)
-				port := runtimeQualificationPort(t)
-				srv := telnet.NewServer(telnet.ServerOptions{Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n", MaxConnections: 2, BroadcastWorkers: 1, BroadcastQueue: 8, WorkerQueue: 8, ClientBuffer: 8, BroadcastBatchIntervalSet: true}, nil)
-				if err := srv.Start(); err != nil {
+				srv := telnet.NewServer(telnet.ServerOptions{LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n", MaxConnections: 2, BroadcastWorkers: 1, BroadcastQueue: 8, WorkerQueue: 8, ClientBuffer: 8, BroadcastBatchIntervalSet: true}, nil)
+				port, err := srv.StartLoopback(t.Context())
+				if err != nil {
 					t.Fatal(err)
 				}
 				t.Cleanup(srv.Stop)
@@ -438,7 +438,7 @@ func TestPeerIngressPressureKeepsControlAndRetiresBeforePrimary(t *testing.T) {
 }
 
 func TestPeerFloodDuplicateChargingUnchanged(t *testing.T) {
-	cfg := floodPeerConfig(t, config.FloodActionSuppress, true)
+	cfg := floodPeerConfig(config.FloodActionSuppress, true)
 	cfg.FloodControl.Rails.DECall.ThresholdsPerSourceType["PEER"] = 2
 	r, source, modern, _ := floodPeerRuntimeConfig(t, cfg)
 	at := time.Now().UTC().Truncate(time.Minute)

@@ -8,6 +8,7 @@ their orchestration or reporting is simplified.
 | Skill | Positive trigger |
 | --- | --- |
 | `workflow-contract-audit` | Agent workflow authority, routing, skills, or enforcement changes |
+| `review-agent-handoff` | Assess a proposal, findings or a follow-up from another agent and recommend the next action |
 | `unattended-execution` | Plan, execute, or resume approved multi-slice work while the owner is unavailable |
 | `requirements-ambiguity-review` | Current evidence leaves material semantics genuinely multi-valued |
 | `scientific-model-oracle` | Scientific/model semantics, boundaries, classifications, or claims change |

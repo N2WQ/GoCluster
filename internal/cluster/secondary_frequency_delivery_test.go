@@ -88,12 +88,12 @@ func secondaryConsumerTrace(t *testing.T, state string, at time.Time) secondaryD
 	temporalDeliveryDirectory(t)
 	ring := buffer.NewRingBuffer(16)
 	writer := newDeliveryTestArchiveWriter(t)
-	port := runtimeQualificationPort(t)
-	srv := telnet.NewServer(telnet.ServerOptions{Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
+	srv := telnet.NewServer(telnet.ServerOptions{LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
 		MaxConnections: 4, BroadcastWorkers: 1, BroadcastQueue: 32, WorkerQueue: 32, ClientBuffer: 32,
 		DefaultDedupePolicy: "FAST", DedupeFastEnabled: true, DedupeMedEnabled: true, DedupeSlowEnabled: true,
 		BroadcastBatchIntervalSet: true}, nil)
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)

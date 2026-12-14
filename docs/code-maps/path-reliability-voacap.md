@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `11f45079c0251e0b`
+- Source fingerprint: `27fc8c7b75a98451`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -14,7 +14,7 @@
 | `dxcluster/internal/propprior` | `internal/propprior` | 4 | 5 |
 | `dxcluster/internal/propprior/feed` | `internal/propprior/feed` | 5 | 4 |
 | `dxcluster/internal/solarpath` | `internal/solarpath` | 3 | 1 |
-| `dxcluster/pathreliability` | `pathreliability` | 29 | 61 |
+| `dxcluster/pathreliability` | `pathreliability` | 29 | 62 |
 | `dxcluster/solarweather` | `solarweather` | 9 | 8 |
 
 ## In-Scope Package Edges
@@ -162,6 +162,7 @@ Test files:
 - `pathreliability/sharding_runtime_fixture_test.go`
 - `pathreliability/sharding_runtime_maintenance_test.go`
 - `pathreliability/sharding_runtime_performance_test.go`
+- `pathreliability/sharding_runtime_preflight_test.go`
 - `pathreliability/sharding_runtime_profile_test.go`
 - `pathreliability/snr_histogram_exact_bench_test.go`
 - `pathreliability/snr_histogram_exact_test.go`

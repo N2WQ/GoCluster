@@ -16,7 +16,6 @@ import (
 	"sync"
 	"time"
 
-	"dxcluster/config"
 	"dxcluster/internal/linebuffer"
 	"dxcluster/internal/logutil"
 )
@@ -81,8 +80,7 @@ type dailyFileSink struct {
 
 // Purpose: Initialize a daily file sink with directory creation and cleanup.
 // Key aspects: Ensures directory exists and bounds retention by date-based cleanup.
-// Upstream: setupLogging.
-// Downstream: os.MkdirAll and cleanupOldLogs.
+// Upstream: newDailyLogSink.
 func newDailyFileSink(dir string, retentionDays int) (*dailyFileSink, error) {
 	return newDailyFileSinkInRoot(dir, retentionDays, nil)
 }
@@ -590,30 +588,11 @@ type logFanout struct {
 
 // Purpose: Create the log fanout writer for console/file duplication.
 // Key aspects: Caller decides which sinks are active.
-// Upstream: setupLogging.
-// Downstream: log.SetOutput.
 func newLogFanout(console lineSink, file lineSink) *logFanout {
 	return &logFanout{
 		console: console,
 		file:    file,
 	}
-}
-
-// Purpose: Wire logging based on config without blocking startup.
-// Key aspects: Returns a fanout writer even when file logging fails.
-// Upstream: main startup.
-// Downstream: newDailyFileSink and log.SetOutput.
-func setupLogging(cfg config.LoggingConfig, console io.Writer) (*logFanout, error) {
-	fanout := newLogFanout(&ioLineSink{w: console, withTimestamp: true}, nil)
-	if !cfg.Enabled {
-		return fanout, nil
-	}
-	fileSink, err := newDailyLogSink(cfg.Dir, cfg.RetentionDays)
-	if err != nil {
-		return fanout, err
-	}
-	fanout.SetFileSink(fileSink)
-	return fanout, nil
 }
 
 // SetConsoleSink swaps the console sink (e.g., to a UI writer).
@@ -634,9 +613,6 @@ func (f *logFanout) SetConsoleSink(writer io.Writer, withTimestamp bool) {
 }
 
 // SetFileSink attaches or replaces the file sink.
-// Key aspects: Allows setupLogging to install a daily sink after creation.
-// Upstream: setupLogging.
-// Downstream: None.
 func (f *logFanout) SetFileSink(sink lineSink) {
 	if f == nil {
 		return

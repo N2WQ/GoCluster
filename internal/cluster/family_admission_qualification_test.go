@@ -58,11 +58,11 @@ func familyQualifiedRefusedSELF(t *testing.T, release bool) {
 		FamilyPolicy: config.CallCorrectionFamilyPolicyConfig{
 			TelnetSuppression: config.CallCorrectionTelnetFamilySuppressionConfig{Enabled: true, WindowSeconds: 60, MaxEntries: 8},
 		}}
-	port := runtimeQualificationPort(t)
-	srv := telnet.NewServer(telnet.ServerOptions{Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
+	srv := telnet.NewServer(telnet.ServerOptions{LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
 		MaxConnections: 2, BroadcastWorkers: 1, BroadcastQueue: 4, WorkerQueue: 4, ClientBuffer: 8,
 		BroadcastBatchIntervalSet: true}, nil)
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)

@@ -172,13 +172,13 @@ func customSCPDeliveryCheck(t *testing.T, store *spot.CustomSCPStore, at time.Ti
 	}
 	writer.Start()
 	t.Cleanup(writer.Stop)
-	port := runtimeQualificationPort(t)
 	srv := telnet.NewServer(telnet.ServerOptions{
-		Port: port, LoginPrompt: "login: ", LoginGreeting: "CUSTOMSCP_READY\n",
+		LoginPrompt: "login: ", LoginGreeting: "CUSTOMSCP_READY\n",
 		MaxConnections: 2, BroadcastWorkers: 1, BroadcastQueue: 4, WorkerQueue: 4, ClientBuffer: 8,
 		BroadcastBatchIntervalSet: true,
 	}, nil)
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)

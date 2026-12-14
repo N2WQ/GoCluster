@@ -38,13 +38,13 @@ func TestArchiveImmutableFanoutDelivered(t *testing.T) {
 	}
 	writer.Start()
 	t.Cleanup(writer.Stop)
-	port := runtimeQualificationPort(t)
 	srv := telnet.NewServer(telnet.ServerOptions{
-		Port: port, LoginPrompt: "login: ", LoginGreeting: "FANOUT_READY\n",
+		LoginPrompt: "login: ", LoginGreeting: "FANOUT_READY\n",
 		MaxConnections: 2, BroadcastWorkers: 1, BroadcastQueue: 32, WorkerQueue: 32, ClientBuffer: 32,
 		BroadcastBatchIntervalSet: true,
 	}, nil)
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)
@@ -163,7 +163,7 @@ func archiveFanoutReadDX(t *testing.T, conn net.Conn, reader *bufio.Reader, comm
 func archiveFanoutPeer(t *testing.T) (*peer.Manager, *peerAdmissionSocket) {
 	t.Helper()
 	cfg := peerRuntimeTestConfig().Peering
-	cfg.MaxPeers, cfg.ListenPort, cfg.ForwardSpots = 1, runtimeQualificationPort(t), true
+	cfg.MaxPeers, cfg.ForwardSpots = 1, true
 	cfg.TelnetTransport = config.TelnetTransportNative
 	cfg.Timeouts = config.PeeringTimeouts{LoginSeconds: 5, InitSeconds: 5, IdleSeconds: 30}
 	cfg.Peers = []config.PeeringPeer{{Enabled: true, Direction: config.PeeringPeerDirectionInbound,
@@ -177,10 +177,11 @@ func archiveFanoutPeer(t *testing.T) (*peer.Manager, *peerAdmissionSocket) {
 		t.Fatal(err)
 	}
 	manager.SetMembershipProvider(func() peer.LocalMembership { return peer.LocalMembership{Complete: true} })
-	if err := manager.Start(t.Context()); err != nil {
+	port, err := manager.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
-	recipient := peerAdmissionLogin(t, fmt.Sprintf("127.0.0.1:%d", cfg.ListenPort), "N2DST", true)
+	recipient := peerAdmissionLogin(t, fmt.Sprintf("127.0.0.1:%d", port), "N2DST", true)
 	peerAdmissionSendAndAck(t, recipient, "")
 	return manager, recipient
 }

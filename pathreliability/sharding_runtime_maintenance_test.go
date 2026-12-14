@@ -17,6 +17,10 @@ type pathShardAPIInterval struct {
 	ElapsedNS int64 `json:"elapsed_ns"`
 }
 
+func (i pathShardAPIInterval) overlapsRole(role pathShardRoleResult) bool {
+	return i.StartNS < role.EndNS && i.EndNS > role.StartNS
+}
+
 type pathShardLatencyClass struct {
 	Samples         int                    `json:"sample_count"`
 	P999NS          int64                  `json:"empirical_p999_ns"`
@@ -123,11 +127,15 @@ func (f *pathShardFixture) runMaintenance(ctx context.Context, epoch int64, cloc
 		result.Removed[phase] = f.predictor.PurgeStale(f.query)
 		interval.EndNS = clock.NowNS() - epoch
 		interval.ElapsedNS = interval.EndNS - interval.StartNS
-		interval = &result.Compact.Phases[phase]
-		interval.StartNS = clock.NowNS() - epoch
-		result.Compacted[phase] = f.predictor.Compact(1000, 0.5)
-		interval.EndNS = clock.NowNS() - epoch
-		interval.ElapsedNS = interval.EndNS - interval.StartNS
+		if !f.preflight.compact(ctx, phase, func() {
+			interval = &result.Compact.Phases[phase]
+			interval.StartNS = clock.NowNS() - epoch
+			result.Compacted[phase] = f.predictor.Compact(1000, 0.5)
+			interval.EndNS = clock.NowNS() - epoch
+			interval.ElapsedNS = interval.EndNS - interval.StartNS
+		}) {
+			return ctx.Err()
+		}
 		interval = &result.CountReport.Phases[phase]
 		interval.StartNS = clock.NowNS() - epoch
 		f.predictor.RefreshStatsSnapshot(f.query)
@@ -182,7 +190,7 @@ func (f *pathShardFixture) verifyMaintenance(t testing.TB, roles [4]pathShardRol
 		}
 		interval := result.Compact.Phases[phase]
 		for _, role := range roles {
-			if interval.StartNS >= role.EndNS || interval.EndNS <= role.StartNS {
+			if !interval.overlapsRole(role) {
 				t.Fatalf("actual Compact phase %d interval=(%d,%d) did not overlap %s=(%d,%d)", phase, interval.StartNS, interval.EndNS, role.Role, role.StartNS, role.EndNS)
 			}
 		}
@@ -343,6 +351,9 @@ func (f *pathShardFixture) prepareExecution(ctx context.Context, cancel context.
 			}
 			close(e.allActive)
 			e.maintenanceErr = f.runMaintenance(ctx, e.epoch, maintenanceClock)
+			if e.maintenanceErr != nil {
+				cancel()
+			}
 		}()
 	}
 	ready.Wait()
@@ -368,6 +379,11 @@ func (e *pathShardExecution) run(epoch int64) {
 		}
 	} else {
 		e.release()
+		if e.fixture.preflight != nil && !e.fixture.maintenance {
+			if awaitPathShardRoles(e.ctx, e.active) {
+				close(e.fixture.preflight.launch[0])
+			}
+		}
 		e.workers.Wait()
 	}
 }

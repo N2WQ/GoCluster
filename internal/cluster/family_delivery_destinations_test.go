@@ -323,11 +323,11 @@ func newFamilyDeliveryFixtureWithResolver(t *testing.T, source string, custom, s
 
 func (f *familyDeliveryFixture) startTelnet(t *testing.T, self bool) *telnet.Server {
 	t.Helper()
-	port := runtimeQualificationPort(t)
-	srv := telnet.NewServer(telnet.ServerOptions{Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
+	srv := telnet.NewServer(telnet.ServerOptions{LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
 		MaxConnections: 4, BroadcastWorkers: 1, BroadcastQueue: 8, WorkerQueue: 8, ClientBuffer: 8,
 		BroadcastBatchIntervalSet: true}, nil)
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)

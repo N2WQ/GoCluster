@@ -10,6 +10,21 @@ Led To ADR(s): none
 
 ## RCA Summary
 
+### 2026-12-13 parallel listener collisions
+
+Two Linux race-test processes selected port 37683. The custom SCP capacity
+test started Telnet there before the correction delivery test could bind its
+peer listener. Closing a probe socket frees the port for another process.
+
+For tests that start Telnet or peer listeners directly, use `StartLoopback`,
+dial the returned port on 127.0.0.1 and register `Stop` for cleanup. The
+accepting socket stays bound from allocation through shutdown. Full runtime
+and executable launches still use configured ports and need separate diagnosis.
+
+`TestLoopbackFixtureOwnership` verifies both logins on distinct live sockets.
+The original two failing-run cases passed ten paired launches in separate
+Linux processes under the race detector.
+
 ### 2026-11-19 command integration follow-up
 
 Hosted run 44623331387 passed the Windows product tests and runner fixtures,

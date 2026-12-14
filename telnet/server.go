@@ -2448,15 +2448,10 @@ func normalizeHandshakeMode(value string) string {
 	}
 }
 
-// Start begins listening for telnet connections
+// Start begins listening on the configured port. The owner serializes startup and Stop.
 func (s *Server) Start() error {
-	if err := validateCommandPacingOptions(s.commandRatePerSecond, s.commandBurst); err != nil {
-		return fmt.Errorf("invalid telnet command pacing configuration: %w", err)
-	}
-	if filter.CurrentConfigurationVersion >= filter.V7ConfigurationVersion {
-		if err := s.validateV7StartingConfiguration(); err != nil {
-			return fmt.Errorf("invalid native dialect starting configuration: %w", err)
-		}
+	if err := s.validateStart(); err != nil {
+		return err
 	}
 	addr := fmt.Sprintf(":%d", s.port)
 	listener, err := listenWithReuse(addr)
@@ -2465,6 +2460,52 @@ func (s *Server) Start() error {
 	}
 
 	s.startWithListener(listener)
+	return nil
+}
+
+// StartLoopback starts a local fixture on an OS-assigned IPv4 loopback port.
+// It returns the port of the actual accepting socket. The caller serializes
+// startup and Stop, which owns the socket after successful startup.
+func (s *Server) StartLoopback(ctx context.Context) (int, error) {
+	if err := s.validateStart(); err != nil {
+		return 0, err
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp4", "127.0.0.1:0")
+	if err != nil {
+		return 0, fmt.Errorf("failed to start loopback telnet server: %w", err)
+	}
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		_ = listener.Close()
+		return 0, fmt.Errorf("telnet loopback listener has no TCP address")
+	}
+	s.port = addr.Port
+	s.startWithListener(listener)
+	return s.port, nil
+}
+
+func (s *Server) validateStart() error {
+	// Stop closes only one listener. Never replace a live socket or attach
+	// one to a server whose one-shot shutdown has already run.
+	if s.listener != nil {
+		return fmt.Errorf("telnet server already started")
+	}
+	select {
+	case <-s.shutdown:
+		return fmt.Errorf("telnet server already stopped")
+	default:
+	}
+	if err := validateCommandPacingOptions(s.commandRatePerSecond, s.commandBurst); err != nil {
+		return fmt.Errorf("invalid telnet command pacing configuration: %w", err)
+	}
+	if filter.CurrentConfigurationVersion >= filter.V7ConfigurationVersion {
+		if err := s.validateV7StartingConfiguration(); err != nil {
+			return fmt.Errorf("invalid native dialect starting configuration: %w", err)
+		}
+	}
 	return nil
 }
 

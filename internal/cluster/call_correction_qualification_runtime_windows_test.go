@@ -189,9 +189,8 @@ func ccQualStart(t *testing.T, opts ccQualOptions, a *ccQualAssets) *ccQualRunti
 	if f.refresher != nil {
 		f.refresher.Start()
 	}
-	port := runtimeQualificationPort(t)
 	f.server = telnet.NewServer(telnet.ServerOptions{
-		Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n", MaxConnections: cfg.Telnet.MaxConnections,
+		LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n", MaxConnections: cfg.Telnet.MaxConnections,
 		MaxSessionsPerBaseCall: cfg.Telnet.MaxSessionsPerBaseCall, MaxSessionsPerIP: cfg.Telnet.MaxSessionsPerIP,
 		BroadcastWorkers: cfg.Telnet.BroadcastWorkers, BroadcastQueue: cfg.Telnet.BroadcastQueue,
 		WorkerQueue: cfg.Telnet.WorkerQueue, ClientBuffer: cfg.Telnet.ClientBuffer, ControlQueue: cfg.Telnet.ControlQueueSize,
@@ -200,7 +199,8 @@ func ccQualStart(t *testing.T, opts ccQualOptions, a *ccQualAssets) *ccQualRunti
 		Transport: cfg.Telnet.Transport, EchoMode: cfg.Telnet.EchoMode, DefaultDedupePolicy: cfg.Dedup.DefaultPolicy,
 		CTYLookup: func() *cty.CTYDatabase { return a.cty },
 	}, nil)
-	if err := f.server.Start(); err != nil {
+	port, err := f.server.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	for _, client := range []struct{ call, diag string }{{"DL1QUAL", "OFF"}, {"DL2QUAL", "CONF"}} {

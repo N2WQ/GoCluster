@@ -18,60 +18,6 @@ import (
 	"github.com/cockroachdb/pebble"
 )
 
-func correctionLossConfig() config.CallCorrectionConfig {
-	return config.CallCorrectionConfig{
-		Enabled: true, RecencySeconds: 120, FrequencyToleranceHz: 500,
-		MaxEditDistance: 1, MinConsensusReports: 2, MinAdvantage: 1, MinConfidencePercent: 60,
-		DistanceModelCW: "plain", DistanceModelRTTY: "plain", InvalidAction: "broadcast",
-	}
-}
-
-func correctionLossResolver(t *testing.T, candidateCap, receiverCap int) (*spot.SignalResolver, *spot.SignalResolverDriver, spot.ResolverSignalKey) {
-	t.Helper()
-	r := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize: 32, MaxActiveKeys: 4, MaxCandidatesPerKey: candidateCap, MaxReportersPerCand: receiverCap,
-		InactiveTTL: 5 * time.Minute, EvalMinInterval: time.Nanosecond, SweepInterval: time.Nanosecond,
-		HysteresisWindows: 1, MaxEditDistance: 1, DistanceModelCW: "plain", DistanceModelRTTY: "plain",
-		// A zero frequency-guard width isolates cap loss from narrow split policy.
-		FreqGuardMinSeparationKHz: 0,
-	})
-	driver, err := spot.NewSignalResolverDriver(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r, driver, spot.NewResolverSignalKey(14020, "20m", "CW", 500)
-}
-
-func correctionLossAdmit(t *testing.T, r *spot.SignalResolver, d *spot.SignalResolverDriver, key spot.ResolverSignalKey, call string, frequency float64, at time.Time, window time.Duration, receivers ...string) {
-	t.Helper()
-	for _, receiver := range receivers {
-		if !r.Enqueue(spot.ResolverEvidence{ObservedAt: at, Key: key, DXCall: call,
-			Spotter: receiver, FrequencyKHz: frequency, RecencyWindow: window}) {
-			t.Fatal("bounded fixture refused a receiver before owner processing")
-		}
-	}
-	if got := d.Drain(); got != len(receivers) {
-		t.Fatalf("owner processing barrier consumed %d reports, want %d", got, len(receivers))
-	}
-	// Several batches share a literal observation timestamp. Advance evaluation
-	// beyond earlier sweeps so throttling cannot hide the final population.
-	d.Sweep(at.Add(time.Duration(r.MetricsSnapshot().Processed+1) * time.Nanosecond))
-}
-
-func correctionLossPopulation(t *testing.T, r *spot.SignalResolver, key spot.ResolverSignalKey, total int, counts map[string]int) spot.ResolverSnapshot {
-	t.Helper()
-	snapshot, ok := r.Lookup(key)
-	if !ok || snapshot.TotalReporters != total || snapshot.TotalWeightedSupportMilli != total*1000 || snapshot.ReceiverEvidence() == nil || snapshot.ReceiverEvidence().Len() != total {
-		t.Fatalf("literal retained population must precede delivery: available=%t snapshot=%+v want %d unit-weight receivers", ok, snapshot, total)
-	}
-	for call, count := range counts {
-		if got := correctionflow.ResolverSupportForCall(snapshot, call); got != count {
-			t.Fatalf("retained support for %s=%d, want %d: %+v", call, got, count, snapshot)
-		}
-	}
-	return snapshot
-}
-
 func correctionLossEvictions(t *testing.T, r *spot.SignalResolver, candidates, receivers uint64) {
 	t.Helper()
 	m := r.MetricsSnapshot()

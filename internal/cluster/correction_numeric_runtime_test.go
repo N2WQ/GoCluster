@@ -198,6 +198,21 @@ func TestCorrectionAssetsReportWarningAndAbortInSystemLog(t *testing.T) {
 	}
 }
 
+// setupLogging gives the partial-startup test a real file handle owned by
+// the runtime so the test can verify that shutdown closes it.
+func setupLogging(cfg config.LoggingConfig, console io.Writer) (*logFanout, error) {
+	fanout := newLogFanout(&ioLineSink{w: console, withTimestamp: true}, nil)
+	if !cfg.Enabled {
+		return fanout, nil
+	}
+	fileSink, err := newDailyLogSink(cfg.Dir, cfg.RetentionDays)
+	if err != nil {
+		return fanout, err
+	}
+	fanout.SetFileSink(fileSink)
+	return fanout, nil
+}
+
 func TestCorrectionNumericReferenceFailureAndPartialClose(t *testing.T) {
 	for _, order := range []struct {
 		name  string

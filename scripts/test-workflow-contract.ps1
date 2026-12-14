@@ -233,6 +233,30 @@ try {
 
   Invoke-MutationFixture ".github/workflows/ci.yml" { Replace-Once ".github/workflows/ci.yml" "actionlint@v1.7.12" "actionlint@latest" } { Invoke-Fixture 1 "CI Actionlint uses latest" "CI rejects unpinned Actionlint" }
 
+  $ciPath = '.github/workflows/ci.yml'
+  $offline = '& $python -m unittest discover -s scripts -p ''test*_test.py'''
+  $live = '& $python scripts/test-command-fixes.py'
+  foreach ($pair in @(
+    @{ Job='windows-product'; First='./scripts/test-windows.ps1'; Second='./scripts/test-test-windows.ps1' },
+    @{ Job='windows-command-oracle'; First=$offline; Second=$live }
+  )) {
+    $expected = "$($pair.Job) qualification missing or out of order"
+    foreach ($command in @($pair.First, $pair.Second)) {
+      Invoke-MutationFixture $ciPath { Replace-Once $ciPath "$command`n" "Write-Host skipped`n" } { Invoke-Fixture 1 $expected "require $command" }
+    }
+    Invoke-MutationFixture $ciPath {
+      Replace-Once $ciPath "$($pair.First)`n" "SWAP_COMMAND`n"
+      Replace-Once $ciPath "$($pair.Second)`n" "$($pair.First)`n"
+      Replace-Once $ciPath "SWAP_COMMAND`n" "$($pair.Second)`n"
+    } { Invoke-Fixture 1 $expected "require $($pair.Job) qualification order" }
+  }
+  Invoke-MutationFixture $ciPath {
+    $step = '      - name: Run command oracles and source-bound integration'
+    Replace-Once $ciPath $step "$step`n        if: false"
+  } { Invoke-Fixture 1 'windows-command-oracle qualification must be unconditional' 'reject a skipped command step with intact commands' }
+  Invoke-MutationFixture $ciPath { Replace-Once $ciPath '  windows-command-oracle:' "  windows-command-oracle:`n    needs: windows-product" } { Invoke-Fixture 1 'windows-command-oracle must run independently' 'command qualification survives product failure' }
+  Invoke-MutationFixture $ciPath { Replace-Once $ciPath "throw 'Command oracle tests failed.'" "Write-Host 'ignored'" } { Invoke-Fixture 1 'windows-command-oracle must propagate qualification failures' 'offline failures stop integration' }
+
   foreach ($case in @(
     @{ From='go run ./cmd/codemap check -all'; To='go run ./cmd/codemap list'; Expected='CI required command missing: go run ./cmd/codemap check -all'; Label='CI requires code-map check' },
     @{ From='go test ./...'; To='go test ./cmd/codemap'; Expected='CI required command missing: go test ./...'; Label='CI requires full tests' },

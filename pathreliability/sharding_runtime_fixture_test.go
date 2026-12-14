@@ -53,6 +53,7 @@ type pathShardFixture struct {
 	h3Hashes            [2]string
 	seedReports         int
 	maintenance         bool
+	preflight           *pathShardPreflight
 	maintenanceRun      pathShardMaintenanceResult
 	maintenanceEvidence pathShardMaintenanceEvidence
 }

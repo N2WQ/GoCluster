@@ -58,14 +58,14 @@ func TestNetworkStatusIncludesCommandPacingWaits(t *testing.T) {
 
 func TestNetworkStatusShowsRealCommandPacingWait(t *testing.T) {
 	t.Chdir(t.TempDir())
-	port := runtimeQualificationPort(t)
 	s := telnet.NewServer(telnet.ServerOptions{
-		Port: port, LoginPrompt: "login: ", LoginGreeting: "ready\n",
+		LoginPrompt: "login: ", LoginGreeting: "ready\n",
 		HandshakeMode: "none", Transport: "native", EchoMode: "off",
 		CommandRatePerSecond: 1, CommandBurst: 1,
 		BroadcastWorkers: 1, BroadcastQueue: 8, WorkerQueue: 8, ClientBuffer: 8,
 	}, nil)
-	if err := s.Start(); err != nil {
+	port, err := s.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	var conn net.Conn
@@ -83,7 +83,6 @@ func TestNetworkStatusShowsRealCommandPacingWait(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 	})
-	var err error
 	conn, err = (&net.Dialer{Timeout: 5 * time.Second}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
 		t.Fatal(err)

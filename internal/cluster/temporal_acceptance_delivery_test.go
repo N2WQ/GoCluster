@@ -248,20 +248,3 @@ func temporalDeliveryAssertAccounting(t *testing.T, p *outputPipeline, proposed,
 		t.Errorf("confirmed mutation history=%+v want keys=%d evictions=0", got, historyKeys)
 	}
 }
-
-func temporalDeliveryReceiveRetry(t *testing.T, s *telnetSpotStabilizer, key spot.ResolverSignalKey, checks int) *telnetStabilizerEnvelope {
-	t.Helper()
-	timer := time.NewTimer(3 * time.Second)
-	defer timer.Stop()
-	select {
-	case envelope := <-s.ReleaseChan():
-		if envelope == nil || envelope.spot == nil || envelope.checksCompleted != checks || !envelope.hasResolverKey ||
-			envelope.resolverKey != key || !envelope.evidenceEnqueued {
-			t.Fatalf("actual retry scheduler lost held request context: %+v", envelope)
-		}
-		return envelope
-	case <-timer.C:
-		t.Fatal("actual stabilizer scheduler did not publish the held temporal request")
-		return nil
-	}
-}

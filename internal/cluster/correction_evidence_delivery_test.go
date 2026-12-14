@@ -234,10 +234,10 @@ func correctionEvidencePeer(t *testing.T) (*peer.Manager, *peerAdmissionSocket) 
 	return f.manager, f.login(t)
 }
 
-func startCorrectionEvidencePeer(t *testing.T) correctionEvidencePeerFixture {
+func newCorrectionEvidenceManager(t *testing.T) *peer.Manager {
 	t.Helper()
 	cfg := peerRuntimeTestConfig().Peering
-	cfg.MaxPeers, cfg.ListenPort, cfg.ForwardSpots = 1, runtimeQualificationPort(t), true
+	cfg.MaxPeers, cfg.ForwardSpots = 1, true
 	cfg.TelnetTransport = config.TelnetTransportNative
 	cfg.Timeouts = config.PeeringTimeouts{LoginSeconds: 5, InitSeconds: 5, IdleSeconds: 30}
 	cfg.Peers = []config.PeeringPeer{{
@@ -253,11 +253,18 @@ func startCorrectionEvidencePeer(t *testing.T) correctionEvidencePeerFixture {
 		t.Fatal(err)
 	}
 	manager.SetMembershipProvider(func() peer.LocalMembership { return peer.LocalMembership{Complete: true} })
+	return manager
+}
+
+func startCorrectionEvidencePeer(t *testing.T) correctionEvidencePeerFixture {
+	t.Helper()
+	manager := newCorrectionEvidenceManager(t)
 	owner := t.Context()
-	if err := manager.Start(owner); err != nil {
+	port, err := manager.StartLoopback(owner)
+	if err != nil {
 		t.Fatal(err)
 	}
-	return correctionEvidencePeerFixture{owner: owner, manager: manager, address: fmt.Sprintf("127.0.0.1:%d", cfg.ListenPort)}
+	return correctionEvidencePeerFixture{owner: owner, manager: manager, address: fmt.Sprintf("127.0.0.1:%d", port)}
 }
 
 func (f correctionEvidencePeerFixture) login(t *testing.T) *peerAdmissionSocket {

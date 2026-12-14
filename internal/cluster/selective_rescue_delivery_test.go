@@ -15,13 +15,6 @@ import (
 	"dxcluster/spot"
 )
 
-func selectiveLiveConfig() config.CallCorrectionConfig {
-	return config.CallCorrectionConfig{Enabled: true, SelectiveRescueEnabled: true,
-		RecencySeconds: 120, FrequencyToleranceHz: 1000, MaxEditDistance: 3,
-		MinConsensusReports: 2, MinAdvantage: 1, MinConfidencePercent: 45,
-		DistanceModelCW: "plain", DistanceModelRTTY: "plain", InvalidAction: "broadcast"}
-}
-
 // Shared receivers prove the distant component's exclusion. The ordinary
 // publication still contains that stronger winner and its dissent denominator.
 func selectiveLivePopulation(t *testing.T, cfg config.CallCorrectionConfig, candidate, far string, reports int,

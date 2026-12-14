@@ -48,7 +48,6 @@ func TestV6RealDashboardNetworkRegistrationAndShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := peerRuntimeTestConfig()
-	cfg.Telnet.Port = runtimeQualificationPort(t)
 	cfg.Telnet.LoginPrompt = "login: "
 	cfg.Telnet.LoginGreeting = "ready\n"
 	cfg.Telnet.SkipHandshake = config.TelnetHandshakeNone
@@ -59,11 +58,12 @@ func TestV6RealDashboardNetworkRegistrationAndShutdown(t *testing.T) {
 		t.Fatal("could not initialize Telnet")
 	}
 	waitForNetworkScreen(t, dashboard, screen, "0 connected callsigns", "Telnet only 0  Web UI only 0  Both 0")
-	if err := r.telnetServer.Start(); err != nil {
+	clientPort, err := r.telnetServer.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(r.telnetServer.Stop)
-	conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", cfg.Telnet.Port))
+	conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", clientPort))
 	if err != nil {
 		t.Fatal(err)
 	}

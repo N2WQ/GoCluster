@@ -27,15 +27,7 @@ func TestBulletinRuntimeIngressWithoutClients(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = listener.Close() })
 	host, port := splitRuntimeTestAddress(t, listener.Addr().String())
-	// Hold the selected client port until just before production Server.Start.
-	// The tiny close/rebind interval is inherent in the public startup API.
-	clientPort, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = clientPort.Close() })
 	cfg := peerRuntimeTestConfig()
-	cfg.Telnet.Port = clientPort.Addr().(*net.TCPAddr).Port
 	cfg.Telnet.LoginPrompt = "login:\n"
 	cfg.Telnet.LoginGreeting = "ready\n"
 	cfg.Telnet.SkipHandshake = config.TelnetHandshakeNone
@@ -101,13 +93,11 @@ func TestBulletinRuntimeIngressWithoutClients(t *testing.T) {
 	}
 	assertBulletinReceiptWindow(t, got, beforePeer, afterPeer)
 
-	if err := clientPort.Close(); err != nil {
-		t.Fatal(err)
+	clientPort, err := r.telnetServer.StartLoopback(t.Context())
+	if err != nil {
+		t.Fatalf("start loopback telnet server: %v", err)
 	}
-	if err := r.telnetServer.Start(); err != nil {
-		t.Fatalf("start real telnet server on reserved port: %v", err)
-	}
-	client, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", cfg.Telnet.Port))
+	client, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", clientPort))
 	if err != nil {
 		t.Fatal(err)
 	}

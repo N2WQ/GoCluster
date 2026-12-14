@@ -357,13 +357,13 @@ func newAmbiguityDeliveryFixtureWithPeer(t *testing.T, resolver *spot.SignalReso
 	}
 	f.writer.Start()
 	t.Cleanup(f.writer.Stop)
-	port := runtimeQualificationPort(t)
 	srv := telnet.NewServer(telnet.ServerOptions{
-		Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
+		LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
 		MaxConnections: 4, BroadcastWorkers: 1, BroadcastQueue: 4, WorkerQueue: 4, ClientBuffer: 8,
 		BroadcastBatchIntervalSet: true,
 	}, nil)
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)

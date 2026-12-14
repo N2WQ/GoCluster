@@ -82,8 +82,7 @@ func testTelnetFamilyQueueRefusalDelivered(t *testing.T, release bool) {
 	}
 	f.writer.Start()
 	t.Cleanup(f.writer.Stop)
-	port := runtimeQualificationPort(t)
-	srv := telnet.NewServer(telnet.ServerOptions{Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
+	srv := telnet.NewServer(telnet.ServerOptions{LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
 		MaxConnections: 4, BroadcastWorkers: 1, BroadcastQueue: 4, WorkerQueue: 4, ClientBuffer: 8,
 		BroadcastBatchIntervalSet: true}, nil)
 	t.Cleanup(srv.Stop)
@@ -140,7 +139,8 @@ func testTelnetFamilyQueueRefusalDelivered(t *testing.T, release bool) {
 	if lastOutput.Load() == 0 {
 		t.Error("refused ordinary broadcast must retain attempted-output health semantics")
 	}
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -427,12 +427,12 @@ func testTelnetFamilyPartialLane(t *testing.T, source, protected string, self bo
 	}
 	f.writer.Start()
 	t.Cleanup(f.writer.Stop)
-	port := runtimeQualificationPort(t)
-	srv := telnet.NewServer(telnet.ServerOptions{Port: port, LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
+	srv := telnet.NewServer(telnet.ServerOptions{LoginPrompt: "login: ", LoginGreeting: "ACCOUNTING_READY\n",
 		MaxConnections: 6, BroadcastWorkers: 1, BroadcastQueue: 8, WorkerQueue: 8, ClientBuffer: 8,
 		DefaultDedupePolicy: "FAST", DedupeFastEnabled: true, DedupeMedEnabled: true, DedupeSlowEnabled: true,
 		BroadcastBatchIntervalSet: true}, nil)
-	if err := srv.Start(); err != nil {
+	port, err := srv.StartLoopback(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)
