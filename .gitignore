@@ -47,6 +47,8 @@ data/config/openai.yaml
 .claude/*
 !.claude/agents/
 !.claude/skills/
+/.agents/skills/gocluster-resilience/
+/.claude/skills/gocluster-resilience/
 .vscode/
 data/bulletins/history.json
 data/bulletins/history.json
