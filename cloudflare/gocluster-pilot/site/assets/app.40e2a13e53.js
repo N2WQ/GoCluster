@@ -4037,10 +4037,10 @@ function spotsPerMinute() {
 }
 
 // ---------------------------------------------------------------- derived lists
-function rowsForView(focusBand, preview) {
+function rowsForView(focusBand, preview, rail) {
   // An Openings drill-down lists exactly the stations its cell counted.
   const cell = activeOpeningCell(focusBand);
-  if (cell) return openingCellRows(cell);
+  if (cell) return openingCellRows(cell, rail);
   let base;
   if (preview) {
     base = cluster.sample.slice(-PREVIEW_LIMIT).map(s => {
@@ -4051,7 +4051,7 @@ function rowsForView(focusBand, preview) {
   const q = S.search.trim().toUpperCase();
   return base.filter(({ s }) =>
     (focusBand === "ALL" || s.band === focusBand) &&
-    (!S.focusCont || s.dxCont === S.focusCont) &&
+    (!S.focusCont || (S.focusCont === "?" ? railContinent(s) : s.dxCont) === S.focusCont) &&
     (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q)));
 }
 
@@ -4283,7 +4283,7 @@ function FilterStatusLine({ profile, preview }) {
   return html`<div class="status-line">
     ${preview ? html`<span class="pill draft" role="status"><${Icon} name="eye" size=${14} /> ${profile.kind === "replay" ? "Previewing replay rules" : S.snap.conn.activeDialect === "go" ? "Previewing unapplied rules" : "Previewing unapplied GO rules"}</span>`
       : profile.pendingDraft ? html`<span class="pill draft" role="status">Showing applied rules</span>` : null}
-    ${S.focusCont ? html`<button type="button" class="pill focus" onClick=${() => set({ focusCont: "" })}>DX in ${DATA.CONT_NAME[S.focusCont]} <${Icon} name="close" size=${12} /></button>` : null}
+    ${S.focusCont ? html`<button type="button" class="pill focus" onClick=${() => set({ focusCont: "", openingFocus: S.openingFocus?.rail ? null : S.openingFocus })}>DX in ${continentLabel(S.focusCont)} <${Icon} name="close" size=${12} /></button>` : null}
     ${showSummary ? html`<${FilterSummary} profile=${profile} />` : null}
   </div>`;
 }
@@ -4766,7 +4766,7 @@ function useSpotGlide(port, display, enabled, context) {
   return { body, takeOver };
 }
 
-function StreamView({ focusBand, preview }) {
+function StreamView({ focusBand, preview, rail }) {
   const ref = useRef(null);
   const secRef = useRef(null);
   const lastScrollSize = useRef(null);
@@ -4781,7 +4781,7 @@ function StreamView({ focusBand, preview }) {
     ro.observe(secRef.current);
     return () => ro.disconnect();
   }, []);
-  let rows = rowsForView(focusBand, preview);
+  let rows = rowsForView(focusBand, preview, rail);
   const total = rows.length;
   let newer = 0;
   if (scrolled && S.freezeId) { const before = rows.length; rows = rows.filter(r => r.s.id <= S.freezeId); newer = before - rows.length; }
@@ -4836,9 +4836,9 @@ function StreamView({ focusBand, preview }) {
           : html`<${SpotRow} key=${r.s.id} cols=${cols} r=${r} sel=${S.selSpot && S.selSpot.id === r.s.id} />`;
       })}
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
-        <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "" } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
+        <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "", openingFocus: null } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
-    <footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · ${grouped ? "newest groups first" : "newest first"}</span>
+    <footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total, rail) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · ${grouped ? "newest groups first" : "newest first"}</span>
       <span class="grow"></span><span class="tfoot-hint">${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
   </section>`;
 }
@@ -5039,17 +5039,17 @@ const OPENINGS_WINDOW_MS = 15 * 60e3;
 let openingsMatchMemo = null;
 // Rule, focus and search decisions are memoized; age is not, so callers apply
 // the window on every render with the same clock.
-function openingsMatches() {
+function openingsMatches(focusCont = S.focusCont) {
   const sample = cluster.sample;
   const { built, sw } = settledFor("openings", { built: workingSet(), sw: switchValues(workingSwitches()) });
   // Batches replace the last report even when the retained sample is full.
-  const key = [sample, sample.at(-1), built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, S.focusCont, S.search];
+  const key = [sample, sample.at(-1), built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, focusCont, S.search];
   const old = openingsMatchMemo;
   if (old && old.key.every((v, i) => v === key[i])) return old;
   let matches = [];
   if (!built.error) {
     // Rule decisions are cached per report; focus and search apply per pass.
-    const passes = rulePasses(built.set), focusCont = S.focusCont, q = S.search.trim().toUpperCase();
+    const passes = rulePasses(built.set), q = S.search.trim().toUpperCase();
     matches = sample.filter(s => passesWith(passes, sw, s, true) && (!focusCont || s.dxCont === focusCont) &&
       (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q)));
   }
@@ -5085,18 +5085,18 @@ function activeOpeningCell(focusBand) {
 }
 // One row per counted station in arrival order, so newest-first display and
 // the scroll freeze by id behave as in ordinary Spots.
-function openingCellRows(cell) {
-  const { matches } = openingsMatches();
-  const stations = openingsCells(matches, new Set([cell.band]), Date.now()).get(cell.band + "|" + cell.cont);
+function openingCellRows(cell, rail) {
+  const stations = cell.rail ? rail.cells.get(cell.cont) :
+    openingsCells(openingsMatches().matches, new Set([cell.band]), Date.now()).get(cell.band + "|" + cell.cont);
   return stations ? [...stations.values()].sort((a, b) => a.id - b.id).map(s => ({ s, pass: true, by: s.by })) : [];
 }
 // The drill-down follows the grid's rules, which can differ from the status line.
-function openingCellFooter(cell, n) {
+function openingCellFooter(cell, n, rail) {
   const conn = S.snap.conn, replay = conn.mode === "replay", q = S.search.trim();
-  const parts = [`${plural(n, "station")}${q ? ` matching “${q}”` : ""} ${windowText(bufferCoverageMin(Date.now()))} on ${cell.band} to ${DATA.CONT_NAME[cell.cont]}${replay ? " from the capture" : ""}`,
+  const parts = [`${plural(n, "station")}${q ? ` matching “${q}”` : ""} ${windowText(bufferCoverageMin(Date.now()))} on ${cell.band} to ${continentLabel(cell.cont)}${replay ? " from the capture" : ""}`,
     "latest spot per station"];
   if (n > S.prefs.rowCap) parts.push(`showing newest ${S.prefs.rowCap}`);
-  if (openingsMatches().error) parts.push(S.draft ? "Draft rules can't be read yet — fix them to see stations" : "Your rules can't be read here");
+  if (cell.rail ? rail.error : openingsMatches().error) parts.push(S.draft ? "Draft rules can't be read yet — fix them to see stations" : "Your rules can't be read here");
   else if (isDirty()) parts.push("using your edited rules");
   if (!replay && conn.configLoaded && conn.activeDialect && conn.activeDialect !== "go") parts.push("GO rules applied locally here");
   return parts.join(" · ");
@@ -5146,7 +5146,7 @@ function OpeningsView({ bands }) {
 }
 
 // ---------------------------------------------------------------- contextual single-band rails
-function VerticalOpeningsRail({ band }) {
+function VerticalOpeningsRail({ band, rail }) {
   const [drawerOverride, setDrawerOverride] = useState(false);
   useEffect(() => { if (!S.drawer) setDrawerOverride(false); }, [S.drawer]);
   const collapsed = S.prefs.opCollapsed === true || (!!S.drawer && !drawerOverride);
@@ -5163,9 +5163,8 @@ function VerticalOpeningsRail({ band }) {
       </button>
     </aside>`;
   }
-  const now = Date.now();
-  const { matches } = openingsMatches();
-  const cells = openingsCells(matches, new Set([band]), now);
+  const { cells } = rail;
+  const continents = OPENINGS_CONTS.concat(["AN", "?"].filter(c => cells.has(c)));
   const mode = openingsTagMode();
   const opGrid = S.snap.operatingGrid || S.snap.settings.grid || "";
   return html`<aside class="op-rail" aria-label=${"Openings on " + band}>
@@ -5174,13 +5173,13 @@ function VerticalOpeningsRail({ band }) {
       <${Seg} small label="Openings tag grouping" value=${mode} onChange=${v => setPrefs({ openingsTags: v })} options=${[["country", "Cty"], ["cq", "CQ"], ["itu", "ITU"]]} />
     </div>
     <div class="rail-scroll">
-      ${OPENINGS_CONTS.map(c => {
-        const sum = summarizeOpeningsCell(cells.get(band + "|" + c), mode, 12);
+      ${continents.map(c => {
+        const sum = summarizeOpeningsCell(cells.get(c), mode, 12);
         const active = S.focusCont === c;
-        return html`<button type="button" key=${c} class=${cls("op-card", !sum.n && "zero", active && "on")} disabled=${!sum.n}
-          onClick=${() => set({ focusCont: active ? "" : c, openingFocus: active ? null : { band, cont: c } })}>
+        return html`<button type="button" key=${c} class=${cls("op-card", !sum.n && "zero", active && "on")} disabled=${!sum.n && !active}
+          onClick=${() => set({ focusCont: active ? "" : c, openingFocus: active ? null : { band, cont: c, rail: true } })}>
           <div class="op-card-top">
-            <span class="op-cname"><span class="mono">${c}</span><span>${DATA.CONT_NAME[c]}</span></span>
+            <span class="op-cname"><span class="mono">${c}</span><span>${continentLabel(c)}</span></span>
             <span class="n">${sum.n || "·"}</span>
           </div>
           ${sum.tags.length ? html`<div class="op-tags">
@@ -5259,26 +5258,19 @@ function useBandGlide(ref) {
   return { stop, glide, wheel };
 }
 
-function VerticalBandMapRail({ band }) {
-  const [upper, setUpper] = useState(false);
-  const [bmModes, setBmModes] = useState({ CW: true, SSB: true, RTTY: false, DIGI: false });
-  const [zoom, setZoom] = useState(2);
-  const [showHeat, setShowHeat] = useState(true);
-  const [tip, setTip] = useState(null);
-  const scrollRef = useRef(null);
-  const centerFreqRef = useRef(null);
-  const motion = useBandGlide(scrollRef);
-  const extent = useRef(null);
-  useEffect(() => { setUpper(false); setTip(null); centerFreqRef.current = null; }, [band]);
-  const toggleBmMode = k => setBmModes(m => ({ ...m, [k]: !m[k] }));
+function continentLabel(c) {
+  return c === "?" ? "Unknown" : DATA.CONT_NAME[c];
+}
 
-  const sample = cluster.sample, built = workingSet(), sw = workingSwitches();
-  const focusCont = S.focusCont, q = S.search.trim().toUpperCase();
-  const now = Date.now();
-  const range = bandMapWindow(band, band === "10m" && upper);
-  const { lo, hi } = range;
-  const scrollKey = band + "|" + lo;
+function railContinent(s) {
+  return OPENINGS_CONT_SET.has(s.dxCont) || s.dxCont === "AN" ? s.dxCont : "?";
+}
 
+// Select the winner before applying continent focus. Otherwise clicking a
+// badge can bring back an older location for a call that has since moved.
+function railStations(band, range, bmModes, now) {
+  const { matches, error } = openingsMatches("");
+  const focusCont = S.focusCont;
   const bmBucket = m => {
     if (!m || m === "UNKNOWN") return "UNK";
     const fam = DATA.MODE_FAMILY[m];
@@ -5290,20 +5282,56 @@ function VerticalBandMapRail({ band }) {
   const anyModeOn = Object.values(bmModes).some(Boolean);
   const latest = new Map();
   const heatSamples = [];
-  for (let i = built.error ? sample.length : Math.max(0, sample.length - RECENT_WINDOW_REPORTS); i < sample.length; i++) {
-    const s = sample[i];
+  for (const s of matches) {
     const age = now - s.t;
-    if (!(age >= 0 && age <= BAND_MAP_AGE_MS) || s.band !== band || !inBandMapWindow(s, range)) continue;
-    if (!matchingMapSpot(s, built.set, sw, focusCont, q)) continue;
+    if (!(age >= 0 && age < OPENINGS_WINDOW_MS) || s.band !== band || !inBandMapWindow(s, range)) continue;
     const b = bmBucket(s.mode);
     if (b === "UNK" ? !anyModeOn : !bmModes[b]) continue;
-    heatSamples.push({ freq: s.freq, w: 0.35 + 0.65 * (1 - age / BAND_MAP_AGE_MS) });
+    if (!focusCont || railContinent(s) === focusCont) heatSamples.push(s);
     const prev = latest.get(s.dxCall);
     if (!prev || s.t > prev.t || (s.t === prev.t && (s.timeNs === prev.timeNs || bandMapSpotTime(s) >= bandMapSpotTime(prev)))) {
       latest.set(s.dxCall, s);
     }
   }
-  const ordered = [...latest.values()].sort((a, b) => a.freq - b.freq);
+  const cells = new Map(), ordered = [];
+  for (const s of latest.values()) {
+    const c = railContinent(s);
+    if (focusCont && focusCont !== c) continue;
+    if (!cells.has(c)) cells.set(c, new Map());
+    cells.get(c).set(s.dxCall, s);
+    ordered.push(s);
+  }
+  ordered.sort((a, b) => a.freq - b.freq);
+  return { now, range, ordered, cells, heatSamples, error };
+}
+
+function SingleBandView({ band, preview }) {
+  const [upper, setUpper] = useState(false);
+  const [bmModes, setBmModes] = useState({ CW: true, SSB: true, RTTY: false, DIGI: false });
+  useEffect(() => { setUpper(false); }, [band]);
+  const rail = railStations(band, bandMapWindow(band, band === "10m" && upper), bmModes, Date.now());
+  return html`<div class="split-single-band" style=${`--bc:${BAND_COLOR[band] || "var(--accent)"}`}>
+    <${VerticalOpeningsRail} band=${band} rail=${rail} />
+    <${VerticalBandMapRail} band=${band} rail=${rail} upper=${upper} setUpper=${setUpper} bmModes=${bmModes} setBmModes=${setBmModes} />
+    <${StreamView} focusBand=${band} preview=${preview} rail=${rail} />
+  </div>`;
+}
+
+function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes }) {
+  const [zoom, setZoom] = useState(2);
+  const [showHeat, setShowHeat] = useState(true);
+  const [tip, setTip] = useState(null);
+  const scrollRef = useRef(null);
+  const centerFreqRef = useRef(null);
+  const motion = useBandGlide(scrollRef);
+  const extent = useRef(null);
+  useEffect(() => { setTip(null); centerFreqRef.current = null; }, [band]);
+  const toggleBmMode = k => setBmModes(m => ({ ...m, [k]: !m[k] }));
+
+  const { now, range, ordered, heatSamples } = rail;
+  const focusCont = S.focusCont;
+  const { lo, hi } = range;
+  const scrollKey = band + "|" + lo;
 
   const span = Math.max(20, hi - lo);
   const basePxPerKhz = span <= 60 ? 7.5 : span <= 150 ? 4.5 : span <= 350 ? 3.8 : 2.2;
@@ -5313,19 +5341,36 @@ function VerticalBandMapRail({ band }) {
   const showClubOnBm = S.prefs.bandmapClubLog !== false;
   // Reserve a second line only for labels that can crowd the call on the
   // narrow rail. Use the same height for placement and the leader endpoint.
-  let nextY = TOP_PAD;
-  const placed = ordered.map(s => {
-    const trueY = TOP_PAD + (s.freq - lo) * pxPerKhz;
-    const split = parseSplit(s.comment);
-    const bearing = shortPath(userGrid, s.dxGrid || "")?.bearing;
-    const az = bearing == null ? "" : String(bearing).padStart(3, "0") + "°";
-    const ranked = showClubOnBm && s.clubRank != null && s.clubRank <= 100;
-    const stacked = !!split || (!!az && (ranked || lo >= 100000 || (s.mode || "").length > 3));
-    const height = stacked ? 44 : 24;
-    const pillY = Math.max(trueY, nextY);
-    nextY = pillY + height + 2;
-    return { s, trueY, pillY, center: pillY + height / 2, stacked, split, az };
-  });
+  const { placed, nextY } = useMemo(() => {
+    let nextY = TOP_PAD;
+    const placed = ordered.map(s => {
+      const trueY = TOP_PAD + (s.freq - lo) * pxPerKhz;
+      const split = parseSplit(s.comment);
+      const bearing = shortPath(userGrid, s.dxGrid || "")?.bearing;
+      const az = bearing == null ? "" : String(bearing).padStart(3, "0") + "°";
+      const ranked = showClubOnBm && s.clubRank != null && s.clubRank <= 100;
+      const stacked = !!split || (!!az && (ranked || lo >= 100000 || (s.mode || "").length > 3));
+      const height = stacked ? 44 : 24;
+      const pillY = Math.max(trueY, nextY);
+      nextY = pillY + height + 2;
+      return { s, trueY, pillY, center: pillY + height / 2, stacked, split, az };
+    });
+    return { placed, nextY };
+  }, [ordered, lo, pxPerKhz, userGrid, showClubOnBm]);
+  // Keep the full scroll extent, but mount only nearby labels and leaders
+  // on a crowded band. One extra screen covers wheel and touch movement.
+  const [page, setPage] = useState(0);
+  const pageHeight = window.innerHeight || 1;
+  const crowded = placed.length > 250;
+  const visible = crowded ? placed.filter(({ center }) =>
+    center >= (page - 1) * pageHeight && center <= (page + 3) * pageHeight) : placed;
+  const onScroll = () => {
+    if (tip) setTip(null);
+    if (crowded) setPage(Math.floor(scrollRef.current.scrollTop / pageHeight));
+  };
+  useLayoutEffect(() => {
+    if (crowded) setPage(Math.floor(scrollRef.current.scrollTop / pageHeight));
+  }, [crowded, pageHeight]);
   // Retain only the axis extent for this band/range, never old labels or
   // heat. A station moving lower must not shrink the map under the reader.
   const dataEnd = ordered.length ? Math.max(ordered[ordered.length - 1].freq + 15, lo + 50) : lo + 80;
@@ -5353,7 +5398,7 @@ function VerticalBandMapRail({ band }) {
     const raw = new Float32Array(nBins);
     for (const hs of heatSamples) {
       const idx = Math.floor((hs.freq - lo) / binKhz);
-      if (idx >= 0 && idx < nBins) raw[idx] += hs.w;
+      if (idx >= 0 && idx < nBins) raw[idx] += 0.35 + 0.65 * (1 - (now - hs.t) / OPENINGS_WINDOW_MS);
     }
     const sm = new Float32Array(nBins);
     let peak = 0;
@@ -5437,7 +5482,7 @@ function VerticalBandMapRail({ band }) {
         <button type="button" class=${cls("bm-chip", upper && "on")} onClick=${() => setUpper(true)}>Upper</button>
       </div>` : null}
     </div>
-    <div class="bm-vscroll" ref=${scrollRef} onScroll=${() => tip && setTip(null)} onWheel=${onWheel}>
+    <div class="bm-vscroll" ref=${scrollRef} onScroll=${onScroll} onWheel=${onWheel}>
       <div class="bm-vcanvas" style=${`height:${totalH}px;--axis-extra:${lo >= 100000 ? 10 : 0}px`}>
         <div class="bm-vaxis">
           ${segs.map(([a, b, k]) => html`<div class=${"bm-vseg " + k} style=${`top:${TOP_PAD + (a - lo) * pxPerKhz}px;height:${(b - a) * pxPerKhz}px`}></div>`)}
@@ -5460,9 +5505,9 @@ function VerticalBandMapRail({ band }) {
           </defs>` : null}
           ${ticks.map(t => html`<line key=${"g" + t.f} class="bm-vgrid" x1="52" x2="100%" y1=${t.y.toFixed(1)} y2=${t.y.toFixed(1)} />`)}
           ${heatFillPath ? html`<path class="bm-heat-fill" d=${heatFillPath} fill="url(#bm-heat-fill)" /><path class="bm-heat-edge" d=${heatEdgePath} fill="none" stroke="url(#bm-heat-edge)" stroke-width="1.25" stroke-linejoin="round" />` : null}
-          ${placed.map(({ s, trueY, center }) => html`<path key=${s.id} d=${`M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke="var(--line-2)" stroke-width="1" opacity=".55" />`)}
+          ${visible.map(({ s, trueY, center }) => html`<path key=${s.id} d=${`M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke="var(--line-2)" stroke-width="1" opacity=".55" />`)}
         </svg>
-        ${placed.map(({ s, pillY, stacked, split, az }) => {
+        ${visible.map(({ s, pillY, stacked, split, az }) => {
           const isWatch = watchHit(s.dxCall);
           const isSel = S.selSpot && S.selSpot.id === s.id;
           const ageMs = now - s.t;
@@ -5488,7 +5533,7 @@ function VerticalBandMapRail({ band }) {
     </div>
     <div class="bm-rail-foot">
       <div class="bm-leg"><span><i style="background:#3b82f6"></i>CW</span><span><i style="background:#8b5cf6"></i>Digi</span><span><i style="background:#f59e0b"></i>Phone</span></div>
-      <div class="bm-foot-r"><button type="button" class=${cls("bm-heat-btn", showHeat && "on")} aria-pressed=${showHeat ? "true" : "false"} title="Toggle 10-minute spot activity heat ribbon" onClick=${() => setShowHeat(v => !v)}>Heat</button><span class="mono">${tickStep} kHz</span></div>
+      <div class="bm-foot-r"><button type="button" class=${cls("bm-heat-btn", showHeat && "on")} aria-pressed=${showHeat ? "true" : "false"} title="Toggle 15-minute spot activity heat ribbon" onClick=${() => setShowHeat(v => !v)}>Heat</button><span class="mono">${tickStep} kHz</span></div>
     </div>
     ${tip ? html`<div class="bm-tooltip show" role="tooltip" style=${`left:${tip.x}px;top:${tip.y}px`}>${tip.text}</div>` : null}
   </aside>`;
@@ -6131,7 +6176,7 @@ function App() {
       ${left ? html`<${FiltersDrawer} />` : null}
       <main class="main" id="main">
         <${ConnectionBanner} />
-        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} bands=${bands} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : focusBand !== "ALL" ? html`<div class="split-single-band" style=${`--bc:${BAND_COLOR[focusBand] || "var(--accent)"}`}><${VerticalOpeningsRail} band=${focusBand} /><${VerticalBandMapRail} band=${focusBand} /><${StreamView} focusBand=${focusBand} preview=${preview} /></div>` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
+        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} bands=${bands} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : focusBand !== "ALL" ? html`<${SingleBandView} band=${focusBand} preview=${preview} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
       </main>
       ${S.drawer === "settings" ? html`<${SettingsDrawer} />` : S.drawer === "activity" ? html`<${ActivityDrawer} />` : S.drawer === "spot" ? html`<${SpotDrawer} key=${S.selSpot && S.selSpot.id} />` : null}
       ${(left || right) ? html`<button type="button" class="scrim" tabindex="-1" aria-hidden="true" onClick=${() => set({ drawer: null })}></button>` : null}
