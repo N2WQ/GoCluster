@@ -235,6 +235,45 @@ false on that evidence.
 ### Flood configuration
 
 `floodcontrol.yaml` is loaded with the merged runtime configuration at startup.
+The shipped policy suppresses excess spots **before primary deduplication**.
+Each source type gets independent rolling 60-second allowances. Each row
+limits one key within one source type. A dash means no limit from that row.
+
+| Key | MANUAL | UPSTREAM | PEER | RBN | FT8 | FT4 | PSKREPORTER | Keys per source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reporting station | 12 | 12 | 12 | - | - | - | - | 2,500 |
+| Source node | - | 1,000 | 250 | - | - | - | - | 1,000 |
+| Reported spotter IP | - | - | 100 | - | - | - | - | 2,500 |
+| Spotted station | 50 | 50 | 50 | 500 | 1,500 | 1,500 | 4,000 | 10,000 |
+
+The first report above a limit is suppressed. Every matching rule counts
+each arrival, including copies and reports already over another limit.
+An arrival exactly 60 seconds old still counts. For example, 50 peer copies
+from one reporter can use the entire peer allowance for that DX even though
+only 12 pass the reporter limit. Reports resume automatically once all
+applicable counts allow them. Sustained traffic can delay recovery indefinitely.
+Suppression also stops onward relay of locally valid peer spots. The separate
+local posting reputation gate can refuse a report earlier.
+
+- Only the source-node rule groups UPSTREAM by normalized feed name
+  (including DXSUMMIT) and PEER by reported origin. PC61 reports can share
+  a spotter IP across callsigns and nodes. Reports without an IP skip the
+  IP check.
+- DXCALL combines bands and modes within each source. The active profile is
+  `conservative`. Switching to `moderate` raises the RBN and PSKReporter limits.
+  The `aggressive` RBN limit equals the shipped one.
+- A full table counts an overflow and skips that rule for an unseen key.
+  Tracked keys and other rules still apply. Cleanup frees expired entries.
+  Entry limits alone do not establish memory use or contest capacity.
+
+**Rollout and rollback.** Save the active file and check private overrides
+before installing the new policy. Restart and verify the loaded actions,
+spot delivery and eligible relay. Check suppression and overflow counts
+during busy periods. The first event can log immediately. Repeated messages
+for the same action and reason are limited to one per 300 seconds. Restore
+the saved policy and restart to roll back. Suppressed reports are lost.
+See [ADR-0410](../../docs/decisions/ADR-0410-shipped-flood-suppression.md).
+
 Every threshold table must define `MANUAL`, `UPSTREAM`, `PEER`, `RBN`, `FT8`,
 `FT4` and `PSKREPORTER`. Source keys ignore case and surrounding whitespace:
 `peer` and `" PEER "` load as `PEER`. Normalization changes the loaded maps;
@@ -282,10 +321,8 @@ bound rather than an estimate of actual retained state.
 Before upgrading, inspect the active private policy. A noncanonical key paired
 with `suppress` or `drop` could previously pass validation while failing to
 match runtime traffic. Its normalized threshold can enforce after restart with
-the repaired loader. The shipped uppercase keys, observe actions and numeric
-values are unchanged. Review private actions and thresholds before restarting;
-this repair does not activate a new policy or change the direct constructor
-API. See [TSR-0133](../../docs/troubleshooting/TSR-0133-flood-configuration-contract.md).
+the repaired loader. The earlier loader repair preserved policy.
+Adopting the current shipped file separately activates suppression. See [TSR-0133](../../docs/troubleshooting/TSR-0133-flood-configuration-contract.md).
 
 ### Secondary frequency-change policy
 

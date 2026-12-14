@@ -59,6 +59,8 @@ from this decision.
 
 ## Links
 
+- [ADR-0410](ADR-0410-shipped-flood-suppression.md) supersedes only the shipped flood settings.
+
 - Related tests: `floodcontrol/human_quota_test.go`,
   `internal/cluster/human_flood_isolation_test.go`.
 - Related docs: `data/config/README.md`, `docs/flood-control-v2-execution.md`.

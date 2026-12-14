@@ -192,8 +192,10 @@ The [native output guide](../telnet/README.md#ve7cc-native-spot-output) and
   the shared flood controller.
 - Rolling-window history includes the exact cutoff and retains current
   per-arrival charging, including copies. As recent activity expires or falls,
-  normal posting resumes without operator action. Shipped observe actions and
-  numbers are not calibrated human-enforcement settings.
+  normal posting resumes without operator action. The [shipped policy](../data/config/README.md#flood-configuration)
+  suppresses excess arrivals across all four rules. Suppressed arrivals still
+  count against each applicable allowance. The limits have not been calibrated
+  against representative production contest traffic.
 - Native DECALL values remain required/validated but inactive. See
   [ADR-0353](decisions/ADR-0353-native-reporter-quota-exemption.md).
 

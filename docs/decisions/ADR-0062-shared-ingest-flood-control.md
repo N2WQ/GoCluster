@@ -83,6 +83,8 @@ Runtime state remains bounded by explicit per-partition caps. When a rail partit
 
 ## Links
 
+- [ADR-0410](ADR-0410-shipped-flood-suppression.md) supersedes only the shipped flood settings.
+
 - Related issues/PRs/commits:
 - Related tests: `config/flood_control_config_test.go`, `floodcontrol/controller_test.go`, `stats/tracker_flood_test.go`
 - Related docs: `README.md`, `data/config/README.md`, `data/config/floodcontrol.yaml`

@@ -12,7 +12,7 @@
 flood_control:
   # Master switch for the shared-ingest flood controller.
   enabled: true
-  # How often the controller emits periodic summary logs for observed decisions.
+  # Minimum time between log entries for the same action and reason.
   log_interval_seconds: 300
   # Counter partitioning strategy. `exact_source_type` keeps MANUAL/RBN/PEER
   # activity isolated so one feed class cannot consume another class's budget.
@@ -30,21 +30,21 @@ flood_control:
       # `observe` logs and counts the flood event but still forwards the spot.
       # `suppress` drops it from the shared pipeline.
       # `drop` also drops it, but records a harder operator-facing action.
-      action: observe
+      action: suppress
       # Sliding window used for this rail's event count.
       window_seconds: 60
       # Hard cap on distinct actor keys tracked inside one SourceType partition.
       # When the partition is full, the controller fails open for new actors and
       # records an overflow metric instead of growing memory without bound.
-      max_entries_per_partition: 20000
+      max_entries_per_partition: 2500
       # Maximum events allowed per SourceType inside `window_seconds`.
       # A value of 0 disables this rail for that SourceType.
       # Native automated sources below are required but exempt from DECALL
       # accounting regardless of value. Their other rails remain effective.
       thresholds_per_source_type:
-        MANUAL: 8      # Local/manual source type.
-        UPSTREAM: 8    # Human upstream telnet source type.
-        PEER: 8        # Peering source type.
+        MANUAL: 12      # Local/manual source type.
+        UPSTREAM: 12    # Human upstream telnet source type.
+        PEER: 12        # Peering source type.
         RBN: 500       # Reverse Beacon Network CW/RTTY source type.
         FT8: 700       # RBN digital FT8 source type.
         FT4: 700       # RBN digital FT4 source type.
@@ -53,15 +53,15 @@ flood_control:
     source_node:
       # Flood rail keyed by the upstream cluster/node identity.
       enabled: true
-      action: observe
+      action: suppress
       window_seconds: 60
-      max_entries_per_partition: 10000
+      max_entries_per_partition: 1000
       # Per-SourceType thresholds for repeated traffic from the same SourceNode.
       # Set to 0 when SourceNode is not trusted or not meaningful for that feed.
       thresholds_per_source_type:
         MANUAL: 0
-        UPSTREAM: 40
-        PEER: 40
+        UPSTREAM: 1000
+        PEER: 250
         RBN: 0
         FT8: 0
         FT4: 0
@@ -71,15 +71,15 @@ flood_control:
       # Flood rail keyed by peer-supplied SpotterIP. Mainly useful for PEER feed
       # traffic where one origin IP may replay or burst spots aggressively.
       enabled: true
-      action: observe
+      action: suppress
       window_seconds: 60
-      max_entries_per_partition: 10000
+      max_entries_per_partition: 2500
       # Per-SourceType thresholds for repeated traffic from the same SpotterIP.
       # A value of 0 disables SpotterIP-based enforcement for that feed class.
       thresholds_per_source_type:
         MANUAL: 0
         UPSTREAM: 0
-        PEER: 20
+        PEER: 100
         RBN: 0
         FT8: 0
         FT4: 0
@@ -89,9 +89,9 @@ flood_control:
       # Flood rail keyed by the spotted station (DX call). This is the
       # "hot-target" rail that limits repeated spotting of the same DX call.
       enabled: true
-      action: observe
+      action: suppress
       window_seconds: 60
-      max_entries_per_partition: 50000
+      max_entries_per_partition: 10000
       # Which threshold profile below is active for this rail.
       active_mode: conservative
       # Threshold profiles for the DXCALL rail. Lower values make the rail more
@@ -99,16 +99,16 @@ flood_control:
       # Repeated profile rows use the SourceType meanings documented above.
       thresholds_by_mode:
         conservative:
-          # Conservative profile: highest allowance, least aggressive.
-          MANUAL: 25
-          UPSTREAM: 25
-          PEER: 25
-          RBN: 1200
+          # Shipped profile. Compare individual sources before switching.
+          MANUAL: 50
+          UPSTREAM: 50
+          PEER: 50
+          RBN: 500
           FT8: 1500
           FT4: 1500
-          PSKREPORTER: 8000
+          PSKREPORTER: 4000
         moderate:
-          # Moderate profile: middle ground between visibility and suppression.
+          # Allows more RBN and PSKReporter traffic than conservative.
           MANUAL: 15
           UPSTREAM: 15
           PEER: 15
@@ -117,7 +117,7 @@ flood_control:
           FT4: 1000
           PSKREPORTER: 5000
         aggressive:
-          # Aggressive profile: lowest allowance, fastest hot-target suppression.
+          # Matches conservative for RBN and lowers all other allowances.
           MANUAL: 10
           UPSTREAM: 10
           PEER: 10
