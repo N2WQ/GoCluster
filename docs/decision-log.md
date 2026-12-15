@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0417 | DXSpider login prompt before PC18 | Accepted | 2026-12-15 | peer | none | none | [ADR-0417](decisions/ADR-0417-dxspider-login.md) |
 | ADR-0416 | Scheduled four-platform releases and retention | Accepted | 2026-12-15 | release tooling | replaces publication portions of ADR-0076, ADR-0242, ADR-0366 and ADR-0415 | none | [ADR-0416](decisions/ADR-0416-automatic-release.md) |
 | ADR-0415 | Shared Windows and Linux release packaging | Accepted | 2026-12-14 | release tooling | extends ADR-0242, ADR-0366 and ADR-0378 | none | [ADR-0415](decisions/ADR-0415-shared-release-packaging.md) |
 | ADR-0414 | Standalone public IPv4 discovery | Accepted | 2026-12-14 | console, peering | ADR-0412 discovery ownership | none | [ADR-0414](decisions/ADR-0414-console-ipv4.md) |

@@ -466,6 +466,8 @@ These rules must be explicit, deterministic, and testable.
 - Outbound `ccluster` startup accepts remote `PC20` only after local
   initialization. It replies with fresh negotiated configuration (PC9x A/K,
   legacy PC19), then PC22, and completes establishment. Outbound `dxspider`
+  accepts an exact `login: ` before `PC18^DXSpider Version: ` only before
+  local initialization and within the original line limit. Outbound `dxspider`
   still requires PC22; inbound family-specific startup remains unchanged.
   Existing bannerless initialization eligibility is not remote identity proof.
 - Handshake PC51 requests use existing destination rules and bounded priority

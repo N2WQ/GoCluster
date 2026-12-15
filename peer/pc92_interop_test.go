@@ -26,6 +26,7 @@ const dxSpiderReferenceCommit = "3e9b3621d94dd45c68702e4a0f896aac33f2a91d"
 const dxSpiderSQLiteCommit = "83bb14958536748a81ba22bb205536ab761250d1"
 
 type dxReferenceResult struct {
+	LoginWire string `json:"login_wire"`
 	Forwarded []string
 
 	TX            []string                  `json:"tx"`
@@ -57,6 +58,12 @@ func startDXReference(t *testing.T, outbound bool, call string) (*dxReference, d
 }
 
 func startDXSite(t *testing.T, outbound bool, call, site string) (*dxReference, dxReferenceResult) {
+	t.Helper()
+	reference := openDXSite(t, site)
+	return reference, reference.step(map[string]any{"command": "init", "outbound": outbound, "call": call})
+}
+
+func openDXSite(t *testing.T, site string) *dxReference {
 	t.Helper()
 	root, want := os.Getenv("DXSPIDER_ROOT"), dxSpiderReferenceCommit
 	if site != "" {
@@ -120,8 +127,7 @@ func startDXSite(t *testing.T, outbound bool, call, site string) (*dxReference, 
 	})
 	decoder := json.NewDecoder(output)
 	decoder.UseNumber()
-	reference := &dxReference{t: t, input: json.NewEncoder(input), output: decoder}
-	return reference, reference.step(map[string]any{"command": "init", "outbound": outbound, "call": call})
+	return &dxReference{t: t, input: json.NewEncoder(input), output: decoder}
 }
 
 func (r *dxReference) step(request map[string]any) dxReferenceResult {
@@ -494,7 +500,78 @@ func TestDXSpiderSQLiteSession(t *testing.T) {
 	testDXSession(t, "GB7REF")
 }
 
+// Exercise the first bytes sent by ExtMsg. The other session fixtures
+// start with a connected channel and add a newline to every captured write.
+func testDXLoginPrompt(t *testing.T, site string) {
+	ref := openDXSite(t, site)
+	m, _ := newInboundHarnessManager(t, inboundScenario{name: t.Name()})
+	local, remote := net.Pipe()
+	ep := PeerEndpoint{remoteCall: "GB7REF", family: config.PeeringPeerFamilyDXSpider, preferPC9x: true}
+	settings := m.sessionSettings(ep)
+	settings.loginTimeout, settings.initTimeout = 10*time.Second, 10*time.Second
+	s := newSession(local, dirOutbound, m, ep, settings)
+	done := make(chan error, 1)
+	go func() { done <- s.Run() }()
+	defer func() { _ = remote.Close(); ccJoin(t, done, m.cancel) }()
+	r := bufio.NewReader(remote)
+	login := readSessionWire(t, r, remote)
+	if login != "N0CALL" {
+		t.Fatalf("login %q", login)
+	}
+	wire := ref.step(map[string]any{"command": "init", "login": true, "call": login}).LoginWire
+	build := "633"
+	if site != "" {
+		build = "940"
+	}
+	if !strings.HasPrefix(wire, "login: PC18^DXSpider Version: 1.57 Build: "+build+" ") || !strings.HasSuffix(wire, " pc9x 91^5457^\r\n") {
+		t.Fatalf("unexpected DXSpider login bytes %q", wire)
+	}
+	t.Logf("DXSpider login %q", wire)
+	if err := remote.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(remote, wire); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"A", "K"} {
+		line := readSessionWire(t, r, remote)
+		if !pc92TypeLine(action).match(line) || !strings.Contains(line, "^5N0CALL:7912:141216^") {
+			t.Fatalf("initial %s: %q", action, line)
+		}
+		if action == "A" && !strings.Contains(line, "^5GB7REF:5457:"+build+"^") {
+			t.Fatalf("peer identity missing: %q", line)
+		}
+		if action == "K" && !strings.Contains(line, "^GoCluster/261214-1216-gabcdef123456^") {
+			t.Fatalf("descriptor missing: %q", line)
+		}
+		ref.frame(line)
+	}
+	if got := readSessionWire(t, r, remote); got != "PC20^" {
+		t.Fatalf("completion request %q", got)
+	}
+	result := ref.frame("PC20^")
+	referenceField(t, result.Channel, "state", "normal")
+	referenceField(t, result.Channel, "do_pc9x", "1")
+	route := result.Routes[login]
+	referenceField(t, route, "version", "7912")
+	referenceField(t, route, "build", "141216")
+	if site != "" {
+		referenceField(t, route, "gitbranch", "GoCluster")
+		referenceField(t, route, "gitversion", "261214-1216-gabcdef123456")
+	}
+	if len(result.TX) == 0 || result.TX[len(result.TX)-1] != "PC22^" || m.ActiveSessionCount() != 0 {
+		t.Fatalf("expected PC22 before registration, got %v", result.TX)
+	}
+	for _, line := range result.TX {
+		writeSessionWire(t, remote, line)
+	}
+	if line := readSessionWire(t, r, remote); !pc92TypeLine("C").match(line) {
+		t.Fatalf("missing recovery after PC22: %q", line)
+	}
+}
+
 func testDXSession(t *testing.T, site string) {
+	t.Run("Go outbound login prompt", func(t *testing.T) { testDXLoginPrompt(t, site) })
 	for _, tc := range []struct {
 		name      string
 		direction direction

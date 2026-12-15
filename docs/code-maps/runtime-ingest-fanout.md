@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `10eddc8ae14937ee`
+- Source fingerprint: `4ae8e345767ff2a4`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -13,7 +13,7 @@
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 67 | 236 |
-| `dxcluster/peer` | `peer` | 65 | 143 |
+| `dxcluster/peer` | `peer` | 65 | 144 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
 | `dxcluster/telnet` | `telnet` | 96 | 209 |
 
@@ -547,6 +547,7 @@ Test files:
 - `peer/diagnostic_observer_test.go`
 - `peer/diagnostic_retirement_test.go`
 - `peer/diagnostic_test_helpers_test.go`
+- `peer/dxspider_login_test.go`
 - `peer/external_ip_test.go`
 - `peer/forwarding_policy_test.go`
 - `peer/inbound_handshake_harness_test.go`
@@ -1135,6 +1136,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0417](../decisions/ADR-0417-dxspider-login.md) | Accepted | 2026-12-15 | peer | `area:peer, path:peer` |
 | [ADR-0414](../decisions/ADR-0414-console-ipv4.md) | Accepted | 2026-12-14 | console, peering | `path:internal/cluster, path:peer` |
 | [ADR-0412](../decisions/ADR-0412-public-ipv4.md) | Accepted | 2026-12-14 | peering, discovery | `path:peer` |
 | [ADR-0411](../decisions/ADR-0411-peering-identity-and-visibility.md) | Accepted | 2026-12-14 | peer, config, recovery | `area:peer, path:peer` |

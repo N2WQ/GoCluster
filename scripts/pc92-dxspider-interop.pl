@@ -62,11 +62,47 @@ package CaptureSocket;
 sub new { bless { output => [] }, shift }
 sub write { my ($self, $bytes) = @_; push @{$self->{output}}, $bytes; return $self }
 sub close_gracefully { }
+sub on { }
+sub timeout { }
+sub start { }
+sub peerhost { '203.0.113.2' }
+sub peerport { 50123 }
+sub sockhost { '198.51.100.1' }
 
 package main;
 my $json = JSON::PP->new->canonical;
 $| = 1;
 my ($channel, $transport, $sink, $relay, $relay_sink);
+
+# Use the real listener prompt and incoming node startup. Only the stream
+# is substituted. Joining writes verbatim matters: the login prompt has no
+# line ending, even when the PC18 banner arrives in a later socket write.
+sub login_wire {
+    my ($call, $user) = @_;
+    my $server = ExtMsg->new(sub {
+        $transport = shift;
+        return (sub {
+            my ($conn, $message) = @_;
+            if ($message =~ /^A([^|]+)\|(.+)$/) {
+                die "unexpected login" unless $1 eq $call;
+                $channel = DXProt->new($call, $conn, $user);
+                $channel->start($2, 'A');
+                return;
+            }
+            $message =~ s/^I[^|]+\|// or die "unexpected ExtMsg dispatch";
+            $channel->normal($message);
+        }, undef);
+    });
+    {
+        no warnings 'redefine';
+        local *Mojo::IOLoop::Stream::new = sub { $sink };
+        $server->new_client($sink);
+    }
+    $transport->_rcv("$call\r\n");
+    my $wire = join('', @{$sink->{output}});
+    $sink->{output} = [];
+    return $wire;
+}
 
 sub setup {
     my ($request) = @_;
@@ -80,6 +116,16 @@ sub setup {
     my $call = DXUtil::normalise_call(uc($request->{call} || 'N0CALL'));
     die "invalid normalized receiver login" unless $call && DXUtil::is_callsign($call);
     my $user = DXUser->new($call);
+    if ($request->{login}) {
+        if ($site) {
+            $main::build = 940;
+            $main::gitversion = '83bb1495[r]';
+        }
+        $user->sort('S');
+        $user->put;
+        $sink = CaptureSocket->new;
+        return login_wire($call, $user);
+    }
     $user->sort($request->{sort} || 'A');
     $user->wantpc9x(defined $request->{wantpc9x} ? $request->{wantpc9x} : 1);
     $user->put;
@@ -172,7 +218,11 @@ while (my $line = <STDIN>) {
         next;
     }
     if (($request->{command} || '') eq 'init') {
-        setup($request);
+        my $wire = setup($request);
+        if ($request->{login}) {
+            print $json->encode({ login_wire => $wire }), "\n";
+            next;
+        }
     } elsif (($request->{command} || '') eq 'frame') {
         die "receiver not initialized" unless $channel;
         $main::systime = $request->{at} || time;

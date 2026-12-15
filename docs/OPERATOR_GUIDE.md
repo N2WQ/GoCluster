@@ -146,6 +146,11 @@ Standalone consoles also discover public IPv4 by default. Peering can advertise 
 [the external lookup and opt-out](../data/config/README.md#public-ipv4-advertisement)
 before upgrading, especially if inbound and outbound addresses differ.
 
+For an outbound DXSpider link with PC9x enabled on both ends, check
+`links` on the receiving node after a fresh login. Look for `Y` under
+`PC92?` on the direct link. If blank, see
+[DXSpider startup](troubleshooting/TSR-0158-dxspider-login.md).
+
 For human/upstream telnet ingest, use the ordered `human_telnet` list in
 `ingest.yaml`. You may define zero to 64 complete entries. Keep each name
 unique without regard to case, and keep every field present even on disabled

@@ -457,6 +457,14 @@ func (s *session) runOutboundHandshake() error {
 			}
 			return err
 		}
+		// DXSpider writes an unterminated login prompt. The reader has
+		// already bounded the entire line. Strip only that exact prompt
+		// before initialization, never search arbitrary text for frames.
+		const prompt = "login: "
+		if !initSent && s.peer.family == config.PeeringPeerFamilyDXSpider &&
+			strings.HasPrefix(line, prompt+"PC18^DXSpider Version: ") {
+			line = line[len(prompt):]
+		}
 		done, err := s.withParsedFrame(line, deadline, func(frame *Frame) (bool, error) { return s.handleOutboundFrame(frame, &initSent) })
 		if err != nil || done {
 			return err

@@ -273,6 +273,12 @@ Configured peer family drives startup:
   establishment. PC9x configuration is `PC92 A` then `K`; legacy configuration
   is `PC19`. An early `PC20` cannot complete startup before initialization.
 
+Before sending local initialization, an outbound `dxspider` session accepts
+the exact unterminated prompt `login: ` immediately followed by
+`PC18^DXSpider Version: `. The prompt counts toward the line limit. The
+remaining banner uses the ordinary parser and capability checks. No other
+path strips this prompt. See [TSR-0158](../docs/troubleshooting/TSR-0158-dxspider-login.md).
+
 The outbound initial exchange remains configuration followed by `PC20`. Existing
 bannerless startup eligibility is preserved; the local initialization flag is
 not proof of remote identity. During either direction's handshake, `PC51` ping

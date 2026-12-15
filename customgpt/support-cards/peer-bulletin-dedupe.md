@@ -11,6 +11,10 @@ or asks about peer passwords.
 Classify whether the issue is peer connection state, spot forwarding, bulletin
 dedupe, topology cache, or private peer configuration.
 
+For missing GoCluster identity on DXSpider, check the direct link in `links`
+after a fresh login. A blank PC92? can indicate traditional startup despite
+PC9x preference. See [TSR-0158](../../docs/troubleshooting/TSR-0158-dxspider-login.md).
+
 If the console IP field is missing, widen the terminal. For `IP: --`, check
 `server.discover_public_ipv4`. If absent, it inherits `peering.advertise_external_ip`
 (default true). Standalone consoles can discover their IP. Check system logs
