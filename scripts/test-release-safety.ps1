@@ -52,6 +52,7 @@ function Invoke-FixtureGit([string]$Repo, [string[]]$Arguments) {
 function New-ReleaseFixture {
     $repo = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path (Join-Path $repo 'scripts') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release-package.ps1') -Destination (Join-Path $repo 'scripts/release-package.ps1')
     Copy-Item -LiteralPath $script:Source -Destination (Join-Path $repo 'scripts/create-release.ps1')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release-upgrade.ps1') -Destination (Join-Path $repo 'scripts/release-upgrade.ps1')
     Write-FixtureFile (Join-Path $repo 'scripts/test-release-smoke.ps1') @'
@@ -206,6 +207,7 @@ function global:go {
         elseif ($nativeArgs -contains './cmd/codemap') { 'go-map' }
         elseif ($nativeArgs -contains './cmd/release_readme') { 'go-readme' }
         elseif ($nativeArgs -contains './cmd/release_assets') { 'go-assets' }
+        elseif ($nativeArgs -contains './cmd/release_package') { 'go-package' }
         elseif ($nativeArgs[0] -eq 'build') { 'go-build-main' }
         else { throw "Unplanned Go operation: $($nativeArgs -join ' ')" }
     if ($state.Fault -cne $op) {
@@ -213,14 +215,28 @@ function global:go {
             $template = $nativeArgs[[Array]::IndexOf($nativeArgs, '-template') + 1]
             $out = $nativeArgs[[Array]::IndexOf($nativeArgs, '-out') + 1]
             $readme = [IO.File]::ReadAllText($template).Replace('{{ .TelnetPort }}', '7300')
-            [IO.File]::WriteAllText($out, $readme)
+            if ($state.Fault -ne 'missing-readme') { [IO.File]::WriteAllText($out, $readme) }
+        } elseif ($op -eq 'go-package') {
+            $stage = $nativeArgs[[Array]::IndexOf($nativeArgs, '-stage') + 1]
+            $archive = $nativeArgs[[Array]::IndexOf($nativeArgs, '-out') + 1]
+            Compress-Archive -LiteralPath $stage -DestinationPath $archive
         } elseif ($op -eq 'go-assets') {
             $stage = $nativeArgs[[Array]::IndexOf($nativeArgs, '-stage') + 1]
             $manifest = $nativeArgs[[Array]::IndexOf($nativeArgs, '-manifest') + 1]
+            if ($nativeArgs -contains '-distribution') {
+                foreach ($doc in 'OPERATOR_GUIDE.md','clublog.md') {
+                    Write-FixtureFile (Join-Path $stage "docs/$doc") ([IO.File]::ReadAllText((Join-Path $state.Repo "docs/$doc")))
+                }
+            }
             $items = foreach ($path in @('data/rbn/priors/table.txt', 'data/fcc/allowlist.txt')) {
                 $file = Join-Path $stage $path
                 Write-FixtureFile $file 'fixture release bytes'
                 @{ path = $path; sha256 = (Get-FileHash -LiteralPath $file).Hash }
+            }
+            if ($nativeArgs -contains '-distribution') {
+                $items = foreach ($file in (Get-ChildItem -LiteralPath $stage -Recurse -File -Force)) {
+                    @{ path = $file.FullName.Substring($stage.Length + 1).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $file.FullName).Hash }
+                }
             }
             [IO.File]::WriteAllText($manifest, (ConvertTo-Json -InputObject @($items)))
             if ($state.Fault -eq 'extra-fcc') { Write-FixtureFile (Join-Path $stage 'data/fcc/private.db') 'private fixture' }
@@ -341,10 +357,12 @@ function Invoke-ActualRelease([string]$Repo, [hashtable]$Parameters, [string]$Ex
 }
 function Import-ReleaseHelpers {
     $tokens = $null; $errors = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile($script:Source, [ref]$tokens, [ref]$errors)
+    foreach ($file in @($script:Source,(Join-Path $PSScriptRoot 'release-package.ps1'))) {
+    $ast = [Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
     if ($errors.Count) { throw ($errors | Out-String) }
     foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
         . ([scriptblock]::Create($definition.Extent.Text.Replace(('function ' + $definition.Name), ('function global:' + $definition.Name))))
+    }
     }
 }
 function Expect-ReleaseRefusal([scriptblock]$Action, [string]$Pattern) {
@@ -464,11 +482,12 @@ try {
         $oldStage = Get-FixtureBytes (Join-Path $repo 'ready_to_run')
         $zip = Join-Path $repo 'gocluster-windows-amd64.zip'
         $oldHash = (Get-FileHash -LiteralPath $zip).Hash
-        foreach ($fault in @('zip-missing','zip-altered','zip-pointer','extra-rbn','extra-fcc','smoke')) {
+        foreach ($fault in @('zip-missing','zip-altered','zip-pointer','extra-rbn','extra-fcc','missing-readme','smoke')) {
             Reset-ReleaseNative $repo $fault
             $pattern = switch -Wildcard ($fault) {
                 'zip-*' { 'data/rbn/priors/table.txt' }
                 'extra-*' { 'Unexpected restricted release (directory|asset)' }
+                'missing-readme' { 'Missing or empty generated release file: README.md' }
                 'smoke' { 'Injected smoke failure' }
             }
             Invoke-ActualRelease $repo @{} $pattern
@@ -644,7 +663,7 @@ try {
         Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object { $_.Operation -in @('git-tag', 'git-push', 'gh-create') }).Count -eq 0) 'PackageOnly created publication operations.'
     }
     foreach ($cgo in @('unset', '0', '1')) {
-        foreach ($fault in @('', 'go-map', 'go-assets', 'go-readme', 'go-build-main')) {
+        foreach ($fault in @('', 'go-map', 'go-assets', 'go-readme', 'go-package', 'go-build-main')) {
             Run-ReleaseCase "helper CGO isolation: $cgo / $fault" {
                 if ($cgo -eq 'unset') { Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue }
                 else { $env:CGO_ENABLED = $cgo }
@@ -653,7 +672,7 @@ try {
                 $expectedFailure = if ($fault) { 'failed' } else { '' }
                 Invoke-ActualRelease $repo @{ PackageOnly = $true } $expectedFailure
                 $calls = $global:ReleaseSafetyFixture.Calls
-                $helpers = @($calls | Where-Object { $_.Operation -in @('go-map', 'go-assets', 'go-readme') })
+                $helpers = @($calls | Where-Object { $_.Operation -in @('go-map', 'go-assets', 'go-readme', 'go-package') })
                 Assert-Fixture ($helpers.Count -gt 0) 'No executed helper was reached.'
                 foreach ($call in $helpers) {
                     Assert-Fixture ($call.CGO -ceq '0') "Helper inherited CGO: $($call.Operation)"
@@ -662,7 +681,7 @@ try {
                     Assert-Fixture ($call.CGO -ceq $expectedCGO) "Caller CGO changed for $($call.Operation)"
                 }
                 if (-not $fault) {
-                    Assert-Fixture ($helpers.Count -eq 3) 'Successful release did not execute every preparation helper.'
+                    Assert-Fixture ($helpers.Count -eq 4) 'Successful release did not execute every preparation helper.'
                     Assert-Fixture (@($calls | Where-Object Operation -like 'go-build-*').Count -eq 1) 'Cluster binary build was not checked exactly once.'
                 } else { Assert-NoReleaseAfter $fault }
             }

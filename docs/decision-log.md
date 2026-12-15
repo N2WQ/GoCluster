@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0414 | Shared Windows and Linux release packaging | Accepted | 2026-12-14 | release tooling | extends ADR-0242, ADR-0366 and ADR-0378 | none | [ADR-0414](decisions/ADR-0414-shared-release-packaging.md) |
 | ADR-0413 | Code map completion and main publication | Accepted | 2026-12-14 | workflow, Git hooks | extends ADR-0147 and ADR-0409 | none | `docs/decisions/ADR-0413-code-map-completion.md` |
 | ADR-0412 | Automatic public IPv4 in PC92 | Accepted | 2026-12-14 | peering, discovery | extends ADR-0411 | none | [ADR-0412](decisions/ADR-0412-public-ipv4.md) |
 | ADR-0411 | Peering identity and user visibility | Accepted | 2026-12-14 | peer, config, recovery | ADR-0230 and ADR-0236 service identity | none | [ADR-0411](decisions/ADR-0411-peering-identity-and-visibility.md) |

@@ -7,6 +7,39 @@ import (
 	"time"
 )
 
+func TestTopologyLegacyRowSurvivesReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "topology.db")
+	store, err := openTopologyStore(path, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(1750000123, 0)
+	writeErr := store.applyLegacy(t.Context(), &Frame{Type: "PC19"}, at)
+	if closeErr := store.Close(); writeErr != nil || closeErr != nil {
+		t.Fatalf("write: %v, close: %v", writeErr, closeErr)
+	}
+
+	reopened, err := openTopologyStore(path, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := reopened.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	// Read after reopening through a second driver. An empty replacement
+	// database would also open successfully and must fail this check.
+	db := topologyTestDB(t, reopened)
+	var total, matching int
+	err = db.QueryRowContext(t.Context(), `select count(*), count(case when
+		origin='PC19' and bitmap=0 and call='' and version='' and build='' and ip=''
+		and updated_at=? then 1 end) from peer_nodes`, at.Unix()).Scan(&total, &matching)
+	if err != nil || total != 1 || matching != 1 {
+		t.Fatalf("reopened diagnostics: total=%d matching=%d error=%v", total, matching, err)
+	}
+}
+
 func TestTopologyProjectionAtomicReplacementAndFailure(t *testing.T) {
 	store, err := openTopologyStore(filepath.Join(t.TempDir(), "topology.db"), 24*time.Hour)
 	if err != nil {

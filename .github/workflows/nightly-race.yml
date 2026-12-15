@@ -5,6 +5,7 @@ on:
     # 07:17 UTC avoids the beginning-of-hour scheduling peak.
     - cron: "17 7 * * *"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
