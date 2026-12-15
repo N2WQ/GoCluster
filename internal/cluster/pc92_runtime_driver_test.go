@@ -220,6 +220,7 @@ func configureRuntimeQualification(t *testing.T, cfg *config.Config, repo string
 	cfg.Telnet.Port = runtimeQualificationPort(t)
 	cfg.Peering.ListenPort = runtimeQualificationPort(t)
 	cfg.Peering.Enabled, cfg.Peering.ForwardSpots = true, true
+	cfg.Peering.AdvertiseExternalIP = false // Offline qualification.
 	cfg.Peering.LocalCallsign = "N0CALL-1"
 	cfg.Peering.ACL = config.PeeringACL{}
 	cfg.Peering.Peers = nil

@@ -499,11 +499,13 @@ func testDXSession(t *testing.T, site string) {
 		name      string
 		direction direction
 		pc9x      bool
+		address   string
 	}{
-		{"Go outbound PC9x", dirOutbound, true},
-		{"Go outbound legacy", dirOutbound, false},
-		{"Go inbound PC9x", dirInbound, true},
-		{"Go inbound legacy", dirInbound, false},
+		{"Go outbound PC9x", dirOutbound, true, ""},
+		{"Go outbound legacy", dirOutbound, false, ""},
+		{"Go inbound PC9x", dirInbound, true, ""},
+		{"Go inbound legacy", dirInbound, false, ""},
+		{"Go inbound public IPv4", dirInbound, true, "8.8.8.8"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reference, first := startDXSite(t, tc.direction == dirInbound, "EA8/N0CALL/P-00", site)
@@ -523,6 +525,11 @@ func testDXSession(t *testing.T, site string) {
 			manager.SetMembershipProvider(func() LocalMembership {
 				return LocalMembership{Complete: true, RawCount: 1, Users: []LocalUser{{Login: "K1ABC", IP: "192.0.2.5"}}}
 			})
+			suffix := ""
+			if tc.address != "" {
+				manager.refreshIPv4(time.Now(), netip.MustParseAddr(tc.address), "imds", 0)
+				suffix = ":" + tc.address
+			}
 			if err := manager.Start(ctx); err != nil {
 				cancel()
 				t.Fatal(err)
@@ -593,8 +600,12 @@ func testDXSession(t *testing.T, site string) {
 				completion = "PC20^"
 			}
 			var result dxReferenceResult
+			sawPublicK := false
 			for i := 0; i < 10; i++ {
 				line := read()
+				if tc.address != "" && strings.Contains(line, "^K^5N0CALL:7910:031642^") && strings.Contains(line, "^8.8.8.8^GoCluster/") {
+					sawPublicK = true
+				}
 				result = reference.frame(line)
 				forwarded = append(forwarded, result.Forwarded...)
 				for _, reply := range result.TX {
@@ -607,13 +618,16 @@ func testDXSession(t *testing.T, site string) {
 					t.Fatal("missing handshake completion")
 				}
 			}
+			if tc.address != "" && !sawPublicK {
+				t.Fatal("missing public IP on handshake K")
+			}
 			if tc.pc9x {
 				for _, action := range []string{"C", "A"} {
 					line := read()
 					if !pc92TypeLine(action).match(line) {
 						t.Fatalf("recovery %s missing: %s", action, line)
 					}
-					if !strings.Contains(line, "5GB7REF") || !strings.Contains(line, "1K1ABC:192.0.2.5") {
+					if !strings.Contains(line, "^5N0CALL:7910:031642"+suffix+"^") || !strings.Contains(line, "5GB7REF") || !strings.Contains(line, "1K1ABC:192.0.2.5") {
 						t.Fatalf("incomplete authoritative %s", line)
 					}
 					result = reference.frame(line, "K1ABC")
@@ -623,7 +637,7 @@ func testDXSession(t *testing.T, site string) {
 					t.Fatal("self-conflicting snapshot unexpectedly admitted")
 				}
 				line := read()
-				if !strings.HasSuffix(line, "^A^5N0CALL:7910:031642^1K1ABC:192.0.2.5^H99^") {
+				if !strings.HasSuffix(line, "^A^5N0CALL:7910:031642"+suffix+"^1K1ABC:192.0.2.5^H99^") {
 					t.Fatalf("supplement = %q", line)
 				}
 				result = reference.frame(line, "K1ABC")

@@ -12,6 +12,7 @@ import (
 	"math"
 	"net/http"
 	httppprof "net/http/pprof"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -722,11 +723,18 @@ func formatTopCounterSummary(counts map[string]uint64, limit int) string {
 	return b.String()
 }
 
+// The console samples node identity independently of peer connectivity.
+type dashboardPeerStatus interface {
+	ActiveSessionCount() int
+	ActiveSessionSSIDs() []string
+	ExternalIPv4() netip.Addr
+}
+
 // Purpose: Periodically emit stats with FCC metadata refresh.
 // Key aspects: Uses a ticker, diff counters, and optional secondary dedupe stats.
 // Upstream: main stats goroutine.
 // Downstream: tracker accessors, loadFCCSnapshot, and UI/log output.
-func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *stats.Tracker, ingestStats *ingestValidator, dedup *dedup.Deduplicator, secondaryFast *dedup.SecondaryDeduper, secondaryMed *dedup.SecondaryDeduper, secondarySlow *dedup.SecondaryDeduper, secondaryStage *atomic.Uint64, buf *buffer.RingBuffer, ctyLookup func() *cty.CTYDatabase, metaCache *callMetaCache, ctyState *ctyRefreshState, recentBandStore spot.RecentSupportStore, signalResolver *spot.SignalResolver, telnetSrv *telnet.Server, dash ui.Surface, gridStats *gridMetrics, gridDB *gridStoreHandle, fccDBPath string, pathPredictor *pathreliability.Predictor, modeAssigner *spot.ModeAssigner, toxicityClassifier *toxicity.Classifier, rbnClient *rbn.Client, rbnDigitalClient *rbn.Client, humanTelnetFeeds []humanTelnetFeed, pskrClient *pskreporter.Client, dxsummitClient *dxsummit.Client, pskrPathOnly *pathOnlyStats, peerManager *peer.Manager, clusterCall string, skewPath string, ingestSourceCfg dashboardIngestSourceConfig, propPriorProviders ...propPriorFallbackSnapshotProvider) {
+func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *stats.Tracker, ingestStats *ingestValidator, dedup *dedup.Deduplicator, secondaryFast *dedup.SecondaryDeduper, secondaryMed *dedup.SecondaryDeduper, secondarySlow *dedup.SecondaryDeduper, secondaryStage *atomic.Uint64, buf *buffer.RingBuffer, ctyLookup func() *cty.CTYDatabase, metaCache *callMetaCache, ctyState *ctyRefreshState, recentBandStore spot.RecentSupportStore, signalResolver *spot.SignalResolver, telnetSrv *telnet.Server, dash ui.Surface, gridStats *gridMetrics, gridDB *gridStoreHandle, fccDBPath string, pathPredictor *pathreliability.Predictor, modeAssigner *spot.ModeAssigner, toxicityClassifier *toxicity.Classifier, rbnClient *rbn.Client, rbnDigitalClient *rbn.Client, humanTelnetFeeds []humanTelnetFeed, pskrClient *pskreporter.Client, dxsummitClient *dxsummit.Client, pskrPathOnly *pathOnlyStats, peerManager dashboardPeerStatus, clusterCall string, skewPath string, ingestSourceCfg dashboardIngestSourceConfig, propPriorProviders ...propPriorFallbackSnapshotProvider) {
 	var propPriorFallback propPriorFallbackSnapshotProvider
 	if len(propPriorProviders) > 0 {
 		propPriorFallback = propPriorProviders[0]
@@ -1007,7 +1015,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		}
 		if dash != nil {
 			dash.SetStats(lines)
-			dash.SetSnapshot(buildDashboardStatsSnapshot(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, modeAssigner, clusterCall,
+			snapshot := buildDashboardStatsSnapshot(tracker, dedup, secondaryFast, secondaryMed, secondarySlow, metaCache, recentBandStore, ctyState, fccSnap, gridStats, gridDB, pathPredictor, modeAssigner, clusterCall,
 				rbnState, pskLive, p92Live,
 				ingestSources,
 				combinedRBN, rbnCW, rbnRTTY, rbnFT8, rbnFT4, rbnFT2,
@@ -1019,7 +1027,12 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 				&mem,
 				gcP99Label,
 				propPriorFallback,
-			))
+			)
+			// Keep public node identity out of the shared headless statistics.
+			if peerManager != nil {
+				snapshot.ExternalIPv4 = peerManager.ExternalIPv4()
+			}
+			dash.SetSnapshot(snapshot)
 		} else {
 			for _, line := range lines {
 				log.Print(line)

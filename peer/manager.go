@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"slices"
 	"sort"
 	"strconv"
@@ -35,6 +36,7 @@ type Manager struct {
 	// bounds sessions to configured N<=64. Retry keys belong to those identities.
 	parseBudget         *frameParseBudget
 	protocolStats       atomic.Pointer[ProtocolStats]
+	externalIP          atomic.Pointer[externalIPv4]
 	admissionFailures   *boundedIndex[string, admissionFailure]
 	admissionGeneration uint64           // mu owns failure episode identity, including undrained failures
 	retry               retryCoordinator // mu owns shared directional retry history
@@ -184,7 +186,7 @@ func NewManager(cfg config.PeeringConfig, localCall string, ingress *SpotIngress
 
 // Start creates all state owners before listeners or dialers can deliver traffic.
 func (m *Manager) Start(ctx context.Context) error {
-	return m.start(ctx, false)
+	return m.start(ctx, false, nil)
 }
 
 // StartLoopback starts a local fixture with the usual protocol owners and an
@@ -194,7 +196,7 @@ func (m *Manager) StartLoopback(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if err := m.start(ctx, true); err != nil {
+	if err := m.start(ctx, true, nil); err != nil {
 		return 0, err
 	}
 	addr, ok := m.listener.Addr().(*net.TCPAddr)
@@ -205,7 +207,7 @@ func (m *Manager) StartLoopback(ctx context.Context) (int, error) {
 	return addr.Port, nil
 }
 
-func (m *Manager) start(ctx context.Context, loopback bool) error {
+func (m *Manager) start(ctx context.Context, loopback bool, discovery *http.Client) error {
 	if m == nil {
 		return fmt.Errorf("nil manager")
 	}
@@ -269,6 +271,14 @@ func (m *Manager) start(ctx context.Context, loopback bool) error {
 	for _, endpoint := range m.outboundPeers {
 		m.wg.Add(1)
 		go func(ep PeerEndpoint) { defer m.wg.Done(); m.runOutbound(ep) }(endpoint)
+	}
+	if !loopback && m.cfg.Enabled && m.cfg.AdvertiseExternalIP {
+		if discovery == nil {
+			discovery = discoveryClient()
+		}
+		parent, stop := context.WithCancel(startCtx)
+		m.wg.Add(1)
+		go func() { defer m.wg.Done(); defer stop(); m.discoverExternalIP(parent, discovery) }()
 	}
 	started = true
 	return nil

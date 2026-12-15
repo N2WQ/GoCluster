@@ -618,6 +618,19 @@ DXSummit ingest:
 - The console dashboard counts DXSummit in `Ingest Sources` only when `dxsummit.enabled` is true. It shows `DXSUMMIT` connected after a recent successful poll, including seed-only startup polls that emit no spots.
 
 
+### Public IPv4 advertisement
+
+With peering enabled, `peering.advertise_external_ip` defaults to `true`,
+including on upgrades with the key absent. Use a YAML boolean. Set it to
+`false` and restart to prevent both discovery requests and publication of
+the local address. This does not change member addresses or relayed traffic.
+
+The node tries EC2 IMDSv2, then contacts `https://api.ipify.org` directly
+if metadata fails or provides no usable public IPv4. This reveals the egress
+address to ipify. Check that incoming peer connections use that same address,
+especially behind a NAT gateway, load balancer or multiple network interfaces.
+See [discovery and failure handling](../../peer/README.md#public-ipv4-discovery).
+
 PC18/PC92 active wire configuration:
 - `local_callsign` and every effective peer `login_callsign` must normalize to
   the same valid receiver identity, at most15 canonical bytes. Enabled peer

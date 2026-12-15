@@ -138,6 +138,9 @@ node: change `server.node_id` in `app.yaml` from `N0CALL-1`, change the RBN
 login callsigns in `ingest.yaml` from `N0CALL-1`, and update any private
 upstream telnet `host` and login fields you enable. If peering is enabled,
 also replace peer hosts, login callsigns, and passwords in `peering.yaml`.
+Peering discovers and advertises the node's public IPv4 by default. Review
+[the external lookup and opt-out](../data/config/README.md#public-ipv4-advertisement)
+before upgrading, especially if inbound and outbound addresses differ.
 
 For human/upstream telnet ingest, use the ordered `human_telnet` list in
 `ingest.yaml`. You may define zero to 64 complete entries. Keep each name
@@ -293,6 +296,10 @@ sudo systemctl stop gocluster
 cd /opt/gocluster
 DXC_CONFIG_PATH=/opt/gocluster/data/config.local ./gocluster
 ```
+
+The [console header](../ui/README.md) shows the public IPv4 after **Uptime**
+when there is room. It uses the same discovery result as PC92. The value
+can be cached, and does not indicate whether a particular peer received it.
 
 On Overview, **Network** counts registered full callsigns and sessions. The
 alphabetical grid uses the same colors as the totals. White means Telnet only,

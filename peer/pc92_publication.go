@@ -106,6 +106,20 @@ func validPublicationEntry(e PC92Entry) bool {
 	return len(e.Call) <= 15 && len(e.Version) <= 10 && len(e.Build) <= 10
 }
 func (p *protocolController) encodeRecord(action, stamp string, members []PC92Entry) (string, error) {
+	return p.encodeLocalRecord(action, stamp, members, p.currentIPv4())
+}
+
+func (p *protocolController) currentIPv4() *externalIPv4 {
+	ip := p.manager.externalIP.Load()
+	if ip != nil && ip.validAt(p.elapsedNow()) {
+		return ip
+	}
+	return nil
+}
+
+// Only actual wire records include a lease. Capacity probes and retained
+// recovery baselines must remain valid across address changes and expiry.
+func (p *protocolController) encodeLocalRecord(action, stamp string, members []PC92Entry, ip *externalIPv4) (string, error) {
 	r := &PC92Record{Origin: p.manager.localCall, Timestamp: stamp, Action: action, Subject: p.rootEntry(), Members: members, Hop: p.manager.cfg.HopCount}
 	if r.Hop <= 0 {
 		r.Hop = 99
@@ -133,12 +147,34 @@ func (p *protocolController) encodeRecord(action, stamp string, members []PC92En
 			}
 		}
 	}
+	if ip != nil {
+		if action == "K" {
+			r.Extensions[0] = ip.addr.String()
+		} else {
+			r.Subject.IP = ip.addr
+		}
+		wire, err := EncodePC92(r)
+		if err == nil && len(wire) <= p.frameLimit() {
+			return wire, nil
+		}
+		// The codec enforces the hard envelope before we can check the
+		// configured limit. Retry without optional metadata only, never
+		// remove members or suppress a failure of the mandatory record.
+		if action == "K" {
+			r.Extensions[0] = ""
+		} else {
+			r.Subject.IP = netip.Addr{}
+		}
+	}
 	wire, err := EncodePC92(r)
 	if err != nil {
 		return "", err
 	}
 	if len(wire) > p.frameLimit() {
 		return "", fmt.Errorf("complete PC92 publication exceeds byte limit")
+	}
+	if ip != nil {
+		p.diagnostic("PC92 external IPv4 omitted at frame limit")
 	}
 	return wire, nil
 }
@@ -170,7 +206,7 @@ func (p *protocolController) publicationFits(entries *boundedIndex[string, PC92E
 			return false
 		}
 	}
-	_, err := p.encodeRecord("C", "86399.99", entryValues(reserved))
+	_, err := p.encodeLocalRecord("C", "86399.99", entryValues(reserved), nil)
 	return err == nil
 }
 func (p *protocolController) sendRecord(recipients []*session, action string, members []PC92Entry, recoveryReceipt bool) error {
@@ -196,7 +232,8 @@ func (p *protocolController) sendRecordReceiptBefore(recipients []*session, acti
 	if err != nil {
 		return err
 	}
-	wire, err := p.encodeRecord(action, stamp, members)
+	ip := p.currentIPv4()
+	wire, err := p.encodeLocalRecord(action, stamp, members, ip)
 	if err != nil {
 		return err
 	}
@@ -214,6 +251,11 @@ func (p *protocolController) sendRecordReceiptBefore(recipients []*session, acti
 			p.diagnostic("PC92 control output refused")
 			s.close()
 		} else {
+			// Remember the attempted generation even when the optional field
+			// could not fit. A fixed byte limit must not create a retry storm.
+			if action == "K" && ip != nil {
+				s.lastIPv4K = ip.generation
+			}
 			p.qualificationPublicationAdmitted(s, action, wire, p.elapsedNow())
 		}
 	}
@@ -251,6 +293,10 @@ func (p *protocolController) tick(now time.Time) {
 	}
 	// UTC deliberately removes Go's monotonic reading. Wall-clock health must
 	// compare UTC; elapsed deadlines below keep their independent monotonic clock.
+	if ip := p.manager.externalIP.Load(); ip != nil && !ip.validAt(now) && ip.generation != p.expiredIPv4 {
+		p.expiredIPv4 = ip.generation
+		p.manager.reportIPv4("expired", ip)
+	}
 	wall := p.authorityWallNow().UTC()
 	regressed := !p.observedWall.IsZero() && wall.Before(p.observedWall)
 	if p.observedWall.IsZero() || wall.After(p.observedWall) {

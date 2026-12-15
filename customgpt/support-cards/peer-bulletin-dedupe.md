@@ -11,6 +11,12 @@ or asks about peer passwords.
 Classify whether the issue is peer connection state, spot forwarding, bulletin
 dedupe, topology cache, or private peer configuration.
 
+If the console IP field is missing, widen the terminal. For missing or unexpected PC92 node addresses, check the effective
+`peering.advertise_external_ip` value and peer log entries for `external_ipv4`.
+Compare the discovery source with the inbound route without posting addresses.
+An HTTPS result may identify a gateway. See [PC92 discovery](../../peer/README.md#public-ipv4-discovery)
+for startup, expiration and byte limits.
+
 ## Must Include
 
 - Bulletin dedupe is separate from ordinary spot dedupe.

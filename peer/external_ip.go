@@ -1,0 +1,206 @@
+// File role: Public IPv4 discovery is optional peer metadata. Keep network waits and
+// untrusted HTTP response bytes outside the protocol owner.
+package peer
+
+import (
+	"context"
+	"crypto/tls"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"strings"
+	"time"
+
+	"dxcluster/internal/peerdiag"
+)
+
+const (
+	metadataURL        = "http://169.254.169.254/latest/"
+	publicIPURL        = "https://api.ipify.org"
+	discoveryTimeout   = 5 * time.Second
+	discoveryInterval  = 15 * time.Minute
+	externalIPLifetime = 24 * time.Hour
+)
+
+// Only the worker publishes immutable snapshots. The protocol owner checks
+// freshness independently of HTTP progress, including while a lookup stalls.
+type externalIPv4 struct {
+	addr       netip.Addr
+	source     string
+	confirmed  time.Time
+	generation uint64
+}
+
+func (ip *externalIPv4) validAt(now time.Time) bool {
+	return ip != nil && now.Sub(ip.confirmed) < externalIPLifetime
+}
+
+// ExternalIPv4 returns the current discovery result for the local console.
+// A missing manager or expired lease has no address. Reading the snapshot
+// never starts discovery and does not depend on connected peer count.
+func (m *Manager) ExternalIPv4() netip.Addr {
+	if m != nil {
+		if ip := m.externalIP.Load(); ip.validAt(time.Now()) {
+			return ip.addr
+		}
+	}
+	return netip.Addr{}
+}
+
+// Discovery accepts plain dotted decimal only. Go's global unicast predicate
+// alone also admits private, shared, test and reserved space. Conservatively
+// exclude special-purpose blocks, including their anycast exceptions.
+func publicIPv4(raw string) netip.Addr {
+	a, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil || !a.Is4() || !a.IsGlobalUnicast() || a.IsPrivate() {
+		return netip.Addr{}
+	}
+	b := a.As4()
+	if b[0] == 0 || b[0] >= 240 ||
+		b[0] == 100 && b[1] >= 64 && b[1] <= 127 ||
+		b[0] == 192 && (b[1] == 0 && (b[2] == 0 || b[2] == 2) || b[1] == 88 && b[2] == 99) ||
+		b[0] == 198 && (b[1] == 18 || b[1] == 19 || b[1] == 51 && b[2] == 100) ||
+		b[0] == 203 && b[1] == 0 && b[2] == 113 {
+		return netip.Addr{}
+	}
+	return a
+}
+
+// Never send metadata tokens through a proxy or follow redirects. Every
+// response owns a short-lived socket, with no idle pool between refreshes.
+func discoveryClient() *http.Client {
+	dialer := &net.Dialer{Timeout: discoveryTimeout}
+	return &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
+				return dialer.DialContext(ctx, "tcp4", address)
+			},
+			DisableKeepAlives:      true,
+			DisableCompression:     true,
+			MaxResponseHeaderBytes: 8192,
+			TLSHandshakeTimeout:    discoveryTimeout,
+			MaxConnsPerHost:        1,
+			TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+// Empty is failure. Never retain response text in logs or errors. Only the
+// two fixed IMDS routes and the HTTPS fallback are reachable by callers.
+func discoveryText(ctx context.Context, client *http.Client, method, url, token string, limit int64) string {
+	req, err := http.NewRequestWithContext(ctx, method, url, nil)
+	if err != nil {
+		return ""
+	}
+	if method == http.MethodPut {
+		req.Header.Set("X-aws-ec2-metadata-token-ttl-seconds", "60")
+	}
+	if token != "" {
+		req.Header.Set("X-aws-ec2-metadata-token", token)
+	}
+	// net/http detaches dials from request cancellation for connection
+	// reuse. Release canceled dials immediately, even between retries.
+	defer client.CloseIdleConnections()
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ""
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || int64(len(body)) > limit {
+		return ""
+	}
+	return strings.TrimSpace(string(body))
+}
+
+func discoverIPv4(ctx context.Context, client *http.Client) (netip.Addr, string) {
+	// The IMDSv2 exchange shares a single deadline. Never downgrade to IMDSv1.
+	aws, cancel := context.WithTimeout(ctx, discoveryTimeout)
+	token := discoveryText(aws, client, http.MethodPut, metadataURL+"api/token", "", 1024)
+	var addr netip.Addr
+	if token != "" && aws.Err() == nil {
+		addr = publicIPv4(discoveryText(aws, client, http.MethodGet, metadataURL+"meta-data/public-ipv4", token, 64))
+	}
+	cancel()
+	if ctx.Err() != nil {
+		return netip.Addr{}, ""
+	}
+	if addr.IsValid() {
+		return addr, "imds"
+	}
+	fallback, stop := context.WithTimeout(ctx, discoveryTimeout)
+	defer stop()
+	return publicIPv4(discoveryText(fallback, client, http.MethodGet, publicIPURL, "", 64)), "ipify"
+}
+
+func (m *Manager) reportIPv4(reason string, ip *externalIPv4) {
+	fields := peerdiag.Fields{Action: "external_ipv4", Reason: reason}
+	if ip != nil {
+		fields.Endpoint = ip.addr.String()
+		fields.Detail = ip.source
+	}
+	m.emitDiagnostic(fields)
+}
+
+// refreshIPv4 is single-writer. Unchanged confirmations renew the lease
+// without triggering another K. Recovery after expiry owes a fresh K even
+// when the same address returns. Failures never extend the last success.
+func (m *Manager) refreshIPv4(now time.Time, addr netip.Addr, source string, retry time.Duration) time.Duration {
+	old := m.externalIP.Load()
+	if !addr.IsValid() {
+		if retry == 0 {
+			m.reportIPv4("lookup_failed", old)
+			return time.Minute
+		}
+		return min(2*retry, discoveryInterval)
+	}
+	next := &externalIPv4{addr: addr, source: source, confirmed: now, generation: 1}
+	if old != nil {
+		next.generation = old.generation
+		if old.addr != addr || !old.validAt(now) {
+			next.generation++
+		}
+	}
+	m.externalIP.Store(next)
+	switch {
+	case retry != 0:
+		m.reportIPv4("recovered", next)
+	case old == nil:
+		m.reportIPv4("discovered", next)
+	case old.addr != addr:
+		m.reportIPv4("address_changed", next)
+	case old.source != source:
+		m.reportIPv4("source_changed", next)
+	}
+	return 0
+}
+
+// A single permanent child of the manager owns serial lookup deadlines.
+// Stop joins this worker before retiring diagnostics. No address survives
+// restart, and no timer or network operation runs on a peer session.
+func (m *Manager) discoverExternalIP(ctx context.Context, client *http.Client) {
+	var retry time.Duration
+	for ctx.Err() == nil {
+		addr, source := discoverIPv4(ctx, client)
+		if ctx.Err() != nil {
+			return
+		}
+		retry = m.refreshIPv4(time.Now(), addr, source, retry)
+		delay := retry
+		if delay == 0 {
+			delay = discoveryInterval
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+	}
+}

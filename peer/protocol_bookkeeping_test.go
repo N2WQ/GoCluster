@@ -73,7 +73,7 @@ func TestPC92BookkeepingDiagnosticReasonsFitFixedBacking(t *testing.T) {
 	m := &Manager{}
 	m.cfg.MaxPeers = 64
 	p := newProtocolController(m)
-	if len(reasons) != 19 || p.diagnosticAt.limit != len(reasons) || len(p.diagnosticAt.buckets) != 32 {
+	if len(reasons) != 20 || p.diagnosticAt.limit != len(reasons) || len(p.diagnosticAt.buckets) != 32 {
 		t.Fatalf("reason enumeration/backing changed: reasons=%d limit=%d buckets=%d", len(reasons), p.diagnosticAt.limit, len(p.diagnosticAt.buckets))
 	}
 	for reason := range reasons {
@@ -170,7 +170,7 @@ func TestPC92BookkeepingFixedAllocationEnvelope(t *testing.T) {
 		"owned runs": {m.ownedRuns.limit, 192}, "blocked peers": {m.blockedPeers.limit, 64},
 		"admission failures": {m.admissionFailures.limit, 64}, "recovering": {p.recovering.limit, 64},
 		"pending K": {p.pendingK.limit, 64}, "blocked": {p.blocked.limit, 64},
-		"diagnostics": {p.diagnosticAt.limit, 19}, "published": {p.published.limit, 1064},
+		"diagnostics": {p.diagnosticAt.limit, 20}, "published": {p.published.limit, 1064},
 		"active replays": {p.replays.limit, 64},
 	} {
 		if got[0] != got[1] {
@@ -204,8 +204,8 @@ func TestPC92BookkeepingFixedAllocationEnvelope(t *testing.T) {
 	add("recovering", 64, 1, entry, buckets, total)
 	entry, buckets, total = bookkeepingIndexAllowance[*session, bool](64)
 	add("pending K", 64, 1, entry, buckets, total)
-	entry, buckets, total = bookkeepingIndexAllowance[string, time.Time](19)
-	add("diagnostics", 19, 1, entry, buckets, total)
+	entry, buckets, total = bookkeepingIndexAllowance[string, time.Time](20)
+	add("diagnostics", 20, 1, entry, buckets, total)
 	entry, buckets, total = bookkeepingIndexAllowance[string, PC92Entry](1064)
 	// Current, published, the new tick membership, and nested K's membership
 	// are distinct possible publication generations on one actor stack. A

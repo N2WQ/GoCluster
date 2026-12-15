@@ -121,6 +121,7 @@ func TestV6MainExecutablePeerLoggingWithoutCompanion(t *testing.T) {
 		case "peering.yaml":
 			peer := section("peering")
 			peer["enabled"] = true
+			peer["advertise_external_ip"] = false // Keep the real service fixture offline.
 			peer["listen_port"] = peerPort
 			peer["local_callsign"] = "N0CALL-1"
 			peer["peers"] = []any{map[string]any{"enabled": true, "family": "dxspider", "direction": "outbound", "host": "127.0.0.1", "port": peerListener.Addr().(*net.TCPAddr).Port, "password": "", "prefer_pc9x": true, "login_callsign": "N0CALL-1", "remote_callsign": "DL1PAA"}}

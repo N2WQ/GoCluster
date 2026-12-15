@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +54,35 @@ func runConsoleStatsTicker(ctx context.Context, tracker *stats.Tracker, surface 
 		tracker, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		nil, nil, nil, surface, grid, nil, "", nil, nil,
 		nil, nil, nil, nil, client, nil, counts, nil, "", "", dashboardIngestSourceConfig{})
+}
+
+type consoleNode struct{ ip netip.Addr }
+
+func (consoleNode) ActiveSessionCount() int      { return 0 }
+func (consoleNode) ActiveSessionSSIDs() []string { return nil }
+func (n consoleNode) ExternalIPv4() netip.Addr   { return n.ip }
+
+func TestConsoleExternalIPv4WithoutSessions(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	capture := &consoleStatsCapture{ctx: ctx, snapshots: make(chan ui.Snapshot), next: make(chan struct{})}
+	done := make(chan struct{})
+	node := consoleNode{ip: netip.MustParseAddr("8.8.8.8")}
+	go func() {
+		defer close(done)
+		displayStatsWithFCC(ctx, 5*time.Millisecond,
+			stats.NewTracker(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+			nil, nil, nil, capture, nil, nil, "", nil, nil,
+			nil, nil, nil, nil, nil, nil, nil, node, "N0CALL-1", "", dashboardIngestSourceConfig{})
+	}()
+	defer func() { cancel(); <-done }()
+	select {
+	case snapshot := <-capture.snapshots:
+		if snapshot.ExternalIPv4 != node.ip || !strings.Contains(snapshot.OverviewLines[0], "N0CALL-1") {
+			t.Fatalf("unexpected console identity %v %q", snapshot.ExternalIPv4, snapshot.OverviewLines)
+		}
+	case <-ctx.Done():
+		t.Fatal("no stats snapshot")
+	}
 }
 
 func TestConsoleStatsTickerPageDetails(t *testing.T) {
@@ -111,6 +141,9 @@ func TestConsoleStatsTickerPageDetails(t *testing.T) {
 				t.Helper()
 				select {
 				case snapshot := <-capture.snapshots:
+					if snapshot.ExternalIPv4.IsValid() {
+						t.Fatal("console received IP with peering disabled")
+					}
 					overview := strings.Join(snapshot.OverviewLines, "\n")
 					if !strings.Contains(overview, "\n"+compact+"\n") || snapshot.IngestLines[len(snapshot.IngestLines)-1] != detail {
 						t.Fatalf("unexpected compact/detailed path rows: %s / %v", overview, snapshot.IngestLines)

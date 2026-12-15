@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0412 | Automatic public IPv4 in PC92 | Accepted | 2026-12-14 | peering, discovery | extends ADR-0411 | none | [ADR-0412](decisions/ADR-0412-public-ipv4.md) |
 | ADR-0411 | Peering identity and user visibility | Accepted | 2026-12-14 | peer, config, recovery | ADR-0230 and ADR-0236 service identity | none | [ADR-0411](decisions/ADR-0411-peering-identity-and-visibility.md) |
 | ADR-0410 | Shipped flood suppression | Accepted | 2026-12-13 | shared ingest, operator policy | ADR-0062 and ADR-0353 shipped settings only | none | [ADR-0410](decisions/ADR-0410-shipped-flood-suppression.md) |
 | ADR-0408 | Conjugate Gaussian Bayesian Fusion for Sparse HF Skywave Paths | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | refines sparse fallback rules on SondaML v4.4 | none | [ADR-0408](decisions/ADR-0408-bayesian-sparse-path-fusion.md) |

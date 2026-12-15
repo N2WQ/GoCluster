@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -178,4 +179,52 @@ func consoleSummaryFixture() Snapshot {
 		IngestLines:      append(ingest, "Path: 2,552 (U) / 111 (S) / 3 (N) / 14 (G) / 7 (H) / 123 (B) / 11 (M) / 4 (T)"),
 		PipelineLines:    append(pipeline, "Stabilizer: age drops=11", "Stabilizer: retained letter=5", "Corrected output: no grid=18"),
 	}
+}
+
+func TestOverviewIPv4(t *testing.T) {
+	d, screen := newSummaryDashboard(t, []string{"overview", "ingest", "pipeline", "events"})
+	waitForSummaryScreen(t, d, screen, "Uptime: --:--  IP: --")
+	const base = "Cluster: N0CALL-1  Version: 261214  Uptime: 04:05"
+	const address = "123.123.123.123"
+	const full = base + "  IP: " + address
+	snap := consoleSummaryFixture()
+	snap.OverviewLines[0] = "[yellow]Cluster[-]: N0CALL-1  [yellow]Version[-]: 261214  [yellow]Uptime[-]: 04:05"
+	d.SetSnapshot(snap)
+	waitForSummaryScreen(t, d, screen, base+"  IP: --")
+	snap.ExternalIPv4 = netip.MustParseAddr(address)
+	d.SetSnapshot(snap)
+	waitForSummaryScreen(t, d, screen, full)
+	// One left pad plus both borders. Resize without calling SetSnapshot.
+	fit := len(full) + 3
+	for _, width := range []int{fit, fit - 1, 100, 80} {
+		d.app.QueueUpdateDraw(func() { screen.SetSize(width, 52) })
+		if width == fit-1 {
+			d.app.QueueUpdateDraw(func() {
+				d.app.SetFocus(d.overviewHdr)
+				for range 12 {
+					d.overviewHdr.InputHandler()(tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModNone), nil)
+				}
+			})
+		}
+		for _, key := range "-ipeo" {
+			if key != '-' { // Check the existing page before any page change can refresh its header.
+				d.app.QueueUpdateDraw(func() { d.app.GetInputCapture()(tcell.NewEventKey(tcell.KeyRune, key, tcell.ModNone)) })
+			}
+			var row string
+			d.app.QueueUpdate(func() { row = strings.Split(simulationScreenText(screen), "\n")[1] })
+			if width < fit {
+				if !strings.Contains(row, base) || strings.Contains(row, "IP:") || strings.Contains(row, "123.") {
+					t.Fatalf("%c width %d partial header %q", key, width, row)
+				}
+			} else if !strings.Contains(row, full) {
+				t.Fatalf("%c width %d header %q", key, width, row)
+			}
+		}
+	}
+	snap.ExternalIPv4 = netip.MustParseAddr("1.1.1.1")
+	d.SetSnapshot(snap)
+	waitForSummaryScreen(t, d, screen, base+"  IP: 1.1.1.1")
+	snap.ExternalIPv4 = netip.Addr{}
+	d.SetSnapshot(snap)
+	waitForSummaryScreen(t, d, screen, base+"  IP: --")
 }

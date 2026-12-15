@@ -80,6 +80,7 @@ type session struct {
 	established          bool
 	inboundCC            bool
 	pc9x                 bool
+	lastIPv4K            uint64 // Protocol owner only, including the candidate handshake.
 	preferPC9x           bool
 	password             string
 	legacyVer            string

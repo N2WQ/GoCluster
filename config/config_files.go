@@ -451,9 +451,9 @@ func collectStructPresenceDiagnostics(raw map[string]any, t reflect.Type, prefix
 			continue
 		}
 		value, present := yamlValueAt(raw, path...)
-		// These opt-in sections can be absent on older deployments. Supplied
+		// These settings can be absent on older deployments. Supplied
 		// sections still require their complete operator contract.
-		if !present && (joined == "web" || joined == "rbn_node_locations") {
+		if !present && (joined == "web" || joined == "rbn_node_locations" || joined == "peering.advertise_external_ip") {
 			continue
 		}
 		if !present {

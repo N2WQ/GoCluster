@@ -301,6 +301,35 @@ That is preferred over silently drifting until the remote side times out.
 
 WWV/WCY (`PC23`/`PC73`) and announcement (`PC93` to `ALL`/`*` or a named group) frames are parsed in the peer layer and then delivered to telnet as bulletins. Peer loop suppression keys use canonical payload fields, not raw hop-bearing wire text, so the same bulletin arriving with different hop values is treated as one peer event before telnet delivery.
 
+## Public IPv4 discovery
+
+When peering starts, the manager starts one background lookup unless
+[`peering.advertise_external_ip`](../data/config/README.md#public-ipv4-advertisement)
+is false. This also applies to existing configuration files. The dedicated
+loopback startup path skips discovery. There is no startup wait or disk cache.
+
+Each refresh tries EC2 IMDSv2 at `169.254.169.254` with one five-second
+deadline for the token and `public-ipv4`. Failure or an unusable response
+allows five seconds for an IPv4 HTTPS request to `api.ipify.org`. Both paths
+bypass environment proxies and refuse redirects. Only plain public IPv4
+addresses qualify. A valid fallback replaces even a previously learned EC2
+address. Neither source tests inbound connectivity.
+
+Success schedules another check in 15 minutes. If both fail, retries wait
+1, 2, 4, 8 and then 15 minutes until success. After 24 hours without success
+new frames omit the address. Queued frames and remote caches can still
+contain it. When peer connection logging is enabled, check `external_ipv4`
+entries for source (`imds` or `ipify`), address, failure, expiry and recovery.
+
+Locally generated A/C/D append the address after the node build. K uses
+the slot after user count, before branch/revision. The first handshake can
+precede discovery. A new, changed or reacquired address prompts one K per
+established PC9x peer, even with periodic K disabled. Recovery, timestamp
+and queue rules still apply. If only the address would exceed a frame limit,
+the node sends the complete original record without the address and reports
+the omission at most once per minute. PC18, legacy sessions, transmitted
+member addresses and transit records are unchanged.
+
 ## PC18 and PC92 compatibility profile
 
 The selected reference is DXSpider revision
@@ -322,7 +351,7 @@ For 2026-12-14 12:16 UTC, PC18 advertises `GoCluster Version: 261214 Build: 1412
 plus the optional release tag, commit, selected timestamp and Go version.
 Its numeric field is 7912 (5300 plus decimal YYMM). Locally originated
 PC92 A/C/D/K carry the same 7912 and six-digit DDHHMM build, e.g.
-`5N2WQ-1:7912:141216`. K leaves the optional address empty and uses the
+`5N2WQ-1:7912:141216` before any address suffix. K uses the
 branch/revision slot for `GoCluster/261214-1216-g09e233bd231e`.
 GoCluster is the product label in that slot. The suffix uses up to 12 hex
 digits and is absent without a usable revision. Spider can still label the

@@ -80,6 +80,7 @@ type protocolController struct {
 	published               *boundedIndex[string, PC92Entry]
 	recovering              *boundedIndex[*session, recoveryState]
 	pendingK                *boundedIndex[*session, bool]
+	expiredIPv4             uint64
 	dirty                   bool
 	clockGate, capacityGate bool
 	unsafeSince, safeSince  time.Time
@@ -100,7 +101,7 @@ func newProtocolController(m *Manager) *protocolController {
 	p := &protocolController{manager: m, wallNow: time.Now, elapsedNow: time.Now, input: make(chan protocolInput, 256), lifecycle: make(chan protocolRequest, 128), wake: make(chan struct{}, 1),
 		graph: newProtocolGraph(time.Now()), pc92: newBoundedDedupe(600*time.Second, 65536, 8<<20), pc93: newBoundedDedupe(600*time.Second, 65536, 8<<20),
 		timestamps: NewTimestampGenerator(), published: newFixedIndex[string, PC92Entry](1000 + m.cfg.MaxPeers), recovering: newFixedIndex[*session, recoveryState](m.cfg.MaxPeers), pendingK: newFixedIndex[*session, bool](m.cfg.MaxPeers), blocked: newFixedIndex[string, admissionEpisode](m.cfg.MaxPeers),
-		diagnosticAt: newFixedIndex[string, time.Time](19), projection: make(chan graphProjection, 1), dirty: true,
+		diagnosticAt: newFixedIndex[string, time.Time](20), projection: make(chan graphProjection, 1), dirty: true,
 		replays: newFixedIndex[*session, *candidateState](m.cfg.MaxPeers)}
 	p.pc92.recovery = &dedupeRecovery{emit: p.qualificationAdmissionEvent}
 	p.emitMailboxLocked(p.elapsedNow())

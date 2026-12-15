@@ -208,7 +208,7 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 	eventBufferOpts := streamPanelOptionsFromConfig(cfg.V2.EventBuffer, streamPanelMaxLines)
 	debugBufferOpts := streamPanelOptionsFromConfig(cfg.V2.DebugBuffer, streamPanelMaxLines)
 
-	d.overviewHdr = newBoxedTextView("Overview")
+	d.overviewHdr = newBoxedTextView("Overview").SetScrollable(false)
 	d.overviewMem = newBoxedTextView("Memory")
 	d.overviewIngest = newBoxedTextView("Ingest Rates (per min)")
 	d.overviewPipeline = newBoxedTextView("Pipeline Quality")
@@ -236,7 +236,7 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 		AddItem(d.overviewSources, overviewSourcesDefaultHeight, 0, false).
 		AddItem(newSpacer(), 1, 0, false).
 		AddItem(d.overviewNetwork, 0, 1, false)
-	d.ingestHdr = newBoxedTextView("Overview")
+	d.ingestHdr = newBoxedTextView("Overview").SetScrollable(false)
 	d.ingestIngest = newBoxedTextView(ingestRatesTitle)
 	d.ingestValidation = newStreamPanelWithOptions("Validation", eventBufferOpts, true)
 	d.ingestUnlicensed = newStreamPanelWithOptions("Unlicensed", eventBufferOpts, true)
@@ -250,7 +250,7 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 		AddItem(newSpacer(), 1, 0, false).
 		AddItem(d.ingestUnlicensed.Primitive(), 28, 0, false)
 
-	d.pipelineHdr = newBoxedTextView("Overview")
+	d.pipelineHdr = newBoxedTextView("Overview").SetScrollable(false)
 	d.pipelineQuality = newBoxedTextView("Pipeline Quality")
 	d.pipelineCorrected = newStreamPanelWithOptions("Call decisions", eventBufferOpts, true)
 	d.pipelineHarmonics = newStreamPanelWithOptions("Harmonics", eventBufferOpts, true)
@@ -264,7 +264,7 @@ func newDashboardV2(cfg config.UIConfig, enable bool, screen tcell.Screen) *Dash
 		AddItem(newSpacer(), 1, 0, false).
 		AddItem(d.pipelineHarmonics.Primitive(), 28, 0, false)
 
-	d.eventsHdr = newBoxedTextView("Overview")
+	d.eventsHdr = newBoxedTextView("Overview").SetScrollable(false)
 	d.eventsMem = newBoxedTextView("Memory / GC")
 	d.eventsIngest = newBoxedTextView("Ingest Rates (per min)")
 	d.eventsPipeline = newBoxedTextView("Pipeline Quality")
@@ -684,6 +684,7 @@ type dashboardSnapshot struct {
 	GeneratedAt     time.Time
 	HasContent      bool
 	Header          string
+	HeaderIP        string
 	Memory          string
 	EventsMemory    string
 	Ingest          string
@@ -703,6 +704,10 @@ type dashboardSnapshot struct {
 func cloneSnapshot(src Snapshot) *dashboardSnapshot {
 	snap := buildDashboardSnapshot(src.GeneratedAt, src.OverviewLines)
 	if snap.HasContent {
+		snap.HeaderIP = "--"
+		if src.ExternalIPv4.Is4() {
+			snap.HeaderIP = src.ExternalIPv4.String()
+		}
 		snap.EventsMemory = src.EventsMemoryLine
 		snap.IngestDetail = strings.Join(src.IngestLines, "\n")
 		snap.IngestRBNStatus = src.IngestRBNStatus
@@ -1042,7 +1047,7 @@ func (d *DashboardV2) updateOverviewSnapshot(snap *dashboardSnapshot) {
 		d.seedOverviewPlaceholders()
 		return
 	}
-	setBoxText(d.overviewHdr, snap.Header)
+	setOverviewHeader(d.overviewHdr, snap.Header, snap.HeaderIP)
 	if snap.Memory != "" {
 		setBoxText(d.overviewMem, snap.Memory)
 	}
@@ -1088,7 +1093,7 @@ func (d *DashboardV2) updateIngestSnapshot(snap *dashboardSnapshot) {
 		d.seedIngestPlaceholders()
 		return
 	}
-	setBoxText(d.ingestHdr, snap.Header)
+	setOverviewHeader(d.ingestHdr, snap.Header, snap.HeaderIP)
 	if d.ingestIngest != nil {
 		title := ingestRatesTitle
 		if snap.IngestRBNStatus != "" {
@@ -1106,7 +1111,7 @@ func (d *DashboardV2) updatePipelineSnapshot(snap *dashboardSnapshot) {
 		d.seedPipelinePlaceholders()
 		return
 	}
-	setBoxText(d.pipelineHdr, snap.Header)
+	setOverviewHeader(d.pipelineHdr, snap.Header, snap.HeaderIP)
 	if pipeline := cmp.Or(snap.PipelineDetail, snap.Pipeline); pipeline != "" {
 		setBoxText(d.pipelineQuality, pipeline)
 	}
@@ -1121,7 +1126,7 @@ func (d *DashboardV2) updateEventsOverviewSnapshot(snap *dashboardSnapshot) {
 		d.seedEventsPlaceholders()
 		return
 	}
-	setBoxText(d.eventsHdr, snap.Header)
+	setOverviewHeader(d.eventsHdr, snap.Header, snap.HeaderIP)
 	if memory := cmp.Or(snap.EventsMemory, snap.Memory); memory != "" {
 		setBoxText(d.eventsMem, memory)
 	}
@@ -1134,7 +1139,7 @@ func (d *DashboardV2) updateEventsOverviewSnapshot(snap *dashboardSnapshot) {
 }
 
 func (d *DashboardV2) seedOverviewPlaceholders() {
-	setBoxText(d.overviewHdr, placeholderHeader)
+	setOverviewHeader(d.overviewHdr, placeholderHeader, "--")
 	setBoxText(d.overviewMem, placeholderMem)
 	setBoxText(d.overviewIngest, placeholderIngest+placeholderPathSummary)
 	setBoxText(d.overviewPipeline, placeholderPipeline)
@@ -1150,7 +1155,7 @@ func (d *DashboardV2) seedEventsPlaceholders() {
 	if d == nil {
 		return
 	}
-	setBoxText(d.eventsHdr, placeholderHeader)
+	setOverviewHeader(d.eventsHdr, placeholderHeader, "--")
 	setBoxText(d.eventsMem, placeholderEventsMem)
 	setBoxText(d.eventsIngest, placeholderIngest+placeholderPathSummary)
 	setBoxText(d.eventsPipeline, placeholderPipeline)
@@ -1162,7 +1167,7 @@ func (d *DashboardV2) seedIngestPlaceholders() {
 		return
 	}
 	d.ingestIngest.SetTitle(ingestRatesTitle)
-	setBoxText(d.ingestHdr, placeholderHeader)
+	setOverviewHeader(d.ingestHdr, placeholderHeader, "--")
 	setBoxText(d.ingestIngest, placeholderIngest+placeholderPathDetail)
 	d.ingestValidation.SetText(placeholderValidation)
 	d.ingestUnlicensed.SetText(placeholderUnlicensed)
@@ -1172,10 +1177,36 @@ func (d *DashboardV2) seedPipelinePlaceholders() {
 	if d == nil || d.pipelineHdr == nil || d.pipelineQuality == nil {
 		return
 	}
-	setBoxText(d.pipelineHdr, placeholderHeader)
+	setOverviewHeader(d.pipelineHdr, placeholderHeader, "--")
 	setBoxText(d.pipelineQuality, placeholderPipeline+placeholderPipelineCounters)
 	d.pipelineCorrected.SetText(placeholderCorrected)
 	d.pipelineHarmonics.SetText(placeholderHarmonics)
+}
+
+// A clipped IPv4 can look like a different valid address. Limit the text
+// area to the original header when the suffix cannot fit. tview calls this
+// on every draw, including resizes between statistics snapshots.
+func setOverviewHeader(tv *tview.TextView, header, ip string) {
+	if tv == nil {
+		return
+	}
+	if ip == "" {
+		// Legacy SetStats supplies arbitrary text before the first snapshot.
+		tv.SetDrawFunc(nil)
+		setBoxText(tv, header)
+		return
+	}
+	base := padLines(header)
+	full := base + "  [yellow]IP[-]: " + ip
+	baseWidth, fullWidth := tview.TaggedStringWidth(base), tview.TaggedStringWidth(full)
+	tv.SetText(full)
+	tv.SetDrawFunc(func(_ tcell.Screen, x, y, width, height int) (int, int, int, int) {
+		inner := max(0, width-2)
+		if inner < fullWidth {
+			inner = min(inner, baseWidth)
+		}
+		return x + 1, y + 1, inner, max(0, height-2)
+	})
 }
 
 func setBoxText(tv *tview.TextView, text string) {

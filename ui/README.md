@@ -8,6 +8,14 @@ start. See [diagnostic meanings](../docs/decisions/ADR-0293-correction-decision-
 
 The V2 console dashboard accepts uppercase and lowercase navigation letters.
 
+The shared **Overview** header shows **IP** after **Uptime** on Overview,
+Ingest, Pipeline and Events. This is the [discovered public IPv4](../peer/README.md#public-ipv4-discovery),
+even when no peers are connected. A failed refresh can leave the last address
+visible for up to 24 hours. `IP: --` means the address is unavailable, expired,
+or discovery or peering is disabled. If the field is missing, widen the terminal
+to fit the entire address. A NAT gateway can supply a shared outbound address.
+The display does not confirm inbound reachability.
+
 The Overview **Network** pane lists full connected callsigns in alphabetical
 order. White means Telnet only, blue means Web UI only, and green means both.
 The category totals use the same colors. Two transports on the same full login

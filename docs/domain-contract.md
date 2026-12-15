@@ -487,6 +487,10 @@ These rules must be explicit, deterministic, and testable.
 - One manager owner orders local timestamps/publication and remote authority.
   Startup PC92 remains staged until establishment wins. Actual current telnet
   owners define local membership; available IP addresses are published.
+- [Local public IPv4](../peer/README.md#public-ipv4-discovery) is optional
+  PC92 metadata. A changed address schedules K independently of the periodic
+  timer. Losing the address does not withdraw the node. A record that fits
+  only without this field retains all mandatory content.
 - Publication overflow and unsafe clock close/gate PC9x while local users and
   established legacy links continue. Authoritative admission failure closes and
   fences replacement until controller ingress invalidation, then permits controlled

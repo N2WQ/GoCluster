@@ -724,6 +724,8 @@ type PeeringConfig struct {
 	PC92Bitmap    int    `yaml:"pc92_bitmap"`
 	NodeCount     int    `yaml:"node_count"`
 	UserCount     int    `yaml:"user_count"`
+	// Live-only publication must not change the RBN replay pipeline fingerprint.
+	AdvertiseExternalIP bool `yaml:"advertise_external_ip" json:"-"`
 	// LogKeepalive controls whether keepalive/PC51 chatter is emitted to logs.
 	LogKeepalive bool `yaml:"log_keepalive"`
 	// LogLineTooLong controls whether oversized peer lines are logged.
@@ -1633,6 +1635,12 @@ func LoadWithDiagnostics(path string) (*Config, LoadDiagnostics, error) {
 	for _, errText := range mergedRuntimePresenceDiagnostics(raw) {
 		diagnostics.addError(errText)
 	}
+	// Check the raw scalar before YAML can coerce a quoted bool or legacy yes/no.
+	if v, present := yamlValueAt(raw, "peering", "advertise_external_ip"); present && v != nil {
+		if _, ok := v.(bool); !ok {
+			diagnostics.addError("peering.advertise_external_ip must be true or false")
+		}
+	}
 	if err := validateRawPeeringMaxPeers(raw); err != nil {
 		diagnostics.addError(err.Error())
 	}
@@ -1692,6 +1700,8 @@ func LoadWithDiagnostics(path string) (*Config, LoadDiagnostics, error) {
 	}
 
 	var cfg Config
+	// Older deployment files omit this opt-out. Decode must preserve explicit false.
+	cfg.Peering.AdvertiseExternalIP = true
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	if err := decoder.Decode(&cfg); err != nil {
 		return nil, diagnostics, fmt.Errorf("failed to parse config file %q: %w", path, err)

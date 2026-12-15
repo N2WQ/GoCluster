@@ -111,6 +111,19 @@ func (p *protocolController) publishMembership(entries *boundedIndex[string, PC9
 func (p *protocolController) publishKeepalives() error {
 	// Identical root/count K records share one allocation and ordered enqueue
 	// across every due peer. Pending state remains bounded by configured peers.
+	// Compare against the K actually admitted during the handshake. A
+	// discovery between that K and registration would escape a one-shot
+	// broadcast. Coalesce with periodic K even when recovery delays delivery.
+	if ip := p.currentIPv4(); ip != nil {
+		m := p.manager
+		m.mu.RLock()
+		for _, s := range m.sessions.All() {
+			if s.pc9x && s.lastIPv4K != ip.generation {
+				p.pendingK.Set(s, true)
+			}
+		}
+		m.mu.RUnlock()
+	}
 	var keepalive []*session
 	for s := range p.pendingK.All() {
 		if s.ctx != nil && s.ctx.Err() != nil {
@@ -175,7 +188,7 @@ func (p *protocolController) finishRecoveries(entries *boundedIndex[string, PC92
 		return ErrTimestampRate
 	}
 	members := entryValues(entries)
-	metadata, err := p.encodeRecord("A", "0", members)
+	metadata, err := p.encodeLocalRecord("A", "0", members, nil)
 	if err != nil {
 		return err
 	}
