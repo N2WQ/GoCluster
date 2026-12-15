@@ -81,7 +81,9 @@ alone does not require a new record.
 
 A Proposed Scope Ledger identifies its version, objective, agreed items,
 boundaries, material risks or unknowns, and validation plan. Only explicitly
-agreed items may be implemented.
+agreed items may be implemented. Every approved scope already includes the
+limited [generated code map updates](../AGENTS.md#implementation-and-closeout)
+required for validation. No separate ledger item is needed.
 
 The summary and detailed scope authorize the same work. Supporting detail must
 not add executable scope absent from the approval summary. Preserve a complete

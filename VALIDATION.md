@@ -1,8 +1,15 @@
-# Agent Non-trivial Closeout Compliance
+# Agent Closeout Compliance
 
-This file applies to all agent Non-trivial changes. It evaluates outcomes, not
-response formatting. Read-only work and Small changes use their applicable
-evidence and validation without this closeout review.
+## Code Maps
+
+Every Small and Non-trivial change requires successful code map regeneration
+and freshness verification on the final authorized state. Follow the
+[runbook](docs/dev-runbook.md#code-map-completion) and review the resulting
+diff. Repeat both steps after later changes to map inputs. A skipped or
+failed step blocks completion. Read-only work does not regenerate maps.
+
+The remaining sections apply only to Non-trivial changes and evaluate
+outcomes independently of response formatting.
 
 ## Pass Conditions
 

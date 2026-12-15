@@ -20,7 +20,7 @@ git lfs pre-push "$@"
 '''
 
 
-class Titles(unittest.TestCase):
+class Repository(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="titles test ")
         self.addCleanup(temp.cleanup)
@@ -34,7 +34,9 @@ class Titles(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.git("commit", "--allow-empty", "-m", "chore: start")
         self.origin = self.root / "remote.git"
-        self.git("init", "--bare", "-q", "-b", "main", self.origin)
+        # These minimal history fixtures run before Go is installed in CI.
+        # test_push_maps.py owns actual main publication with a Go module.
+        self.git("init", "--bare", "-q", "-b", "topic", self.origin)
         self.git("remote", "add", "origin", self.origin)
         self.hooks = self.repo / ".git/hooks"
         self.hooks.mkdir(exist_ok=True)
@@ -60,6 +62,8 @@ class Titles(unittest.TestCase):
     def check(self, *args, **kwargs):
         return self.call(sys.executable, "-B", self.cli, *args, **kwargs)
 
+
+class Titles(Repository):
     def test_syntax(self):
         for title in ("fix: restore", "feat(prop_loro)!: adapt", "data(ised): refresh"):
             self.assertTrue(policy.valid(title.encode()))
@@ -87,14 +91,15 @@ class Titles(unittest.TestCase):
         self.git("commit", "--allow-empty", "-m", "fix(ui): main")
         self.git("merge", "--no-edit", "side", fail="expected")
         self.git("commit", "-m", "merge(main): integrate side")
-        self.git("push", "origin", "main")
+        self.git("push", "origin", "main:topic")
+        self.git("push", "origin", "main", fail="Code maps:")
         self.git("commit", "--no-verify", "--allow-empty", "-m", "fix: \nfalse green")
         self.git("tag", "-am", "tag", "release")
         self.git("tag", "light")
         for ref in ("main", "release", "light"):
             self.git("push", "origin", ref, fail="expected")
         self.git("commit", "--amend", "-m", "fix: corrected", "--allow-empty")
-        self.git("push", "origin", "main")
+        self.git("push", "origin", "main:topic")
         self.git("reset", "--hard", "light")
         self.git("push", "--force", "origin", "main", fail="expected")
         self.git("switch", "-c", "other", "HEAD^")
@@ -118,11 +123,18 @@ class Titles(unittest.TestCase):
         raw = b":000000 100644 " + b"0" * 40 + b" " + blob + b" A\0file\0"
         proof = hashlib.sha256(source + b"\0Old subject\0" + raw).hexdigest().encode()
         fixture = source + b" " + proof + b"\n"
-        self.cli = self.root / CHECKER.name
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        self.cli = scripts / CHECKER.name
         self.cli.write_text(CHECKER.read_text().replace(policy.BASE_HASH, hashlib.sha256(fixture).hexdigest()))
-        self.installer = self.root / self.installer.name
+        self.installer = scripts / self.installer.name
         shutil.copyfile(CHECKER.with_name(self.installer.name), self.installer)
-        snapshot = self.root / policy.BASE.name
+        for name in ("push_maps.py", "command_fixture_process.py"):
+            shutil.copyfile(CHECKER.with_name(name), scripts / name)
+        generator = self.root / "cmd/codemap/main.go"
+        generator.parent.mkdir(parents=True)
+        shutil.copyfile(installer.SOURCES["codemap.go"], generator)
+        snapshot = scripts / policy.BASE.name
         snapshot.write_bytes(fixture)
         self.check("history")
         self.git("switch", "main")
@@ -130,7 +142,7 @@ class Titles(unittest.TestCase):
         self.git("commit", "--allow-empty", "-m", "fix: diverge")
         self.git("cherry-pick", "-x", source.decode())
         self.check("history")
-        self.git("push", "origin", "main")
+        self.git("push", "origin", "main:topic")
         clean = self.root / "clean"
         self.git("clone", "--single-branch", "--no-local", self.origin, clean)
         self.git("cat-file", "-t", source.decode(), cwd=clean, fail="fatal")
@@ -199,7 +211,7 @@ class Titles(unittest.TestCase):
         self.env["GIT_EXEC_PATH"] = str(self.root)
         oid = self.git("rev-parse", "HEAD")
         zero = b"0" * 40
-        data = (b"refs/heads/main " + oid + b" refs/heads/main " + zero +
+        data = (b"refs/heads/main " + oid + b" refs/heads/topic " + zero +
                 b"\n(delete) " + zero + b" refs/heads/old " + oid + b"\n")
         args = ["git", "hook", "run", "pre-push", "--to-stdin=refs.txt", "--", "origin", "url path"]
         if os.name != "nt":

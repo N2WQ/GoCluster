@@ -96,6 +96,7 @@ def verify(tips):
 
 def push(payload):
     tips = set()
+    main = set()
     for line in payload.splitlines():
         local, oid, remote, before = line.split()
         if not OID.fullmatch(oid) or not OID.fullmatch(before):
@@ -105,11 +106,21 @@ def push(payload):
         obj = oid.decode() + "^{}"
         kind = git("cat-file", "-t", obj).strip()
         if kind == b"commit":
-            tips.add(git("rev-parse", "--verify", obj).strip())
+            tip = git("rev-parse", "--verify", obj).strip()
+            tips.add(tip)
+            if remote == b"refs/heads/main":
+                main.add(tip)
+        elif remote == b"refs/heads/main":
+            raise ValueError("main requires a commit")
         elif kind not in (b"tree", b"blob"):
             raise ValueError("unknown pushed object type")
     if tips:
         verify(sorted(tips))
+    # The destination controls publication, including SHA refspecs and force pushes.
+    # Run the installed checker before handing the unchanged payload to Git LFS.
+    for tip in sorted(main):
+        subprocess.run([sys.executable, "-I", "-B", str(BASE.with_name("push_maps.py")),
+                        tip.decode()], check=True)
 
 
 def main():

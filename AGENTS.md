@@ -199,6 +199,12 @@ as independent.
 
 ## Implementation And Closeout
 
+* Every authorized Small change and every approved Non-trivial scope includes
+  the required generated code map updates under `docs/code-maps/`. This
+  standing authorization covers only the generated Markdown outputs for
+  the authorized state. It adds no authority to edit inputs, include
+  unrelated work, commit or push. Follow the [code map completion rule](VALIDATION.md#code-maps)
+  even when the ledger does not mention maps.
 * Follow [commit titles](docs/runbooks/commit-titles.md) for all new commits,
   including merges and reverts. After verifying a change, propose a copyable
   title checked with `python -B scripts/commit_titles.py title "<title>"`.

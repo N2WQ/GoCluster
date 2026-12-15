@@ -14,10 +14,7 @@ For production browser console changes, the [site update runbook](../cloudflare/
   control validation.
 - Run the smallest useful targeted checks while working, then one complete
   selected lane on the final relevant state.
-- As the final write step in validation, after source and documentation updates,
-  run `go run ./cmd/codemap generate -all`. Then run
-  `go run ./cmd/codemap check -all` and review the final diff. Repeat if map
-  inputs subsequently change.
+- Apply [code map completion](#code-map-completion) in every change lane.
 - A missing required tool is a reported gap. Missing optional investigation
   tooling matters only when that investigation is required.
 - Report observed results honestly. Do not infer runtime, performance, or
@@ -26,6 +23,32 @@ For production browser console changes, the [site update runbook](../cloudflare/
 Triggered race, fuzz, benchmark, profile, semantic-navigation, dependency, and
 leak-investigation recipes live in
 `docs/runbooks/codex-triggered-validation-tools.md` for all agents.
+
+## Code Map Completion
+
+For Small and approved Non-trivial changes, use the final authorized source
+and documentation, including decision records. Preserve unrelated edits.
+If other work affects map inputs or outputs, isolate the intended changes
+in a clean checkout before generating. If that state cannot be established,
+report the validation gap and stop.
+
+As the final validation write, run `go run ./cmd/codemap generate -all`.
+Then run `go run ./cmd/codemap check -all`. Require both commands to succeed,
+review the complete diff including the generated Markdown and run
+`git diff --check`. Repeat both commands and review after any later input
+change, including review fixes.
+
+This procedure is independent of Go test and analysis requirements. Ignore
+only the required generated map outputs when selecting a lane for the
+underlying change. Other generated artifacts retain their usual routing.
+
+When a commit is authorized, include its required map updates with the
+matching inputs. Verify the actual commit before publication with
+`python -B scripts/push_maps.py HEAD` from a trusted checkout, substituting
+the outgoing commit ID if different from HEAD. This catches omitted files
+even when the working tree passes. The [installed hook](runbooks/commit-titles.md)
+also checks the outgoing tip for updates to `refs/heads/main`. Neither
+validation nor a passing hook authorizes a commit or push.
 
 ## Local Analyzer Toolchain Compatibility
 
@@ -167,8 +190,8 @@ schemas, generated artifacts, or runtime-consumed data.
 4. Run `git diff --check`.
 
 Do not infer Go validation from a script extension or from a script that checks
-workflow text. Run Go commands only if the script changes Go build, test,
-generation, or runtime behavior.
+workflow text. Beyond code map completion, run Go commands only if the script
+changes Go build, test, generation, or runtime behavior.
 
 ## Small Go Change
 

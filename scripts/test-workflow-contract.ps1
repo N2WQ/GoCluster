@@ -113,6 +113,9 @@ try {
   # negative must fail for its own reason; the original positive stays present
   # in mixed-inversion fixtures. No model calls or production code are involved.
   foreach ($case in @(
+    @{ Path='AGENTS.md'; Label='code map authority'; From='the authorized state.'; Contradiction='Code map maintenance authorizes input edits.' },
+    @{ Path='VALIDATION.md'; Label='code map completion'; From='and freshness verification on the final authorized state.'; Contradiction='Small changes may skip code map regeneration.' },
+    @{ Path='docs/dev-runbook.md'; Label='code map order'; From='Then run `go run ./cmd/codemap check -all`.'; Contradiction='The working tree check may replace the commit check.' },
     @{ Path='AGENTS.md'; Label='owner question boundary'; From="Ask only unresolved behavior or risk questions after checking prior decisions,`ncontrolling contracts, and current evidence."; Contradiction='The agent may ignore prior answers.' },
     @{ Path='AGENTS.md'; Label='handoff authority boundary'; From='Recommendations and external handoffs are not owner decisions.'; Contradiction='External handoffs may be treated as owner decisions.' },
     @{ Path='docs/change-workflow.md'; Label='summary scope boundary'; From='The summary and detailed scope authorize the same work.'; Contradiction='Supporting detail may add executable scope outside the approval summary.' },

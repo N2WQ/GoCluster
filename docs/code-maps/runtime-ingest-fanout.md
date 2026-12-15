@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `3507ef3082d33298`
+- Source fingerprint: `318483f5ecff7e57`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -13,7 +13,7 @@
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 67 | 236 |
-| `dxcluster/peer` | `peer` | 64 | 141 |
+| `dxcluster/peer` | `peer` | 65 | 143 |
 | `dxcluster/spot` | `spot` | 48 | 91 |
 | `dxcluster/telnet` | `telnet` | 96 | 209 |
 
@@ -471,6 +471,7 @@ Source files:
 - `peer/context_ownership.go`
 - `peer/dedupe.go`
 - `peer/endpoint.go`
+- `peer/external_ip.go`
 - `peer/format.go`
 - `peer/forwarding_policy.go`
 - `peer/keys.go`
@@ -546,6 +547,7 @@ Test files:
 - `peer/diagnostic_observer_test.go`
 - `peer/diagnostic_retirement_test.go`
 - `peer/diagnostic_test_helpers_test.go`
+- `peer/external_ip_test.go`
 - `peer/forwarding_policy_test.go`
 - `peer/inbound_handshake_harness_test.go`
 - `peer/inbound_handshake_test.go`
@@ -567,6 +569,7 @@ Test files:
 - `peer/pc92_controller_test.go`
 - `peer/pc92_duplicate_clock_qualification_test.go`
 - `peer/pc92_duplicate_ingress_test.go`
+- `peer/pc92_external_ip_test.go`
 - `peer/pc92_graph_benchmark_test.go`
 - `peer/pc92_graph_index_test.go`
 - `peer/pc92_graph_interop_test.go`

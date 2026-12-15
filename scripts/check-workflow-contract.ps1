@@ -158,6 +158,15 @@ $adr0228 = $text["docs/decisions/ADR-0228-corrective-ci-enforcement.md"]
 $communication = Normalize-RelationshipText (Get-MarkdownSection $agents "### Communicating with the owner")
 $deliveryPolicy = Normalize-RelationshipText $workflow
 $deliveryGuards = @(
+  @{ Path='AGENTS.md'; Text=(Normalize-RelationshipText (Get-MarkdownSection $agents '## Implementation And Closeout')); Label='code map authority';
+     Required='Every authorized Small change and every approved Non-trivial scope includes the required generated code map updates.*standing authorization covers only the generated Markdown outputs for the authorized state\.';
+     Forbidden='Code map maintenance (?:authorizes|permits) (?:input edits|unrelated changes|automatic commits)' },
+  @{ Path='VALIDATION.md'; Text=(Normalize-RelationshipText $text['VALIDATION.md']); Label='code map completion';
+     Required='Every Small and Non-trivial change requires successful code map regeneration and freshness verification on the final authorized state\..*Repeat both steps after later changes to map inputs\..*A skipped or failed step blocks completion\.';
+     Forbidden='(?:Small changes|Non-trivial changes|Agents) (?:may|can) skip code map (?:regeneration|verification)' },
+  @{ Path='docs/dev-runbook.md'; Text=(Normalize-RelationshipText (Get-MarkdownSection $runbook '## Code Map Completion')); Label='code map order';
+     Required='As the final validation write, run `go run \./cmd/codemap generate -all`\. Then run `go run \./cmd/codemap check -all`\..*Verify the actual commit before publication with `python -B scripts/push_maps\.py HEAD`';
+     Forbidden='(?:The )?working tree check (?:can|may) replace (?:the )?commit check' },
   @{ Path='AGENTS.md'; Text=$communication; Label='owner question boundary';
      Required='(?i)Ask only unresolved behavior or risk questions after checking prior decisions, controlling contracts, and current evidence\.';
      Forbidden='(?i)\b(?:The agent|Codex) (?:may|can) ignore prior (?:answers|decisions)\b' },

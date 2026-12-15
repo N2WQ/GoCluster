@@ -30,11 +30,13 @@ python -B scripts/commit_titles.py title "fix(filter): restore presets"
 python -B scripts/commit_titles.py history HEAD
 python -B scripts/test_commit_titles.py
 python -B scripts/install_commit_titles.py install
+python -B scripts/install_commit_titles.py refresh
 python -B scripts/install_commit_titles.py status
 ```
 
-Install once per clone while Git is idle. The installer places executable
-launchers and a private copy of the checker and frozen history in the shared
+Use `install` for a new clone or `refresh` for an existing installation,
+then `status`. Keep Git idle across all linked worktrees. The installer places
+launchers and private copies of the checkers, generator and frozen history in the shared
 Git hooks directory. Linked worktrees use that copy even on old branches.
 Keep the installing Python interpreter available. Installation refuses
 hooksPath overrides, conflicting hooks and unrecognized LFS wrappers.
@@ -43,15 +45,43 @@ receives the original arguments and complete input once. Its failure
 blocks the push. Other hooks remain unchanged.
 
 To roll back, run `python -B scripts/install_commit_titles.py remove`.
-To refresh a changed checker, remove then install again from the reviewed
-checkout. Never regenerate the history snapshot. Check status after changing
+Refresh from a reviewed checkout after checker or generator changes. Refresh
+keeps the launchers, interpreter and original LFS hook, verifies the old bundle
+before replacing it and restores it if verification fails. Never regenerate
+the history snapshot. Check status after changing
 Git LFS, Git configuration or Python. If installation is interrupted or files
 have changed, stop Git operations and inspect the shared hooks directory,
 the `gocluster-titles/manifest.json` checksums and saved `original-pre-push`
-before recovery. Preserve independent hook edits and restore the original
+before recovery. If `gocluster-titles.previous` exists after interruption,
+preserve both bundles, compare their contents to their manifests and restore
+the verified previous directory as `gocluster-titles` before retrying. Preserve
+independent hook edits and restore the original
 LFS hook before removing incomplete files.
 
-## What gets checked
+## Main code map check
+
+Before LFS, any update to the destination `refs/heads/main` must pass the
+[code map check](../dev-runbook.md#code-map-completion) for the exact
+outgoing tip. This includes creation, merges, explicit SHA pushes and force
+updates to any remote. A failure blocks the whole push. Deletions, tags and
+other branches alone do not trigger it. Title checks still cover all refs.
+
+The hook reads raw Git objects into temporary storage. It ignores working
+files, staged changes, checkout filters and replacement objects. Allow a local
+Go toolchain matching the project and a populated default module cache.
+The check disables workspace overrides, module downloads, automatic toolchain
+upgrades and CGO. It uses the installed generator. A changed generator needs
+review and hook refresh. The check allows 180 seconds, 20,000 regular files,
+256 MiB of committed file content and 8 MiB of tree listing. Links, submodules
+and unsupported paths fail closed. These limits exclude Go build cache space.
+
+For a stale tip, regenerate in the intended source state, review and include
+the matching outputs in an authorized commit. A fresh local file alone cannot
+repair an existing commit. For a tool failure check Go, dependencies and hook
+status. For an unsupported tree or changed generator see
+[ADR-0413](../decisions/ADR-0413-code-map-completion.md).
+
+## Title checks
 
 The local commit hook rejects bad messages. Before a push, all reachable
 new commits on each outgoing tip are checked, including merged branches,

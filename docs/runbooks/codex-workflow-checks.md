@@ -5,6 +5,11 @@ does not select a validation lane; `docs/dev-runbook.md` remains authoritative.
 
 Run only checks triggered by the changed surface:
 
+- For code map publication or shared hook changes, run
+  `python -B scripts/test_commit_titles.py`, `python -B scripts/test_hook_refresh.py`
+  and `python -B scripts/test_push_maps.py`. The last suite needs Go and uses
+  disposable local repositories. Verify [hook status](commit-titles.md#check-and-enable)
+  after an authorized installation or refresh.
 - `python -B scripts/test_commit_titles.py` and
   `python -B scripts/commit_titles.py history HEAD` for changes to
   [commit title enforcement](commit-titles.md), its hooks or CI wiring;
