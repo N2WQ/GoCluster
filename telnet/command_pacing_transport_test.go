@@ -15,6 +15,7 @@ import (
 
 	"dxcluster/filter"
 	"dxcluster/pathreliability"
+	"gopkg.in/yaml.v3"
 )
 
 // pacingWaitGate holds the command loop after it observes an exhausted bucket.
@@ -112,6 +113,7 @@ func pacingTransportWrite(t *testing.T, conn net.Conn, input string) <-chan erro
 	go func() {
 		_, err := io.WriteString(conn, input)
 		done <- err
+		close(done)
 	}()
 	return done
 }
@@ -187,18 +189,65 @@ func TestCommandPacingMachineBodyIsNotDispatched(t *testing.T) {
 	}
 }
 
+type pacedSettings struct {
+	Revision      string
+	Configuration filter.SettingsConfiguration
+}
+
+func readPacedSettings(t *testing.T, reader *bufio.Reader, id string) pacedSettings {
+	t.Helper()
+	frame := readMachineTestFrame(t, reader)
+	var got pacedSettings
+	if err := yaml.Unmarshal([]byte(frame), &got); err != nil || got.Revision == "" || got.Configuration.Dialect == "" || !strings.Contains(frame, "request_id: "+id+"\r\n") {
+		t.Fatalf("invalid settings response for %s: %v %q", id, err, frame)
+	}
+	return got
+}
+
+// A full GET frame can reach the pipe reader before the writer releases
+// its output reservation. Start the success case only after that release.
+// The busy case deliberately leaves a second GET unread to hold the owner.
+func startPacedUpload(t *testing.T, transport string, holdGET bool) (*Server, *bufio.Reader, *pacingWaitGate, pacedSettings, <-chan error) {
+	t.Helper()
+	s, client, conn, reader, _, gate := startPacingTransportSession(t, transport)
+	var sent <-chan error
+	t.Cleanup(func() {
+		// Cancel before the outer fixture releases the gate. Its frozen clock
+		// cannot replenish credit if an assertion exits with a command pending.
+		client.interrupt()
+		if sent != nil {
+			select {
+			case <-sent:
+			case <-time.After(2 * time.Second):
+				t.Error("upload sender did not stop")
+			}
+		}
+		writerV15Wait(t, client.writerStopped, "upload")
+	})
+	if _, err := io.WriteString(conn, "GET YAML SETTINGS SCHEMA 6 ID before\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	before := readPacedSettings(t, reader, "before")
+	if before.Configuration.NoiseClass == "URBAN" {
+		t.Fatal("fixture already has the requested noise class")
+	}
+	waitUpgradeOutputReleased(t, s, "W1ABC-1")
+	pipeline := fmt.Sprintf("PATCH YAML SETTINGS\r\n---\r\nschema_version: 6\r\nrequest_id: patch-1\r\nif_revision: %s\r\nconfiguration:\r\n  noise_class: URBAN\r\n...\r\nGET YAML SETTINGS SCHEMA 6 ID after-patch\r\n", before.Revision)
+	if holdGET {
+		pipeline = "GET YAML SETTINGS SCHEMA 6 ID held\r\n" + pipeline
+	}
+	sent = pacingTransportWrite(t, conn, pipeline)
+	if holdGET {
+		gate.advanceAndRelease(gate.next(t))
+	}
+	return s, reader, gate, before, sent
+}
+
 func TestCommandPacingValidMachineUploadAndFollowingRequest(t *testing.T) {
 	for _, transport := range []string{"native", "ziutek"} {
 		t.Run(transport, func(t *testing.T) {
-			s, _, conn, reader, _, gate := startPacingTransportSession(t, transport)
-			if _, err := io.WriteString(conn, "GET YAML SETTINGS SCHEMA 6 ID before\r\n"); err != nil {
-				t.Fatal(err)
-			}
-			revision := machineTestRevision(t, readMachineTestFrame(t, reader))
-			pipeline := fmt.Sprintf("PATCH YAML SETTINGS\r\n---\r\nschema_version: 6\r\nrequest_id: patch-1\r\nif_revision: %s\r\nconfiguration:\r\n  noise_class: URBAN\r\n...\r\nGET YAML SETTINGS SCHEMA 6 ID after-patch\r\n", revision)
-			sent := pacingTransportWrite(t, conn, pipeline)
-			first := gate.next(t)
-			gate.advanceAndRelease(first)
+			s, reader, gate, before, sent := startPacedUpload(t, transport, false)
+			gate.advanceAndRelease(gate.next(t))
 			if frame := readMachineTestFrame(t, reader); !strings.Contains(frame, "operation: PATCH\r\n") || !strings.Contains(frame, "persisted: true\r\n") {
 				t.Fatalf("upload did not persist: %q", frame)
 			}
@@ -207,12 +256,54 @@ func TestCommandPacingValidMachineUploadAndFollowingRequest(t *testing.T) {
 				t.Fatalf("upload and following GET waits=%d, want 2", got)
 			}
 			gate.advanceAndRelease(second)
-			if frame := readMachineTestFrame(t, reader); !strings.Contains(frame, "request_id: after-patch\r\n") || !strings.Contains(frame, "noise_class: URBAN\r\n") {
-				t.Fatalf("following GET did not observe the committed upload: %q", frame)
+			after := readPacedSettings(t, reader, "after-patch")
+			want := before.Configuration
+			want.NoiseClass = "URBAN"
+			if after.Configuration != want || after.Revision == before.Revision {
+				t.Fatalf("following GET did not observe only the committed change: %+v", after)
 			}
 			if err := <-sent; err != nil {
 				t.Fatalf("write pipeline: %v", err)
 			}
+		})
+	}
+}
+
+func TestCommandPacingBusyUpload(t *testing.T) {
+	for _, transport := range []string{"native", "ziutek"} {
+		t.Run(transport, func(t *testing.T) {
+			s, reader, gate, before, sent := startPacedUpload(t, transport, true)
+			gate.advanceAndRelease(gate.next(t))
+			// Reaching the following GET proves PATCH finished while the held
+			// reply was still blocked in net.Pipe. Only now let the writer flush.
+			last := gate.next(t)
+			if held := readPacedSettings(t, reader, "held"); held != before {
+				t.Fatalf("unexpected held GET: %+v", held)
+			}
+			if frame := readMachineTestFrame(t, reader); !strings.Contains(frame, "request_id: patch-1\r\n") || !strings.Contains(frame, "code: configuration_busy\r\n") {
+				t.Fatalf("expected busy PATCH: %q", frame)
+			}
+			waitUpgradeOutputReleased(t, s, "W1ABC-1")
+			gate.advanceAndRelease(last)
+			if after := readPacedSettings(t, reader, "after-patch"); after != before {
+				t.Fatalf("busy PATCH changed settings: before=%+v after=%+v", before, after)
+			}
+			if err := <-sent; err != nil {
+				t.Fatalf("write pipeline: %v", err)
+			}
+		})
+	}
+}
+
+func TestCommandPacingUploadCleanupAtGate(t *testing.T) {
+	for _, transport := range []string{"native", "ziutek"} {
+		t.Run(transport, func(t *testing.T) {
+			// Simulate an assertion abort with the following GET already
+			// waiting and no blocked writer to notice a socket close.
+			_, reader, gate, _, _ := startPacedUpload(t, transport, false)
+			gate.advanceAndRelease(gate.next(t))
+			gate.next(t)
+			readMachineTestFrame(t, reader)
 		})
 	}
 }

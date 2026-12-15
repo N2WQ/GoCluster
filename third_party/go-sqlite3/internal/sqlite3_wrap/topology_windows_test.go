@@ -68,27 +68,70 @@ func TestV15SQLiteEngineBackingBound(t *testing.T) {
 
 func TestV15SQLiteNativeReleaseOwnership(t *testing.T) {
 	m := &Memory{Max: 128}
-	m.Grow(5, 128)
-	if m.ptr == 0 {
+	if m.Grow(5, 128) != 0 || m.ptr == 0 {
 		t.Fatal("native fixture did not reserve memory")
 	}
 	base := m.ptr
+	// Five committed pages split the original reservation into a live allocation
+	// and a trailing placeholder. Both are independently owned until released.
+	const capacity = 128 << 16
+	released := map[uintptr]bool{base: false, base + (5 << 16): false}
 	original := releaseNativeMemory
-	releaseNativeMemory = func(uintptr, uintptr, uint32) error { return errors.New("injected free failure") }
+	injected := errors.New("injected free failure")
+	fail := true
+	calls := 0
+	releaseNativeMemory = func(addr, size uintptr, kind uint32) error {
+		calls++
+		freed, expected := released[addr]
+		if !expected || freed || size != 0 || kind != windows.MEM_RELEASE {
+			t.Errorf("unsafe release addr=%x size=%d kind=%x expected=%t already freed=%t", addr, size, kind, expected, freed)
+			return errors.New("invalid native release")
+		}
+		if fail {
+			return injected
+		}
+		// A later VirtualQuery could see a new allocation at this same address.
+		// Observe the actual OS result while we still know which owner called it.
+		if err := original(addr, size, kind); err != nil {
+			return err
+		}
+		released[addr] = true
+		return nil
+	}
+	// Even failure cleanup must go through the duplicate-address guard.
 	defer func() { releaseNativeMemory = original }()
-	if err := m.Close(); err == nil || m.ptr != base || m.Buf == nil {
-		t.Fatal("failed release forgot extent")
+	defer func() {
+		if m.ptr != 0 {
+			fail = false
+			if err := m.Close(); err != nil {
+				t.Errorf("cleanup native owner: %v", err)
+			}
+		}
+	}()
+	if err := m.Close(); !errors.Is(err, injected) || m.ptr != base || len(m.Buf) != 5<<16 ||
+		m.Accounting.EngineNative.Load() != capacity || m.Accounting.EngineBacking.Load() != capacity {
+		t.Fatalf("failed release lost ownership or charge: %v", err)
 	}
-	var info windows.MemoryBasicInformation
-	if err := windows.VirtualQuery(base, &info, unsafe.Sizeof(info)); err != nil || info.State == memFree {
-		t.Fatal("failed release did not leave real occupied extent")
+	for addr := range released {
+		var info windows.MemoryBasicInformation
+		if err := windows.VirtualQuery(addr, &info, unsafe.Sizeof(info)); err != nil || info.State == memFree {
+			t.Fatalf("failed release at %x: state=%x query error=%v", addr, info.State, err)
+		}
 	}
-	releaseNativeMemory = original
+	fail = false
+	calls = 0
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := windows.VirtualQuery(base, &info, unsafe.Sizeof(info)); err != nil || info.State != memFree {
-		t.Fatal("retired native extent remains occupied")
+	if calls != len(released) || !released[base] || !released[base+(5<<16)] {
+		t.Fatalf("incomplete native release: calls=%d released=%v", calls, released)
+	}
+	if m.ptr != 0 || m.Buf != nil || m.Accounting.EngineNative.Load() != 0 || m.Accounting.EngineBacking.Load() != 0 {
+		t.Fatal("retired native owner retained storage or charge")
+	}
+	if err := m.Close(); err != nil || calls != len(released) ||
+		m.Accounting.EngineNative.Load() != 0 || m.Accounting.EngineBacking.Load() != 0 {
+		t.Fatalf("repeat close: calls=%d err=%v", calls, err)
 	}
 }
 
