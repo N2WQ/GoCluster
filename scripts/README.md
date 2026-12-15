@@ -46,8 +46,7 @@ No release number is supplied or prompted for. `-PackageOnly` stamps an
 intended tag without publishing it. Duplicate tags are rejected, including
 same-day retries of the same commit; plain and PGO builds omit release-tag metadata. See [build notes](../README.md#build-and-service-notes).
 
-Run `test-release-identity.ps1` for parameter, stamping, duplicate-target, and
-mocked publishing checks; its Git/GitHub operations never reach external tools.
+Run `test-release-identity.ps1` for local parameter, stamping and package-only checks.
 Run `test-release-safety.ps1` for disposable Git/native-command/filesystem
 fixtures, failure ordering, output ownership, and caller-state restoration.
 
@@ -178,12 +177,9 @@ for evidence boundaries and interpretation.
 
 ## Release Preparation
 
-Run `create-release.ps1` with no arguments to publish. It selects the latest
-published stable GitHub release as the baseline and verifies its tag and
-ancestry. Missing baseline objects or shallow history are fetched without
-moving local branches, tags or `FETCH_HEAD`. If the baseline or release target
-cannot be verified, publication stops. `-BaseReleaseTag` remains available to
-select a specific published baseline.
+Run `pwsh -NoProfile -File scripts/create-release.ps1 -PackageOnly` to
+prepare a local Windows package. Omitting the switch stops the command.
+Only [the scheduled workflow](#automatic-release) publishes releases.
 
 Install the Windows build of [dyff 1.12.0](https://github.com/homeport/dyff/releases/tag/v1.12.0)
 on the maintainer's PATH for report generation. The release package contains
@@ -231,27 +227,127 @@ check exclusions. Existing custom outputs must be ignored or moved aside to
 satisfy the initial comprehensive clean-worktree gate; no ignore settings are
 changed automatically.
 
-`-Remote` selects one Git push URL and the same explicit GitHub host/repository
-for lookup and publication, overriding ambient `GH_REPO`/`GH_HOST`. Supported
-URLs use HTTPS, `ssh://`, or `git@host:owner/repository`; ambiguous push URLs are
-refused. Repository push access must be verifiable so draft releases are visible.
-Git/GitHub lookup failures stop preparation; only established absence permits a
-new release. The annotated tag points explicitly to the captured full commit ID.
+For a local report, `-Remote` selects the repository URL for comparison links.
+It grants no publishing authority.
 
 Source and output directories must have no concurrent writers. Persistent HEAD
-or source changes abort publication; rechecks cannot detect transient changes
+or source changes abort preparation. Rechecks cannot detect transient changes
 that are reverted between checks. Caller location and `GOOS`/`GOARCH` are restored
-on every exit. The code-map checker and README renderer run with
+on every exit. Go helper tools run with
 `CGO_ENABLED=0`, restoring the caller setting on success and failure. Module
-tidy and both packaged binary builds retain the caller CGO setting. This avoids
+tidy and the local Windows executable build retain the caller CGO setting. This avoids
 the observed CGO helper execution denial without changing shipped binaries;
 other Windows Application Control denials still require policy diagnosis.
 Local output promotion retains recoverable previous artifacts;
 failed recovery or backup disposal preserves and reports the retained paths.
-Tag/push/release failures require
-manual inspection of local/remote state before retrying, without automatic ref
-deletion. See [ADR-0242](../docs/decisions/ADR-0242-release-preparation-safety.md)
+See [ADR-0242](../docs/decisions/ADR-0242-release-preparation-safety.md)
 and [TSR-0040](../docs/troubleshooting/TSR-0040-release-preflight-and-output-safety.md).
+
+### Four-target package rehearsal
+
+Use a clean, trusted checkout with Git LFS, Go, PowerShell 7 and Python 3.12+
+for independent inspection. Hydrate `data/fcc/allowlist.txt` and the four
+files under `data/rbn/priors/` named `confusion_model.json`,
+`spotter_reliability.txt`, `spotter_reliability_cw.txt` and
+`spotter_reliability_rtty.txt`. Run from the repository root.
+
+```powershell
+pwsh -NoProfile -File scripts/test-release-package.ps1 -TestLastFailure
+```
+
+Add `-BaseReleaseTag` with a local ancestor tag and dyff 1.12.0 on PATH to
+exercise the upgrade report. Without a baseline, only the configuration
+bundle is generated alongside the normal package contents. The optional
+failure check builds a second set and interrupts the fourth archive. It
+requires the first set to survive unchanged.
+
+The shared helper `New-ReleasePackageSet` in `release-package.ps1` returns
+the private workspace, release identity, baseline commit and archive SHA-256
+values after checking the complete set. In `.tmp/packages-<id>/`, look for
+`gocluster-windows-{amd64,arm64}.zip` and
+`gocluster-linux-{amd64,arm64}.tar.gz`. Each contains `ready_to_run/`.
+Only the executable, its manifest and platform README vary across targets.
+All four use CGO disabled. The Linux binaries are static.
+
+The independent test runs the matching host executable with `--version`.
+Native startup still needs separate qualification. No tag, upload, release
+or scheduling action occurs. Remove the private workspace after inspection.
+See [ADR-0415](../docs/decisions/ADR-0415-shared-release-packaging.md).
+
+### Automatic release
+
+After activation on `main`, [Automatic release](../.github/workflows/release.yml)
+is scheduled daily at 08:30 UTC (03:30 Eastern standard time, 04:30 daylight).
+The scheduled event supplies the commit. Later pushes wait for another day.
+If it matches Latest, only cleanup is needed. Otherwise the commit must descend
+from Latest. Both CI and Nightly Race must pass afresh on that commit.
+The independent race schedule continues. No manual trigger or rerun can publish.
+
+All four native checks and the combined report must pass before a draft
+can be created. The publisher checks the previous release again, uploads
+four archives and `SHA256SUMS`, checks GitHub's digests and the draft,
+then publishes a regular release as Latest. It verifies immutability, the
+tag, assets and Latest after publication. There is no second nightly channel.
+
+**Activation checklist.** Before integrating this workflow, a repository
+administrator must enable [immutable releases](https://docs.github.com/en/repositories/releasing-projects-on-github/immutable-releases)
+and verify `gh api repos/N2WQ/GoCluster/immutable-releases` reports enabled.
+Keep administrative credentials out of Actions. Reconfirm the last manual
+release is `261215r44b5` (ID 482628968) and its tag still resolves to
+`771d1b5740f7c5ccb05765bfe58b2a612a3044b5`. If it changed, review the
+migration boundary before activation. Check for drafts and confirm only
+this workflow manages releases, Latest and release tags. GitHub cannot
+lock the interval between these checks and the next write.
+
+**Recovery.** Check the Actions run and actual GitHub state before intervening.
+A failed run can leave a draft or even a published release if confirmation
+failed. Stop automation if protection is missing. Inspect any conflicting
+draft, tag or unexpected release with the owner. Never blindly retry a write.
+If GitHub refuses the captured commit after a workflow change on main, keep
+the token permissions unchanged and resolve any draft before the next schedule.
+
+After successful publication or an unchanged day, remove up to 14 verified
+automated releases strictly older than 14 days, oldest first. Keep Latest
+and all historical manual releases. Each release is deleted before its tag.
+If interrupted, inspect the reported tag and commit manually. Cleanup never
+sweeps orphan tags. A backlog fails the job after the bounded batch. At 100
+automated releases or 1,000 total entries, publication stops before draft
+creation. Investigate failures and reconcile the inventory with the owner.
+Unchanged runs can still prune at capacity.
+
+### Hosted release rehearsal
+
+Push trusted changes to `qualify-stage4` in the public N2WQ/GoCluster repository.
+Start the branch at the checked main commit so CI has a previous commit for
+the pushed range. This path exercises the publisher up to the first write.
+It cannot prove write permissions, private draft visibility, immutable publication
+or deletion. Neither publication nor cleanup runs on branch pushes.
+
+**Downloading a test build.** Open the exact run in Actions. The
+`candidate-<run ID>-<attempt>` artifact contains four archives and
+`SHA256SUMS`. Extract the outer ZIP and check the desired archive against
+both the checksum file and the report. For example, in PowerShell run
+`Get-FileHash ./gocluster-windows-amd64.zip -Algorithm SHA256`.
+The bundle and four qualification records are downloadable for one day
+by signed-in readers. Existing CI retains its own command receipts separately.
+
+**Interpreting results.** Artifacts appear before native testing. Require a
+passing report and a successful workflow for the same commit and attempt.
+Each native job verifies the downloaded contents and runs the packaged
+executable under outbound network isolation. Version, data loading, listener
+ownership, Telnet response, shutdown and cleanup must pass. The H3 and
+SQLite checks run separately on each native host.
+
+For branch infrastructure failures, rerun **all jobs**. A partial rerun cannot
+reuse previous evidence. For a code failure, fix the cause before a new
+push. A failed attempt may still have downloadable archives. Treat all
+these builds as unpublished test packages.
+
+Run `python -B scripts/qualification/fixtures.py`,
+`python -B scripts/qualification/release_checks.py` and
+`pwsh -NoProfile -File scripts/qualification/test-rehearse.ps1` from the
+checkout root for the local checks. Native isolation runs on disposable
+hosted runners only.
 
 ## Pinned DXSpider Spot Interoperability
 

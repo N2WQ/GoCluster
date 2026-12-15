@@ -55,7 +55,12 @@ func readTree(repo, commit string) (*gitTree, error) {
 func (tree *gitTree) readCommit(commit string) error {
 	// The release commit, including its attributes, is the authority even
 	// when a checkout was made without Git LFS installed or with smudge off.
-	data, err := tree.git("ls-tree", "-rlz", "--full-tree", commit, "--", "data").Output()
+	args := make([]string, 0, 6+len(distributionDocs))
+	args = append(args, "ls-tree", "-rlz", "--full-tree", commit, "--", "data")
+	for _, doc := range distributionDocs {
+		args = append(args, doc.source)
+	}
+	data, err := tree.git(args...).Output()
 	if err != nil {
 		return fmt.Errorf("read release tree: %w", err)
 	}
@@ -118,11 +123,15 @@ func checkRegularPath(root *os.Root, name string, allowMissing bool) error {
 }
 
 func (tree *gitTree) stageAsset(stage *os.Root, name string) (string, error) {
-	blob, found := tree.blobs[name]
+	return tree.stageFile(stage, name, name)
+}
+
+func (tree *gitTree) stageFile(stage *os.Root, source, name string) (string, error) {
+	blob, found := tree.blobs[source]
 	if !found || (blob.mode != "100644" && blob.mode != "100755") {
 		return "", errors.New("missing regular file at release commit")
 	}
-	if err := checkRegularPath(tree.root, name, false); err != nil {
+	if err := checkRegularPath(tree.root, source, false); err != nil {
 		return "", err
 	}
 	if err := checkRegularPath(stage, name, true); err != nil {
@@ -144,7 +153,7 @@ func (tree *gitTree) stageAsset(stage *os.Root, name string) (string, error) {
 	w := io.MultiWriter(file, h)
 	var want string
 	if blob.lfs {
-		want, err = tree.copyLFS(w, name, blob)
+		want, err = tree.copyLFS(w, source, blob)
 	} else {
 		cmd := tree.git("cat-file", "blob", blob.oid)
 		cmd.Stdout = w

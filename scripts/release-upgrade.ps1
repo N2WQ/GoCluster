@@ -71,38 +71,6 @@ function Assert-RemoteUpgradeBaseline {
     }
 }
 
-function Resolve-AutomaticUpgradeBaseline {
-    param([object]$Target, [string]$Tag, [string]$CommitId)
-
-    $base = Get-RemoteUpgradeBaseline $Target $Tag
-    $object = Invoke-NativeResult 'git' @('cat-file', '-e', "$base^{commit}")
-    if ($object.ExitCode -ne 0) {
-        # Fetch objects only: leave local tags, branches and FETCH_HEAD intact.
-        $fetch = Invoke-NativeResult 'git' @('fetch', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules',
-            $Target.PushUrl, "refs/tags/$Tag")
-        if ($fetch.ExitCode -ne 0) { throw "Cannot fetch baseline objects for $Tag." }
-    }
-    $resolved = Invoke-NativeResult 'git' @('rev-parse', '--verify', "$base^{commit}")
-    if ($resolved.ExitCode -ne 0 -or $resolved.Output.Trim() -cne $base) {
-        throw "Cannot verify baseline commit for $Tag."
-    }
-    $shallow = Invoke-NativeResult 'git' @('rev-parse', '--is-shallow-repository')
-    if ($shallow.ExitCode -ne 0 -or $shallow.Output.Trim() -cnotin @('true', 'false')) {
-        throw 'Cannot determine whether release history is complete.'
-    }
-    if ($shallow.Output.Trim() -ceq 'true') {
-        $history = Invoke-NativeResult 'git' @('fetch', '--unshallow', '--no-tags', '--no-write-fetch-head',
-            '--no-recurse-submodules', $Target.PushUrl, 'HEAD', "refs/tags/$Tag")
-        if ($history.ExitCode -ne 0) { throw 'Cannot obtain complete release history.' }
-    }
-    $ancestor = Invoke-NativeResult 'git' @('merge-base', '--is-ancestor', $base, $CommitId)
-    if ($ancestor.ExitCode -ne 0 -or $base -ceq $CommitId) {
-        throw "Baseline tag $Tag must be a strict ancestor of the candidate commit."
-    }
-    Assert-RemoteUpgradeBaseline $Target $Tag $base
-    return $base
-}
-
 function Get-StagedReleaseYaml {
     param([string]$StageRoot)
 

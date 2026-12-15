@@ -14,12 +14,14 @@ from the repository root.
 
 ## Get A Binary
 
-Windows amd64 builds are available on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
+Check the assets on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
+Automated builds include Windows ZIPs and Linux tarballs for amd64 and arm64.
+Older releases may offer only Windows amd64.
 For release `261121r74c2`, open the [download instructions](https://github.com/N2WQ/GoCluster/blob/main/download/README.md)
 for the four model files required before a fresh start. Use the source tree
-matching the release tag to open references that are outside the extracted ZIP.
+matching the release tag to open references that are outside the extracted archive.
 
-Linux operators currently build from source:
+To build Linux amd64 from source, run
 
 ```sh
 GOOS=linux GOARCH=amd64 go build -trimpath -o gocluster .
@@ -27,10 +29,12 @@ GOOS=linux GOARCH=amd64 go build -trimpath -o gocluster .
 
 ## Upgrade A Node
 
-1. Open `UPGRADE.md` in the release ZIP or on the GitHub release page. It is
+1. Open `UPGRADE.md` in the release archive or on the GitHub release page. It is
    generated automatically; its source comparison and YAML diff may not identify
    every required action. Check that its baseline matches the version you are
-   replacing. If you are on an older release, review intervening releases too.
+   replacing. If you are on an older release, review intervening changes too.
+   Automated releases older than 14 days can expire. Keep your installed
+   package and use the full commit IDs to compare source if a tag is gone.
 2. Stop the old cluster and keep its executable, private config, and any
    state backups called out by the report. Apply the required edits to a
    copy of your complete private config. Keep local settings such as

@@ -1,11 +1,23 @@
 # GoCluster Release Package
 
-This ZIP contains the Windows amd64 executable, public example configuration,
-selected runtime data, and an operator documentation bundle.
+{{ if .Windows -}}
+This ZIP contains GoCluster for **Windows {{ .Architecture }}**. Use **Extract All**
+to unpack it into a new directory. Open the folder containing `gocluster.exe`
+in PowerShell.
+{{ else -}}
+This archive contains GoCluster for **Linux {{ .Architecture }}**. Extract it in
+a new directory, then enter the folder containing `gocluster`:
 
-The cluster executable writes peer diagnostic files. `binaries.json` records
-the executable hash; `licenses/` includes the
-topology SQLite fork and engine notices, and the Go BSD notice for adapted
+```sh
+tar -xzf gocluster-linux-{{ .Architecture }}.tar.gz
+cd ready_to_run
+```
+{{ end }}
+Keep the executable, public example configuration and runtime data together.
+Run the commands below from the directory containing the executable.
+
+`binaries.json` records the executable hash. The `licenses/` directory includes
+the topology SQLite fork and engine notices and the Go BSD notice for adapted
 bounded path resolution.
 
 ## Configure
@@ -16,7 +28,7 @@ The packaged `data/config` directory is public example config. For a real node:
    `data/config.local`.
 2. Edit the private copy with your node ID, telnet port, spot sources, peer
    hosts/passwords, and service tokens.
-3. Keep private config out of Git and out of shared zip archives.
+3. Keep private config out of Git and out of shared archives.
 
 Minimum files to review:
 
@@ -36,45 +48,52 @@ At minimum, replace the public placeholder identity before connecting a real
 node: change `server.node_id` in `app.yaml` from `N0CALL-1`, change the RBN
 login callsigns in `ingest.yaml` from `N0CALL-1`, and update any private
 upstream telnet `host` and login fields you enable. If peering is enabled,
-also replace peer hosts, login callsigns, and passwords in `peering.yaml`.
+also replace the local callsign, peer hosts, login callsigns and passwords
+in `peering.yaml`. Review `advertise_external_ip` before enabling peering.
+The console can discover your public IPv4 address even without peering.
+Set `server.discover_public_ipv4` to `false` in `app.yaml` to disable discovery
+and local address publication.
 
 ## Check Runtime Data
 
-Extract the entire ZIP. It includes the three spotter reliability tables and
+The package includes the three spotter reliability tables and
 the confusion model under `data/rbn/priors`, plus the FCC exception list at
-`data/fcc/allowlist.txt`. Keep this directory layout beside `gocluster.exe`.
+`data/fcc/allowlist.txt`. Keep the `data/cty` and `data/h3` files in place.
 On startup the system log reports a weight count for each table and confirms
 that the confusion model loaded. A zero-weight warning names the table to
 check. If startup stops, look for `FATAL: startup aborted` and the named path.
 
-The public Windows config also enables the VOACAP forecast fallback. This
-requires a separate VOACAP installation at the `voacap_home` set in
-`path_reliability.yaml` (the default is `C:\itshfbc`). If you run without
-VOACAP, set `enabled: false` under `voacap_fallback` in your private copy of
-that file before starting the node.
+The shipped `path_reliability.yaml` uses the built-in `prop_prior_fallback`.
+It requires no external forecasting software.
 
+{{ if .Windows -}}
 For a previously published ZIP with missing data, follow the
 [recovery instructions for your release tag](https://github.com/N2WQ/GoCluster/blob/main/download/README.md#recover-an-older-windows-zip).
 
+{{ end -}}
 Use the release tag in `data/config-bundle.json` to open matching source docs
-for references outside the ZIP.
+for references outside the package.
 
 ## Launch
 
-From PowerShell in the extracted `ready_to_run` directory:
+The interactive console uses `ui.mode: tview-v2` and requires a real terminal.
+After editing your private configuration, start the node from that terminal:
 
+{{ if .Windows -}}
 ```pwsh
 $env:DXC_CONFIG_PATH = "data/config.local"
 .\gocluster.exe
 ```
-
-If you are only testing the public example config, omit `DXC_CONFIG_PATH` and
-run `.\gocluster.exe` directly.
+{{ else -}}
+```sh
+DXC_CONFIG_PATH=data/config.local ./gocluster
+```
+{{ end }}
 
 ## Connect
 
-Use a telnet client against the configured telnet port, then log in with your
-callsign:
+Connect from another terminal and log in with your callsign. If you changed
+the port in your private `runtime.yaml`, substitute that port below.
 
 ```text
 telnet localhost {{ .TelnetPort }}
@@ -109,37 +128,29 @@ For example, CTY assigns North America and Canada (ADIF `1`) to `N2WQ/VE3`
 for that connection. Saved rules keep the variable names, so the expression
 can follow the operator who uses it. Type `HELP RULE` for field and list syntax.
 
-## Linux
-
-This release package is Windows amd64 only. Linux operators should build from
-source with Go `1.27.1+`:
-
-```sh
-GOOS=linux GOARCH=amd64 go build -trimpath -o gocluster .
-```
-
-Deploy the Linux executable with the required
-runtime data from the source tree, including `data/cty`, `data/h3`, `data/peers/topology.db`, and
-`data/skm_correction/rbnskew.json` when those inputs are used by your config.
+{{ if not .Windows -}}
+## Linux service
 
 For `systemd`, create a dedicated service account, install the binary, config,
 and runtime data under a stable path such as `/opt/gocluster`, assign ownership
-to that account, save the unit as `/etc/systemd/system/gocluster.service`, set
-`DXC_CONFIG_PATH`, and use `ui.mode: headless` in `app.yaml`. Service logs are
-available with:
+to that account and use `ui.mode: headless` in `app.yaml`. Set `WorkingDirectory`
+to the installation directory and `DXC_CONFIG_PATH` to the full private
+configuration directory. See the service example in
+[the operator guide](docs/OPERATOR_GUIDE.md). For a unit named
+`gocluster.service`, view logs with:
 
 ```sh
 journalctl -u gocluster -f
 ```
 
-The interactive local console requires `ui.mode: tview-v2` and a real terminal,
-not a normal unattended service.
+{{ end -}}
+## Logs
 
 Propagation/path aggregate logs are written to `logging.propagation.dir`
-(`data/logs/propagation` in the shipped config), not to the system log. The
-active file is `propagation.log`; completed UTC days archive as
-`DD-Mon-YYYY.log`. The `prop_report` tool reads the completed propagation
-archive by default; use `-log` for historical system log files.
+(`data/logs/propagation` in the shipped config). The active file is
+`propagation.log`. Completed UTC days archive as `DD-Mon-YYYY.log`.
+The `prop_report` tool reads the completed propagation archive by default.
+Use `-log` for historical system log files.
 
 ## Included Docs
 

@@ -3,8 +3,8 @@
     Exercise release safety against isolated Git repositories and native failures.
 .DESCRIPTION
     Runs the actual release script and extracted production helpers. Git reads
-    use disposable real repositories; publication and Go commands are substitutes
-    that obtain their exit status from a real native child. No GitHub calls occur.
+    use disposable real repositories. Go substitutes obtain their exit status
+    from a real native child. Any publication attempt fails the test.
     A separate trivial Go module checks the actual module/LF contract.
 .NOTES
     Run with PowerShell 7 and Windows PowerShell 5.1. Requires Git and Go.
@@ -52,6 +52,7 @@ function Invoke-FixtureGit([string]$Repo, [string[]]$Arguments) {
 function New-ReleaseFixture {
     $repo = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path (Join-Path $repo 'scripts') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release-package.ps1') -Destination (Join-Path $repo 'scripts/release-package.ps1')
     Copy-Item -LiteralPath $script:Source -Destination (Join-Path $repo 'scripts/create-release.ps1')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release-upgrade.ps1') -Destination (Join-Path $repo 'scripts/release-upgrade.ps1')
     Write-FixtureFile (Join-Path $repo 'scripts/test-release-smoke.ps1') @'
@@ -93,16 +94,12 @@ if ($global:ReleaseSafetyFixture.Fault -eq 'smoke') { throw 'Injected smoke fail
     Invoke-FixtureGit $repo @('remote', 'add', 'origin', 'https://github.com/fixture/target.git') | Out-Null
     return $repo
 }
-function Reset-ReleaseNative([string]$Repo, [string]$Fault = '', [string]$BaselineCommit = '') {
-    $fixtureCommit = Invoke-FixtureGit $Repo @('rev-parse', 'HEAD')
-    $fixtureTag = (Get-Date).ToUniversalTime().ToString('yyMMdd') + 'r' + $fixtureCommit.Substring($fixtureCommit.Length - 4)
+function Reset-ReleaseNative([string]$Repo, [string]$Fault = '') {
     $global:ReleaseSafetyFixture = [pscustomobject]@{
-        Repo = $Repo; RealGit = $script:RealGit; Fault = $Fault; FaultCode = 19; ReleaseTag = $fixtureTag
+        Repo = $Repo; RealGit = $script:RealGit; Fault = $Fault; FaultCode = 19
         Calls = [Collections.Generic.List[object]]::new(); SuccessStderr = $false
-        LocalCode = 2; RemoteCode = 2; Listing = 'absent'; Permission = 'WRITE'
-        Drift = ''; FinalDrift = ''; HeadCalls = 0; BuildSerial = [guid]::NewGuid().ToString('N')
-        BaseCommit = if ($BaselineCommit) { $BaselineCommit } else { Invoke-FixtureGit $Repo @('rev-parse', '261016r429e') }
-        RemoteBase = 'matching'; RemoteBaseCalls = 0; NotesBytes = ''; Latest = '261016r429e'; LatestCalls = 0; FetchSource = ''
+        Drift = ''; BuildSerial = [guid]::NewGuid().ToString('N')
+        ForbiddenOperation = ''
     }
 }
 function New-LegacyReleaseOutputs([string]$Repo, [string]$Shape) {
@@ -139,56 +136,28 @@ function global:git {
     $operationArgs = $nativeArgs
     if ($operationArgs.Count -ge 2 -and $operationArgs[0] -eq '-C') { $operationArgs = @($operationArgs | Select-Object -Skip 2) }
     $op = switch ($operationArgs[0]) {
-        'show-ref' { 'git-local' }
-        'ls-remote' {
-            if ($operationArgs -contains 'refs/tags/261016r429e^{}') { 'git-baseline-remote' } else { 'git-remote' }
-        }
-        'tag' { 'git-tag' }
-        'push' { 'git-push' }
         'status' { 'git-status' }
         'ls-files' { 'git-files' }
         'remote' { 'git-target' }
         'merge-base' { 'git-ancestor' }
         'archive' { 'git-archive' }
-        'fetch' { 'git-fetch' }
-        'cat-file' { 'git-object' }
         'rev-parse' {
             if ($operationArgs -contains '--show-toplevel') { 'git-root' }
             elseif ($operationArgs -contains '--short=12') { 'git-abbrev' }
-            elseif ($operationArgs -contains '--is-shallow-repository') { 'git-shallow' }
-            elseif ($operationArgs[-1] -like 'refs/tags/*' -or $operationArgs[-1] -match '^[0-9a-f]{40,64}\^\{commit\}$') { 'git-baseline-local' }
-            else {
-                $state.HeadCalls++
-                if ($state.HeadCalls -eq 3 -and $state.FinalDrift) {
-                    switch ($state.FinalDrift) {
-                        'tracked' { [IO.File]::AppendAllText((Join-Path $state.Repo 'main.go'), "`n// final tracked edit") }
-                        'untracked' { [IO.File]::WriteAllText((Join-Path $state.Repo 'custom-out/final-unrelated.txt'), 'final unrelated file beside generated ZIP') }
-                        'head' {
-                            & $state.RealGit -C $state.Repo commit --allow-empty -q -m 'fixture final HEAD drift'
-                            if ($LASTEXITCODE -ne 0) { throw 'Unable to stimulate final HEAD drift.' }
-                        }
-                    }
-                }
-                'git-head'
-            }
+            elseif ($operationArgs[-1] -like 'refs/tags/*') { 'git-baseline-local' }
+            else { 'git-head' }
         }
-        default { throw "Unplanned Git operation: $($nativeArgs -join ' ')" }
+        default {
+            $state.ForbiddenOperation = "git $($operationArgs[0])"
+            throw "Unplanned Git operation: $($nativeArgs -join ' ')"
+        }
     }
-    if ($op -eq 'git-local') { Invoke-ReleaseNativeStatus $op $nativeArgs $state.LocalCode; return }
-    if ($op -eq 'git-remote') { Invoke-ReleaseNativeStatus $op $nativeArgs $state.RemoteCode; return }
-    if ($op -eq 'git-baseline-remote') {
-        $state.RemoteBaseCalls++
-        $commit = if ($state.RemoteBase -eq 'matching' -or ($state.RemoteBase -eq 'changed' -and $state.RemoteBaseCalls -lt 4)) { $state.BaseCommit } else { 'f' * 40 }
-        Invoke-ReleaseNativeStatus $op $nativeArgs 0 ("$commit" + [char]9 + 'refs/tags/261016r429e')
-        return
+    if ($op -eq 'git-target' -and ($operationArgs.Count -ne 5 -or ($operationArgs[1..3] -join ' ') -cne 'get-url --push --all')) {
+        $state.ForbiddenOperation = 'git remote mutation'
+        throw 'Unexpected Git remote operation.'
     }
-    if ($op -in @('git-tag', 'git-push') -or $state.Fault -ceq $op) { Invoke-ReleaseNativeStatus $op $nativeArgs; return }
+    if ($state.Fault -ceq $op) { Invoke-ReleaseNativeStatus $op $nativeArgs; return }
     $state.Calls.Add([pscustomobject]@{ Operation = $op; Arguments = $nativeArgs; GOOS = $env:GOOS; GOARCH = $env:GOARCH; CGO = $env:CGO_ENABLED })
-    if ($op -eq 'git-fetch' -and $state.FetchSource) {
-        $fetchArgs = @($nativeArgs | ForEach-Object { if ($_ -ceq 'https://github.com/fixture/target.git') { $state.FetchSource } else { $_ } })
-        & $state.RealGit @fetchArgs
-        return
-    }
     & $state.RealGit @nativeArgs
 }
 function global:dyff {
@@ -206,6 +175,7 @@ function global:go {
         elseif ($nativeArgs -contains './cmd/codemap') { 'go-map' }
         elseif ($nativeArgs -contains './cmd/release_readme') { 'go-readme' }
         elseif ($nativeArgs -contains './cmd/release_assets') { 'go-assets' }
+        elseif ($nativeArgs -contains './cmd/release_package') { 'go-package' }
         elseif ($nativeArgs[0] -eq 'build') { 'go-build-main' }
         else { throw "Unplanned Go operation: $($nativeArgs -join ' ')" }
     if ($state.Fault -cne $op) {
@@ -213,14 +183,28 @@ function global:go {
             $template = $nativeArgs[[Array]::IndexOf($nativeArgs, '-template') + 1]
             $out = $nativeArgs[[Array]::IndexOf($nativeArgs, '-out') + 1]
             $readme = [IO.File]::ReadAllText($template).Replace('{{ .TelnetPort }}', '7300')
-            [IO.File]::WriteAllText($out, $readme)
+            if ($state.Fault -ne 'missing-readme') { [IO.File]::WriteAllText($out, $readme) }
+        } elseif ($op -eq 'go-package') {
+            $stage = $nativeArgs[[Array]::IndexOf($nativeArgs, '-stage') + 1]
+            $archive = $nativeArgs[[Array]::IndexOf($nativeArgs, '-out') + 1]
+            Compress-Archive -LiteralPath $stage -DestinationPath $archive
         } elseif ($op -eq 'go-assets') {
             $stage = $nativeArgs[[Array]::IndexOf($nativeArgs, '-stage') + 1]
             $manifest = $nativeArgs[[Array]::IndexOf($nativeArgs, '-manifest') + 1]
+            if ($nativeArgs -contains '-distribution') {
+                foreach ($doc in 'OPERATOR_GUIDE.md','clublog.md') {
+                    Write-FixtureFile (Join-Path $stage "docs/$doc") ([IO.File]::ReadAllText((Join-Path $state.Repo "docs/$doc")))
+                }
+            }
             $items = foreach ($path in @('data/rbn/priors/table.txt', 'data/fcc/allowlist.txt')) {
                 $file = Join-Path $stage $path
                 Write-FixtureFile $file 'fixture release bytes'
                 @{ path = $path; sha256 = (Get-FileHash -LiteralPath $file).Hash }
+            }
+            if ($nativeArgs -contains '-distribution') {
+                $items = foreach ($file in (Get-ChildItem -LiteralPath $stage -Recurse -File -Force)) {
+                    @{ path = $file.FullName.Substring($stage.Length + 1).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $file.FullName).Hash }
+                }
             }
             [IO.File]::WriteAllText($manifest, (ConvertTo-Json -InputObject @($items)))
             if ($state.Fault -eq 'extra-fcc') { Write-FixtureFile (Join-Path $stage 'data/fcc/private.db') 'private fixture' }
@@ -246,57 +230,8 @@ function global:go {
     Invoke-ReleaseNativeStatus $op $nativeArgs
 }
 function global:gh {
-    $nativeArgs = @($args | ForEach-Object { [string]$_ })
-    $state = $global:ReleaseSafetyFixture
-    $output = ''
-    $op = switch ($nativeArgs[0]) {
-        'auth' { 'gh-auth' }
-        'repo' {
-            $output = @{ nameWithOwner = 'fixture/target'; viewerPermission = $state.Permission } | ConvertTo-Json -Compress
-            'gh-repo'
-        }
-        'api' {
-            if ($nativeArgs[-1] -like '*/releases/latest') {
-                $state.LatestCalls++
-                $latest = if ($state.Latest -eq 'changed') {
-                    if ($state.LatestCalls -gt 1) { 'other-tag' } else { '261016r429e' }
-                } else { $state.Latest }
-                $output = switch ($latest) {
-                    'missing' { '{}' }
-                    'malformed' { 'invalid-json' }
-                    'draft' { '{"tag_name":"261016r429e","draft":true,"prerelease":false,"published_at":"2026-10-16T00:00:00Z"}' }
-                    'prerelease' { '{"tag_name":"261016r429e","draft":false,"prerelease":true,"published_at":"2026-10-16T00:00:00Z"}' }
-                    'unpublished' { '{"tag_name":"261016r429e","draft":false,"prerelease":false,"published_at":null}' }
-                    default { @{ tag_name = $latest; draft = $false; prerelease = $false; published_at = '2026-10-16T00:00:00Z' } | ConvertTo-Json -Compress }
-                }
-                Invoke-ReleaseNativeStatus 'gh-latest' $nativeArgs 0 $output
-                return
-            }
-            $page = if ($nativeArgs[-1] -match 'page=(\d+)$') { [int]$Matches[1] } else { throw 'Missing explicit listing page.' }
-            switch ($state.Listing) {
-                'absent' { $output = '[{"tag_name":"261016r429e","draft":false,"prerelease":false}]' }
-                'missing-baseline' { $output = '[]' }
-                'draft-baseline' { $output = '[{"tag_name":"261016r429e","draft":true,"prerelease":false}]' }
-                'prerelease-baseline' { $output = '[{"tag_name":"261016r429e","draft":false,"prerelease":true}]' }
-                'duplicate' { $output = '[{"tag_name":"' + $state.ReleaseTag + '","draft":false}]' }
-                'draft' { $output = '[{"tag_name":"' + $state.ReleaseTag + '","draft":true}]' }
-                'late-draft' {
-                    if ($page -eq 1) { $output = (@(1..100 | ForEach-Object { @{ tag_name = "other$_"; draft = $false } }) | ConvertTo-Json -Compress) }
-                    else { $output = '[{"tag_name":"' + $state.ReleaseTag + '","draft":true}]' }
-                }
-                'malformed' { $output = '{"message":"not a release list"}' }
-                'invalid-entry' { $output = '[{"tag_name":"x","draft":"false"}]' }
-                default { throw 'Unplanned release listing fixture.' }
-            }
-            "gh-page$page"
-        }
-        'release' {
-            $state.NotesBytes = [Convert]::ToBase64String([IO.File]::ReadAllBytes($nativeArgs[-1]))
-            'gh-create'
-        }
-        default { throw "Unplanned GitHub operation: $($nativeArgs -join ' ')" }
-    }
-    Invoke-ReleaseNativeStatus $op $nativeArgs 0 $output
+    $global:ReleaseSafetyFixture.ForbiddenOperation = 'gh'
+    throw 'Local packages must never use GitHub CLI.'
 }
 function global:Compress-Archive {
     param([string]$LiteralPath, [string]$DestinationPath)
@@ -330,6 +265,7 @@ function Invoke-ActualRelease([string]$Repo, [hashtable]$Parameters, [string]$Ex
     $errorSeen = $null
     try { & (Join-Path $Repo 'scripts/create-release.ps1') @Parameters 6>$null | Out-Null }
     catch { $errorSeen = $_ }
+    Assert-Fixture (-not $global:ReleaseSafetyFixture.ForbiddenOperation) "Unexpected native call: $($global:ReleaseSafetyFixture.ForbiddenOperation)"
     Assert-Fixture ((Get-Location).Path -ceq $beforeLocation) 'Caller location was not restored.'
     Assert-Fixture ((Test-Path Env:GOOS) -eq $beforeOSExists -and (Test-Path Env:GOARCH) -eq $beforeArchExists) 'Caller environment existence was not restored.'
     Assert-Fixture ($env:GOOS -ceq $beforeOS -and $env:GOARCH -ceq $beforeArch) 'Caller environment values were not restored.'
@@ -341,10 +277,12 @@ function Invoke-ActualRelease([string]$Repo, [hashtable]$Parameters, [string]$Ex
 }
 function Import-ReleaseHelpers {
     $tokens = $null; $errors = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile($script:Source, [ref]$tokens, [ref]$errors)
+    foreach ($file in @($script:Source,(Join-Path $PSScriptRoot 'release-package.ps1'))) {
+    $ast = [Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
     if ($errors.Count) { throw ($errors | Out-String) }
     foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
         . ([scriptblock]::Create($definition.Extent.Text.Replace(('function ' + $definition.Name), ('function global:' + $definition.Name))))
+    }
     }
 }
 function Expect-ReleaseRefusal([scriptblock]$Action, [string]$Pattern) {
@@ -464,33 +402,27 @@ try {
         $oldStage = Get-FixtureBytes (Join-Path $repo 'ready_to_run')
         $zip = Join-Path $repo 'gocluster-windows-amd64.zip'
         $oldHash = (Get-FileHash -LiteralPath $zip).Hash
-        foreach ($fault in @('zip-missing','zip-altered','zip-pointer','extra-rbn','extra-fcc','smoke')) {
+        foreach ($fault in @('zip-missing','zip-altered','zip-pointer','extra-rbn','extra-fcc','missing-readme','smoke')) {
             Reset-ReleaseNative $repo $fault
             $pattern = switch -Wildcard ($fault) {
                 'zip-*' { 'data/rbn/priors/table.txt' }
                 'extra-*' { 'Unexpected restricted release (directory|asset)' }
+                'missing-readme' { 'Missing or empty generated release file: README.md' }
                 'smoke' { 'Injected smoke failure' }
             }
-            Invoke-ActualRelease $repo @{} $pattern
+            Invoke-ActualRelease $repo @{ PackageOnly = $true } $pattern
             Assert-FixtureBytes (Join-Path $repo 'ready_to_run') $oldStage
             Assert-Fixture ((Get-FileHash -LiteralPath $zip).Hash -ceq $oldHash) "Prior ZIP changed after $fault."
             $operations = $global:ReleaseSafetyFixture.Calls.Operation
-            Assert-Fixture ($operations -notcontains 'git-tag') "Publication reached after $fault."
             Assert-Fixture (($operations -contains 'smoke') -eq ($fault -eq 'smoke')) "Invalid smoke order for $fault."
         }
     }
-    Run-ReleaseCase 'custom bracket paths and explicit publication target' {
+    Run-ReleaseCase 'custom bracket paths and explicit baseline report' {
         $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-        Invoke-ActualRelease $repo @{ PackageDirectoryName = 'package[one]'; PackageName = 'asset[two]'; OutputDir = 'custom-out' }
+        Invoke-ActualRelease $repo @{ PackageOnly = $true; BaseReleaseTag = '261016r429e'; PackageDirectoryName = 'package[one]'; PackageName = 'asset[two]'; OutputDir = 'custom-out' }
         $calls = $global:ReleaseSafetyFixture.Calls
-        $tag = @($calls | Where-Object Operation -eq 'git-tag')[0]
         $head = Invoke-FixtureGit $repo @('rev-parse', 'HEAD')
-        Assert-Fixture ($tag.Arguments -contains $head) 'Tag did not name the captured full HEAD.'
-        $push = @($calls | Where-Object Operation -eq 'git-push')[0]
-        Assert-Fixture ($push.Arguments[1] -ceq 'https://github.com/fixture/target.git') 'Push target drifted.'
-        $create = @($calls | Where-Object Operation -eq 'gh-create')[0]
-        Assert-Fixture ($create.Arguments -contains 'github.com/fixture/target') 'GH_REPO or GH_HOST overrode explicit repository.'
-        foreach ($api in @($calls | Where-Object Operation -like 'gh-page*')) { Assert-Fixture ($api.Arguments -contains 'github.com') 'Release API host was not explicit.' }
+        $baseCommit = Invoke-FixtureGit $repo @('rev-parse', '261016r429e')
         $build = @($calls | Where-Object Operation -eq 'go-build-main')[0]
         Assert-Fixture (($build.Arguments -join '|') -match ('main.Commit=' + $head.Substring(0,12))) 'Displayed commit stamp changed.'
         Assert-Fixture (Test-Path -LiteralPath (Join-Path $repo 'custom-out/asset[two].zip')) 'Custom literal ZIP was not created.'
@@ -502,28 +434,20 @@ try {
                 $entryStream = $entry.Open()
                 try { $entryStream.CopyTo($stream) } finally { $entryStream.Dispose() }
                 $bytes = $stream.ToArray()
-                Assert-Fixture ([Convert]::ToBase64String($bytes) -ceq $global:ReleaseSafetyFixture.NotesBytes) 'GitHub notes and ZIP report differ.'
+                $staged = [IO.File]::ReadAllBytes((Join-Path $repo 'package[one]/UPGRADE.md'))
+                Assert-Fixture ([Convert]::ToBase64String($bytes) -ceq [Convert]::ToBase64String($staged)) 'Staged and ZIP reports differ.'
                 $report = [Text.Encoding]::UTF8.GetString($bytes)
                 Assert-Fixture ($report.Contains('generated automatically') -and $report.Contains('may not reveal')) 'Report does not disclose automatic limitations.'
-                Assert-Fixture ($report.Contains("https://github.com/fixture/target/compare/$($global:ReleaseSafetyFixture.BaseCommit)...$head")) 'Report range is wrong.'
+                Assert-Fixture ($report.Contains("https://github.com/fixture/target/compare/$baseCommit...$head")) 'Report range is wrong.'
             } finally { $stream.Dispose() }
         } finally { $zip.Dispose() }
     }
     Run-ReleaseCase 'baseline refusal and dirty preview labeling' {
         $repo = New-ReleaseFixture
         Reset-ReleaseNative $repo
-        Invoke-ActualRelease $repo @{ BaseReleaseTag = 'does-not-exist' } 'Cannot resolve baseline'
+        Invoke-ActualRelease $repo @{ PackageOnly = $true; BaseReleaseTag = 'does-not-exist' } 'Cannot resolve baseline'
         Invoke-FixtureGit $repo @('tag', 'candidate-itself') | Out-Null
-        Invoke-ActualRelease $repo @{ BaseReleaseTag = 'candidate-itself' } 'strict ancestor'
-        foreach ($listing in @('missing-baseline', 'draft-baseline', 'prerelease-baseline')) {
-            Reset-ReleaseNative $repo
-            $global:ReleaseSafetyFixture.Listing = $listing
-            Invoke-ActualRelease $repo @{} 'published'
-            Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -in @('go-build-main', 'git-tag', 'git-push', 'gh-create')).Count -eq 0) 'Invalid baseline reached build or publication.'
-        }
-        Reset-ReleaseNative $repo
-        $global:ReleaseSafetyFixture.RemoteBase = 'moved'
-        Invoke-ActualRelease $repo @{ BaseReleaseTag = '261016r429e' } 'does not match local commit'
+        Invoke-ActualRelease $repo @{ PackageOnly = $true; BaseReleaseTag = 'candidate-itself' } 'strict ancestor'
         [IO.File]::AppendAllText((Join-Path $repo 'main.go'), "`r`n// private preview edit`r`n")
         Invoke-ActualRelease $repo @{ PackageOnly = $true; AllowDirty = $true; BaseReleaseTag = '261016r429e' } 'clean worktree'
         Invoke-ActualRelease $repo @{ PackageOnly = $true; AllowDirty = $true }
@@ -555,57 +479,9 @@ try {
         Invoke-FixtureGit $repo @('rm', '--', $notes) | Out-Null
         Invoke-FixtureGit $repo @('commit', '-q', '-m', 'remove notes from release source') | Out-Null
         Reset-ReleaseNative $repo
-        Invoke-ActualRelease $repo @{}
+        Invoke-ActualRelease $repo @{ PackageOnly = $true; BaseReleaseTag = '261016r429e' }
         $report = [IO.File]::ReadAllText((Join-Path $repo 'ready_to_run/UPGRADE.md'))
         Assert-Fixture ($report.Contains('generated automatically') -and $report.Contains('source comparison')) 'Automatic report is missing its evidence or limitation.'
-    }
-    Run-ReleaseCase 'automatic baseline failures stop publication' {
-        foreach ($latest in @('missing', 'malformed', 'draft', 'prerelease', 'unpublished', 'changed')) {
-            $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-            $global:ReleaseSafetyFixture.Latest = $latest
-            Invoke-ActualRelease $repo @{} 'latest|Latest|release'
-            Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -in @('git-tag', 'git-push', 'gh-create')).Count -eq 0) 'Invalid latest release reached publication.'
-        }
-        $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-        $global:ReleaseSafetyFixture.RemoteBase = 'changed'
-        Invoke-ActualRelease $repo @{} 'does not match local commit'
-        Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -in @('git-tag', 'git-push', 'gh-create')).Count -eq 0) 'Changed baseline reached publication.'
-        foreach ($kind in @('same', 'unrelated')) {
-            $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-            $commit = if ($kind -eq 'same') { Invoke-FixtureGit $repo @('rev-parse', 'HEAD') } else {
-                $tree = Invoke-FixtureGit $repo @('rev-parse', 'HEAD^{tree}')
-                Invoke-FixtureGit $repo @('commit-tree', $tree, '-m', 'unrelated baseline')
-            }
-            $global:ReleaseSafetyFixture.BaseCommit = $commit
-            Invoke-ActualRelease $repo @{} 'strict ancestor'
-            Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -in @('git-tag', 'git-push', 'gh-create')).Count -eq 0) 'Non-ancestor baseline reached publication.'
-        }
-    }
-    Run-ReleaseCase 'automatic baseline fetch preserves refs and FETCH_HEAD in shallow checkout' {
-        $source = New-ReleaseFixture
-        $base = Invoke-FixtureGit $source @('rev-parse', '261016r429e')
-        $bare = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N') + '.git')
-        $shallowRepo = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N'))
-        Invoke-FixtureGit $source @('clone', '--bare', '.', $bare) | Out-Null
-        $uri = ([Uri]::new($bare)).AbsoluteUri
-        Invoke-FixtureGit $source @('clone', '--no-tags', '--depth', '1', $uri, $shallowRepo) | Out-Null
-        Invoke-FixtureGit $shallowRepo @('remote', 'set-url', 'origin', 'https://github.com/fixture/target.git') | Out-Null
-        Invoke-FixtureGit $shallowRepo @('config', 'user.name', 'Release safety fixture') | Out-Null
-        Invoke-FixtureGit $shallowRepo @('config', 'user.email', 'release-fixture@example.invalid') | Out-Null
-        Invoke-FixtureGit $shallowRepo @('config', 'commit.gpgsign', 'false') | Out-Null
-        Invoke-FixtureGit $shallowRepo @('commit', '--allow-empty', '-q', '-m', 'unpublished candidate') | Out-Null
-        Assert-Fixture ((Invoke-FixtureGit $shallowRepo @('rev-parse', '--is-shallow-repository')) -ceq 'true') 'Fixture is not shallow.'
-        $refsBefore = Invoke-FixtureGit $shallowRepo @('for-each-ref', '--format=%(refname) %(objectname)')
-        $fetchHead = Join-Path $shallowRepo '.git/FETCH_HEAD'
-        [IO.File]::WriteAllText($fetchHead, 'preserve existing fetch receipt')
-        Reset-ReleaseNative $shallowRepo '' $base
-        $global:ReleaseSafetyFixture.FetchSource = $bare
-        Invoke-ActualRelease $shallowRepo @{}
-        $fetches = @($global:ReleaseSafetyFixture.Calls | Where-Object Operation -eq 'git-fetch')
-        Assert-Fixture ($fetches.Count -ge 1 -and @($fetches | Where-Object { $_.Arguments -notcontains '--no-write-fetch-head' -or $_.Arguments -notcontains '--no-tags' }).Count -eq 0) 'Fetch omitted ref or FETCH_HEAD safeguards.'
-        Assert-Fixture ((Invoke-FixtureGit $shallowRepo @('for-each-ref', '--format=%(refname) %(objectname)')) -ceq $refsBefore) 'Automatic fetch moved a branch or tag.'
-        Assert-Fixture ([IO.File]::ReadAllText($fetchHead) -ceq 'preserve existing fetch receipt') 'Automatic fetch overwrote FETCH_HEAD.'
-        Assert-Fixture ((Invoke-FixtureGit $shallowRepo @('rev-parse', '--is-shallow-repository')) -ceq 'false') 'History needed for ancestry was not obtained.'
     }
     Run-ReleaseCase 'YAML additions removals and failed comparison preserve previous ZIP' {
         $repo = New-ReleaseFixture
@@ -621,9 +497,9 @@ try {
         Invoke-FixtureGit $repo @('add', '.') | Out-Null
         Invoke-FixtureGit $repo @('commit', '-q', '-m', 'change public YAML') | Out-Null
         Reset-ReleaseNative $repo 'dyff-between'
-        Invoke-ActualRelease $repo @{} 'dyff could not compare'
+        Invoke-ActualRelease $repo @{ PackageOnly = $true; BaseReleaseTag = '261016r429e' } 'dyff could not compare'
         Assert-Fixture ((Get-FileHash -LiteralPath $zipPath).Hash -ceq $priorHash) 'Failed diff replaced the previous ZIP.'
-        Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -in @('archive', 'git-tag', 'git-push', 'gh-create')).Count -eq 0) 'Failed diff reached archive or publication.'
+        Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -eq 'archive').Count -eq 0) 'Failed diff reached archive.'
         Reset-ReleaseNative $repo
         Write-FixtureFile (Join-Path $repo 'data/config.local/peering.yaml') 'fixture_password: private-test-value'
         Invoke-ActualRelease $repo @{ PackageOnly = $true; BaseReleaseTag = '261016r429e' }
@@ -641,10 +517,9 @@ try {
         Reset-ReleaseNative $repo
         Invoke-ActualRelease $repo $parameters
         Assert-Fixture (Test-Path -LiteralPath (Join-Path $output 'custom-asset.zip')) 'Absolute ZIP output was not promoted.'
-        Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object { $_.Operation -in @('git-tag', 'git-push', 'gh-create') }).Count -eq 0) 'PackageOnly created publication operations.'
     }
     foreach ($cgo in @('unset', '0', '1')) {
-        foreach ($fault in @('', 'go-map', 'go-assets', 'go-readme', 'go-build-main')) {
+        foreach ($fault in @('', 'go-map', 'go-assets', 'go-readme', 'go-package', 'go-build-main')) {
             Run-ReleaseCase "helper CGO isolation: $cgo / $fault" {
                 if ($cgo -eq 'unset') { Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue }
                 else { $env:CGO_ENABLED = $cgo }
@@ -653,7 +528,7 @@ try {
                 $expectedFailure = if ($fault) { 'failed' } else { '' }
                 Invoke-ActualRelease $repo @{ PackageOnly = $true } $expectedFailure
                 $calls = $global:ReleaseSafetyFixture.Calls
-                $helpers = @($calls | Where-Object { $_.Operation -in @('go-map', 'go-assets', 'go-readme') })
+                $helpers = @($calls | Where-Object { $_.Operation -in @('go-map', 'go-assets', 'go-readme', 'go-package') })
                 Assert-Fixture ($helpers.Count -gt 0) 'No executed helper was reached.'
                 foreach ($call in $helpers) {
                     Assert-Fixture ($call.CGO -ceq '0') "Helper inherited CGO: $($call.Operation)"
@@ -662,7 +537,7 @@ try {
                     Assert-Fixture ($call.CGO -ceq $expectedCGO) "Caller CGO changed for $($call.Operation)"
                 }
                 if (-not $fault) {
-                    Assert-Fixture ($helpers.Count -eq 3) 'Successful release did not execute every preparation helper.'
+                    Assert-Fixture ($helpers.Count -eq 4) 'Successful release did not execute every preparation helper.'
                     Assert-Fixture (@($calls | Where-Object Operation -like 'go-build-*').Count -eq 1) 'Cluster binary build was not checked exactly once.'
                 } else { Assert-NoReleaseAfter $fault }
             }
@@ -679,22 +554,21 @@ try {
         }
     }
     $env:GOOS = 'linux'; $env:GOARCH = 'arm64'
-    foreach ($forbiddenSwitch in @('AllowDirty', 'SkipCodeMapCheck')) {
-        Run-ReleaseCase "publish switch guard: $forbiddenSwitch" {
-            $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-            $parameters = @{}; $parameters[$forbiddenSwitch] = $true
-            Invoke-ActualRelease $repo $parameters 'only permitted'
-            Assert-Fixture ($global:ReleaseSafetyFixture.Calls.Count -eq 0) 'Forbidden publish switch reached native operations.'
+    Run-ReleaseCase 'manual publication refused before any side effects' {
+        $repo = New-ReleaseFixture
+        $before = Get-FixtureBytes $repo
+        foreach ($parameters in @(@{}, @{ PackageOnly = $false }, @{ AllowDirty = $true }, @{ SkipCodeMapCheck = $true }, @{ BaseReleaseTag = '261016r429e' })) {
+            Reset-ReleaseNative $repo
+            Invoke-ActualRelease $repo $parameters 'Manual publication is disabled.*-PackageOnly'
+            Assert-Fixture ($global:ReleaseSafetyFixture.Calls.Count -eq 0) 'Missing package switch reached native operations.'
+            Assert-FixtureBytes $repo $before
         }
     }
-    foreach ($fault in @('git-root', 'git-status', 'go-tidy', 'go-map', 'git-head', 'git-abbrev', 'git-files', 'git-target', 'gh-auth', 'gh-latest', 'git-local', 'git-remote', 'gh-repo', 'gh-page1', 'go-readme', 'go-build-main', 'archive', 'git-tag', 'git-push', 'gh-create')) {
+    foreach ($fault in @('git-root', 'git-status', 'go-tidy', 'go-map', 'git-head', 'git-abbrev', 'git-files', 'git-target', 'git-ancestor', 'git-baseline-local', 'git-archive', 'go-readme', 'go-build-main', 'archive')) {
         Run-ReleaseCase "native stop: $fault" {
             $repo = New-ReleaseFixture; Reset-ReleaseNative $repo $fault
-            Invoke-ActualRelease $repo @{} '.'
+            Invoke-ActualRelease $repo @{ PackageOnly = $true; BaseReleaseTag = '261016r429e' } '.'
             Assert-NoReleaseAfter $fault
-            if ($fault -notin @('git-tag', 'git-push', 'gh-create')) {
-                Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object { $_.Operation -in @('git-tag', 'git-push', 'gh-create') }).Count -eq 0) 'Publication followed refusal.'
-            }
         }
     }
     Run-ReleaseCase 'dirty diagnostics before staging' {
@@ -710,50 +584,19 @@ try {
         Run-ReleaseCase "final source guard: $drift" {
             $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
             $global:ReleaseSafetyFixture.Drift = $drift
-            Invoke-ActualRelease $repo @{} 'dirty worktree|HEAD changed'
-            Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object { $_.Operation -in @('git-tag', 'git-push', 'gh-create') }).Count -eq 0) 'Source drift reached refs.'
+            Invoke-ActualRelease $repo @{ PackageOnly = $true } 'dirty worktree|HEAD changed'
             Assert-Fixture (-not (Test-Path -LiteralPath (Join-Path $repo 'ready_to_run'))) 'Source drift promoted outputs.'
-        }
-        Run-ReleaseCase "guard immediately before refs: $drift" {
-            $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-            $global:ReleaseSafetyFixture.FinalDrift = $drift
-            Invoke-ActualRelease $repo @{ PackageDirectoryName = 'custom-stage'; PackageName = 'custom-asset'; OutputDir = 'custom-out' } 'dirty worktree|HEAD changed'
-            Assert-Fixture (Test-Path -LiteralPath (Join-Path $repo 'custom-out/custom-asset.zip')) 'Final refusal fixture never reached output promotion.'
-            Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object { $_.Operation -in @('git-tag', 'git-push', 'gh-create') }).Count -eq 0) 'Final source drift reached refs.'
-        }
-    }
-    foreach ($listing in @('duplicate', 'draft', 'late-draft', 'malformed', 'invalid-entry')) {
-        Run-ReleaseCase "release listing: $listing" {
-            $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-            $global:ReleaseSafetyFixture.Listing = $listing
-            Invoke-ActualRelease $repo @{} 'already exists|Invalid'
-            Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -eq 'go-readme').Count -eq 0) 'Invalid/duplicate release lookup began staging.'
-            if ($listing -eq 'late-draft') { Assert-Fixture (@($global:ReleaseSafetyFixture.Calls | Where-Object Operation -eq 'gh-page2').Count -eq 1) 'Listing did not inspect its second page.' }
-        }
-    }
-    foreach ($permission in @('READ', 'TRIAGE')) {
-        Run-ReleaseCase "draft visibility: $permission" {
-            $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-            $global:ReleaseSafetyFixture.Permission = $permission
-            Invoke-ActualRelease $repo @{} 'draft visibility'
-        }
-    }
-    foreach ($kind in @('local', 'remote')) {
-        Run-ReleaseCase "duplicate $kind tag" {
-            $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-            if ($kind -eq 'local') { $global:ReleaseSafetyFixture.LocalCode = 0 } else { $global:ReleaseSafetyFixture.RemoteCode = 0 }
-            Invoke-ActualRelease $repo @{} 'already exists'
         }
     }
     Run-ReleaseCase 'ambiguous push remotes and different fetch URL' {
         $repo = New-ReleaseFixture; Reset-ReleaseNative $repo
-        Invoke-FixtureGit $repo @('remote', 'set-url', '--push', 'origin', 'git@github.com:fixture/target.git') | Out-Null
+        Invoke-FixtureGit $repo @('remote', 'set-url', '--push', 'origin', 'git@github.com:fixture/compare.git') | Out-Null
         Push-Location $repo
         try {
-            $target = Resolve-PublicationTarget 'origin'
-            Assert-Fixture ($target.Repository -ceq 'github.com/fixture/target' -and $target.PushUrl -ceq 'git@github.com:fixture/target.git') 'Fetch URL substituted for selected push URL.'
+            $target = Resolve-ComparisonUrl 'origin'
+            Assert-Fixture ($target -ceq 'https://github.com/fixture/compare') 'Fetch URL substituted for selected push URL.'
             Invoke-FixtureGit $repo @('remote', 'set-url', '--add', '--push', 'origin', 'https://github.com/other/target.git') | Out-Null
-            Expect-ReleaseRefusal { Resolve-PublicationTarget 'origin' } 'unambiguous'
+            Expect-ReleaseRefusal { Resolve-ComparisonUrl 'origin' } 'unambiguous'
         } finally { Pop-Location }
     }
     $pathRepo = New-ReleaseFixture; Reset-ReleaseNative $pathRepo

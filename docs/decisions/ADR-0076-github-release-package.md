@@ -1,5 +1,8 @@
 # ADR-0076: GitHub Release Package
 
+[ADR-0416](ADR-0416-automatic-release.md) supersedes the publication
+instructions below. Local preparation requires `-PackageOnly`.
+
 The dirty-version suffix, tag/version coupling, and release-script parameter
 requirements below are superseded by [ADR-0236](ADR-0236-date-only-build-version.md).
 Current invocations require an explicit positive `-ReleaseNumber`; other package

@@ -1,5 +1,8 @@
 # ADR-0242: Release Preparation Safety
 
+[ADR-0416](ADR-0416-automatic-release.md) supersedes the publication
+instructions below. Local preparation requires `-PackageOnly`.
+
 - Status: Accepted
 - Date: 2026-10-04
 - Decision Origin: Troubleshooting chat

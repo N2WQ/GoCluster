@@ -1,35 +1,23 @@
 # Download GoCluster
 
-Windows amd64 packages are published on GitHub Releases. Start with the
-latest release.
+Open [the latest release](https://github.com/N2WQ/GoCluster/releases/latest).
+Choose the archive for your operating system and processor. Older releases
+may have only the first file.
 
-https://github.com/N2WQ/GoCluster/releases/latest
+| Platform | Download |
+| --- | --- |
+| Windows on Intel or AMD (64-bit) | `gocluster-windows-amd64.zip` |
+| Windows on Arm (64-bit) | `gocluster-windows-arm64.zip` |
+| Linux on Intel or AMD (64-bit) | `gocluster-linux-amd64.tar.gz` |
+| Linux on Arm (64-bit) | `gocluster-linux-arm64.tar.gz` |
 
-Download this release asset:
-
-```text
-gocluster-windows-amd64.zip
-```
-
-Do not use GitHub's automatic `Source code (zip)` or `Source code (tar.gz)`
-downloads unless you want the developer source tree. They are not ready-to-run
-packages.
-
-Extract the zip and open:
-
-```text
-ready_to_run/
-```
-
-The extracted directory contains:
-
-```text
-ready_to_run/
-  gocluster.exe
-  README.md
-  data/
-  docs/
-```
+Skip the two **Source code** downloads. For automated releases, download
+`SHA256SUMS` and compare the matching line with the result of
+`Get-FileHash .\gocluster-windows-amd64.zip -Algorithm SHA256` on Windows
+or `sha256sum gocluster-linux-amd64.tar.gz` on Linux. Substitute your file
+name. Stop if the hashes differ. Extract into a fresh directory and keep a
+copy for rollback. Only Latest is guaranteed to survive the 14-day cleanup
+of automated builds. VOACAP execution requires Windows.
 
 Start with `ready_to_run/README.md`. It uses the packaged config to show the
 Telnet port.

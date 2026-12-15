@@ -845,7 +845,9 @@ Managing presets
 See the [CW call-retention guide](docs/cw-call-correction-branch.md) for configuration, rollback, and experiment results.
 
 Telnet users connecting to an existing cluster can skip this section.
-Windows amd64 builds are available on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
+Check the assets on [GitHub Releases](https://github.com/N2WQ/GoCluster/releases/latest).
+Automated builds include Windows ZIPs and Linux tarballs for amd64 and arm64.
+Older releases may offer only Windows amd64.
 Check the [download instructions](download/README.md) for the runtime data
 needed by the release you select. See the [Operator Guide](docs/OPERATOR_GUIDE.md)
 for installation and service operation. Linux operators can build from source.
@@ -869,7 +871,7 @@ GoCluster builds from the repository root with Go `1.27.1+`. Follow the
 [development and launcher instructions](scripts/README.md#development-and-launcher-validation)
 and [environment guide](docs/ENVIRONMENT.md#development-tools-and-wsl).
 Use the [release preparation guide](scripts/README.md#release-preparation)
-for packaging and publishing, and the [Operator Guide](docs/OPERATOR_GUIDE.md)
+for local packaging and scheduled publishing, and the [Operator Guide](docs/OPERATOR_GUIDE.md)
 for Windows startup or unattended Linux service operation.
 
 Build identity uses the UTC date as `YYMMDD`; release builds also carry a

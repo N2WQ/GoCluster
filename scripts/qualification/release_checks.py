@@ -1,0 +1,27 @@
+"""Require the publication and retention fixtures on the producer runner."""
+
+import contextlib
+import io
+import unittest
+
+from fixtures import require_pass
+
+
+if __name__ == "__main__":
+    cases = {
+        "test_history.HistoryTests": (
+            "multi_page_boundary_and_exact_cutoff", "latest_survives_long_idle_period",
+            "disallow_rollback_duplicate_or_partial_history", "draft_exception_requires_exact_pending_id",
+            "require_immutable_proof_even_for_an_older_release", "explicit_rollback_and_tag_movement",
+            "stale_inventory_stops_before_first_delete", "interrupted_release_deletion_retains_the_orphan",
+            "unconfirmed_ref_delete_never_retried", "backlog_and_malformed_pagination_are_bounded",
+        ),
+        "test_release.ReleaseTests": (
+            "publish", "capacity", "selection", "collision_and_substitution", "unverified_draft",
+            "ambiguous_publication", "trigger_boundary", "rest_boundary",
+        ),
+    }
+    names = [f"{case}.test_{name}" for case, tests in cases.items() for name in tests]
+    suite = unittest.defaultTestLoader.loadTestsFromNames(names)
+    with contextlib.redirect_stdout(io.StringIO()):
+        require_pass(unittest.TextTestRunner(verbosity=2).run(suite), len(names))

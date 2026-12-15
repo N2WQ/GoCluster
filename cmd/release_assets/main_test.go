@@ -182,7 +182,9 @@ func TestStageCommittedContent(t *testing.T) {
 	write(ordinary, "A\nB\n")
 	write(stray, pointer)
 	write(pipeline, "# public config\n")
-	git("", "add", ".gitattributes", ordinary, stray, pipeline)
+	doc := distributionDocs[2]
+	write(doc.source, "license\n")
+	git("", "add", ".gitattributes", ordinary, stray, pipeline, doc.source)
 	// Stage pointers directly to exercise Git's real tree and attributes
 	// without relying on installed LFS filters or contacting a remote.
 	for name, stored := range map[string]string{lfs: pointer, broken: payload} {
@@ -203,6 +205,16 @@ func TestStageCommittedContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stage.Close()
+	write(doc.source, "license\r\n")
+	if _, err := source.stageFile(stage, doc.source, doc.destination); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := stage.ReadFile(doc.destination); err != nil || string(got) != "license\n" {
+		t.Fatalf("distribution license %q: %v", got, err)
+	}
+	if _, err := source.stageFile(stage, distributionDocs[0].source, doc.destination); err == nil {
+		t.Fatal("accepted missing distribution document")
+	}
 	if err := stage.MkdirAll("data/config", 0755); err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,8 @@
 # ADR-0366: Automatic Release Reports
 
+[ADR-0416](ADR-0416-automatic-release.md) supersedes the publication
+instructions below. Local preparation requires `-PackageOnly`.
+
 - Status: Accepted
 - Date: 2026-11-20
 - Decision Origin: Owner-selected fully automatic releases; Scope Ledger v1

@@ -1,0 +1,272 @@
+name: Automatic release
+
+on:
+  push:
+    branches: [qualify-stage4]
+  schedule:
+    - cron: '30 8 * * *'
+
+# Serialize publication and expiration without interrupting a pending draft.
+concurrency:
+  group: gocluster-release-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Every gate depends on this job. A partial rerun inherits its old
+  # attempt number and cannot qualify a mix of old and new jobs.
+  start:
+    if: >-
+      github.repository == 'N2WQ/GoCluster' && github.event.repository.visibility == 'public' &&
+      ((github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/qualify-stage4') ||
+       (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      attempt: ${{ steps.capture.outputs.attempt }}
+      changed: ${{ steps.select.outputs.changed }}
+      base: ${{ steps.select.outputs.base }}
+      base_tag: ${{ steps.select.outputs.base_tag }}
+      base_id: ${{ steps.select.outputs.base_id }}
+    steps:
+      - id: capture
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare captured commit with latest release
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/qualification/release.py select
+
+  ci:
+    needs: start
+    if: needs.start.outputs.changed == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  race:
+    needs: start
+    if: needs.start.outputs.changed == 'true'
+    uses: ./.github/workflows/nightly-race.yml
+
+  build:
+    needs: [start, ci, race]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      record: ${{ steps.package.outputs.record }}
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Require fresh CI and race gates
+        env:
+          START_ATTEMPT: ${{ needs.start.outputs.attempt }}
+        run: test "$START_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check stable baseline and public tag availability
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ needs.start.outputs.base }}
+          BASE_TAG: ${{ needs.start.outputs.base_tag }}
+        run: ./scripts/qualification/rehearse.ps1 preflight
+      - name: Fetch only required data and verify dyff
+        shell: bash
+        run: |
+          set -euo pipefail
+          git lfs pull --include='data/fcc/allowlist.txt,data/rbn/priors/confusion_model.json,data/rbn/priors/spotter_reliability.txt,data/rbn/priors/spotter_reliability_cw.txt,data/rbn/priors/spotter_reliability_rtty.txt' --exclude=''
+          mkdir "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP/tools"
+          curl -fsSL --max-time 90 --retry 2 -o dyff.tar.gz https://github.com/homeport/dyff/releases/download/v1.12.0/dyff_1.12.0_linux_amd64.tar.gz
+          echo '50b43017a7474c2216694d0b5387439488a1d3c2b5eefe1674cd0e5c18bc0316  dyff.tar.gz' | sha256sum -c -
+          tar -xzf dyff.tar.gz dyff
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Exercise rejection cases and build one complete set
+        id: package
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/qualification/test-rehearse.ps1
+          if ($LASTEXITCODE) { throw "Baseline fixtures failed." }
+          python3 -B scripts/qualification/fixtures.py
+          if ($LASTEXITCODE) { throw 'Qualification fixtures failed.' }
+          python3 -B scripts/qualification/release_checks.py
+          if ($LASTEXITCODE) { throw "Publisher and cleanup fixtures failed." }
+          ./scripts/qualification/rehearse.ps1 build
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/packages/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  native:
+    needs: build
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {target: windows-amd64, image: windows-latest, arch: x64}
+          - {target: windows-arm64, image: windows-11-arm, arch: arm64}
+          - {target: linux-amd64, image: ubuntu-24.04, arch: x64}
+          - {target: linux-arm64, image: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          architecture: ${{ matrix.arch }}
+          cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/packages
+      - name: Verify downloads and run the actual installation
+        shell: pwsh
+        env:
+          BUILD_RECORD: ${{ needs.build.outputs.record }}
+          QUALIFICATION_IMAGE: ${{ matrix.image }}
+        run: |
+          $interpreter = if ($IsWindows) { 'python' } else { 'python3' }
+          & $interpreter -B scripts/qualification/report.py check
+          if ($LASTEXITCODE) { throw 'Invalid downloaded bundle.' }
+          & $interpreter -B scripts/qualification/qualify.py ${{ matrix.target }} "$env:RUNNER_TEMP/packages" "$env:RUNNER_TEMP/build.json"
+          if ($LASTEXITCODE) { throw 'Native qualification failed.' }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: qualification-${{ github.run_attempt }}-${{ matrix.target }}
+          path: ${{ runner.temp }}/qualification.json
+          if-no-files-found: error
+          retention-days: 1
+
+  report:
+    needs: [start, ci, race, build, native]
+    if: >-
+      always() && needs.start.result == 'success' && needs.start.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+      BASE_TAG: ${{ needs.start.outputs.base_tag }}
+      BASE_ID: ${{ needs.start.outputs.base_id }}
+      START_ATTEMPT: ${{ needs.start.outputs.attempt }}
+      BUILD_RECORD: ${{ needs.build.outputs.record }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: qualification-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/results
+      - name: Recheck stable release and public tag
+        id: recheck
+        if: always() && needs.build.result == 'success'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/qualification/rehearse.ps1 recheck
+      - name: Require complete evidence from this attempt
+        if: always()
+        env:
+          CI_RESULT: ${{ needs.ci.result }}
+          RACE_RESULT: ${{ needs.race.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          NATIVE_RESULT: ${{ needs.native.result }}
+          RECHECK_RESULT: ${{ steps.recheck.outcome }}
+        run: python3 -B scripts/qualification/report.py
+      - name: Recheck the exact deliverables without publishing
+        if: success() && github.event_name == 'push'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/packages
+      - name: Rehearse the publisher up to its first write
+        if: success() && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/qualification/release.py rehearse
+
+  publish:
+    needs: [start, ci, race, build, native, report]
+    if: >-
+      success() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.repository == 'N2WQ/GoCluster' && github.run_attempt == '1' &&
+      needs.start.outputs.changed == 'true' && needs.report.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/packages
+      - name: Publish verified draft as Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START_ATTEMPT: ${{ needs.start.outputs.attempt }}
+          BASE_SHA: ${{ needs.start.outputs.base }}
+          BASE_TAG: ${{ needs.start.outputs.base_tag }}
+          BASE_ID: ${{ needs.start.outputs.base_id }}
+          BUILD_RECORD: ${{ needs.build.outputs.record }}
+        run: python3 -B scripts/qualification/release.py publish
+
+  retention:
+    needs: [start, publish]
+    if: >-
+      always() && !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.repository == 'N2WQ/GoCluster' && github.run_attempt == '1' &&
+      needs.start.result == 'success' &&
+      ((needs.start.outputs.changed == 'false' && needs.start.outputs.base == github.sha) ||
+       (needs.start.outputs.changed == 'true' && needs.publish.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Expire only proven older automated releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START_ATTEMPT: ${{ needs.start.outputs.attempt }}
+        run: python3 -B scripts/qualification/release.py prune
