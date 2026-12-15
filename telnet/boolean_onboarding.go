@@ -182,7 +182,7 @@ func loginFilterCommand(dialect string) string {
 func writeBooleanLoginLinks(h *humanResponse) error {
 	for _, text := range []string{
 		"", "SHOW FILTER - See your rules", "SHOW SETTINGS - See your settings",
-		"HELP RULE - More examples", "HELP - All commands",
+		"HELP RULE - More examples", "HELP COMMANDS - Command index",
 	} {
 		if err := h.line(text); err != nil {
 			return err

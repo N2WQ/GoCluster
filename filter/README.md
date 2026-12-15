@@ -31,7 +31,7 @@ Evaluation-local lazy state caches a reached NEARBY result, including false,
 across all rules. Missing proximity is false; NOT NEARBY includes unknown data.
 Nil spots and invalid ordinary matching owners fail before negation.
 
-Each rule has one canonical program. Ten slots, 1,024 bytes per expression,
+Each rule has one canonical program. Sixteen GO slots, 1,024 bytes per expression,
 32 atoms, 128 nodes and depth 8 per rule, 128 total atoms and 512 total values
 bound ownership. A NEARBY term consumes an atom/node and no values. Replacements
 share only unchanged immutable programs; snapshots release them normally.

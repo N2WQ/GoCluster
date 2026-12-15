@@ -85,7 +85,7 @@ It does not set production permissions or machine policy.
    verifying startup and controlled cold fallback. The production grid startup
    creates a fresh store; zero rows before lookup/update is asserted locally.
 6. Verify corrected cold fallback and a newly reported locator. SHOW PROP requires
-   the user's grid, enabled path reliability and the supported VOACAP provider.
+   the user's grid, enabled path reliability and an enabled SondaML provider.
    With the audited input, cold JA1ABC is PM95; backfill timing can label its
    source `cty-derived` or `gridstore-derived`. A genuine report may legitimately
    differ from the representative estimate.

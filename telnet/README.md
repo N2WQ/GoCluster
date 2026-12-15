@@ -252,8 +252,9 @@ upstream passwords or service API keys to construct a protocol record.
   router, club network, contest network, or proxy can share one allowance.
   IPv4-mapped IPv6 addresses count with the equivalent IPv4 address. IPv6 scope
   zones are retained, so the same scoped address on different zones counts
-  separately. The server uses the connection peer address, not a forwarded
-  client address; this is an exact-IP limit, not a subnet limit. A station that
+  separately. Native Telnet uses the connection peer address. Browser sessions use the
+  visitor address only after the private hop, secret and matching visitor
+  headers are validated. This is an exact-IP limit, not a subnet limit. A station that
   changes IPv6 addresses can use separate allowances.
 - A same-full-identity reconnect from the same IP can replace its owner at the
   IP limit. A reconnect from a different IP needs capacity at the destination;
@@ -1179,8 +1180,8 @@ The following table describes schema six. FILTER/CONFIG operations require
 active GO, and CONFIG proposals must leave GO selected. SETTINGS/CAPABILITIES
 work in either dialect; SETTINGS can switch the selected bank. For native CC
 filter edits and complete backups, use schema seven. Schema six supports GO
-slots 0–9. When the active GO bank uses a higher slot, FILTER and CONFIG
-return `schema7_required`. SETTINGS and CAPABILITIES remain available and
+slots 0–9. When the current or proposed GO bank uses a higher slot or a CLUBLOG rule,
+FILTER and CONFIG return `schema7_required`. SETTINGS and CAPABILITIES remain available and
 omit the rule status rather than presenting a partial bank.
 
 | Command | Purpose |
@@ -1362,8 +1363,10 @@ error:
 
 ### Framing, Limits And Pause Behavior
 
-Send standalone `---` and `...` marker lines, terminated by LF or CRLF,
-around one ordinary YAML document. Body bytes preserve case and punctuation;
+For native Telnet, send standalone `---` and `...` marker lines terminated by
+LF or CRLF around one ordinary YAML document. A browser WebSocket upload is
+one text message: its opening marker ends in LF or CRLF, but the message ends
+immediately after the closing `...`, with no trailing line ending. Body bytes preserve case and punctuation;
 terminal echo and editing controls do not modify the payload. Aliases,
 anchors, merge keys, custom tags, nulls, duplicate keys, unknown/read-only
 fields and additional documents are rejected. Rule slots are checked for
@@ -1582,8 +1585,9 @@ ignore the row threshold and use 30 seconds when the duration is zero.
 - Suppressed live spots do not count as slow-client queue drops and do not
   trigger extreme-drop disconnect policy.
 
-The server's periodic heartbeat is an exact CRLF control message, configured by
-`telnet.keepalive_seconds` (`0` disables it). It continues during a live-spot
+The server heartbeat is configured by `telnet.keepalive_seconds` (`0` disables
+it). Native text uses an exact CRLF control message; JSON mode emits the
+newline-delimited record `["keepalive"]`. Browser WebSocket ping/pong is separate. It continues during a live-spot
 pause and uses the existing full-control-queue disconnect policy. TCP keepalive
 is a separate mechanism. See [TSR-0123](../docs/troubleshooting/TSR-0123-periodic-keepalive-wire.md).
 

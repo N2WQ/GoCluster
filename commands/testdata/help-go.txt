@@ -6,6 +6,7 @@ Getting help
 
 Showing archive spots
   SHOW DX 10       Show up to 10 recent spots that match your filters.
+  Your own saved spots can bypass personal rules.
   HELP SHOW DX     Learn to search by call, band, mode, or comment.
 
 Managing filters

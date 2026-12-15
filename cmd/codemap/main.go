@@ -511,7 +511,7 @@ func loadADRs(repoRoot string) ([]adrRecord, error) {
 			Status: cells[2],
 			Date:   cells[3],
 			Area:   cells[4],
-			Path:   extractBacktickedPath(cells[7]),
+			Path:   extractDecisionPath(cells[7]),
 		}
 		if rec.ID == "ADR-0001" || strings.Contains(rec.Path, "<") || strings.Contains(rec.Date, "YYYY") {
 			continue
@@ -558,6 +558,23 @@ func extractBacktickedPath(cell string) string {
 		return ""
 	}
 	return strings.TrimSpace(rest[:end])
+}
+
+// Decision-log links are relative to docs/, while older backtick paths are
+// relative to the repository root. Store both in the same root-relative form.
+func extractDecisionPath(cell string) string {
+	if legacy := extractBacktickedPath(cell); legacy != "" {
+		return legacy
+	}
+	_, target, ok := strings.Cut(cell, "](")
+	if !ok {
+		return ""
+	}
+	target, _, ok = strings.Cut(target, ")")
+	if !ok || target == "" || path.IsAbs(target) || strings.Contains(target, ":") {
+		return ""
+	}
+	return path.Join("docs", target)
 }
 
 func matchADRs(modulePath string, packages []packageInfo, records []adrRecord) []relatedADR {
@@ -745,7 +762,10 @@ func renderMarkdown(data mapData) string {
 			adr := &data.RelatedADRs[i]
 			link := adr.Record.ID
 			if adr.Record.Path != "" {
-				link = "[" + adr.Record.ID + "](" + adr.Record.Path + ")"
+				rel, err := filepath.Rel(filepath.Dir(filepath.FromSlash(data.Spec.Output)), filepath.FromSlash(adr.Record.Path))
+				if err == nil {
+					link = "[" + adr.Record.ID + "](" + filepath.ToSlash(rel) + ")"
+				}
 			}
 			fmt.Fprintf(&b, "| %s | %s | %s | %s | `%s` |\n",
 				link,

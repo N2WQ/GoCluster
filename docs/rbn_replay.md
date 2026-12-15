@@ -101,7 +101,8 @@ RBN history CSV mode fields are intentionally distinct:
 
 All other dependencies are local snapshots and must already exist when enabled:
 - `h3_table_path` containing `res1.bin` and `res2.bin` when CustomSCP is enabled;
-  these shared geography inputs are required even with path prediction off
+  these shared geography inputs are required even with path prediction off. Study
+  runs also require the frozen H3 and CTY roles described in the study section.
 - `cty.file`
 - `fcc_uls.allowlist_path`
 - `fcc_uls.db_path`

@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"dxcluster/commands"
 	"dxcluster/filter"
 )
 
@@ -49,6 +50,23 @@ func TestPeriodicKeepaliveWireBothTransports(t *testing.T) {
 			}
 			readMachineEchoCoverageLiteral(t, reader, "\r\nafter\r\n")
 		})
+	}
+}
+
+func TestPeriodicKeepaliveJSONWire(t *testing.T) {
+	s := newHandshakeTranscriptServerWithOptions(t, func(opts *ServerOptions) {
+		opts.LoginGreeting, opts.EchoMode = "READY\n", "off"
+	})
+	s.processor = commands.NewProcessor(nil, nil, nil, nil, nil, nil)
+	w, _ := ve7ccConnectWitness(t, s, "N0CALL-65")
+	ve7ccTCPSelector(t, w, "SET JSON ON", "JSON ON 1\r\n")
+	jsonWireRecord(t, w.reader, "hello")
+	jsonWireRecord(t, w.reader, "schema")
+	jsonWireRecord(t, w.reader, "schema")
+	s.sendKeepalives()
+	line, err := w.reader.ReadString('\n')
+	if err != nil || line != "[\"keepalive\"]\n" {
+		t.Fatalf("JSON keepalive = %q, %v; want LF-terminated event", line, err)
 	}
 }
 

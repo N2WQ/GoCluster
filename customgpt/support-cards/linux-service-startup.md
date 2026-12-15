@@ -22,15 +22,16 @@ journalctl -u gocluster -n 200 --no-pager
 - `journalctl` shows startup stderr/stdout and early config diagnostics.
 - Confirm `WorkingDirectory`, `ExecStart`, `DXC_CONFIG_PATH`, file ownership,
   and `ui.mode: headless`.
-- On Linux, a startup log saying `VOACAP fallback disabled` is the expected
-  unsupported-platform skip, not the service-start failure reason.
+- Current releases have removed the VOACAP runtime. An enabled legacy
+  `voacap_fallback` section fails configuration; inspect the reported error and
+  migrate the private configuration using the current path guide.
 
 ## Must Avoid
 
 - Do not use Windows PowerShell commands for Linux service failure.
 - Do not diagnose without service logs and unit context.
-- Do not tell Linux operators to install `Voacapw.exe` to make the cluster
-  launch; runtime VOACAP is Windows-only.
+- Do not tell operators to install `Voacapw.exe` for the current release;
+  runtime VOACAP has been removed.
 
 ## Sources
 

@@ -42,10 +42,9 @@ current source/tests.
   supersedes [ADR-0170](ADR-0170-fine-coarse-union-scalar-evidence.md).
 - Beacon receive-only prediction semantics are in
   [ADR-0174](ADR-0174-beacon-rx-only-path-prediction.md).
-- Admission reuse between p50 path prediction and VOACAP sparse diagnostics is
+- Admission reuse between p50 path prediction and sparse diagnostics is
   in [ADR-0176](ADR-0176-path-prediction-admission-reuse.md).
-- Native 160m solar-darkness fallback for insufficient p50 and unavailable
-  VOACAP coverage is currently in
+- Native 160m solar-darkness fallback for insufficient p50 is described in
   [ADR-0201](ADR-0201-native-160m-endpoint-daylight-gate.md), which makes
   endpoint daylight/twilight the first gate before whole-path darkness. It
   supersedes the whole-path-only classification order in
@@ -56,9 +55,8 @@ current source/tests.
 ## Active Propagation Prior (`propprior`) Fallback Chain
 
 - Pure-Go HF sparse-path fallback (`prop_prior_fallback`), fixed-capacity
-  reciprocal cache, on-demand 24-hour `SHOW PROP` on Windows/Linux, `SET DIAG PATH`
-  `pp*` provenance tags, `Prop prior` Overview lines, and soft retirement of
-  default `voacap_fallback` enablement are in
+  reciprocal cache, on-demand `SHOW PROP` on Windows/Linux (24-hour shipped default), `SET DIAG PATH`
+  `pp*` provenance tags and `Prop prior` Overview lines are described in
   [ADR-0383](ADR-0383-propprior-fallback-voacap-cutover.md).
 - Both grid centers identify a live SondaML cache entry. `SHOW PROP` computes
   its outlook independently with weather available at request time. See
@@ -67,20 +65,23 @@ current source/tests.
   beacon offset (`beacon_snr_offset_db`), and Option R3 mode-floor `REL`
   evaluation are in
   [ADR-0402](ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md).
-- Embedded SondaML v5.1 weights cutover (`0xe3a6398b`, `format_version=5`,
-  33-feature schema), full 154-month WSPR validation, and 12.34M-spot LORO
-  benchmark evidence are in
-  [ADR-0405](ADR-0405-sondaml-v51-weights-cutover.md), which supersedes
-  [ADR-0403](ADR-0403-sondaml-v44-weights-cutover.md) (v4.4 `0x08ab5d77`).
+- Embedded SondaML v4.4 weights use HFPR format/schema 4 with pinned payload
+  CRC32 `0x08ab5d77`; see [ADR-0403](ADR-0403-sondaml-v44-weights-cutover.md).
+  An external weight file can contain different valid format-4 bytes.
+- Sparse-path Bayesian fusion and its current operational annotation are in
+  [ADR-0408](ADR-0408-bayesian-sparse-path-fusion.md).
 - Bounded live GFZ/NOAA space-weather feed pollers (`prop_prior_feeds`),
   completed-bin causality, completed-bin-end primary staleness, and non-overwrite
   failover are in [ADR-0382](ADR-0382-propprior-live-space-weather-pollers.md).
 
-## Legacy / Rollback VOACAP Chain
+## Historical VOACAP Chain
 
-- Start with [ADR-0350](ADR-0350-voacap-observation-count-input.md) for current
+Runtime VOACAP was removed. These records describe older releases, not a
+current provider or rollback procedure.
+
+- Start with [ADR-0350](ADR-0350-voacap-observation-count-input.md) for the historical
   NOAA observation counts, 48-hour EWMA, validated reduction and state migration.
-  [ADR-0347](ADR-0347-voacap-flux-and-daily-forecast.md) still owns daily forecast identity/lifetime, requested final-hour
+  [ADR-0347](ADR-0347-voacap-flux-and-daily-forecast.md) described the former daily forecast identity/lifetime, requested final-hour
   renewal, geometry-driven old-model retirement and coherent diagnostics.
   [TSR-0131](../troubleshooting/TSR-0131-voacap-receiver-longitude-columns.md)
   explains the native receiver-longitude column error and why echoed inputs
@@ -124,8 +125,7 @@ current source/tests.
   [ADR-0185](ADR-0185-shared-pebble-directory-open-helper.md),
   [ADR-0190](ADR-0190-voacap-ssn-overview-visibility.md), and
   [ADR-0191](ADR-0191-voacap-cache-overview-counters.md).
-- [ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) places current
-  SSN on the active VOACAP input line and shows H3 publication dates in UTC.
+- [ADR-0395](ADR-0395-console-overview-diagnostic-placement.md) described SSN placement for the former VOACAP input line and H3 publication dates in UTC.
 - Persisted capacity ties and incremental maintenance refine that chain in
   [ADR-0303](ADR-0303-deterministic-persisted-forecast-retention.md) and
   [ADR-0304](ADR-0304-bounded-incremental-forecast-persistence.md).

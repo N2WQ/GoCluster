@@ -1042,14 +1042,15 @@ func confidenceHelpLines() []string {
 	lines := make([]string, 0, 16)
 	lines = append(lines, "Confidence glyphs:")
 	for _, note := range []string{
-		"? - One reporter only; no prior/static support promoted it to S.",
-		"S - One reporter only, but the call has static or recent on-band support.",
-		"P - Resolver modes: lower-confidence multi-spotter support. FT modes: corroboration burst support at or above the configured P threshold but below the configured V threshold.",
-		"V - Resolver modes: higher-confidence multi-spotter support. FT modes: corroboration burst support at or above the configured V threshold.",
+		"? - Unconfirmed, or current evidence is unavailable.",
+		"S - A single-level result with applicable support.",
+		"P - A probable or contested result; it does not guarantee multiple supporters of the displayed call.",
+		"V - A stronger confidence result; beacons and local self spots also use V by policy.",
 		"C - The call was corrected.",
 		"B - A correction was attempted, but base-call or CTY validation failed, so the original call was kept.",
 		"The stabilizer keeps the strongest ?/S/P/V letter reached while a call waits. A corrected call gets its own result.",
 		"DIAG CONF shows current support, which may fall or be unavailable. CONF filters use the retained letter.",
+		"These letters are not calibrated probabilities of a correct call.",
 	} {
 		lines = append(lines, wrapTextLines(note, "    ")...)
 	}

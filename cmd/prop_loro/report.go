@@ -40,7 +40,7 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 	m := sc.Manifest
 	e2e := sc.EndToEnd
 
-	b.WriteString("# LORO Scorecard: End-to-End Production Parity & `v5.1 propprior`\n\n")
+	b.WriteString("# LORO Scorecard: End-to-End Production Parity & `propprior`\n\n")
 
 	b.WriteString("## Run Manifest & Provenance\n\n")
 	if m.CommitSHA != "" {
@@ -159,7 +159,7 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 	})
 
 	fmt.Fprintf(&b, "**Regime B Fallback Stage Outcomes (on `%d` insufficient held-out HF spots):**\n", sc.RegimeBPPOutcomes.Total)
-	fmt.Fprintf(&b, "- **`v5.1 propprior`:** fused=`%d`, fused_closed=`%d`, open=`%d`, closed=`%d`, aligned=`%d`, sparse_upgrade=`%d`, still_insufficient=`%d`\n\n",
+	fmt.Fprintf(&b, "- **`propprior`:** fused=`%d`, fused_closed=`%d`, open=`%d`, closed=`%d`, aligned=`%d`, sparse_upgrade=`%d`, still_insufficient=`%d`\n\n",
 		sc.RegimeBPPOutcomes.BayesianFused, sc.RegimeBPPOutcomes.BayesianClosed,
 		sc.RegimeBPPOutcomes.Open, sc.RegimeBPPOutcomes.Closed, sc.RegimeBPPOutcomes.Aligned,
 		sc.RegimeBPPOutcomes.SparseUpgrade, sc.RegimeBPPOutcomes.Insufficient)
@@ -229,8 +229,8 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 		{"geomag_60_65", "max |geomag| 60-65 deg"},
 		{"geomag_65_70", "max |geomag| 65-70 deg"},
 		{"geomag_ge_70", "max |geomag| >= 70 deg"},
-		{"north_na_eeu", "North-NA (VE3/NE, lat>=42N) <-> EEU"},
-		{"mid_na_eeu", "Mid-NA (W3, 34-42N) <-> EEU"},
+		{"north_na_eeu", "North-NA (42-56N, 92-58W) <-> EEU (39-55N, 18-40E)"},
+		{"mid_na_eeu", "Mid-NA (34N to <42N, 84-70W) <-> EEU (39-55N, 18-40E)"},
 	}
 	var cliffRows []namedH2H
 	for _, item := range cliffItems {
@@ -243,15 +243,15 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 	}
 	writePriorTable(&b, cliffRows)
 
-	b.WriteString("## 5. Retained: `Rel` Discrimination & Active-Pair False-Open Calibration\n\n")
-	b.WriteString("| Model | Positives | Negatives (Active Non-Heard) | ROC-AUC | Brier | Mean Rel (Pos) | Mean Rel (Neg) | False-Open (`Rel>=0.50`) | False-Open (`Rel>=0.70`) |\n")
+	b.WriteString("## 5. Retained: `Rel` Discrimination on Active-Pair Proxies\n\n")
+	b.WriteString("| Model | Decoded rows | Sampled non-heard pairs | ROC-AUC | Brier | Mean Rel (Decoded) | Mean Rel (Proxy) | Proxy Rel>=0.50 | Proxy Rel>=0.70 |\n")
 	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
-	fmt.Fprintf(&b, "| `v5.1 propprior` | %d | %d | %.4f | %.4f | %.4f | %.4f | %.2f%% | %.2f%% |\n\n",
+	fmt.Fprintf(&b, "| `propprior` | %d | %d | %.4f | %.4f | %.4f | %.4f | %.2f%% | %.2f%% |\n\n",
 		sc.RelCalibrationPP.Positives, sc.RelCalibrationPP.Negatives, sc.RelCalibrationPP.ROCAUC, sc.RelCalibrationPP.BrierScore,
 		sc.RelCalibrationPP.MeanRelPos, sc.RelCalibrationPP.MeanRelNeg, 100*sc.RelCalibrationPP.FalseOpenGE50, 100*sc.RelCalibrationPP.FalseOpenGE70)
 
-	writeRelBySliceTable(&b, "Per-Band Active-Pair `Rel` Calibration (`80m`-`10m`)", hfBandOrder[:], sc.RelCalibrationByBandPP)
-	writeRelBySliceTable(&b, "High-Band N-S (`NA <-> SA/CA`: `15m`/`12m`/`10m`) Active-Pair `Rel` Calibration", highBandOrder, sc.RelCalibrationNASACAPP)
+	writeRelBySliceTable(&b, "Per-Band Active-Pair `Rel` Proxies (`80m`-`10m`)", hfBandOrder[:], sc.RelCalibrationByBandPP)
+	writeRelBySliceTable(&b, "High-Band N-S (`NA <-> SA/CA`: `15m`/`12m`/`10m`) Active-Pair `Rel` Proxies", highBandOrder, sc.RelCalibrationNASACAPP)
 
 	var naSACARows []namedH2H
 	for _, band := range highBandOrder {
@@ -267,7 +267,7 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 
 	b.WriteString("## Scientific Caveats\n\n")
 	b.WriteString("- Decoded spots are left-censored at each mode's decode floor; positive-only residuals reflect decoded paths and station TX/antenna power relative to the 100W isotropic reference scale.\n")
-	b.WriteString("- Active-TX x active-RX non-heard pairs provide a lower bound on ionospheric opening (antenna directionality and QRM can cause non-decodes on open paths); use ROC-AUC, Brier, and false-open rates for model ranking.\n")
+	b.WriteString("- Non-heard pairs are sampled from active transmitter and receiver cells in the same band-hour. This does not establish a simultaneous transmission or a closed path. Decoded positives are rows; sampled negative proxies are cell pairs and can repeat. Their differing units, sampling and traffic affect ROC-AUC, Brier and threshold rates. These describe this constructed sample, not physical false-open rates, probability calibration, an opening lower bound or general model ranking.\n")
 	b.WriteString("- Bucket counts describe the training fold (~80% of receivers at k=5) and are bucket counts, not RAM or CPU share.\n")
 
 	return b.String()
@@ -398,7 +398,7 @@ func writeRelBySliceTable(b *bytes.Buffer, title string, order []string, ppMap m
 		return
 	}
 	fmt.Fprintf(b, "### %s\n\n", title)
-	b.WriteString("| Slice | Pos | Neg | ROC-AUC | Rel Pos/Neg | False-Open (>=0.50 / >=0.70) |\n")
+	b.WriteString("| Slice | Decoded | Proxy | ROC-AUC | Rel Decoded/Proxy | Proxy Rel>=0.50 / >=0.70 |\n")
 	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: |\n")
 	for _, k := range rows {
 		p := ppMap[k]

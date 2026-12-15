@@ -39,7 +39,7 @@ func main() {
 		startUTC       = flag.String("start", "", "Optional inclusive UTC start timestamp (RFC3339)")
 		endUTC         = flag.String("end", "", "Optional inclusive UTC end timestamp (RFC3339)")
 		maxNegBandHour = flag.Int("max-neg-per-band-hour", loroMaxNegPerBandHour, "Cap on active non-heard negative pairs sampled per band-hour")
-		weightsPath    = flag.String("weights", "", "Optional external HFPR v4/v5 prior_weights.bin path (defaults to embedded weights)")
+		weightsPath    = flag.String("weights", "", "Optional external HFPR format-4 prior_weights.bin path (defaults to embedded weights)")
 		oceanMaskPath  = flag.String("ocean-mask", "internal/propprior/assets/ocean_mask_0p5deg.bin", "Ocean mask binary path used with -weights")
 		adjRes2        = flag.Bool("adj-res2", false, "Enable Option A adjacent res-2 neighborhood arms (AdjRes2-Only and AdjRes2+Res1)")
 		exactRes2Only  = flag.Bool("exact-res2-only", false, "Evaluate un-starved exact res-2 (no fine_only_weight: 20, no ring-1 neighbor pooling) alongside Res-1 fallback")

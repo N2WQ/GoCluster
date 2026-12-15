@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `318483f5ecff7e57`
+- Source fingerprint: `10eddc8ae14937ee`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -1135,219 +1135,259 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
-| ADR-0411 | Accepted | 2026-12-14 | peer, config, recovery | `area:peer` |
-| ADR-0408 | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | `area:telnet` |
-| ADR-0404 | Accepted | 2026-12-07 | Telnet, live broadcast fanout, worker queues, retention | `area:telnet` |
-| ADR-0399 | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | `area:spot` |
-| ADR-0396 | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | `area:telnet` |
-| ADR-0389 | Accepted | 2026-11-29 | GO Telnet rule ingress and ordinary command limits | `area:telnet` |
-| ADR-0386 | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | `area:telnet` |
-| ADR-0380 | Accepted | 2026-11-27 | Telnet and browser admission, rate accounting and tracker maintenance | `area:telnet` |
-| ADR-0379 | Accepted | 2026-11-26 | Terminal browser notice, retry bounds, and inbound Telnet framing | `area:telnet` |
-| ADR-0375 | Accepted | 2026-11-23 | Worker asset hosting, private WebSocket admission and bounded cluster sessions | `area:internal/cluster` |
-| ADR-0365 | Accepted | 2026-11-20 | telnet user preferences | `area:telnet` |
-| ADR-0359 | Accepted | 2026-11-19 | Telnet history and client compatibility | `area:telnet` |
-| ADR-0354 | Accepted | 2026-11-15 | peer FIFO, one verdict, original relay, retirement | `area:peer` |
-| ADR-0339 | Accepted | 2026-11-11 | telnet workers, ordering, session membership | `area:telnet` |
-| ADR-0338 | Accepted | 2026-11-11 | cluster runtime, grid lifecycle, maintenance, recovery, storage ownership | `area:internal/cluster` |
-| ADR-0337 | Accepted | 2026-11-10 | commands, HELP, operator documentation | `area:commands` |
-| ADR-0333 | Accepted | 2026-11-02 | logging, peer diagnostics, shutdown, operations | `area:peer` |
-| ADR-0332 | Accepted | 2026-11-01 | RBN ingest, archive, telnet, user preferences | `area:telnet` |
-| ADR-0328 | Accepted | 2026-10-28 | telnet commands, input pacing, operator settings | `area:commands, area:telnet` |
-| ADR-0327 | Accepted | 2026-10-28 | telnet admission, IP capacity, reconnect, persistence | `area:telnet` |
-| ADR-0326 | Accepted | 2026-10-28 | telnet admission, station capacity, reconnect, persistence | `area:telnet` |
-| ADR-0325 | Accepted | 2026-10-28 | telnet admission, session capacity, reconnect, persistence | `area:telnet` |
-| ADR-0323 | Accepted | 2026-10-28 | bulletin history, login, commands, persistence | `area:commands` |
-| [ADR-0322](docs/decisions/ADR-0322-local-user-login-ssids.md) | Accepted | 2026-10-28 | telnet, login syntax, SSID, profile identity | `area:telnet, path:telnet` |
-| [ADR-0314](docs/decisions/ADR-0314-ordinary-fixture-paths-and-native-test-ownership.md) | Accepted | 2026-10-19 | test paths, native Windows ownership, runner identity | `path:internal/cluster` |
-| [ADR-0311](docs/decisions/ADR-0311-stabilizer-transition-matrix.md) | Accepted | 2026-10-16 | console, terminal-path accounting, bounded stats | `path:internal/cluster` |
-| [ADR-0309](docs/decisions/ADR-0309-recent-report-support-and-receiver-units.md) | Accepted | 2026-10-15 | recent fractional report support, receiver qualification, observed provenance | `path:telnet` |
-| [ADR-0308](docs/decisions/ADR-0308-path-population-identity.md) | Accepted | 2026-10-15 | regional SNR selection, physical evidence and receiver identity | `path:telnet` |
-| [ADR-0307](docs/decisions/ADR-0307-pskreporter-report-presence.md) | Accepted | 2026-10-15 | present zero admission, ordinary and path-only routes | `path:internal/cluster, path:telnet` |
-| [ADR-0306](docs/decisions/ADR-0306-path-key-shard-distribution.md) | Accepted | 2026-10-15 | path locks, full-key placement, owner-accepted S4 performance exception | `path:internal/cluster, path:telnet` |
-| [ADR-0305](docs/decisions/ADR-0305-path-map-distributed-compaction.md) | Accepted | 2026-10-14 | retained path maps, maintenance, refill | `path:internal/cluster` |
-| [ADR-0304](docs/decisions/ADR-0304-bounded-incremental-forecast-persistence.md) | Accepted | 2026-10-14 | VOACAP persistence, bounded indexes, recovery diagnostics | `path:internal/cluster` |
-| [ADR-0302](docs/decisions/ADR-0302-correction-evidence-admission-and-license-authority.md) | Accepted | 2026-10-14 | raw ambiguity, pending transitions, primary activity, frozen replay authority | `path:internal/cluster, path:spot` |
-| [ADR-0300](docs/decisions/ADR-0300-path-observation-time-accounting.md) | Accepted | 2026-10-13 | path timestamps, numerical admission, coherent sampling/reporting | `path:internal/cluster` |
-| [ADR-0297](docs/decisions/ADR-0297-core-accepted-observation-learning.md) | Accepted | 2026-10-11 | call/FT history, WhoSpotsMe, acceptance, shutdown | `path:peer` |
-| [ADR-0295](docs/decisions/ADR-0295-fresh-admitted-family-display.md) | Accepted | 2026-10-11 | family display, fresh evidence, telnet queue admission | `area:telnet, path:internal/cluster, path:telnet` |
-| [ADR-0290](docs/decisions/ADR-0290-correction-numerical-asset-integrity.md) | Accepted | 2026-10-11 | reliability, confusion model, startup, replay | `path:spot` |
-| [ADR-0287](docs/decisions/ADR-0287-independent-historical-family-qualification.md) | Accepted | 2026-10-11 | custom_scp, historical family floor | `path:internal/cluster, path:spot` |
-| [ADR-0286](docs/decisions/ADR-0286-consumer-specific-historical-requirements.md) | Accepted | 2026-10-11 | custom_scp, resolver/stabilizer isolation, replay | `path:internal/cluster, path:spot` |
-| [ADR-0285](docs/decisions/ADR-0285-individual-historical-receiver-freshness.md) | Accepted | 2026-10-11 | custom_scp, historical qualification, receiver/cell accounting | `path:internal/cluster, path:spot` |
-| [ADR-0284](docs/decisions/ADR-0284-original-content-peer-publication.md) | Accepted | 2026-10-11 | peer, output ownership, forwarding fidelity | `area:peer, path:internal/cluster, path:peer, path:spot` |
-| [ADR-0283](docs/decisions/ADR-0283-ft-admission-expiry.md) | Accepted | 2026-10-11 | FT confidence, admission expiry, bounded release | `path:internal/cluster` |
-| [ADR-0282](docs/decisions/ADR-0282-temporal-release-evidence-authority.md) | Accepted | 2026-10-10 | temporal, release eligibility, confirmed history | `path:internal/cluster, path:spot` |
-| [ADR-0281](docs/decisions/ADR-0281-archive-worker-private-normalization.md) | Accepted | 2026-10-10 | archive, immutable fanout, normalization | `path:internal/cluster` |
-| [ADR-0280](docs/decisions/ADR-0280-resolver-receiver-evidence-ownership.md) | Accepted | 2026-10-10 | resolver, receiver union, immutable publication | `path:internal/cluster, path:spot` |
-| [ADR-0279](docs/decisions/ADR-0279-custom-scp-cleanup-and-database-ownership.md) | Accepted | 2026-10-10 | custom_scp, cleanup, persistence, database lifetime | `path:internal/cluster, path:spot` |
-| [ADR-0276](docs/decisions/ADR-0276-toxicity-config-zero-and-duration-admission.md) | Accepted | 2026-10-10 | toxicity, optional YAML, defaults, duration admission | `path:internal/cluster` |
-| [ADR-0275](docs/decisions/ADR-0275-runtime-output-retirement.md) | Accepted | 2026-10-10 | output lifecycle, bounded grace, holds and downstream ownership | `path:internal/cluster, path:peer, path:telnet` |
-| [ADR-0273](docs/decisions/ADR-0273-history-comment-alias-boundary.md) | Accepted | 2026-10-10 | commands, telnet, history, aliases, literal phrases | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0272](docs/decisions/ADR-0272-mode-visibility-deltas.md) | Superseded | 2026-10-09 | filter, telnet, MODE, persistence, effective feedback | `area:telnet, path:telnet` |
-| [ADR-0271](docs/decisions/ADR-0271-shared-station-reputation.md) | Accepted | 2026-10-09 | reputation, telnet, station identity, allowance, history ownership | `area:telnet` |
-| [ADR-0270](docs/decisions/ADR-0270-complete-storage-admission.md) | Accepted | 2026-10-09 | filter, telnet, quotas, temporary settings, SAVE ordering | `area:telnet, path:telnet` |
-| [ADR-0269](docs/decisions/ADR-0269-detached-human-preference-publication.md) | Accepted | 2026-10-09 | telnet, configuration, staging, publication, ownership | `area:telnet, path:telnet` |
-| [ADR-0266](docs/decisions/ADR-0266-bounded-human-line-rejection.md) | Accepted | 2026-10-09 | telnet, input, protocol, deadlines, lifecycle | `area:telnet, path:telnet` |
-| [ADR-0264](docs/decisions/ADR-0264-task-oriented-compiled-help.md) | Superseded | 2026-10-08 | commands, HELP, dialects, operator documentation | `area:commands, path:commands, path:telnet` |
-| [ADR-0263](docs/decisions/ADR-0263-history-list-comma-boundaries.md) | Accepted | 2026-10-08 | commands, telnet, history parser, compatibility | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0262](docs/decisions/ADR-0262-history-band-mode-selections.md) | Accepted | 2026-10-08 | commands, telnet, history, parser, retained state | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0261](docs/decisions/ADR-0261-literal-comment-filter-and-history.md) | Accepted | 2026-10-08 | filter, telnet, commands, YAML, persistence, history | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0260](docs/decisions/ADR-0260-cccluster-outbound-handshake.md) | Accepted | 2026-10-08 | peer, handshake, ccluster, deadlines, retry progress | `area:peer, path:peer` |
-| [ADR-0258](docs/decisions/ADR-0258-per-mode-minimum-snr-filter.md) | Superseded | 2026-10-07 | filter, telnet, commands, YAML, persistence, history | `area:commands, area:telnet, path:telnet` |
-| [ADR-0254](docs/decisions/ADR-0254-canadian-ised-license-and-state-reuse.md) | Accepted | 2026-10-07 | uls, config, spot, archive, filter, telnet, commands, runtime | `area:commands, area:spot, area:telnet, path:telnet` |
-| [ADR-0253](docs/decisions/ADR-0253-fcc-state-enrichment-and-filtering.md) | Accepted | 2026-10-07 | uls, spot, archive, filter, telnet, commands, runtime | `area:commands, area:spot, area:telnet, path:internal/cluster, path:telnet` |
-| [ADR-0252](docs/decisions/ADR-0252-automatic-commit-suffix-release-tags.md) | Accepted | 2026-10-06 | release scripts, build metadata | `path:peer` |
-| [ADR-0251](docs/decisions/ADR-0251-exact-call-paged-history.md) | Accepted | 2026-10-06 | commands, telnet, archive, pagination, lifecycle | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0249](docs/decisions/ADR-0249-effective-human-filter-details.md) | Accepted | 2026-10-06 | telnet, commands, human readbacks, bounded output | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0248](docs/decisions/ADR-0248-canonical-dxcc-input-and-human-labels.md) | Accepted | 2026-10-06 | cty, commands, telnet, DXCC, human readbacks | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0247](docs/decisions/ADR-0247-complete-finite-filter-selections.md) | Accepted | 2026-10-05 | telnet, commands, overview, bounded output | `area:commands, area:telnet, path:telnet` |
-| [ADR-0246](docs/decisions/ADR-0246-delivery-timed-human-readbacks.md) | Accepted | 2026-10-05 | telnet, commands, writer, pause, bounded output | `area:commands, area:telnet, path:telnet` |
-| [ADR-0245](docs/decisions/ADR-0245-machine-yaml-configuration.md) | Accepted | 2026-10-05 | telnet, protocol, schema, transactions, bounded resources | `area:telnet, path:commands, path:telnet` |
-| [ADR-0244](docs/decisions/ADR-0244-exact-configuration-persistence.md) | Accepted | 2026-10-05 | filter, telnet, persistence, lifecycle, presets | `area:telnet, path:commands, path:telnet` |
-| [ADR-0243](docs/decisions/ADR-0243-manual-telnet-spot-pause.md) | Accepted | 2026-10-04 | telnet, commands, deadlines, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0241](docs/decisions/ADR-0241-peer-frame-payload-and-comment-framing.md) | Accepted | 2026-10-04 | peer, protocol, framing, admission, compatibility | `area:peer, path:internal/cluster, path:peer` |
-| [ADR-0240](docs/decisions/ADR-0240-peer-dxspider-date-admission.md) | Accepted | 2026-10-04 | peer, protocol, date, admission, compatibility | `area:peer, path:peer` |
-| [ADR-0239](docs/decisions/ADR-0239-peer-original-validation-and-relay.md) | Accepted | 2026-10-04 | peer, protocol, admission, ownership | `area:peer, path:peer, path:spot` |
-| [ADR-0238](docs/decisions/ADR-0238-named-presets.md) | Accepted | 2026-10-03 | filter, telnet, commands, persistence | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0237](docs/decisions/ADR-0237-remove-console-peer-log-status.md) | Accepted | 2026-10-03 | console, peer diagnostics | `area:peer, path:internal/cluster, path:peer` |
-| [ADR-0236](docs/decisions/ADR-0236-date-only-build-version.md) | Accepted | 2026-10-03 | build metadata, releases, console, PC18 | `path:commands, path:peer` |
-| [ADR-0235](docs/decisions/ADR-0235-spot-history-maintenance.md) | Accepted | 2026-10-02 | spot, hot path, retained state | `area:spot` |
-| [ADR-0234](docs/decisions/ADR-0234-peer-owned-resources-and-exact-spot-keys.md) | Accepted | 2026-10-02 | dedup, peer, diagnostics, persistence | `area:peer` |
-| [ADR-0233](docs/decisions/ADR-0233-pc92-controlled-retries-and-peer-cap.md) | Accepted | 2026-10-02 | peer, config, qualification | `area:peer` |
-| [ADR-0232](docs/decisions/ADR-0232-pc92-wire-and-recovery-evidence.md) | Accepted | 2026-10-01 | peer, protocol, recovery, qualification | `area:peer` |
-| [ADR-0231](docs/decisions/ADR-0231-pc92-audit-corrections.md) | Accepted | 2026-10-01 | peer, protocol, lifecycle, persistence, qualification | `area:peer, path:peer` |
-| [ADR-0230](docs/decisions/ADR-0230-pc18-pc92-authority-and-bounds.md) | Accepted | 2026-10-01 | peer, telnet, protocol, lifecycle, retained state | `area:peer, area:telnet, path:peer, path:telnet` |
-| [ADR-0218](docs/decisions/ADR-0218-multi-human-upstream-telnet-registry.md) | Accepted | 2026-07-10 | config, rbn, ingest, dashboard, lifecycle, operations | `path:internal/cluster` |
-| [ADR-0207](docs/decisions/ADR-0207-nearby-effective-fast-dedupe.md) | Superseded | 2026-07-09 | telnet, dedupe, filters, diagnostics, supportability | `area:telnet, path:commands, path:telnet` |
-| [ADR-0201](docs/decisions/ADR-0201-native-160m-endpoint-daylight-gate.md) | Accepted | 2026-06-20 | pathreliability, telnet, config, operations, supportability, experiments | `area:telnet, path:telnet` |
-| [ADR-0200](docs/decisions/ADR-0200-voacap-unsupported-platform-startup-skip.md) | Accepted | 2026-06-19 | startup, voacap, pathreliability, operations, supportability | `path:internal/cluster` |
-| [ADR-0198](docs/decisions/ADR-0198-160m-merge-readiness-cleanup.md) | Accepted | 2026-06-19 | workflow, docs, tests, code maps, pathreliability, custom_scp | `path:internal/cluster` |
-| [ADR-0197](docs/decisions/ADR-0197-native-160m-closed-solar-proxy.md) | Superseded | 2026-06-19 | pathreliability, telnet, config, operations, supportability, experiments | `area:telnet, path:telnet` |
-| [ADR-0196](docs/decisions/ADR-0196-native-160m-solar-darkness-fallback.md) | Superseded | 2026-06-18 | pathreliability, solarweather, telnet, config, operations, experiments | `area:telnet, path:telnet` |
-| [ADR-0195](docs/decisions/ADR-0195-telnet-auto-read-pause.md) | Accepted | 2026-06-18 | telnet, commands, config, queues, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0191](docs/decisions/ADR-0191-voacap-cache-overview-counters.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `path:internal/cluster` |
-| [ADR-0190](docs/decisions/ADR-0190-voacap-ssn-overview-visibility.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `path:internal/cluster` |
-| [ADR-0189](docs/decisions/ADR-0189-tview-v2-pipeline-console-simplification.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, operations, supportability | `path:internal/cluster` |
-| [ADR-0188](docs/decisions/ADR-0188-local-console-mode-retirement.md) | Accepted | 2026-06-17 | ui, config, operations, supportability | `path:internal/cluster` |
-| [ADR-0187](docs/decisions/ADR-0187-show-prop-open-row-display.md) | Accepted | 2026-06-16 | telnet, pathreliability, voacap, commands, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0184](docs/decisions/ADR-0184-voacap-forecast-cache-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `path:internal/cluster, path:telnet` |
-| [ADR-0182](docs/decisions/ADR-0182-voacap-runtime-ssn-state-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `path:internal/cluster` |
-| [ADR-0181](docs/decisions/ADR-0181-rbn-startup-retry-and-console-liveness.md) | Accepted | 2026-06-16 | rbn, ingest, dashboard, lifecycle, operations | `path:internal/cluster` |
-| [ADR-0178](docs/decisions/ADR-0178-voacap-invalid-request-reason-diagnostics.md) | Accepted | 2026-06-12 | pathreliability, telnet, voacap, operations, observability, supportability | `area:telnet, path:internal/cluster, path:telnet` |
-| [ADR-0176](docs/decisions/ADR-0176-path-prediction-admission-reuse.md) | Accepted | 2026-06-11 | telnet, pathreliability, voacap, hot path, observability | `area:telnet, path:telnet` |
-| [ADR-0175](docs/decisions/ADR-0175-sparse-p50-voacap-outcome-diagnostics.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, operations, observability, supportability | `area:telnet, path:internal/cluster, path:telnet` |
-| [ADR-0174](docs/decisions/ADR-0174-beacon-rx-only-path-prediction.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, config, operations, supportability | `area:telnet, path:internal/cluster, path:telnet` |
-| [ADR-0173](docs/decisions/ADR-0173-voacap-rel-gated-open-fallback.md) | Accepted | 2026-06-11 | voacap, pathreliability, telnet, operations, supportability | `area:telnet, path:internal/cluster, path:telnet` |
-| [ADR-0172](docs/decisions/ADR-0172-show-prop-worker-refresh-and-glyph-columns.md) | Accepted | 2026-06-10 | telnet, voacap, pathreliability, config, commands, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0171](docs/decisions/ADR-0171-show-prop-voacap-outlook.md) | Superseded | 2026-06-10 | telnet, voacap, pathreliability, commands, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
-| [ADR-0170](docs/decisions/ADR-0170-fine-coarse-union-scalar-evidence.md) | Superseded | 2026-06-10 | pathreliability, telnet diagnostics, receiver caps, model calibration | `area:telnet, path:telnet` |
-| [ADR-0169](docs/decisions/ADR-0169-bidirectional-noise-aware-voacap-fallback.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, model calibration | `path:telnet` |
-| [ADR-0168](docs/decisions/ADR-0168-voacap-p50-cache-comparison.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `path:internal/cluster, path:telnet` |
-| [ADR-0167](docs/decisions/ADR-0167-voacap-closed-sparse-p50-stage-counters.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `path:internal/cluster, path:telnet` |
-| [ADR-0166](docs/decisions/ADR-0166-closed-path-filter-token.md) | Accepted | 2026-06-09 | telnet, filter, pathreliability, voacap | `area:telnet, path:commands, path:telnet` |
-| [ADR-0164](docs/decisions/ADR-0164-voacap-rolling-hour-runtime-forecast-window.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, observability | `path:telnet` |
-| [ADR-0163](docs/decisions/ADR-0163-voacap-aligned-sparse-p50-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, supportability | `path:internal/cluster, path:telnet` |
-| [ADR-0162](docs/decisions/ADR-0162-voacap-hourly-forecast-window-cache.md) | Accepted | 2026-06-09 | voacap, pathreliability, retained-state, operations | `path:telnet` |
-| [ADR-0161](docs/decisions/ADR-0161-voacap-closed-only-path-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, config, operations | `path:internal/cluster, path:telnet` |
-| [ADR-0149](docs/decisions/ADR-0149-single-window-archive-retention.md) | Accepted | 2026-06-06 | archive, config, spot taxonomy, hot path | `area:spot, path:spot` |
-| [ADR-0148](docs/decisions/ADR-0148-post-stabilizer-shared-secondary-fanout.md) | Accepted | 2026-06-06 | internal/cluster, stabilizer, dedupe, archive, peer, hot path | `area:internal/cluster, area:peer, path:internal/cluster, path:peer` |
-| [ADR-0146](docs/decisions/ADR-0146-h3-path-cell-duplicate-work-removal.md) | Accepted | 2026-06-05 | spot, internal/cluster, pathreliability, hot path | `area:internal/cluster, area:spot, path:internal/cluster, path:spot` |
-| [ADR-0143](docs/decisions/ADR-0143-custom-scp-support-lookup-duplicate-work-removal.md) | Accepted | 2026-06-05 | spot, internal/correctionflow, custom_scp, hot path | `area:spot, path:spot` |
-| [ADR-0141](docs/decisions/ADR-0141-go-runtime-max-procs-yaml-control.md) | Accepted | 2026-06-04 | config, startup, runtime scheduler, operations | `path:internal/cluster` |
-| [ADR-0139](docs/decisions/ADR-0139-active-path-p50-histogram-lane-retention.md) | Accepted | 2026-06-04 | pathreliability, retained state, hot path, reports | `path:internal/cluster` |
-| [ADR-0138](docs/decisions/ADR-0138-yaml-owned-default-dedupe-policy.md) | Accepted | 2026-05-25 | config, dedupe, telnet, user records | `area:telnet, path:telnet` |
-| [ADR-0137](docs/decisions/ADR-0137-prod-user-dedupe-slow-bulk-update.md) | Accepted | 2026-05-25 | user records, dedupe, operations | `path:telnet` |
-| [ADR-0136](docs/decisions/ADR-0136-custom-scp-test-time-fixtures.md) | Accepted | 2026-05-23 | spot, custom_scp, tests | `area:spot, path:spot` |
-| [ADR-0135](docs/decisions/ADR-0135-path-cap8-enforcement-and-shadow-candidate-retirement.md) | Accepted | 2026-05-11 | pathreliability, config, retained state, propagation logs, reports | `path:telnet` |
-| [ADR-0134](docs/decisions/ADR-0134-path-observation-floor-and-receiver-diversity-gate.md) | Superseded | 2026-05-11 | pathreliability, config, telnet diagnostics, propagation logs | `area:telnet, path:telnet` |
-| [ADR-0133](docs/decisions/ADR-0133-path-receiver-cap-p50-shadow-histograms.md) | Superseded | 2026-05-11 | pathreliability, config, propagation logs, reports | `path:telnet` |
-| [ADR-0132](docs/decisions/ADR-0132-path-receiver-cap-shadow-candidates.md) | Superseded | 2026-05-10 | pathreliability, config, propagation logs, reports | `path:telnet` |
-| [ADR-0131](docs/decisions/ADR-0131-path-p50-midpoint-and-even-split-semantics.md) | Accepted | 2026-05-10 | pathreliability, telnet display, PATH filters | `area:telnet` |
-| [ADR-0128](docs/decisions/ADR-0128-remove-pathp50-diagnostics-and-clamp-config.md) | Accepted | 2026-05-10 | pathreliability, telnet diagnostics, config, reports | `area:telnet, path:commands, path:telnet` |
-| [ADR-0127](docs/decisions/ADR-0127-location-specific-path-noise-penalties.md) | Accepted | 2026-05-09 | pathreliability, config, telnet, reports | `area:telnet, path:telnet` |
-| [ADR-0126](docs/decisions/ADR-0126-active-p50-path-scoring.md) | Accepted | 2026-05-09 | pathreliability, telnet diagnostics, propagation logs | `area:telnet, path:telnet` |
-| [ADR-0125](docs/decisions/ADR-0125-gated-pathp50-shadow-comparison.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, propagation logs | `area:telnet, path:telnet` |
-| [ADR-0124](docs/decisions/ADR-0124-no-noise-penalty-path-evaluation.md) | Superseded | 2026-05-08 | pathreliability, config, telnet | `area:telnet, path:telnet` |
-| [ADR-0122](docs/decisions/ADR-0122-path-p50-shadow-diagnostics.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, config | `area:telnet` |
-| [ADR-0121](docs/decisions/ADR-0121-pskreporter-trusted-spot-materialization.md) | Accepted | 2026-05-07 | pskreporter, spot, hot path | `area:spot, path:spot` |
-| [ADR-0120](docs/decisions/ADR-0120-resolver-correction-state-hardening.md) | Accepted | 2026-05-06 | spot, correction, config, concurrency | `area:spot, path:spot` |
-| [ADR-0118](docs/decisions/ADR-0118-telnet-broadcast-job-value-queues.md) | Accepted | 2026-05-06 | telnet, fan-out, queues, hot path | `area:telnet, path:telnet` |
-| [ADR-0117](docs/decisions/ADR-0117-hot-path-duplicate-work-removal.md) | Accepted | 2026-05-06 | spot, output pipeline, custom_scp, telnet, mqtt | `area:spot, area:telnet, path:commands, path:internal/cluster, path:peer, path:spot` |
-| [ADR-0116](docs/decisions/ADR-0116-blank-beacon-comment-fallback.md) | Accepted | 2026-05-06 | spot, telnet, rbn, archive, peer | `area:peer, area:spot, area:telnet, path:internal/cluster, path:spot, path:telnet` |
-| [ADR-0115](docs/decisions/ADR-0115-dx-numeric-ssid-canonicalization.md) | Accepted | 2026-05-05 | spot, ingest, telnet, commands, replay | `area:commands, area:spot, area:telnet, path:commands, path:internal/cluster, path:peer, path:spot, path:telnet` |
-| [ADR-0114](docs/decisions/ADR-0114-human-comment-toxicity-classifier.md) | Accepted | 2026-05-05 | toxicity, telnet, output pipeline, config, archive | `area:telnet, path:internal/cluster, path:telnet` |
-| [ADR-0110](docs/decisions/ADR-0110-call-like-cty-admission.md) | Accepted | 2026-05-04 | spot, CTY, telnet, ingest, peer, replay | `area:peer, area:spot, area:telnet, path:commands, path:internal/cluster, path:peer, path:spot, path:telnet` |
-| [ADR-0099](docs/decisions/ADR-0099-readme-telnet-user-first-ordering.md) | Accepted | 2026-05-02 | docs, README, telnet | `area:telnet` |
-| [ADR-0097](docs/decisions/ADR-0097-yaml-ownership-boundary-docs.md) | Accepted | 2026-05-01 | config, docs, customgpt | `path:spot` |
-| [ADR-0096](docs/decisions/ADR-0096-path-prediction-low-count-logging.md) | Accepted | 2026-04-30 | pathreliability, telnet diagnostics, reports | `area:telnet, path:telnet` |
-| [ADR-0095](docs/decisions/ADR-0095-path-reliability-receiver-contribution-caps.md) | Accepted | 2026-04-30 | pathreliability, config, telnet diagnostics, reports | `area:telnet, path:telnet` |
-| [ADR-0093](docs/decisions/ADR-0093-file-only-connection-and-gate-event-logs.md) | Accepted | 2026-04-30 | logging, telnet, ingest, peer, reputation | `area:peer, area:telnet, path:internal/cluster, path:peer, path:telnet` |
-| [ADR-0091](docs/decisions/ADR-0091-peer-dxsummit-skimmer-marker-stripping.md) | Accepted | 2026-04-30 | peer, dxsummit, parser | `area:peer, path:peer` |
-| [ADR-0090](docs/decisions/ADR-0090-local-telnet-login-call-validation.md) | Superseded | 2026-04-30 | telnet, CTY, FCC ULS | `area:telnet, path:telnet` |
-| [ADR-0089](docs/decisions/ADR-0089-set-solar-help-routing.md) | Accepted | 2026-04-30 | commands, docs, customgpt | `area:commands` |
-| [ADR-0088](docs/decisions/ADR-0088-ft2-ingest-rate-dashboard-counter.md) | Accepted | 2026-04-26 | stats, ui, dashboard | `path:internal/cluster` |
-| [ADR-0086](docs/decisions/ADR-0086-user-path-sample-floor.md) | Accepted | 2026-04-26 | telnet, pathreliability, user records | `area:telnet, path:telnet` |
-| [ADR-0085](docs/decisions/ADR-0085-path-reliability-min-observation-count.md) | Accepted | 2026-04-26 | pathreliability, config, telnet diagnostics | `area:telnet` |
-| [ADR-0084](docs/decisions/ADR-0084-set-diag-modes-and-path-count.md) | Accepted | 2026-04-26 | telnet diagnostics, pathreliability | `area:telnet, path:telnet` |
-| [ADR-0081](docs/decisions/ADR-0081-operator-docs-completeness-pass.md) | Accepted | 2026-04-25 | docs, operator guide, release package | `path:telnet` |
-| [ADR-0080](docs/decisions/ADR-0080-custom-scp-retained-heap-layout.md) | Accepted | 2026-04-25 | custom_scp, retained state, profiling | `path:spot` |
-| [ADR-0079](docs/decisions/ADR-0079-whospotsme-optional-band-compact-output.md) | Accepted | 2026-04-24 | commands, docs | `area:commands, path:commands` |
-| [ADR-0077](docs/decisions/ADR-0077-compile-date-binary-version.md) | Superseded | 2026-04-24 | build metadata, release packaging, operator console | `path:commands` |
-| [ADR-0075](docs/decisions/ADR-0075-output-pipeline-context-allocation.md) | Accepted | 2026-04-24 | main output pipeline, FT confidence, allocation | `path:internal/cluster, path:spot` |
-| [ADR-0073](docs/decisions/ADR-0073-root-live-runtime-boundary-and-root-artifact-hygiene.md) | Accepted | 2026-04-23 | repo structure, internal/cluster, cmd, docs | `area:internal/cluster, path:internal/cluster` |
-| [ADR-0071](docs/decisions/ADR-0071-whospotsme-rolling-country-summary.md) | Accepted | 2026-04-23 | commands, config, main output pipeline, spot | `area:commands, area:spot, path:commands, path:spot` |
-| [ADR-0070](docs/decisions/ADR-0070-event-filters-preserve-untagged-spots.md) | Accepted | 2026-04-23 | filter, telnet, commands, docs | `area:commands, area:telnet, path:telnet` |
-| [ADR-0069](docs/decisions/ADR-0069-single-spot-taxonomy-yaml.md) | Accepted | 2026-04-22 | spot, config, filter, telnet, pskreporter, pathreliability | `area:spot, area:telnet, path:spot` |
-| [ADR-0068](docs/decisions/ADR-0068-event-comment-tags-and-filter-contract.md) | Superseded | 2026-04-22 | spot, filter, telnet, archive, commands, docs | `area:commands, area:spot, area:telnet, path:spot, path:telnet` |
-| [ADR-0067](docs/decisions/ADR-0067-centralized-yaml-settings-enforcement.md) | Accepted | 2026-04-22 | config, pathreliability, solarweather, spot, runtime, reports | `area:spot, path:commands, path:spot` |
-| [ADR-0066](docs/decisions/ADR-0066-dxsummit-http-ingest.md) | Accepted | 2026-04-21 | dxsummit, config, spot, runtime, docs | `area:spot, path:peer, path:spot` |
-| [ADR-0065](docs/decisions/ADR-0065-path-reliability-freshness-gate.md) | Accepted | 2026-04-20 | pathreliability, telnet, reports, config | `area:telnet, path:telnet` |
-| [ADR-0064](docs/decisions/ADR-0064-band-specific-path-noise-penalties.md) | Superseded | 2026-04-20 | pathreliability, telnet, config | `area:telnet, path:telnet` |
-| [ADR-0063](docs/decisions/ADR-0063-configurable-bulletin-dedupe.md) | Accepted | 2026-04-19 | config, peer, telnet fan-out | `area:peer, area:telnet, path:peer, path:telnet` |
-| [ADR-0062](docs/decisions/ADR-0062-shared-ingest-flood-control.md) | Accepted | 2026-04-08 | config, ingest, dedupe, stats, docs | `path:peer` |
-| [ADR-0060](docs/decisions/ADR-0060-source-aware-ft-burst-clustering.md) | Accepted | 2026-04-08 | main output pipeline, FT confidence, stats, docs | `path:telnet` |
-| [ADR-0058](docs/decisions/ADR-0058-pskreporter-ft-frequency-canonicalization.md) | Accepted | 2026-04-08 | pskreporter ingest, spot, archive, mode inference, FT confidence | `area:spot, path:spot, path:telnet` |
-| [ADR-0057](docs/decisions/ADR-0057-ft-confidence-corroboration.md) | Superseded | 2026-04-07 | main output pipeline, filter, custom_scp, docs | `path:spot, path:telnet` |
-| [ADR-0056](docs/decisions/ADR-0056-local-self-spots-operator-authoritative-v-path.md) | Accepted | 2026-03-27 | commands, main output pipeline, telnet, custom_scp, docs | `area:commands, area:telnet, path:peer, path:spot` |
-| [ADR-0055](docs/decisions/ADR-0055-ft2-explicit-mode-support-and-filter-contract.md) | Accepted | 2026-03-27 | spot, pskreporter, filter, telnet, commands, docs | `area:commands, area:spot, area:telnet` |
-| [ADR-0054](docs/decisions/ADR-0054-peering-control-priority-and-local-acceptance-relay.md) | Accepted | 2026-03-07 | peer | `area:peer, path:peer` |
-| [ADR-0053](docs/decisions/ADR-0053-peering-receive-only-forwarding-knob.md) | Accepted | 2026-03-07 | config, peer, main output pipeline | `area:peer, path:peer` |
-| [ADR-0052](docs/decisions/ADR-0052-region-aware-mode-inference-and-unknown-filter-token.md) | Accepted | 2026-03-07 | spot, main output pipeline, filter, telnet, docs | `area:spot, area:telnet, path:telnet` |
-| [ADR-0051](docs/decisions/ADR-0051-mode-inference-provenance-and-band-default-policy.md) | Superseded | 2026-03-06 | spot, rbn, pskreporter, commands | `area:commands, area:spot` |
-| [ADR-0050](docs/decisions/ADR-0050-peering-hop-canonicalization-pc92-dedupe-and-overlong-diagnostics.md) | Accepted | 2026-03-05 | peer/protocol, peer/manager, peer/reader | `path:peer` |
-| [ADR-0049](docs/decisions/ADR-0049-peer-publish-local-human-only.md) | Accepted | 2026-03-03 | main output pipeline, peer | `area:peer, path:peer` |
-| [ADR-0048](docs/decisions/ADR-0048-multi-dimensional-prelogin-admission-and-logging-guardrails.md) | Accepted | 2026-03-03 | telnet/session admission, reputation integration, config, observability | `path:telnet` |
-| [ADR-0047](docs/decisions/ADR-0047-peering-explicit-enable-semantics.md) | Accepted | 2026-03-03 | config, peer | `area:peer` |
-| [ADR-0045](docs/decisions/ADR-0045-10hz-frequency-resolution-fixed-telnet-mode-column.md) | Accepted | 2026-02-28 | spot, skew, main output pipeline, telnet formatting | `area:spot, area:telnet` |
-| [ADR-0044](docs/decisions/ADR-0044-resolver-bayes-capped-gate-bonus.md) | Accepted | 2026-02-28 | spot/correction, main output pipeline, replay, config | `path:spot` |
-| [ADR-0043](docs/decisions/ADR-0043-custom-scp-v-only-admission.md) | Accepted | 2026-02-28 | spot/custom_scp, main output pipeline, confidence semantics | `path:spot` |
-| [ADR-0042](docs/decisions/ADR-0042-telnet-reject-workers-and-writer-microbatching.md) | Accepted | 2026-02-27 | telnet/accept path, fan-out cache, writer loop, config | `path:telnet` |
-| [ADR-0041](docs/decisions/ADR-0041-telnet-tier-a-prelogin-admission-gate.md) | Accepted | 2026-02-27 | telnet/session admission, config, main network observability | `path:telnet` |
-| [ADR-0039](docs/decisions/ADR-0039-custom-scp-runtime-evidence-and-shared-pebble-resilience.md) | Accepted | 2026-02-27 | main output pipeline, spot/correction, config, persistence | `path:spot` |
-| [ADR-0036](docs/decisions/ADR-0036-resolver-confusion-tiebreak-runtime-replay-parity.md) | Accepted | 2026-02-26 | main output pipeline, cmd/rbn_replay, cmd/callcorr_reveng_rebuilt, internal/correctionflow, spot/signal_resolver | `path:spot` |
-| [ADR-0034](docs/decisions/ADR-0034-resolver-recent-plus1-corroborator-rail.md) | Accepted | 2026-02-26 | main output pipeline, spot/correction, correctionflow, replay, config | `path:spot` |
-| [ADR-0033](docs/decisions/ADR-0033-resolver-neighborhood-and-contested-edit-neighbor-rails.md) | Accepted | 2026-02-26 | main output pipeline, correctionflow, telnet suppression, replay, config | `area:telnet` |
-| [ADR-0032](docs/decisions/ADR-0032-resolver-primary-family-gate-parity-and-conservative-contested-glyphs.md) | Accepted | 2026-02-26 | main output pipeline, spot/correction | `path:spot` |
-| [ADR-0027](docs/decisions/ADR-0027-resolver-reliability-weighted-voting.md) | Accepted | 2026-02-25 | spot/signal_resolver, main output pipeline | `path:spot` |
-| [ADR-0026](docs/decisions/ADR-0026-resolver-primary-switchover-mode.md) | Accepted | 2026-02-25 | main output pipeline, spot/correction, config | `path:spot` |
-| [ADR-0022](docs/decisions/ADR-0022-phase2-signal-resolver-shadow-mode.md) | Proposed | 2026-02-23 | spot/correction, main output pipeline, stats | `path:spot` |
-| [ADR-0021](docs/decisions/ADR-0021-call-correction-ambiguity-guard-and-quality-rail.md) | Accepted | 2026-02-23 | spot/correction | `path:spot` |
-| [ADR-0019](docs/decisions/ADR-0019-spot-distance-core-and-cleanup-runner.md) | Accepted | 2026-02-23 | spot/correction, spot cleanup lifecycle | `area:spot, path:spot` |
-| [ADR-0018](docs/decisions/ADR-0018-filter-mutation-and-telnet-handler-consolidation.md) | Accepted | 2026-02-23 | filter, telnet/filter command engine | `path:telnet` |
-| [ADR-0016](docs/decisions/ADR-0016-call-correction-family-aware-recent-and-delta2-rails.md) | Accepted | 2026-02-23 | main/telnet fan-out, spot/correction, config | `path:spot` |
-| [ADR-0015](docs/decisions/ADR-0015-call-correction-family-policy-yamlization.md) | Accepted | 2026-02-23 | config, spot/correction, main/telnet fan-out | `path:spot` |
-| [ADR-0014](docs/decisions/ADR-0014-call-correction-family-policy.md) | Accepted | 2026-02-22 | spot/correction, main/telnet fan-out | `path:spot` |
-| [ADR-0013](docs/decisions/ADR-0013-call-correction-telnet-stabilizer.md) | Accepted | 2026-02-17 | main/telnet fan-out | `path:spot, path:telnet` |
-| [ADR-0012](docs/decisions/ADR-0012-cc-show-dx-alias.md) | Accepted | 2026-02-17 | commands/processor | `path:commands` |
-| [ADR-0011](docs/decisions/ADR-0011-show-history-dxcc-selector.md) | Accepted | 2026-02-17 | commands/processor | `path:commands` |
-| [ADR-0009](docs/decisions/ADR-0009-call-correction-stacked-prior-recent-bonus.md) | Accepted | 2026-02-14 | spot/correction | `path:spot` |
-| [ADR-0008](docs/decisions/ADR-0008-call-correction-recent-band-bonus.md) | Accepted | 2026-02-14 | spot/correction | `path:spot` |
-| [ADR-0007](docs/decisions/ADR-0007-call-correction-topk-prior-bonus-observability.md) | Accepted | 2026-02-13 | spot/correction | `path:spot` |
-| [ADR-0006](docs/decisions/ADR-0006-confusion-model-tie-break-ranking.md) | Accepted | 2026-02-13 | spot/correction | `path:spot` |
-| [ADR-0005](docs/decisions/ADR-0005-mode-specific-spotter-reliability.md) | Accepted | 2026-02-13 | spot/correction | `path:spot` |
-| [ADR-0004](docs/decisions/ADR-0004-call-correction-slash-precedence.md) | Accepted | 2026-02-08 | spot/correction | `path:spot` |
-| [ADR-0003](docs/decisions/ADR-0003-call-correction-anchor-gating.md) | Accepted | 2026-02-07 | spot/correction | `path:spot` |
+| [ADR-0414](../decisions/ADR-0414-console-ipv4.md) | Accepted | 2026-12-14 | console, peering | `path:internal/cluster, path:peer` |
+| [ADR-0412](../decisions/ADR-0412-public-ipv4.md) | Accepted | 2026-12-14 | peering, discovery | `path:peer` |
+| [ADR-0411](../decisions/ADR-0411-peering-identity-and-visibility.md) | Accepted | 2026-12-14 | peer, config, recovery | `area:peer, path:peer` |
+| [ADR-0408](../decisions/ADR-0408-bayesian-sparse-path-fusion.md) | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | `area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0404](../decisions/ADR-0404-per-broadcast-shared-delivery-envelope.md) | Accepted | 2026-12-07 | Telnet, live broadcast fanout, worker queues, retention | `area:telnet, path:spot, path:telnet` |
+| [ADR-0403](../decisions/ADR-0403-sondaml-v44-weights-cutover.md) | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | `path:telnet` |
+| [ADR-0402](../decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md) | Accepted | 2026-12-02 | path reliability, SondaML, config, SHOW PROP | `path:telnet` |
+| [ADR-0401](../decisions/ADR-0401-rbn-receiver-directory.md) | Accepted | 2026-12-02 | RBN reference import and grid-store persistence | `path:internal/cluster` |
+| [ADR-0400](../decisions/ADR-0400-shorten-saved-grids-on-ordinary-writeback.md) | Accepted | 2026-12-02 | grid output writeback and retention | `path:internal/cluster` |
+| [ADR-0399](../decisions/ADR-0399-six-character-live-locators.md) | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | `area:spot, path:internal/cluster, path:telnet` |
+| [ADR-0398](../decisions/ADR-0398-bounded-spot-grid-h3-lookup.md) | Accepted | 2026-12-02 | H3 hydration, bounded lookup, cache stats | `path:internal/cluster` |
+| [ADR-0396](../decisions/ADR-0396-inbound-tcp-accept-backoff.md) | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | `area:telnet, path:peer, path:telnet` |
+| [ADR-0393](../decisions/ADR-0393-sondaml-live-cache-isolation.md) | Accepted | 2026-12-01 | path reliability, live cache, SHOW PROP | `path:telnet` |
+| [ADR-0390](../decisions/ADR-0390-sixteen-go-filter-slots.md) | Accepted | 2026-11-30 | GO slots, schema-six compatibility, console and rollback | `path:telnet` |
+| [ADR-0389](../decisions/ADR-0389-go-telnet-rule-input-limit.md) | Accepted | 2026-11-29 | GO Telnet rule ingress and ordinary command limits | `area:telnet, path:telnet` |
+| [ADR-0386](../decisions/ADR-0386-registered-station-reputation-retention.md) | Accepted | 2026-11-28 | Telnet and browser slots, station allowance, idle and pressure sweep | `area:telnet, path:telnet` |
+| [ADR-0384](../decisions/ADR-0384-cw-resolver-receiver-budget.md) | Accepted | 2026-11-27 | CW receiver capacity, demand allocation and map reclamation | `path:spot` |
+| [ADR-0383](../decisions/ADR-0383-propprior-fallback-voacap-cutover.md) | Accepted | 2026-11-27 | Pure-Go HF fallback, reciprocal cache, SHOW PROP, Overview, staleness fix and shipped defaults | `path:internal/cluster, path:telnet` |
+| [ADR-0382](../decisions/ADR-0382-propprior-live-space-weather-pollers.md) | Accepted | 2026-11-27 | Propagation-prior HTTP feed ingestion, config contract, failover parity and shutdown | `path:internal/cluster` |
+| [ADR-0381](../decisions/ADR-0381-custom-scp-refresh-cooldown-and-pebble-batching.md) | Accepted | 2026-11-27 | Custom SCP persistence batching/cooldown and archive Pebble defaults | `path:spot` |
+| [ADR-0380](../decisions/ADR-0380-prelogin-shared-allowance-accounting.md) | Accepted | 2026-11-27 | Telnet and browser admission, rate accounting and tracker maintenance | `area:telnet, path:telnet` |
+| [ADR-0379](../decisions/ADR-0379-browser-replacement-and-telnet-nop.md) | Accepted | 2026-11-26 | Terminal browser notice, retry bounds, and inbound Telnet framing | `area:telnet, path:telnet` |
+| [ADR-0376](../decisions/ADR-0376-shared-browser-telnet-profile.md) | Accepted | 2026-11-24 | Full-SSID ownership, generation fencing and bounded notices | `path:telnet` |
+| [ADR-0375](../decisions/ADR-0375-private-browser-console-transport.md) | Accepted | 2026-11-23 | Worker asset hosting, private WebSocket admission and bounded cluster sessions | `area:internal/cluster, path:telnet` |
+| [ADR-0374](../decisions/ADR-0374-session-json-output.md) | Accepted | 2026-11-23 | Authenticated output negotiation, spots, history and machine replies | `path:telnet` |
+| [ADR-0373](../decisions/ADR-0373-go-pass-rule-zero-shortcut.md) | Accepted | 2026-11-22 | Human GO rule syntax, onboarding and AR-Cluster migration guidance | `path:telnet` |
+| [ADR-0371](../decisions/ADR-0371-operating-geography-in-go-rules.md) | Accepted | 2026-11-22 | Portable CTY login, GO rule operands, and persistence | `path:telnet` |
+| [ADR-0370](../decisions/ADR-0370-go-rule-all-wildcard.md) | Accepted | 2026-11-22 | GO rule operands, canonical storage, and rollback | `path:telnet` |
+| [ADR-0365](../decisions/ADR-0365-cw-speed-starting-default.md) | Accepted | 2026-11-20 | telnet user preferences | `area:telnet, path:telnet` |
+| [ADR-0361](../decisions/ADR-0361-selective-current-signal-call-rescue.md) | Accepted | 2026-11-19 | optional live C, temporal authority, receiver-compatibility B, bounded development replay | `path:spot` |
+| [ADR-0360](../decisions/ADR-0360-call-correction-v2-evidence-and-bounded-bonuses.md) | Accepted | 2026-11-17 | receiver SNR, canonical display, decision-local history, complete Bayes cell masks | `path:spot` |
+| [ADR-0359](../decisions/ADR-0359-plain-next-for-telnet-history.md) | Accepted | 2026-11-19 | Telnet history and client compatibility | `area:telnet` |
+| [ADR-0358](../decisions/ADR-0358-custom-scp-capacity-index.md) | Accepted | 2026-11-18 | bounded capacity eviction, Pebble ownership, diagnostics | `path:spot` |
+| [ADR-0356](../decisions/ADR-0356-fixed-meta-bands-and-shared-physical-catalogue.md) | Accepted | 2026-11-17 | six meta memberships, shared ranges, 4m, bounded CC selection, HELP | `path:commands, path:spot, path:telnet` |
+| [ADR-0354](../decisions/ADR-0354-peer-flood-verdict-and-retirement.md) | Accepted | 2026-11-15 | peer FIFO, one verdict, original relay, retirement | `area:peer, path:internal/cluster, path:peer` |
+| [ADR-0353](../decisions/ADR-0353-native-reporter-quota-exemption.md) | Accepted | 2026-11-15 | DECALL exemption, human source separation, recovery | `path:internal/cluster` |
+| [ADR-0351](../decisions/ADR-0351-native-cc11-output-port.md) | Accepted | 2026-11-13 | session-only native live/history, raw comments, shared output ownership | `path:commands, path:telnet` |
+| [ADR-0349](../decisions/ADR-0349-human-explicit-report-and-rejection-diagnostics.md) | Accepted | 2026-11-12 | human explicit dB grammar and bounded source rejection diagnostics | `path:spot` |
+| [ADR-0348](../decisions/ADR-0348-human-spot-comment-integrity.md) | Accepted | 2026-11-12 | human comments, signed FT shorthand, manual DX input and wire timestamp ownership | `path:commands, path:internal/cluster, path:peer, path:spot, path:telnet` |
+| [ADR-0347](../decisions/ADR-0347-voacap-flux-and-daily-forecast.md) | Accepted (partially superseded) | 2026-11-12 | solar input, native geometry, cache lifetime, renewal, migration and diagnostics | `path:internal/cluster, path:telnet` |
+| [ADR-0346](../decisions/ADR-0346-stable-real-main-test-image.md) | Accepted | 2026-11-12 | Windows tests, child preparation, firewall path and ownership | `path:internal/cluster` |
+| [ADR-0345](../decisions/ADR-0345-grid-active-work-authority.md) | Accepted | 2026-11-11 | cache, worker replies, report commits, bounded ownership | `path:internal/cluster` |
+| [ADR-0344](../decisions/ADR-0344-required-shared-geography.md) | Accepted | 2026-11-11 | H3 startup, GRID, NEARBY, CustomSCP, replay | `path:internal/cluster` |
+| [ADR-0343](../decisions/ADR-0343-corrected-grid-precedence.md) | Accepted | 2026-11-11 | corrected location, reported/derived authority, bounded output accounting | `path:internal/cluster, path:spot` |
+| [ADR-0341](../decisions/ADR-0341-stabilizer-live-output.md) | Accepted | 2026-11-11 | confidence, corrected grid, age, bounded telemetry | `path:internal/cluster, path:spot` |
+| [ADR-0339](../decisions/ADR-0339-stable-broadcast-affinity.md) | Accepted | 2026-11-11 | telnet workers, ordering, session membership | `area:telnet, path:telnet` |
+| [ADR-0338](../decisions/ADR-0338-grid-store-retirement.md) | Accepted | 2026-11-11 | cluster runtime, grid lifecycle, maintenance, recovery, storage ownership | `area:internal/cluster, path:internal/cluster, path:peer` |
+| [ADR-0337](../decisions/ADR-0337-short-help-and-task-guides.md) | Accepted | 2026-11-10 | commands, HELP, operator documentation | `area:commands, path:commands` |
+| [ADR-0333](../decisions/ADR-0333-shared-bounded-runtime-logging.md) | Accepted | 2026-11-02 | logging, peer diagnostics, shutdown, operations | `area:peer` |
+| [ADR-0332](../decisions/ADR-0332-per-user-rbn-cw-speed-display.md) | Accepted | 2026-11-01 | RBN ingest, archive, telnet, user preferences | `area:telnet, path:commands, path:spot, path:telnet` |
+| [ADR-0330](../decisions/ADR-0330-native-cc-banks-and-generation-seven.md) | Accepted | 2026-10-29 | CC compatibility, dialect ownership, schema 7, reset recovery | `path:telnet` |
+| [ADR-0329](../decisions/ADR-0329-nearby-boolean-predicate-and-generation-six.md) | Accepted | 2026-10-29 | rules, GRID ownership, schema 6, protected reset | `path:spot, path:telnet` |
+| [ADR-0328](../decisions/ADR-0328-per-session-telnet-command-pacing.md) | Accepted | 2026-10-28 | telnet commands, input pacing, operator settings | `area:commands, area:telnet, path:telnet` |
+| [ADR-0327](../decisions/ADR-0327-per-ip-telnet-session-ceiling.md) | Accepted | 2026-10-28 | telnet admission, IP capacity, reconnect, persistence | `area:telnet, path:telnet` |
+| [ADR-0326](../decisions/ADR-0326-per-base-callsign-session-ceiling.md) | Accepted | 2026-10-28 | telnet admission, station capacity, reconnect, persistence | `area:telnet, path:telnet` |
+| [ADR-0325](../decisions/ADR-0325-strict-telnet-session-ceiling.md) | Accepted | 2026-10-28 | telnet admission, session capacity, reconnect, persistence | `area:telnet, path:telnet` |
+| [ADR-0324](../decisions/ADR-0324-bulletin-recovery-and-login-order.md) | Accepted | 2026-10-28 | bulletin recovery, archived display, login | `path:telnet` |
+| [ADR-0323](../decisions/ADR-0323-wwv-wcy-bulletin-history.md) | Accepted | 2026-10-28 | bulletin history, login, commands, persistence | `area:commands, path:commands, path:telnet` |
+| [ADR-0322](../decisions/ADR-0322-local-user-login-ssids.md) | Accepted | 2026-10-28 | telnet, login syntax, SSID, profile identity | `area:telnet, path:telnet` |
+| [ADR-0321](../decisions/ADR-0321-boolean-canonical-dxcc-input.md) | Accepted | 2026-10-23 | DXDXCC/DEDXCC, human/YAML input, request CTY snapshot | `path:telnet` |
+| [ADR-0320](../decisions/ADR-0320-explicit-source-filtering.md) | Accepted | 2026-10-22 | Boolean rules, SOURCE, readback, shipped defaults | `path:telnet` |
+| [ADR-0319](../decisions/ADR-0319-boolean-onboarding-and-source-default.md) | Accepted | 2026-10-22 | Boolean rules, login, source defaults, exact readback | `path:telnet` |
+| [ADR-0318](../decisions/ADR-0318-old-profile-reset-upgrade.md) | Accepted | 2026-10-21 | login, legacy settings, preset cleanup, backup/atomicity | `path:telnet` |
+| [ADR-0317](../decisions/ADR-0317-boolean-filter-replacement-mvp.md) | Accepted | 2026-10-21 | Boolean rules, NEARBY, schema 5, isolated MVP | `path:telnet` |
+| [ADR-0314](../decisions/ADR-0314-ordinary-fixture-paths-and-native-test-ownership.md) | Accepted | 2026-10-19 | test paths, native Windows ownership, runner identity | `path:internal/cluster` |
+| [ADR-0311](../decisions/ADR-0311-stabilizer-transition-matrix.md) | Accepted | 2026-10-16 | console, terminal-path accounting, bounded stats | `path:internal/cluster` |
+| [ADR-0309](../decisions/ADR-0309-recent-report-support-and-receiver-units.md) | Accepted | 2026-10-15 | recent fractional report support, receiver qualification, observed provenance | `path:telnet` |
+| [ADR-0308](../decisions/ADR-0308-path-population-identity.md) | Accepted | 2026-10-15 | regional SNR selection, physical evidence and receiver identity | `path:telnet` |
+| [ADR-0307](../decisions/ADR-0307-pskreporter-report-presence.md) | Accepted | 2026-10-15 | present zero admission, ordinary and path-only routes | `path:internal/cluster, path:telnet` |
+| [ADR-0306](../decisions/ADR-0306-path-key-shard-distribution.md) | Accepted | 2026-10-15 | path locks, full-key placement, owner-accepted S4 performance exception | `path:internal/cluster, path:telnet` |
+| [ADR-0305](../decisions/ADR-0305-path-map-distributed-compaction.md) | Accepted | 2026-10-14 | retained path maps, maintenance, refill | `path:internal/cluster` |
+| [ADR-0304](../decisions/ADR-0304-bounded-incremental-forecast-persistence.md) | Accepted | 2026-10-14 | VOACAP persistence, bounded indexes, recovery diagnostics | `path:internal/cluster` |
+| [ADR-0302](../decisions/ADR-0302-correction-evidence-admission-and-license-authority.md) | Accepted | 2026-10-14 | raw ambiguity, pending transitions, primary activity, frozen replay authority | `path:internal/cluster, path:spot` |
+| [ADR-0300](../decisions/ADR-0300-path-observation-time-accounting.md) | Accepted | 2026-10-13 | path timestamps, numerical admission, coherent sampling/reporting | `path:internal/cluster` |
+| [ADR-0297](../decisions/ADR-0297-core-accepted-observation-learning.md) | Accepted | 2026-10-11 | call/FT history, WhoSpotsMe, acceptance, shutdown | `path:peer` |
+| [ADR-0295](../decisions/ADR-0295-fresh-admitted-family-display.md) | Accepted | 2026-10-11 | family display, fresh evidence, telnet queue admission | `area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0290](../decisions/ADR-0290-correction-numerical-asset-integrity.md) | Accepted | 2026-10-11 | reliability, confusion model, startup, replay | `path:spot` |
+| [ADR-0287](../decisions/ADR-0287-independent-historical-family-qualification.md) | Accepted | 2026-10-11 | custom_scp, historical family floor | `path:internal/cluster, path:spot` |
+| [ADR-0286](../decisions/ADR-0286-consumer-specific-historical-requirements.md) | Accepted | 2026-10-11 | custom_scp, resolver/stabilizer isolation, replay | `path:internal/cluster, path:spot` |
+| [ADR-0285](../decisions/ADR-0285-individual-historical-receiver-freshness.md) | Accepted | 2026-10-11 | custom_scp, historical qualification, receiver/cell accounting | `path:internal/cluster, path:spot` |
+| [ADR-0284](../decisions/ADR-0284-original-content-peer-publication.md) | Accepted | 2026-10-11 | peer, output ownership, forwarding fidelity | `area:peer, path:internal/cluster, path:peer, path:spot` |
+| [ADR-0283](../decisions/ADR-0283-ft-admission-expiry.md) | Accepted | 2026-10-11 | FT confidence, admission expiry, bounded release | `path:internal/cluster` |
+| [ADR-0282](../decisions/ADR-0282-temporal-release-evidence-authority.md) | Accepted | 2026-10-10 | temporal, release eligibility, confirmed history | `path:internal/cluster, path:spot` |
+| [ADR-0281](../decisions/ADR-0281-archive-worker-private-normalization.md) | Accepted | 2026-10-10 | archive, immutable fanout, normalization | `path:internal/cluster` |
+| [ADR-0280](../decisions/ADR-0280-resolver-receiver-evidence-ownership.md) | Accepted | 2026-10-10 | resolver, receiver union, immutable publication | `path:internal/cluster, path:spot` |
+| [ADR-0279](../decisions/ADR-0279-custom-scp-cleanup-and-database-ownership.md) | Accepted | 2026-10-10 | custom_scp, cleanup, persistence, database lifetime | `path:internal/cluster, path:spot` |
+| [ADR-0276](../decisions/ADR-0276-toxicity-config-zero-and-duration-admission.md) | Accepted | 2026-10-10 | toxicity, optional YAML, defaults, duration admission | `path:internal/cluster` |
+| [ADR-0275](../decisions/ADR-0275-runtime-output-retirement.md) | Accepted | 2026-10-10 | output lifecycle, bounded grace, holds and downstream ownership | `path:internal/cluster, path:peer, path:telnet` |
+| [ADR-0273](../decisions/ADR-0273-history-comment-alias-boundary.md) | Accepted | 2026-10-10 | commands, telnet, history, aliases, literal phrases | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0272](../decisions/ADR-0272-mode-visibility-deltas.md) | Superseded | 2026-10-09 | filter, telnet, MODE, persistence, effective feedback | `area:telnet, path:telnet` |
+| [ADR-0271](../decisions/ADR-0271-shared-station-reputation.md) | Accepted | 2026-10-09 | reputation, telnet, station identity, allowance, history ownership | `area:telnet` |
+| [ADR-0270](../decisions/ADR-0270-complete-storage-admission.md) | Accepted | 2026-10-09 | filter, telnet, quotas, temporary settings, SAVE ordering | `area:telnet, path:telnet` |
+| [ADR-0269](../decisions/ADR-0269-detached-human-preference-publication.md) | Accepted | 2026-10-09 | telnet, configuration, staging, publication, ownership | `area:telnet, path:telnet` |
+| [ADR-0266](../decisions/ADR-0266-bounded-human-line-rejection.md) | Accepted | 2026-10-09 | telnet, input, protocol, deadlines, lifecycle | `area:telnet, path:telnet` |
+| [ADR-0264](../decisions/ADR-0264-task-oriented-compiled-help.md) | Superseded | 2026-10-08 | commands, HELP, dialects, operator documentation | `area:commands, path:commands, path:telnet` |
+| [ADR-0263](../decisions/ADR-0263-history-list-comma-boundaries.md) | Accepted | 2026-10-08 | commands, telnet, history parser, compatibility | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0262](../decisions/ADR-0262-history-band-mode-selections.md) | Accepted | 2026-10-08 | commands, telnet, history, parser, retained state | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0261](../decisions/ADR-0261-literal-comment-filter-and-history.md) | Accepted | 2026-10-08 | filter, telnet, commands, YAML, persistence, history | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0260](../decisions/ADR-0260-cccluster-outbound-handshake.md) | Accepted | 2026-10-08 | peer, handshake, ccluster, deadlines, retry progress | `area:peer, path:peer` |
+| [ADR-0258](../decisions/ADR-0258-per-mode-minimum-snr-filter.md) | Superseded | 2026-10-07 | filter, telnet, commands, YAML, persistence, history | `area:commands, area:telnet, path:telnet` |
+| [ADR-0254](../decisions/ADR-0254-canadian-ised-license-and-state-reuse.md) | Accepted | 2026-10-07 | uls, config, spot, archive, filter, telnet, commands, runtime | `area:commands, area:spot, area:telnet, path:telnet` |
+| [ADR-0253](../decisions/ADR-0253-fcc-state-enrichment-and-filtering.md) | Accepted | 2026-10-07 | uls, spot, archive, filter, telnet, commands, runtime | `area:commands, area:spot, area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0252](../decisions/ADR-0252-automatic-commit-suffix-release-tags.md) | Accepted | 2026-10-06 | release scripts, build metadata | `path:peer` |
+| [ADR-0251](../decisions/ADR-0251-exact-call-paged-history.md) | Accepted | 2026-10-06 | commands, telnet, archive, pagination, lifecycle | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0249](../decisions/ADR-0249-effective-human-filter-details.md) | Accepted | 2026-10-06 | telnet, commands, human readbacks, bounded output | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0248](../decisions/ADR-0248-canonical-dxcc-input-and-human-labels.md) | Accepted | 2026-10-06 | cty, commands, telnet, DXCC, human readbacks | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0247](../decisions/ADR-0247-complete-finite-filter-selections.md) | Accepted | 2026-10-05 | telnet, commands, overview, bounded output | `area:commands, area:telnet, path:telnet` |
+| [ADR-0246](../decisions/ADR-0246-delivery-timed-human-readbacks.md) | Accepted | 2026-10-05 | telnet, commands, writer, pause, bounded output | `area:commands, area:telnet, path:telnet` |
+| [ADR-0245](../decisions/ADR-0245-machine-yaml-configuration.md) | Accepted | 2026-10-05 | telnet, protocol, schema, transactions, bounded resources | `area:telnet, path:commands, path:telnet` |
+| [ADR-0244](../decisions/ADR-0244-exact-configuration-persistence.md) | Accepted | 2026-10-05 | filter, telnet, persistence, lifecycle, presets | `area:telnet, path:commands, path:telnet` |
+| [ADR-0243](../decisions/ADR-0243-manual-telnet-spot-pause.md) | Accepted | 2026-10-04 | telnet, commands, deadlines, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0241](../decisions/ADR-0241-peer-frame-payload-and-comment-framing.md) | Accepted | 2026-10-04 | peer, protocol, framing, admission, compatibility | `area:peer, path:internal/cluster, path:peer` |
+| [ADR-0240](../decisions/ADR-0240-peer-dxspider-date-admission.md) | Accepted | 2026-10-04 | peer, protocol, date, admission, compatibility | `area:peer, path:peer` |
+| [ADR-0239](../decisions/ADR-0239-peer-original-validation-and-relay.md) | Accepted | 2026-10-04 | peer, protocol, admission, ownership | `area:peer, path:peer, path:spot` |
+| [ADR-0238](../decisions/ADR-0238-named-presets.md) | Accepted | 2026-10-03 | filter, telnet, commands, persistence | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0237](../decisions/ADR-0237-remove-console-peer-log-status.md) | Accepted | 2026-10-03 | console, peer diagnostics | `area:peer, path:internal/cluster, path:peer` |
+| [ADR-0236](../decisions/ADR-0236-date-only-build-version.md) | Accepted | 2026-10-03 | build metadata, releases, console, PC18 | `path:commands, path:peer` |
+| [ADR-0235](../decisions/ADR-0235-spot-history-maintenance.md) | Accepted | 2026-10-02 | spot, hot path, retained state | `area:spot` |
+| [ADR-0234](../decisions/ADR-0234-peer-owned-resources-and-exact-spot-keys.md) | Accepted | 2026-10-02 | dedup, peer, diagnostics, persistence | `area:peer` |
+| [ADR-0233](../decisions/ADR-0233-pc92-controlled-retries-and-peer-cap.md) | Accepted | 2026-10-02 | peer, config, qualification | `area:peer` |
+| [ADR-0232](../decisions/ADR-0232-pc92-wire-and-recovery-evidence.md) | Accepted | 2026-10-01 | peer, protocol, recovery, qualification | `area:peer` |
+| [ADR-0231](../decisions/ADR-0231-pc92-audit-corrections.md) | Accepted | 2026-10-01 | peer, protocol, lifecycle, persistence, qualification | `area:peer, path:peer` |
+| [ADR-0230](../decisions/ADR-0230-pc18-pc92-authority-and-bounds.md) | Accepted | 2026-10-01 | peer, telnet, protocol, lifecycle, retained state | `area:peer, area:telnet, path:peer, path:telnet` |
+| [ADR-0218](../decisions/ADR-0218-multi-human-upstream-telnet-registry.md) | Accepted | 2026-07-10 | config, rbn, ingest, dashboard, lifecycle, operations | `path:internal/cluster` |
+| [ADR-0207](../decisions/ADR-0207-nearby-effective-fast-dedupe.md) | Superseded | 2026-07-09 | telnet, dedupe, filters, diagnostics, supportability | `area:telnet, path:commands, path:telnet` |
+| [ADR-0201](../decisions/ADR-0201-native-160m-endpoint-daylight-gate.md) | Accepted | 2026-06-20 | pathreliability, telnet, config, operations, supportability, experiments | `area:telnet, path:telnet` |
+| [ADR-0200](../decisions/ADR-0200-voacap-unsupported-platform-startup-skip.md) | Accepted | 2026-06-19 | startup, voacap, pathreliability, operations, supportability | `path:internal/cluster` |
+| [ADR-0198](../decisions/ADR-0198-160m-merge-readiness-cleanup.md) | Accepted | 2026-06-19 | workflow, docs, tests, code maps, pathreliability, custom_scp | `path:internal/cluster` |
+| [ADR-0197](../decisions/ADR-0197-native-160m-closed-solar-proxy.md) | Superseded | 2026-06-19 | pathreliability, telnet, config, operations, supportability, experiments | `area:telnet, path:telnet` |
+| [ADR-0196](../decisions/ADR-0196-native-160m-solar-darkness-fallback.md) | Superseded | 2026-06-18 | pathreliability, solarweather, telnet, config, operations, experiments | `area:telnet, path:telnet` |
+| [ADR-0195](../decisions/ADR-0195-telnet-auto-read-pause.md) | Accepted | 2026-06-18 | telnet, commands, config, queues, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0191](../decisions/ADR-0191-voacap-cache-overview-counters.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `path:internal/cluster` |
+| [ADR-0190](../decisions/ADR-0190-voacap-ssn-overview-visibility.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `path:internal/cluster` |
+| [ADR-0189](../decisions/ADR-0189-tview-v2-pipeline-console-simplification.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, operations, supportability | `path:internal/cluster` |
+| [ADR-0188](../decisions/ADR-0188-local-console-mode-retirement.md) | Accepted | 2026-06-17 | ui, config, operations, supportability | `path:internal/cluster` |
+| [ADR-0187](../decisions/ADR-0187-show-prop-open-row-display.md) | Accepted | 2026-06-16 | telnet, pathreliability, voacap, commands, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0184](../decisions/ADR-0184-voacap-forecast-cache-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `path:internal/cluster, path:telnet` |
+| [ADR-0182](../decisions/ADR-0182-voacap-runtime-ssn-state-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `path:internal/cluster` |
+| [ADR-0181](../decisions/ADR-0181-rbn-startup-retry-and-console-liveness.md) | Accepted | 2026-06-16 | rbn, ingest, dashboard, lifecycle, operations | `path:internal/cluster` |
+| [ADR-0178](../decisions/ADR-0178-voacap-invalid-request-reason-diagnostics.md) | Accepted | 2026-06-12 | pathreliability, telnet, voacap, operations, observability, supportability | `area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0176](../decisions/ADR-0176-path-prediction-admission-reuse.md) | Accepted | 2026-06-11 | telnet, pathreliability, voacap, hot path, observability | `area:telnet, path:telnet` |
+| [ADR-0175](../decisions/ADR-0175-sparse-p50-voacap-outcome-diagnostics.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, operations, observability, supportability | `area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0174](../decisions/ADR-0174-beacon-rx-only-path-prediction.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, config, operations, supportability | `area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0173](../decisions/ADR-0173-voacap-rel-gated-open-fallback.md) | Accepted | 2026-06-11 | voacap, pathreliability, telnet, operations, supportability | `area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0172](../decisions/ADR-0172-show-prop-worker-refresh-and-glyph-columns.md) | Accepted | 2026-06-10 | telnet, voacap, pathreliability, config, commands, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0171](../decisions/ADR-0171-show-prop-voacap-outlook.md) | Superseded | 2026-06-10 | telnet, voacap, pathreliability, commands, supportability | `area:commands, area:telnet, path:commands, path:telnet` |
+| [ADR-0170](../decisions/ADR-0170-fine-coarse-union-scalar-evidence.md) | Superseded | 2026-06-10 | pathreliability, telnet diagnostics, receiver caps, model calibration | `area:telnet, path:telnet` |
+| [ADR-0169](../decisions/ADR-0169-bidirectional-noise-aware-voacap-fallback.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, model calibration | `path:telnet` |
+| [ADR-0168](../decisions/ADR-0168-voacap-p50-cache-comparison.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `path:internal/cluster, path:telnet` |
+| [ADR-0167](../decisions/ADR-0167-voacap-closed-sparse-p50-stage-counters.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `path:internal/cluster, path:telnet` |
+| [ADR-0166](../decisions/ADR-0166-closed-path-filter-token.md) | Accepted | 2026-06-09 | telnet, filter, pathreliability, voacap | `area:telnet, path:commands, path:telnet` |
+| [ADR-0164](../decisions/ADR-0164-voacap-rolling-hour-runtime-forecast-window.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, observability | `path:telnet` |
+| [ADR-0163](../decisions/ADR-0163-voacap-aligned-sparse-p50-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, supportability | `path:internal/cluster, path:telnet` |
+| [ADR-0162](../decisions/ADR-0162-voacap-hourly-forecast-window-cache.md) | Accepted | 2026-06-09 | voacap, pathreliability, retained-state, operations | `path:telnet` |
+| [ADR-0161](../decisions/ADR-0161-voacap-closed-only-path-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, config, operations | `path:internal/cluster, path:telnet` |
+| [ADR-0149](../decisions/ADR-0149-single-window-archive-retention.md) | Accepted | 2026-06-06 | archive, config, spot taxonomy, hot path | `area:spot, path:spot` |
+| [ADR-0148](../decisions/ADR-0148-post-stabilizer-shared-secondary-fanout.md) | Accepted | 2026-06-06 | internal/cluster, stabilizer, dedupe, archive, peer, hot path | `area:internal/cluster, area:peer, path:internal/cluster, path:peer` |
+| [ADR-0146](../decisions/ADR-0146-h3-path-cell-duplicate-work-removal.md) | Accepted | 2026-06-05 | spot, internal/cluster, pathreliability, hot path | `area:internal/cluster, area:spot, path:internal/cluster, path:spot` |
+| [ADR-0143](../decisions/ADR-0143-custom-scp-support-lookup-duplicate-work-removal.md) | Accepted | 2026-06-05 | spot, internal/correctionflow, custom_scp, hot path | `area:spot, path:spot` |
+| [ADR-0141](../decisions/ADR-0141-go-runtime-max-procs-yaml-control.md) | Accepted | 2026-06-04 | config, startup, runtime scheduler, operations | `path:internal/cluster` |
+| [ADR-0139](../decisions/ADR-0139-active-path-p50-histogram-lane-retention.md) | Accepted | 2026-06-04 | pathreliability, retained state, hot path, reports | `path:internal/cluster` |
+| [ADR-0138](../decisions/ADR-0138-yaml-owned-default-dedupe-policy.md) | Accepted | 2026-05-25 | config, dedupe, telnet, user records | `area:telnet, path:telnet` |
+| [ADR-0137](../decisions/ADR-0137-prod-user-dedupe-slow-bulk-update.md) | Accepted | 2026-05-25 | user records, dedupe, operations | `path:telnet` |
+| [ADR-0136](../decisions/ADR-0136-custom-scp-test-time-fixtures.md) | Accepted | 2026-05-23 | spot, custom_scp, tests | `area:spot, path:spot` |
+| [ADR-0135](../decisions/ADR-0135-path-cap8-enforcement-and-shadow-candidate-retirement.md) | Accepted | 2026-05-11 | pathreliability, config, retained state, propagation logs, reports | `path:telnet` |
+| [ADR-0134](../decisions/ADR-0134-path-observation-floor-and-receiver-diversity-gate.md) | Superseded | 2026-05-11 | pathreliability, config, telnet diagnostics, propagation logs | `area:telnet, path:telnet` |
+| [ADR-0133](../decisions/ADR-0133-path-receiver-cap-p50-shadow-histograms.md) | Superseded | 2026-05-11 | pathreliability, config, propagation logs, reports | `path:telnet` |
+| [ADR-0132](../decisions/ADR-0132-path-receiver-cap-shadow-candidates.md) | Superseded | 2026-05-10 | pathreliability, config, propagation logs, reports | `path:telnet` |
+| [ADR-0131](../decisions/ADR-0131-path-p50-midpoint-and-even-split-semantics.md) | Accepted | 2026-05-10 | pathreliability, telnet display, PATH filters | `area:telnet` |
+| [ADR-0128](../decisions/ADR-0128-remove-pathp50-diagnostics-and-clamp-config.md) | Accepted | 2026-05-10 | pathreliability, telnet diagnostics, config, reports | `area:telnet, path:commands, path:telnet` |
+| [ADR-0127](../decisions/ADR-0127-location-specific-path-noise-penalties.md) | Accepted | 2026-05-09 | pathreliability, config, telnet, reports | `area:telnet, path:telnet` |
+| [ADR-0126](../decisions/ADR-0126-active-p50-path-scoring.md) | Accepted | 2026-05-09 | pathreliability, telnet diagnostics, propagation logs | `area:telnet, path:telnet` |
+| [ADR-0125](../decisions/ADR-0125-gated-pathp50-shadow-comparison.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, propagation logs | `area:telnet, path:telnet` |
+| [ADR-0124](../decisions/ADR-0124-no-noise-penalty-path-evaluation.md) | Superseded | 2026-05-08 | pathreliability, config, telnet | `area:telnet, path:telnet` |
+| [ADR-0122](../decisions/ADR-0122-path-p50-shadow-diagnostics.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, config | `area:telnet` |
+| [ADR-0121](../decisions/ADR-0121-pskreporter-trusted-spot-materialization.md) | Accepted | 2026-05-07 | pskreporter, spot, hot path | `area:spot, path:spot` |
+| [ADR-0120](../decisions/ADR-0120-resolver-correction-state-hardening.md) | Accepted | 2026-05-06 | spot, correction, config, concurrency | `area:spot, path:spot` |
+| [ADR-0118](../decisions/ADR-0118-telnet-broadcast-job-value-queues.md) | Accepted | 2026-05-06 | telnet, fan-out, queues, hot path | `area:telnet, path:telnet` |
+| [ADR-0117](../decisions/ADR-0117-hot-path-duplicate-work-removal.md) | Accepted | 2026-05-06 | spot, output pipeline, custom_scp, telnet, mqtt | `area:spot, area:telnet, path:commands, path:internal/cluster, path:peer, path:spot` |
+| [ADR-0116](../decisions/ADR-0116-blank-beacon-comment-fallback.md) | Accepted | 2026-05-06 | spot, telnet, rbn, archive, peer | `area:peer, area:spot, area:telnet, path:internal/cluster, path:spot, path:telnet` |
+| [ADR-0115](../decisions/ADR-0115-dx-numeric-ssid-canonicalization.md) | Accepted | 2026-05-05 | spot, ingest, telnet, commands, replay | `area:commands, area:spot, area:telnet, path:commands, path:internal/cluster, path:peer, path:spot, path:telnet` |
+| [ADR-0114](../decisions/ADR-0114-human-comment-toxicity-classifier.md) | Accepted | 2026-05-05 | toxicity, telnet, output pipeline, config, archive | `area:telnet, path:internal/cluster, path:telnet` |
+| [ADR-0110](../decisions/ADR-0110-call-like-cty-admission.md) | Accepted | 2026-05-04 | spot, CTY, telnet, ingest, peer, replay | `area:peer, area:spot, area:telnet, path:commands, path:internal/cluster, path:peer, path:spot, path:telnet` |
+| [ADR-0099](../decisions/ADR-0099-readme-telnet-user-first-ordering.md) | Accepted | 2026-05-02 | docs, README, telnet | `area:telnet` |
+| [ADR-0097](../decisions/ADR-0097-yaml-ownership-boundary-docs.md) | Accepted | 2026-05-01 | config, docs, customgpt | `path:spot` |
+| [ADR-0096](../decisions/ADR-0096-path-prediction-low-count-logging.md) | Accepted | 2026-04-30 | pathreliability, telnet diagnostics, reports | `area:telnet, path:telnet` |
+| [ADR-0095](../decisions/ADR-0095-path-reliability-receiver-contribution-caps.md) | Accepted | 2026-04-30 | pathreliability, config, telnet diagnostics, reports | `area:telnet, path:telnet` |
+| [ADR-0093](../decisions/ADR-0093-file-only-connection-and-gate-event-logs.md) | Accepted | 2026-04-30 | logging, telnet, ingest, peer, reputation | `area:peer, area:telnet, path:internal/cluster, path:peer, path:telnet` |
+| [ADR-0091](../decisions/ADR-0091-peer-dxsummit-skimmer-marker-stripping.md) | Accepted | 2026-04-30 | peer, dxsummit, parser | `area:peer, path:peer` |
+| [ADR-0090](../decisions/ADR-0090-local-telnet-login-call-validation.md) | Superseded | 2026-04-30 | telnet, CTY, FCC ULS | `area:telnet, path:telnet` |
+| [ADR-0089](../decisions/ADR-0089-set-solar-help-routing.md) | Accepted | 2026-04-30 | commands, docs, customgpt | `area:commands` |
+| [ADR-0088](../decisions/ADR-0088-ft2-ingest-rate-dashboard-counter.md) | Accepted | 2026-04-26 | stats, ui, dashboard | `path:internal/cluster` |
+| [ADR-0086](../decisions/ADR-0086-user-path-sample-floor.md) | Accepted | 2026-04-26 | telnet, pathreliability, user records | `area:telnet, path:telnet` |
+| [ADR-0085](../decisions/ADR-0085-path-reliability-min-observation-count.md) | Accepted | 2026-04-26 | pathreliability, config, telnet diagnostics | `area:telnet` |
+| [ADR-0084](../decisions/ADR-0084-set-diag-modes-and-path-count.md) | Accepted | 2026-04-26 | telnet diagnostics, pathreliability | `area:telnet, path:telnet` |
+| [ADR-0081](../decisions/ADR-0081-operator-docs-completeness-pass.md) | Accepted | 2026-04-25 | docs, operator guide, release package | `path:telnet` |
+| [ADR-0080](../decisions/ADR-0080-custom-scp-retained-heap-layout.md) | Accepted | 2026-04-25 | custom_scp, retained state, profiling | `path:spot` |
+| [ADR-0079](../decisions/ADR-0079-whospotsme-optional-band-compact-output.md) | Accepted | 2026-04-24 | commands, docs | `area:commands, path:commands` |
+| [ADR-0077](../decisions/ADR-0077-compile-date-binary-version.md) | Superseded | 2026-04-24 | build metadata, release packaging, operator console | `path:commands` |
+| [ADR-0075](../decisions/ADR-0075-output-pipeline-context-allocation.md) | Accepted | 2026-04-24 | main output pipeline, FT confidence, allocation | `path:internal/cluster, path:spot` |
+| [ADR-0073](../decisions/ADR-0073-root-live-runtime-boundary-and-root-artifact-hygiene.md) | Accepted | 2026-04-23 | repo structure, internal/cluster, cmd, docs | `area:internal/cluster, path:internal/cluster` |
+| [ADR-0071](../decisions/ADR-0071-whospotsme-rolling-country-summary.md) | Accepted | 2026-04-23 | commands, config, main output pipeline, spot | `area:commands, area:spot, path:commands, path:spot` |
+| [ADR-0070](../decisions/ADR-0070-event-filters-preserve-untagged-spots.md) | Accepted | 2026-04-23 | filter, telnet, commands, docs | `area:commands, area:telnet, path:telnet` |
+| [ADR-0069](../decisions/ADR-0069-single-spot-taxonomy-yaml.md) | Accepted | 2026-04-22 | spot, config, filter, telnet, pskreporter, pathreliability | `area:spot, area:telnet, path:spot` |
+| [ADR-0068](../decisions/ADR-0068-event-comment-tags-and-filter-contract.md) | Superseded | 2026-04-22 | spot, filter, telnet, archive, commands, docs | `area:commands, area:spot, area:telnet, path:spot, path:telnet` |
+| [ADR-0067](../decisions/ADR-0067-centralized-yaml-settings-enforcement.md) | Accepted | 2026-04-22 | config, pathreliability, solarweather, spot, runtime, reports | `area:spot, path:commands, path:spot` |
+| [ADR-0066](../decisions/ADR-0066-dxsummit-http-ingest.md) | Accepted | 2026-04-21 | dxsummit, config, spot, runtime, docs | `area:spot, path:peer, path:spot` |
+| [ADR-0065](../decisions/ADR-0065-path-reliability-freshness-gate.md) | Accepted | 2026-04-20 | pathreliability, telnet, reports, config | `area:telnet, path:telnet` |
+| [ADR-0064](../decisions/ADR-0064-band-specific-path-noise-penalties.md) | Superseded | 2026-04-20 | pathreliability, telnet, config | `area:telnet, path:telnet` |
+| [ADR-0063](../decisions/ADR-0063-configurable-bulletin-dedupe.md) | Accepted | 2026-04-19 | config, peer, telnet fan-out | `area:peer, area:telnet, path:peer, path:telnet` |
+| [ADR-0062](../decisions/ADR-0062-shared-ingest-flood-control.md) | Accepted | 2026-04-08 | config, ingest, dedupe, stats, docs | `path:peer` |
+| [ADR-0060](../decisions/ADR-0060-source-aware-ft-burst-clustering.md) | Accepted | 2026-04-08 | main output pipeline, FT confidence, stats, docs | `path:telnet` |
+| [ADR-0058](../decisions/ADR-0058-pskreporter-ft-frequency-canonicalization.md) | Accepted | 2026-04-08 | pskreporter ingest, spot, archive, mode inference, FT confidence | `area:spot, path:spot, path:telnet` |
+| [ADR-0057](../decisions/ADR-0057-ft-confidence-corroboration.md) | Superseded | 2026-04-07 | main output pipeline, filter, custom_scp, docs | `path:spot, path:telnet` |
+| [ADR-0056](../decisions/ADR-0056-local-self-spots-operator-authoritative-v-path.md) | Accepted | 2026-03-27 | commands, main output pipeline, telnet, custom_scp, docs | `area:commands, area:telnet, path:peer, path:spot` |
+| [ADR-0055](../decisions/ADR-0055-ft2-explicit-mode-support-and-filter-contract.md) | Accepted | 2026-03-27 | spot, pskreporter, filter, telnet, commands, docs | `area:commands, area:spot, area:telnet` |
+| [ADR-0054](../decisions/ADR-0054-peering-control-priority-and-local-acceptance-relay.md) | Accepted | 2026-03-07 | peer | `area:peer, path:peer` |
+| [ADR-0053](../decisions/ADR-0053-peering-receive-only-forwarding-knob.md) | Accepted | 2026-03-07 | config, peer, main output pipeline | `area:peer, path:peer` |
+| [ADR-0052](../decisions/ADR-0052-region-aware-mode-inference-and-unknown-filter-token.md) | Accepted | 2026-03-07 | spot, main output pipeline, filter, telnet, docs | `area:spot, area:telnet, path:telnet` |
+| [ADR-0051](../decisions/ADR-0051-mode-inference-provenance-and-band-default-policy.md) | Superseded | 2026-03-06 | spot, rbn, pskreporter, commands | `area:commands, area:spot` |
+| [ADR-0050](../decisions/ADR-0050-peering-hop-canonicalization-pc92-dedupe-and-overlong-diagnostics.md) | Accepted | 2026-03-05 | peer/protocol, peer/manager, peer/reader | `path:peer` |
+| [ADR-0049](../decisions/ADR-0049-peer-publish-local-human-only.md) | Accepted | 2026-03-03 | main output pipeline, peer | `area:peer, path:peer` |
+| [ADR-0048](../decisions/ADR-0048-multi-dimensional-prelogin-admission-and-logging-guardrails.md) | Accepted | 2026-03-03 | telnet/session admission, reputation integration, config, observability | `path:telnet` |
+| [ADR-0047](../decisions/ADR-0047-peering-explicit-enable-semantics.md) | Accepted | 2026-03-03 | config, peer | `area:peer` |
+| [ADR-0045](../decisions/ADR-0045-10hz-frequency-resolution-fixed-telnet-mode-column.md) | Accepted | 2026-02-28 | spot, skew, main output pipeline, telnet formatting | `area:spot, area:telnet` |
+| [ADR-0044](../decisions/ADR-0044-resolver-bayes-capped-gate-bonus.md) | Accepted | 2026-02-28 | spot/correction, main output pipeline, replay, config | `path:spot` |
+| [ADR-0043](../decisions/ADR-0043-custom-scp-v-only-admission.md) | Accepted | 2026-02-28 | spot/custom_scp, main output pipeline, confidence semantics | `path:spot` |
+| [ADR-0042](../decisions/ADR-0042-telnet-reject-workers-and-writer-microbatching.md) | Accepted | 2026-02-27 | telnet/accept path, fan-out cache, writer loop, config | `path:telnet` |
+| [ADR-0041](../decisions/ADR-0041-telnet-tier-a-prelogin-admission-gate.md) | Accepted | 2026-02-27 | telnet/session admission, config, main network observability | `path:telnet` |
+| [ADR-0039](../decisions/ADR-0039-custom-scp-runtime-evidence-and-shared-pebble-resilience.md) | Accepted | 2026-02-27 | main output pipeline, spot/correction, config, persistence | `path:spot` |
+| [ADR-0036](../decisions/ADR-0036-resolver-confusion-tiebreak-runtime-replay-parity.md) | Accepted | 2026-02-26 | main output pipeline, cmd/rbn_replay, cmd/callcorr_reveng_rebuilt, internal/correctionflow, spot/signal_resolver | `path:spot` |
+| [ADR-0034](../decisions/ADR-0034-resolver-recent-plus1-corroborator-rail.md) | Accepted | 2026-02-26 | main output pipeline, spot/correction, correctionflow, replay, config | `path:spot` |
+| [ADR-0033](../decisions/ADR-0033-resolver-neighborhood-and-contested-edit-neighbor-rails.md) | Accepted | 2026-02-26 | main output pipeline, correctionflow, telnet suppression, replay, config | `area:telnet` |
+| [ADR-0032](../decisions/ADR-0032-resolver-primary-family-gate-parity-and-conservative-contested-glyphs.md) | Accepted | 2026-02-26 | main output pipeline, spot/correction | `path:spot` |
+| [ADR-0027](../decisions/ADR-0027-resolver-reliability-weighted-voting.md) | Accepted | 2026-02-25 | spot/signal_resolver, main output pipeline | `path:spot` |
+| [ADR-0026](../decisions/ADR-0026-resolver-primary-switchover-mode.md) | Accepted | 2026-02-25 | main output pipeline, spot/correction, config | `path:spot` |
+| [ADR-0022](../decisions/ADR-0022-phase2-signal-resolver-shadow-mode.md) | Proposed | 2026-02-23 | spot/correction, main output pipeline, stats | `path:spot` |
+| [ADR-0021](../decisions/ADR-0021-call-correction-ambiguity-guard-and-quality-rail.md) | Accepted | 2026-02-23 | spot/correction | `path:spot` |
+| [ADR-0019](../decisions/ADR-0019-spot-distance-core-and-cleanup-runner.md) | Accepted | 2026-02-23 | spot/correction, spot cleanup lifecycle | `area:spot, path:spot` |
+| [ADR-0018](../decisions/ADR-0018-filter-mutation-and-telnet-handler-consolidation.md) | Accepted | 2026-02-23 | filter, telnet/filter command engine | `path:telnet` |
+| [ADR-0016](../decisions/ADR-0016-call-correction-family-aware-recent-and-delta2-rails.md) | Accepted | 2026-02-23 | main/telnet fan-out, spot/correction, config | `path:spot` |
+| [ADR-0015](../decisions/ADR-0015-call-correction-family-policy-yamlization.md) | Accepted | 2026-02-23 | config, spot/correction, main/telnet fan-out | `path:spot` |
+| [ADR-0014](../decisions/ADR-0014-call-correction-family-policy.md) | Accepted | 2026-02-22 | spot/correction, main/telnet fan-out | `path:spot` |
+| [ADR-0013](../decisions/ADR-0013-call-correction-telnet-stabilizer.md) | Accepted | 2026-02-17 | main/telnet fan-out | `path:spot, path:telnet` |
+| [ADR-0012](../decisions/ADR-0012-cc-show-dx-alias.md) | Accepted | 2026-02-17 | commands/processor | `path:commands` |
+| [ADR-0011](../decisions/ADR-0011-show-history-dxcc-selector.md) | Accepted | 2026-02-17 | commands/processor | `path:commands` |
+| [ADR-0009](../decisions/ADR-0009-call-correction-stacked-prior-recent-bonus.md) | Accepted | 2026-02-14 | spot/correction | `path:spot` |
+| [ADR-0008](../decisions/ADR-0008-call-correction-recent-band-bonus.md) | Accepted | 2026-02-14 | spot/correction | `path:spot` |
+| [ADR-0007](../decisions/ADR-0007-call-correction-topk-prior-bonus-observability.md) | Accepted | 2026-02-13 | spot/correction | `path:spot` |
+| [ADR-0006](../decisions/ADR-0006-confusion-model-tie-break-ranking.md) | Accepted | 2026-02-13 | spot/correction | `path:spot` |
+| [ADR-0005](../decisions/ADR-0005-mode-specific-spotter-reliability.md) | Accepted | 2026-02-13 | spot/correction | `path:spot` |
+| [ADR-0004](../decisions/ADR-0004-call-correction-slash-precedence.md) | Accepted | 2026-02-08 | spot/correction | `path:spot` |
+| [ADR-0003](../decisions/ADR-0003-call-correction-anchor-gating.md) | Accepted | 2026-02-07 | spot/correction | `path:spot` |
 
 ## Limits
 

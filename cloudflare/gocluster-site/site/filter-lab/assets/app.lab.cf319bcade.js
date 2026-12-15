@@ -984,9 +984,9 @@ const DATA = (() => {
   const MODE_FAMILY = { CW: "cw", RTTY: "rtty", FT8: "ft", FT4: "ft", FT2: "ft", JS8: "ft", PSK: "psk", MSK144: "psk", USB: "ssb", LSB: "ssb", SSTV: "ssb", UNKNOWN: "unk" };
 
   const CONF = {
-    V: ["Verified", "Strongly corroborated by many reports."],
-    P: ["Probable", "Corroborated, below the strongest level."],
-    S: ["Single", "One current report with on-band support for the call."],
+    V: ["Verified", "A stronger confidence result; policy exceptions also apply."],
+    P: ["Probable", "A probable or contested result."],
+    S: ["Single", "A single-level confidence result with applicable support."],
     "?": ["Unconfirmed", "Little supporting evidence yet."],
     C: ["Corrected", "The call was corrected and the new call passed validation."],
     B: ["Busted?", "A suggested correction failed validation; the original call was kept."],
@@ -4550,7 +4550,7 @@ function SpotDrawer() {
         <div class="sd-row"><${ConfBadge} conf=${s.conf} big /><div><b>${conf ? conf[0] : "Not rated"}</b><span class="muted">${conf ? conf[1] : "Confidence is not rated for this mode."}</span></div></div>
       </section>
       <section class="sd-card">
-        <div class="sd-row"><${PathGlyph} cls=${s.path} size="lg" /><div><b>${s.path ? `Path ${pth[1].toLowerCase()}` : "Path not shown"}</b><span class="muted">${!s.path ? (s.kind === "history" ? "History rows carry no path rating." : "Path display is off for this login.") : s.path === "INSUFFICIENT" ? "Not enough recent evidence to rate this path. Blank does not mean closed." : `From ${S.snap.settings.grid || "your grid"}${S.snap.settings.noise ? ` with ${S.snap.settings.noise.toLowerCase()} noise` : ""}. A hint, not a promise.`}</span></div></div>
+        <div class="sd-row"><${PathGlyph} cls=${s.path} size="lg" /><div><b>${s.path ? `Path ${pth[1].toLowerCase()}` : "Path not shown"}</b><span class="muted">${!s.path ? (s.kind === "history" ? "History rows carry no path rating." : "No path rating is shown; display or prediction may be unavailable.") : s.path === "INSUFFICIENT" ? "Not enough recent evidence to rate this path. Blank does not mean closed." : `From ${S.snap.settings.grid || "your grid"}${S.snap.settings.noise ? ` with ${S.snap.settings.noise.toLowerCase()} noise` : ""}. A hint, not a promise.`}</span></div></div>
         ${prop ? html`<div class="prop" aria-label="Next 12 hours"><div class="muted small">Next 12 hours on ${s.band} ${s.mode === "FT8" ? "FT8" : "CW"}</div>
           <div class="prop-row">${prop.slice(0, 12).map(p => html`<div class=${"ph p-" + p.cls.toLowerCase()} title=${`${pad2(p.hour)}Z ${p.cls}`}><i></i><span class="mono">${pad2(p.hour)}</span></div>`)}</div></div>` : null}
       </section>

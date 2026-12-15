@@ -4,6 +4,14 @@
 - **Date:** 2026-12-10
 - **Related:** ADR-0383, ADR-0402, ADR-0403, `pathreliability/`, `telnet/server.go`, `internal/cluster/bootstrap.go`, `data/config/path_reliability.yaml`
 
+## Current operational annotation
+
+Path configuration is loaded at startup. Disabling Bayesian fusion in the
+configuration takes effect after restart, not immediately in a running process.
+Use `SET DIAG PATH` for `ppbay`/`ppbayc` diagnostics. `ActiveUnits()` uses
+cap-admitted support in enforce mode and raw usable support in off/shadow.
+The decision text below is retained as the historical record.
+
 ## Context
 
 Previously, when a live HF skywave path (`80m`–`10m`) had fresh sparse observations (`HasP50 == true`, `Source == SourceInsufficient`), GoCluster applied discrete fallback rules against SondaML (`PropPriorFallback`):

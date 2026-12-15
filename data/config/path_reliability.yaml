@@ -221,7 +221,7 @@ merge_transmit_weight: 0.4
 # Per-mode glyph thresholds in FT8-equivalent dB, after ingest normalization.
 # Observed p50 uses the highest satisfied high/medium/low threshold, or
 # UNLIKELY for any value below low. The unlikely key is required and validated
-# for threshold ordering. The separate VOACAP closed check uses <= closed.
+# for threshold ordering. Prior and fused closed checks use <= closed.
 mode_thresholds:
   ft8:
     high: -13

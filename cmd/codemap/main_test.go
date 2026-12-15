@@ -273,6 +273,73 @@ func TestADRLineEndingsDoNotChangeMap(t *testing.T) {
 	}
 }
 
+func TestDecisionLogPathsMatchContentAndLinkFromNestedMap(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "docs", "decisions")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	log := "| ADR-0002 | Legacy | Accepted | 2026-01-01 | sample | - | - | `docs/decisions/ADR-0002-old.md` |\n" +
+		"| ADR-0003 | Linked | Accepted | 2026-01-02 | unrelated | - | - | [ADR-0003](decisions/ADR-0003-new.md) |\n"
+	if err := os.WriteFile(filepath.Join(root, "docs", "decision-log.md"), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"ADR-0002-old.md": "legacy text",
+		"ADR-0003-new.md": "Referenced owner: `sample/file.go`",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	load := func() mapData {
+		t.Helper()
+		records, err := loadADRs(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data := buildMapData(mapSpec{ID: "sample", Output: "docs/code-maps/nested/sample.md"}, "dxcluster", []packageInfo{{ImportPath: "dxcluster/sample", RelDir: "sample"}}, records)
+		data.Fingerprint = fingerprint(data)
+		return data
+	}
+	data := load()
+	if len(data.RelatedADRs) != 2 {
+		t.Fatalf("expected both ADRs, including content-only match: %+v", data.RelatedADRs)
+	}
+	cases := []struct{ output, prefix string }{
+		{"docs/code-maps/sample.md", "../decisions/"},
+		{"docs/code-maps/nested/sample.md", "../../decisions/"},
+	}
+	if os.PathSeparator == '\\' {
+		cases = append(cases, struct{ output, prefix string }{`docs\code-maps\nested\sample.md`, "../../decisions/"})
+	}
+	for _, tc := range cases {
+		data.Spec.Output = tc.output
+		markdown := renderMarkdown(data)
+		for id, name := range map[string]string{"ADR-0002": "ADR-0002-old.md", "ADR-0003": "ADR-0003-new.md"} {
+			link := tc.prefix + name
+			if !strings.Contains(markdown, "["+id+"]("+link+")") {
+				t.Errorf("missing link from %s: %s -> %s", tc.output, id, link)
+			}
+			got := filepath.Clean(filepath.Join(root, filepath.Dir(filepath.FromSlash(tc.output)), filepath.FromSlash(link)))
+			want := filepath.Join(dir, name)
+			if got != want {
+				t.Errorf("link target = %q, want %q", got, want)
+			}
+			if _, err := os.Stat(got); err != nil {
+				t.Errorf("link target missing: %v", err)
+			}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ADR-0003-new.md"), []byte("Referenced owner: `sample/other.go`"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changed := load()
+	if len(changed.RelatedADRs) != 2 || changed.Fingerprint == data.Fingerprint {
+		t.Fatal("ADR content change must preserve the match and change fingerprint")
+	}
+}
+
 func loadADRFixture(t *testing.T, lineEnding string) []adrRecord {
 	t.Helper()
 	repoRoot := t.TempDir()

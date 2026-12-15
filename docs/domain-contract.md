@@ -1221,8 +1221,8 @@ SETTINGS/CAPABILITIES work in CC without exposing empty/inactive GO rules and
 include compatibility guidance. SETTINGS can switch the active bank. All
 changes preserve the other bank and use the whole-preference revision. Complete
 both-bank restore and native CC editing use [schema seven](cc-dialect.md#yaml-and-backups).
-Schema 6 keeps rule slots 0–9. When the active GO bank contains a higher
-slot, FILTER and CONFIG return `schema7_required`, including validation of a
+Schema 6 keeps rule slots 0–9. When the current or proposed GO bank contains a higher slot or CLUBLOG rule,
+FILTER and CONFIG return `schema7_required`, including validation of a
 complete CONFIG. SETTINGS and CAPABILITIES omit rule status in this case.
 
 Every `GET YAML FILTER|SETTINGS|CONFIG|CAPABILITIES SCHEMA 6 [ID <id>]` requires

@@ -25,6 +25,7 @@ func installTaskHelp(catalog *helpCatalog, dialect string) {
 		{"SPOTS", "Find spots or report a station.", []string{
 			"Find spots or report a station:",
 			"  " + show + " 10", "  Show up to 10 recent spots that match your filters.",
+			"  Your own saved spots can bypass personal rules; other controls still apply.",
 			"", "Find a call, band or mode:",
 			"  " + show + " K1ABC 10", "  " + show + " 10 BAND 20", "  " + show + " 10 MODE CW",
 			"  These searches do not change your saved filters.",
@@ -38,7 +39,7 @@ func installTaskHelp(catalog *helpCatalog, dialect string) {
 			"Change your location and settings:",
 			"  SHOW SETTINGS", "  Show your saved settings and session details.",
 			"", "Set your location:", "  SET GRID FN31", "  Replace FN31 with your own grid square.",
-			"  This saves your location.",
+			"  Check the response for a warning if saving fails.",
 			"", "Choose other settings:",
 			"  HELP SET NOISE", "  Choose the noise level at your station.",
 			"  HELP SET DEDUPE", "  Choose how often repeated spots appear.",
@@ -47,7 +48,8 @@ func installTaskHelp(catalog *helpCatalog, dialect string) {
 			"  HELP SET PATHSAMPLES", "  Set the minimum recent reports for path ratings.",
 			"  HELP SHOW PROP", "  View the path outlook to a station or place.",
 			"  HELP DIALECT", "  View or change your command style.",
-			"", "Reading settings pauses live spots. Use RESUME when ready.",
+			"", "In text and VE7CC, reading settings pauses live spots.",
+			"JSON readback does not pause; text resumes automatically or with RESUME.",
 		}},
 		{"FILTER EXAMPLES", "Try a complete filter setup.", filterExampleHelpLines(dialect)},
 		{"FILTERS", "Learn how to change which spots you receive.", filterGuideHelpLines(dialect)},
@@ -64,6 +66,9 @@ func installTaskHelp(catalog *helpCatalog, dialect string) {
 	for _, page := range pages {
 		catalog.entries[page.topic] = helpEntry{summary: page.topic + " - " + page.summary, lines: page.lines}
 	}
+	catalog.entries["SHOW CLUBLOG"] = helpEntry{summary: "SHOW CLUBLOG - Show ranking data status.", lines: []string{
+		"SHOW CLUBLOG", "Show the availability and age of the Club Log ranking data.",
+	}}
 }
 
 func presetGuideHelpLines() []string {
@@ -87,7 +92,7 @@ func archiveHelpExamples(show string) []string {
 		fmt.Sprintf("  %-29sSearch for CW spots on 20m.", show+" 10 BAND 20 MODE CW"),
 		fmt.Sprintf("  %-29sFind spots with CQ in the comment.", show+" 10 COMMENT CQ"),
 		"These searches don't change your saved filters.",
-		"",
+		"", "Your own saved spots can bypass personal rules; other controls still apply.",
 	}
 }
 

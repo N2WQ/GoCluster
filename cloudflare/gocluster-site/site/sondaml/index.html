@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>document.documentElement.classList.add('js')</script>
 <title>SondaML: Real-Time HF Propagation &amp; Bayesian Path Fusion in GoCluster</title>
-<meta name="description" content="How SondaML works in GoCluster: 154 months of WSPR training data, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.">
+<meta name="description" content="How SondaML works in GoCluster: a 154-month WSPR archive with separate training and test periods, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.">
 <link rel="canonical" href="https://www.n2wq.com/sondaml/">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="author" content="N2WQ">
@@ -13,17 +13,17 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="GoCluster">
 <meta property="og:title" content="SondaML: Real-Time HF Propagation &amp; Bayesian Path Fusion in GoCluster">
-<meta property="og:description" content="How SondaML works in GoCluster: 154 months of WSPR training data, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.">
+<meta property="og:description" content="How SondaML works in GoCluster: a 154-month WSPR archive with separate training and test periods, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.">
 <meta property="og:url" content="https://www.n2wq.com/sondaml/">
 <meta property="og:image" content="https://www.n2wq.com/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="GoCluster: a cleaner, smarter DX cluster">
 <meta property="og:locale" content="en_US">
-<meta property="article:modified_time" content="2026-12-11T09:00:00-05:00">
+<meta property="article:modified_time" content="2026-12-15T12:16:25-05:00">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SondaML: Real-Time HF Propagation &amp; Bayesian Path Fusion in GoCluster">
-<meta name="twitter:description" content="How SondaML works in GoCluster: 154 months of WSPR training data, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.">
+<meta name="twitter:description" content="How SondaML works in GoCluster: a 154-month WSPR archive with separate training and test periods, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.">
 <meta name="twitter:image" content="https://www.n2wq.com/assets/og.png">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon.ico" sizes="32x32">
@@ -31,7 +31,7 @@
 <link rel="manifest" href="../site.webmanifest">
 <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/sondaml-training.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"SondaML: Real-Time HF Propagation & Bayesian Path Fusion in GoCluster","description":"How SondaML works in GoCluster: 154 months of WSPR training data, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.","url":"https://www.n2wq.com/sondaml/","datePublished":"2026-12-11T09:00:00-05:00","dateModified":"2026-12-11T09:00:00-05:00","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/sondaml/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://www.n2wq.com/features/"},{"@type":"ListItem","position":3,"name":"SondaML","item":"https://www.n2wq.com/sondaml/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.n2wq.com/#org","name":"GoCluster","url":"https://www.n2wq.com/","logo":"https://www.n2wq.com/assets/icon-512.png","sameAs":["https://github.com/N2WQ/GoCluster","https://groups.io/g/Go-Cluster"],"founder":{"@id":"https://www.n2wq.com/about/#n2wq"}},{"@type":"WebSite","@id":"https://www.n2wq.com/#website","url":"https://www.n2wq.com/","name":"GoCluster","alternateName":["GoCluster DX Cluster"],"publisher":{"@id":"https://www.n2wq.com/#org"},"inLanguage":"en"},{"@type":"Person","@id":"https://www.n2wq.com/about/#n2wq","name":"N2WQ","alternateName":"N2WQ","url":"https://www.n2wq.com/about/","sameAs":["https://www.qrz.com/db/N2WQ","https://github.com/N2WQ"],"description":"Amateur radio contester and author of GoCluster"},{"@type":"TechArticle","headline":"SondaML: Real-Time HF Propagation & Bayesian Path Fusion in GoCluster","description":"How SondaML works in GoCluster: a 154-month WSPR archive with separate training and test periods, 31 physics-grounded inputs, live GFZ/NOAA space weather, Bayesian sparse-path fusion, validation results, and honest limitations.","url":"https://www.n2wq.com/sondaml/","datePublished":"2026-12-11T09:00:00-05:00","dateModified":"2026-12-15T12:16:25-05:00","inLanguage":"en","author":{"@id":"https://www.n2wq.com/about/#n2wq"},"publisher":{"@id":"https://www.n2wq.com/#org"},"image":"https://www.n2wq.com/assets/og.png","mainEntityOfPage":"https://www.n2wq.com/sondaml/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.n2wq.com/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://www.n2wq.com/features/"},{"@type":"ListItem","position":3,"name":"SondaML","item":"https://www.n2wq.com/sondaml/"}]}]}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -48,7 +48,7 @@
 </header>
 <main id="main">
 <section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li><a href="../features/#sondaml">Features</a></li><li aria-current="page">SondaML</li></ol></nav>
-<span class="eyebrow">Propagation Transparency</span><h1>How SondaML works in GoCluster</h1><p class="lede">SondaML is GoCluster’s embedded HF skywave propagation model. Paired with live space weather and Bayesian sparse-path fusion, it answers one question for contesters and DXers: is this path open from my station right now?</p><p class="updated">Last updated <time datetime="2026-12-11T09:00:00-05:00">11 December 2026</time> · by <a href="../about/" style="color:#c9d3e6">N2WQ</a></p></div></section>
+<span class="eyebrow">Propagation Transparency</span><h1>How SondaML works in GoCluster</h1><p class="lede">SondaML is GoCluster’s embedded HF skywave propagation model. Paired with live space weather and Bayesian sparse-path fusion, it answers one question for contesters and DXers: is this path open from my station right now?</p><p class="updated">Last updated <time datetime="2026-12-15T12:16:25-05:00">15 December 2026</time> · by <a href="../about/" style="color:#c9d3e6">N2WQ</a></p></div></section>
 
 <section class="bg-white" id="why"><div class="wrap">
  <div class="section-head reveal"><span class="eyebrow">The Problem</span><h2>Why we built SondaML</h2></div>
@@ -65,11 +65,11 @@
 <section id="training"><div class="wrap">
  <div class="section-head reveal"><span class="eyebrow">Training Data</span><h2>How SondaML was trained</h2></div>
  <div class="prose reveal">
-  <p>SondaML (currently <strong>v4.4</strong>) was trained on a <strong>154-month WSPR reception archive</strong> paired with historical solar and geomagnetic conditions:</p>
+  <p>SondaML (currently <strong>v4.4</strong>) was developed from a <strong>154-month WSPR reception archive</strong> paired with historical solar and geomagnetic conditions. The archive was split into training, validation and test periods:</p>
   <ul>
-   <li><strong>Both heard and unheard paths (~20 million examples):</strong> For each band and time slot, we paired decoded signals (measured SNR) with <em>missed receptions</em> between active transmitters and active receivers. Including active pairs that failed to decode teaches the model what a closed or marginal path looks like—not just what open paths look like.</li>
-   <li><strong>Strict out-of-time testing:</strong> The model was fitted, validated, and tested on separate time blocks from <strong>2014–2025</strong>, with <strong>January–October 2026</strong> reserved completely as a later unseen test period.</li>
-   <li><strong>Signal level plus calibrated uncertainty:</strong> Training happens in two stages. First, the network learns expected signal-to-noise ratio (on a 100 W WSPR reference scale in a 2500 Hz bandwidth) while accounting for persistent differences between stations. Second, with the learned signal level fixed, it refines its predicted <strong>uncertainty (σ)</strong>—so SondaML knows both what signal level to expect and how confident it is on that route and under those conditions.</li>
+   <li><strong>Decoded reports and non-heard proxies (~20 million training examples):</strong> The training set includes measured signal levels and sampled non-heard pairs, including rolling proxies. A non-heard pair does not prove a reception was attempted or that a path was closed.</li>
+   <li><strong>Separate time periods:</strong> The recorded fit, validation and earlier test use separate blocks from <strong>2014–2025</strong>. <strong>January–October 2026</strong> was excluded from the recorded fit and validation and used for testing; test results were available during development.</li>
+   <li><strong>Signal level plus estimated uncertainty:</strong> Training happens in two stages. First, the network learns expected signal-to-noise ratio (on a 100 W WSPR reference scale in a 2500 Hz bandwidth) while accounting for persistent differences between stations. Second, with the learned signal level fixed, it refines its predicted <strong>uncertainty (σ)</strong>—an estimated spread, not a calibrated probability of making a contact.</li>
   </ul>
  </div>
  <figure class="sondaml-training" aria-labelledby="sondaml-training-heading">
@@ -97,17 +97,17 @@
         <figcaption>Illustration · one WSPR time slot on 20 m</figcaption>
         <dl>
           <div><dt class="mono">TX → RX A</dt><dd>Decoded signal with a measured signal-to-noise ratio</dd></div>
-          <div><dt class="mono">TX ⇢ RX B</dt><dd>Active receiver, no decode from this transmitter</dd></div>
+          <div><dt class="mono">TX ⇢ RX B</dt><dd>Sampled non-heard pair; an attempted decode is not established</dd></div>
         </dl>
       </figure>
-      <p>A missed decode from an active pair is indirect evidence about the path. The training set contains about <strong>20 million examples</strong>, including both kinds.</p>
+      <p>Non-heard pairs are proxy examples, including rolling proxies; they do not prove an attempted reception or a closed path. The training set contains about <strong>20 million examples</strong>.</p>
     </section>
 
     <span class="flow-arrow" aria-hidden="true">→</span>
 
     <section class="training-stage fit" aria-labelledby="sondaml-training-fit">
       <h4 id="sondaml-training-fit">Fit the neural network</h4>
-      <p>Use the recorded signal levels and the missed receptions to learn how paths behave.</p>
+      <p>Use recorded signal levels and sampled non-heard proxies to learn path patterns.</p>
       <div class="fit-stages">
         <div><h5>Learn the signal level</h5><p>Account for persistent differences between stations during fitting.</p></div>
         <div><h5>Refine the uncertainty</h5><p>Adjust the predicted spread while keeping the learned signal level fixed.</p></div>
@@ -148,8 +148,8 @@
    <li><strong>Frequency &amp; path geometry:</strong> Operating frequency, arc length, midpoint location, and latitude span. For paths of <strong>4,000 km or longer</strong>, SondaML evaluates both the <strong>short path</strong> and the <strong>long path</strong> and combines them by RF power sum. Predictions are strictly reciprocal (<code>A → B</code> equals <code>B → A</code> before your local receive noise is applied).</li>
    <li><strong>Daylight, darkness &amp; gray line:</strong> Solar zenith angle at both endpoints, the midpoint, and along the interior of the path, plus solar hour angle (capturing dawn/dusk asymmetry) and day of year.</li>
    <li><strong>Geomagnetic &amp; auroral exposure:</strong> Geomagnetic latitude along the arc (using the IGRF-14 dipole model) and the fraction of the path crossing the <strong>dynamic auroral oval</strong>, whose boundary shifts equatorward as geomagnetic activity (<code>Hp30</code>) rises.</li>
-   <li><strong>Land vs. ocean reflections:</strong> Using an embedded 0.5° global ocean mask, SondaML checks how many of the 15 interior reflection points fall over salt water, where multi-hop ground reflections lose less signal than over land.</li>
-   <li><strong>Live space weather (strictly causal):</strong> GoCluster polls live space-weather feeds in the background—<strong>GFZ Potsdam</strong> (<code>Hp30</code>, solar flux fallback) and <strong>NOAA SWPC</strong> (<code>F10.7</code> solar flux, <code>Kp</code> fallback, L1 solar wind speed <code>Vsw</code> and southward <code>Bz</code>, Kyoto <code>Dst</code>, and Geospace 7-day <code>Dst</code> fallback). It tracks current levels, trailing averages, 12-hour/24-hour peaks, and storm recovery using <strong>only completed time bins</strong>, with automatic primary-to-fallback failover and graceful decay toward quiet defaults if an upstream feed goes offline.</li>
+   <li><strong>Land vs. ocean reflections:</strong> Using an embedded 0.5° global ocean mask, SondaML checks how many of the 15 interior reflection points fall over salt water, where multi-hop ground reflections can lose less signal than over land.</li>
+   <li><strong>Live space weather:</strong> GoCluster polls live space-weather feeds in the background—<strong>GFZ Potsdam</strong> (<code>Hp30</code>, solar flux fallback) and <strong>NOAA SWPC</strong> (<code>F10.7</code> solar flux, <code>Kp</code> fallback, L1 solar wind speed <code>Vsw</code> and southward <code>Bz</code>, Kyoto <code>Dst</code>, and Geospace 7-day <code>Dst</code> fallback). It tracks current levels, trailing averages, 12-hour/24-hour peaks, and storm recovery using <strong>only completed time bins</strong>, with fallback providers for Hp30, solar flux and Dst. Solar-wind Bz and speed use single NOAA streams; the store handles outages and decays toward quiet defaults. Completed local bins do not establish upstream publication timing.</li>
   </ul>
  </div>
 </div></section>
@@ -161,7 +161,7 @@
   <ul>
    <li><strong>Per-mode calibration:</strong> Everyday CW, RTTY, and SSB stations operate with different link budgets than 100 W WSPR. GoCluster applies mode-specific offsets (<code>+8 dB</code> for CW, <code>+6 dB</code> for RTTY/USB/LSB, <code>0 dB</code> for FT8/FT4/PSK). <strong>Beacons</strong> keep a separate <code>0 dB</code> offset so low-power omnidirectional beacons do not inherit everyday CW station power.</li>
    <li><strong>Your receive noise (<code>SET NOISE</code>):</strong> Your configured noise class (<code>Quiet</code> 0 dB, <code>Rural</code> 4 dB, <code>Suburban</code> 12 dB, <code>Urban</code> 17 dB, <code>Industrial</code> 20 dB) is subtracted <strong>only from the receive leg</strong>—local noise hurts what you hear, not how loudly you are heard. GoCluster then blends receive (60%) and transmit (40%) for ordinary two-way spots, or uses receive-only for beacons.</li>
-   <li><strong>Mode thresholds &amp; reliability (<code>REL</code>):</strong> Each mode maps SNR to its own <code>&gt;</code> (High), <code>=</code> (Medium), <code>&lt;</code> (Low), <code>-</code> (Unlikely), and <code>#</code> (Closed) thresholds. When no live spots exist, open predictions must also pass a reliability gate (the probability that signal strength exceeds that mode’s <code>unlikely</code> floor).</li>
+   <li><strong>Mode thresholds &amp; reliability (<code>REL</code>):</strong> Each mode maps SNR to its own <code>&gt;</code> (High), <code>=</code> (Medium), <code>&lt;</code> (Low), <code>-</code> (Unlikely), and <code>#</code> (Closed) thresholds. When no live spots exist, open predictions must also pass a reliability gate (the model-estimated chance that signal strength exceeds that mode’s <code>unlikely</code> floor). This is not a calibrated QSO probability.</li>
   </ul>
  </div>
 </div></section>
@@ -175,7 +175,7 @@
   <article class="card reveal">
    <span class="eyebrow green" style="margin-bottom:8px">Regime 1</span>
    <h3>Plenty of live spots</h3>
-   <p><strong>100% live data.</strong> Once a path meets the live sample floor (default 21 recent decayed, receiver-capped report units; 11 for beacons), SondaML does not touch the path tag.</p>
+   <p><strong>100% live data.</strong> A selected live path must meet the configured sample floor (shipped: 21 recent report units, 11 for beacons), freshness, effective-weight, receiver and median checks. When it does, the live rating is used.</p>
   </article>
   <article class="card reveal">
    <span class="eyebrow amber" style="margin-bottom:8px">Regime 2 · New</span>
@@ -191,19 +191,19 @@
  <div class="prose reveal">
   <h3>Why we replaced rigid sparse-path rules</h3>
   <p>Previously, GoCluster treated sparse paths with rigid all-or-nothing rules: if SondaML predicted the band was closed (<code>#</code>), it overrode live spots—even when stations were actively being decoded on that path. And if SondaML and the few live spots disagreed by more than one level, GoCluster gave up and showed a blank tag.</p>
-  <p>With <strong>conjugate Gaussian Bayesian fusion</strong>, GoCluster instead starts with SondaML’s forecast and SondaML’s own estimate of how uncertain that forecast is (bounded to 4–30 dB), then pulls the estimate smoothly toward the live median signal strength as fresh reports arrive.</p>
+  <p>With <strong>conjugate Gaussian Bayesian fusion</strong>, GoCluster instead starts with SondaML’s forecast and SondaML’s own estimate of how uncertain that forecast is (bounded by configured limits, 4–30 dB in the shipped configuration), then pulls the estimate smoothly toward the live median signal strength as fresh reports arrive.</p>
   <h3>Why receiver diversity matters</h3>
-  <p>Ten spots from one skimmer are not ten independent measurements. GoCluster weights sparse live evidence by both <strong>recency</strong> (older spots decay exponentially by band half-life) and <strong>receiver diversity</strong>. Repeated decodes from a single receiver are discounted (<code>receiver_corr = 0.5</code>) using effective sample size:</p>
+  <p>Ten spots from one skimmer are not ten independent measurements. GoCluster weights sparse live evidence by both <strong>recency</strong> (older spots decay exponentially by band half-life) and <strong>receiver diversity</strong>. Repeated decodes from a single receiver are discounted (shipped <code>receiver_corr = 0.5</code>) using effective sample size:</p>
   <pre><code>n_eff = n / (1 + 0.5 * max(0, n / R - 1))</code></pre>
-  <p>Here <code>n</code> is the decayed, receiver-cap-admitted live report count and <code>R</code> is the number of distinct receivers. Reports from several independent skimmers move the fused rating much faster than repeated decodes from one station. Outside <code>80m</code>–<code>10m</code>, <code>160m</code> uses GoCluster’s native civil-darkness fallback when live data is scarce, and <code>6m</code> remains live-evidence only.</p>
+  <p>Here <code>n</code> is the decayed usable report count; enforced receiver caps use admitted units, while off and shadow modes use raw usable units and <code>R</code> is the number of distinct receivers. Receiver diversity changes the weight assigned to the sparse median; it does not establish independent measurements or accuracy. Outside <code>80m</code>–<code>10m</code>, <code>160m</code> uses GoCluster’s native civil-darkness fallback when live data is scarce, and <code>6m</code> remains live-evidence only.</p>
   <div class="callout info"><strong>Inspect it live in telnet:</strong> Turn on <code>SET DIAG PATH</code> to see how every spot was rated—whether purely live, SondaML-only (<code>ppcap</code> / <code>ppop</code>), or Bayesian-fused (<code>ppbay</code> / <code>ppbayc</code>, showing the fused posterior alongside the live median and the SondaML prior; prefixed with <code>b</code> for beacons).</div>
  </div>
 </div></section>
 
 <section id="validation"><div class="wrap">
- <div class="section-head reveal"><span class="eyebrow">Measured Results</span><h2>What we measured before shipping</h2></div>
+ <div class="section-head reveal"><span class="eyebrow">Measured Results</span><h2>Reported offline results</h2></div>
  <div class="prose reveal">
-  <p>We tested Bayesian sparse-path fusion on SondaML v4.4 across two separate multi-day captures totaling over <strong>25 million held-out spots</strong>—<strong>CQ WW CW</strong> (12.33M spots, SFI = 91) and an ordinary <strong>45-hour weekday capture</strong> (12.94M spots, SFI = 119–121, across FT8, WSPR, FT4, and CW)—scoring every spot strictly causally using only data available at arrival time:</p>
+  <p>The project decision record reports tests of Bayesian sparse-path fusion on SondaML v4.4 across two separate multi-day captures totaling over <strong>25 million held-out spots</strong>—<strong>CQ WW CW</strong> (12.33M spots, SFI = 91) and an ordinary <strong>45-hour weekday capture</strong> (12.94M spots, SFI = 119–121, across FT8, WSPR, FT4, and CW)—reported as arrival-causal. The original scorecards and inputs have not been independently reproduced here:</p>
   <div class="table-wrap"><table>
    <thead><tr><th>Sparse-Path Metric (80m–10m)</th><th>Previous Discrete Fallback</th><th>Bayesian Fusion</th><th>Change</th></tr></thead>
    <tbody>

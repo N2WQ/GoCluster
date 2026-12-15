@@ -112,12 +112,12 @@
     var info={
       spotter:["Spotter","Source","The skimmer or operator who heard the station. Skimmer callsigns carry a -# suffix, so you can tell machine spots from human ones at a glance."],
       freq:["Frequency","Calibrated","Reported in kHz. Skimmer frequencies are averaged to 10 Hz precision and corrected for known receiver skew before delivery."],
-      dx:["DX Callsign","Verified","The station being spotted. Before it reaches you, GoCluster checks it against other reporters and repairs likely busted calls."],
+      dx:["DX Callsign","Reported","The station being spotted. GoCluster can check reports and repair likely busted calls."],
       mode:["Mode & Signal","Per-mode","Mode plus signal-to-noise ratio as reported. You can filter on a per-mode minimum SNR so weak-signal FT8 and strong CW are judged fairly."],
       path:["Path Reliability Hint","Station-aware","A live hint for your own Maidenheadgrid and receive-noise class (SET NOISE). > Favorable, = Workable, < Weak, - Poor, # Closed. Blank means not enough evidence yet."],
       grid:["DX Grid","Located","The Maidenhead locator for the DX station, used for proximity filters and path estimates. It only changes when the callsign itself is corrected."],
-      conf:["Confidence Tag","Explainable","How sure GoCluster is about the callsign: V strongly corroborated, P corroborated, S single with support, C corrected, B correction rejected, ? unverified."],
-      time:["UTC Time","Standard","Time of the spot in UTC, in the standard 76-character layout your logger already understands."]
+      conf:["Confidence Tag","Explainable","Callsign confidence labels describe the current or retained classification; they are not calibrated correctness probabilities. V and P do not guarantee multiple supporters of the displayed call."],
+      time:["UTC Time","Standard","Time of the spot in UTC. The shipped ordinary-text layout is 76 characters and can be configured."]
     };
     info.path[2]=info.path[2].replace("Maidenheadgrid","Maidenhead grid");
     var btns=$$("button",anat),ex=$("#anatomy-explain");

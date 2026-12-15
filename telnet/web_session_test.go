@@ -186,7 +186,7 @@ func TestWebSessionProfileBoundariesAndPrivacy(t *testing.T) {
 		size int
 		tail string
 	}{
-		{0, "\nSET GRID FN32"}, {maxV7YAMLBytes + 1, ""}, {0, "\n"},
+		{0, "\nSET GRID FN32"}, {maxV7YAMLBytes + 1, ""}, {0, "\n"}, {0, "\r\n"},
 	} {
 		bad := patch("30", next, test.size) + test.tail
 		browserSend(t, ws, bad)

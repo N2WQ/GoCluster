@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `27fc8c7b75a98451`
+- Source fingerprint: `6f850a010d3195c0`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -206,77 +206,85 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
-| ADR-0403 | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | `area:internal/propprior` |
-| ADR-0382 | Accepted | 2026-11-27 | Propagation-prior HTTP feed ingestion, config contract, failover parity and shutdown | `area:internal/propprior/feed` |
-| [ADR-0310](docs/decisions/ADR-0310-live-forecast-cache-retention.md) | Proposed | 2026-10-16 | replacement-only refresh, deterministic live eviction, original map scans | `path:pathreliability` |
-| [ADR-0309](docs/decisions/ADR-0309-recent-report-support-and-receiver-units.md) | Accepted | 2026-10-15 | recent fractional report support, receiver qualification, observed provenance | `path:pathreliability` |
-| [ADR-0308](docs/decisions/ADR-0308-path-population-identity.md) | Accepted | 2026-10-15 | regional SNR selection, physical evidence and receiver identity | `path:pathreliability` |
-| [ADR-0306](docs/decisions/ADR-0306-path-key-shard-distribution.md) | Accepted | 2026-10-15 | path locks, full-key placement, owner-accepted S4 performance exception | `path:pathreliability` |
-| [ADR-0305](docs/decisions/ADR-0305-path-map-distributed-compaction.md) | Accepted | 2026-10-14 | retained path maps, maintenance, refill | `path:pathreliability` |
-| [ADR-0304](docs/decisions/ADR-0304-bounded-incremental-forecast-persistence.md) | Accepted | 2026-10-14 | VOACAP persistence, bounded indexes, recovery diagnostics | `path:pathreliability` |
-| [ADR-0303](docs/decisions/ADR-0303-deterministic-persisted-forecast-retention.md) | Accepted | 2026-10-14 | VOACAP persistence, capacity ties, restart equivalence | `path:pathreliability` |
-| [ADR-0301](docs/decisions/ADR-0301-exact-path-median-and-snapshot-recovery.md) | Accepted | 2026-10-13 | p50 precision, per-band modern log recovery | `path:pathreliability` |
-| [ADR-0300](docs/decisions/ADR-0300-path-observation-time-accounting.md) | Accepted | 2026-10-13 | path timestamps, numerical admission, coherent sampling/reporting | `path:pathreliability` |
-| [ADR-0201](docs/decisions/ADR-0201-native-160m-endpoint-daylight-gate.md) | Accepted | 2026-06-20 | pathreliability, telnet, config, operations, supportability, experiments | `area:pathreliability, path:pathreliability` |
-| [ADR-0200](docs/decisions/ADR-0200-voacap-unsupported-platform-startup-skip.md) | Accepted | 2026-06-19 | startup, voacap, pathreliability, operations, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0198](docs/decisions/ADR-0198-160m-merge-readiness-cleanup.md) | Accepted | 2026-06-19 | workflow, docs, tests, code maps, pathreliability, custom_scp | `area:pathreliability, path:solarweather` |
-| [ADR-0197](docs/decisions/ADR-0197-native-160m-closed-solar-proxy.md) | Superseded | 2026-06-19 | pathreliability, telnet, config, operations, supportability, experiments | `area:pathreliability, path:pathreliability` |
-| [ADR-0196](docs/decisions/ADR-0196-native-160m-solar-darkness-fallback.md) | Superseded | 2026-06-18 | pathreliability, solarweather, telnet, config, operations, experiments | `area:pathreliability, area:solarweather, path:internal/solarpath, path:pathreliability` |
-| [ADR-0192](docs/decisions/ADR-0192-adr-reader-guide-and-current-contract-map.md) | Accepted | 2026-06-17 | docs, ADR, supportability, pathreliability, voacap | `area:pathreliability` |
-| [ADR-0191](docs/decisions/ADR-0191-voacap-cache-overview-counters.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0190](docs/decisions/ADR-0190-voacap-ssn-overview-visibility.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0187](docs/decisions/ADR-0187-show-prop-open-row-display.md) | Accepted | 2026-06-16 | telnet, pathreliability, voacap, commands, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0185](docs/decisions/ADR-0185-shared-pebble-directory-open-helper.md) | Accepted | 2026-06-16 | pebble, archive, voacap, pathreliability, retained state | `area:pathreliability, path:pathreliability` |
-| [ADR-0184](docs/decisions/ADR-0184-voacap-forecast-cache-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0182](docs/decisions/ADR-0182-voacap-runtime-ssn-state-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0180](docs/decisions/ADR-0180-voacap-runtime-output-cleanup.md) | Accepted | 2026-06-16 | voacap, pathreliability, operations, file lifecycle | `area:pathreliability, path:pathreliability` |
-| [ADR-0178](docs/decisions/ADR-0178-voacap-invalid-request-reason-diagnostics.md) | Accepted | 2026-06-12 | pathreliability, telnet, voacap, operations, observability, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0177](docs/decisions/ADR-0177-distance-selected-voacap-method.md) | Accepted | 2026-06-11 | voacap, pathreliability, operations, model calibration | `area:pathreliability, path:pathreliability` |
-| [ADR-0176](docs/decisions/ADR-0176-path-prediction-admission-reuse.md) | Accepted | 2026-06-11 | telnet, pathreliability, voacap, hot path, observability | `area:pathreliability` |
-| [ADR-0175](docs/decisions/ADR-0175-sparse-p50-voacap-outcome-diagnostics.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, operations, observability, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0174](docs/decisions/ADR-0174-beacon-rx-only-path-prediction.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, config, operations, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0173](docs/decisions/ADR-0173-voacap-rel-gated-open-fallback.md) | Accepted | 2026-06-11 | voacap, pathreliability, telnet, operations, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0172](docs/decisions/ADR-0172-show-prop-worker-refresh-and-glyph-columns.md) | Accepted | 2026-06-10 | telnet, voacap, pathreliability, config, commands, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0171](docs/decisions/ADR-0171-show-prop-voacap-outlook.md) | Superseded | 2026-06-10 | telnet, voacap, pathreliability, commands, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0170](docs/decisions/ADR-0170-fine-coarse-union-scalar-evidence.md) | Superseded | 2026-06-10 | pathreliability, telnet diagnostics, receiver caps, model calibration | `area:pathreliability, path:pathreliability` |
-| [ADR-0169](docs/decisions/ADR-0169-bidirectional-noise-aware-voacap-fallback.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, model calibration | `area:pathreliability, path:pathreliability` |
-| [ADR-0168](docs/decisions/ADR-0168-voacap-p50-cache-comparison.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `area:pathreliability, path:pathreliability` |
-| [ADR-0167](docs/decisions/ADR-0167-voacap-closed-sparse-p50-stage-counters.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `area:pathreliability, path:pathreliability` |
-| [ADR-0166](docs/decisions/ADR-0166-closed-path-filter-token.md) | Accepted | 2026-06-09 | telnet, filter, pathreliability, voacap | `area:pathreliability, path:pathreliability` |
-| [ADR-0165](docs/decisions/ADR-0165-voacap-ham-median-card-template.md) | Accepted | 2026-06-09 | voacap, pathreliability, model calibration | `area:pathreliability` |
-| [ADR-0164](docs/decisions/ADR-0164-voacap-rolling-hour-runtime-forecast-window.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, observability | `area:pathreliability, path:pathreliability` |
-| [ADR-0163](docs/decisions/ADR-0163-voacap-aligned-sparse-p50-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, supportability | `area:pathreliability, path:pathreliability` |
-| [ADR-0162](docs/decisions/ADR-0162-voacap-hourly-forecast-window-cache.md) | Accepted | 2026-06-09 | voacap, pathreliability, retained-state, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0161](docs/decisions/ADR-0161-voacap-closed-only-path-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, config, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0160](docs/decisions/ADR-0160-voacap-ft8-snr-output-contract.md) | Accepted | 2026-06-09 | voacap, pathreliability, experiments | `area:pathreliability` |
-| [ADR-0157](docs/decisions/ADR-0157-voacap-ssn-moving-average-experiment.md) | Accepted | 2026-06-08 | voacap, solarweather, experiments | `area:solarweather, path:solarweather` |
-| [ADR-0153](docs/decisions/ADR-0153-startup-config-diagnostics-and-gridstore-logging.md) | Accepted | 2026-06-07 | config, startup, pathreliability, gridstore, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0146](docs/decisions/ADR-0146-h3-path-cell-duplicate-work-removal.md) | Accepted | 2026-06-05 | spot, internal/cluster, pathreliability, hot path | `area:pathreliability, path:pathreliability` |
-| [ADR-0139](docs/decisions/ADR-0139-active-path-p50-histogram-lane-retention.md) | Accepted | 2026-06-04 | pathreliability, retained state, hot path, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0135](docs/decisions/ADR-0135-path-cap8-enforcement-and-shadow-candidate-retirement.md) | Accepted | 2026-05-11 | pathreliability, config, retained state, propagation logs, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0134](docs/decisions/ADR-0134-path-observation-floor-and-receiver-diversity-gate.md) | Superseded | 2026-05-11 | pathreliability, config, telnet diagnostics, propagation logs | `area:pathreliability, path:pathreliability` |
-| [ADR-0133](docs/decisions/ADR-0133-path-receiver-cap-p50-shadow-histograms.md) | Superseded | 2026-05-11 | pathreliability, config, propagation logs, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0132](docs/decisions/ADR-0132-path-receiver-cap-shadow-candidates.md) | Superseded | 2026-05-10 | pathreliability, config, propagation logs, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0131](docs/decisions/ADR-0131-path-p50-midpoint-and-even-split-semantics.md) | Accepted | 2026-05-10 | pathreliability, telnet display, PATH filters | `area:pathreliability, path:pathreliability` |
-| [ADR-0130](docs/decisions/ADR-0130-path-receiver-cap-count-decay.md) | Accepted | 2026-05-10 | pathreliability, retained state, config semantics | `area:pathreliability, path:pathreliability` |
-| [ADR-0129](docs/decisions/ADR-0129-path-receiver-capacity-and-enforcement.md) | Accepted | 2026-05-10 | pathreliability, config, retained state | `area:pathreliability, path:pathreliability` |
-| [ADR-0128](docs/decisions/ADR-0128-remove-pathp50-diagnostics-and-clamp-config.md) | Accepted | 2026-05-10 | pathreliability, telnet diagnostics, config, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0127](docs/decisions/ADR-0127-location-specific-path-noise-penalties.md) | Accepted | 2026-05-09 | pathreliability, config, telnet, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0126](docs/decisions/ADR-0126-active-p50-path-scoring.md) | Accepted | 2026-05-09 | pathreliability, telnet diagnostics, propagation logs | `area:pathreliability, path:pathreliability` |
-| [ADR-0125](docs/decisions/ADR-0125-gated-pathp50-shadow-comparison.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, propagation logs | `area:pathreliability, path:pathreliability` |
-| [ADR-0124](docs/decisions/ADR-0124-no-noise-penalty-path-evaluation.md) | Superseded | 2026-05-08 | pathreliability, config, telnet | `area:pathreliability, path:pathreliability` |
-| [ADR-0123](docs/decisions/ADR-0123-dedicated-propagation-log.md) | Accepted | 2026-05-08 | logging, pathreliability, propagation reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0122](docs/decisions/ADR-0122-path-p50-shadow-diagnostics.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, config | `area:pathreliability, path:pathreliability` |
-| [ADR-0097](docs/decisions/ADR-0097-yaml-ownership-boundary-docs.md) | Accepted | 2026-05-01 | config, docs, customgpt | `path:pathreliability` |
-| [ADR-0096](docs/decisions/ADR-0096-path-prediction-low-count-logging.md) | Accepted | 2026-04-30 | pathreliability, telnet diagnostics, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0095](docs/decisions/ADR-0095-path-reliability-receiver-contribution-caps.md) | Accepted | 2026-04-30 | pathreliability, config, telnet diagnostics, reports | `area:pathreliability, path:pathreliability` |
-| [ADR-0086](docs/decisions/ADR-0086-user-path-sample-floor.md) | Accepted | 2026-04-26 | telnet, pathreliability, user records | `area:pathreliability, path:pathreliability` |
-| [ADR-0085](docs/decisions/ADR-0085-path-reliability-min-observation-count.md) | Accepted | 2026-04-26 | pathreliability, config, telnet diagnostics | `area:pathreliability` |
-| [ADR-0084](docs/decisions/ADR-0084-set-diag-modes-and-path-count.md) | Accepted | 2026-04-26 | telnet diagnostics, pathreliability | `area:pathreliability, path:pathreliability` |
-| [ADR-0069](docs/decisions/ADR-0069-single-spot-taxonomy-yaml.md) | Accepted | 2026-04-22 | spot, config, filter, telnet, pskreporter, pathreliability | `area:pathreliability` |
-| [ADR-0067](docs/decisions/ADR-0067-centralized-yaml-settings-enforcement.md) | Accepted | 2026-04-22 | config, pathreliability, solarweather, spot, runtime, reports | `area:pathreliability, area:solarweather, path:pathreliability, path:solarweather` |
-| [ADR-0065](docs/decisions/ADR-0065-path-reliability-freshness-gate.md) | Accepted | 2026-04-20 | pathreliability, telnet, reports, config | `area:pathreliability, path:pathreliability` |
-| [ADR-0064](docs/decisions/ADR-0064-band-specific-path-noise-penalties.md) | Superseded | 2026-04-20 | pathreliability, telnet, config | `area:pathreliability, path:pathreliability` |
+| [ADR-0408](../decisions/ADR-0408-bayesian-sparse-path-fusion.md) | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | `path:pathreliability` |
+| [ADR-0403](../decisions/ADR-0403-sondaml-v44-weights-cutover.md) | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | `area:internal/propprior, path:internal/propprior, path:pathreliability` |
+| [ADR-0402](../decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md) | Accepted | 2026-12-02 | path reliability, SondaML, config, SHOW PROP | `path:internal/propprior, path:pathreliability` |
+| [ADR-0398](../decisions/ADR-0398-bounded-spot-grid-h3-lookup.md) | Accepted | 2026-12-02 | H3 hydration, bounded lookup, cache stats | `path:pathreliability` |
+| [ADR-0393](../decisions/ADR-0393-sondaml-live-cache-isolation.md) | Accepted | 2026-12-01 | path reliability, live cache, SHOW PROP | `path:pathreliability` |
+| [ADR-0383](../decisions/ADR-0383-propprior-fallback-voacap-cutover.md) | Accepted | 2026-11-27 | Pure-Go HF fallback, reciprocal cache, SHOW PROP, Overview, staleness fix and shipped defaults | `path:internal/propprior, path:internal/propprior/feed, path:pathreliability` |
+| [ADR-0382](../decisions/ADR-0382-propprior-live-space-weather-pollers.md) | Accepted | 2026-11-27 | Propagation-prior HTTP feed ingestion, config contract, failover parity and shutdown | `area:internal/propprior/feed, path:internal/propprior, path:internal/propprior/feed, path:pathreliability, path:solarweather` |
+| [ADR-0350](../decisions/ADR-0350-voacap-observation-count-input.md) | Accepted | 2026-11-12 | count source, validated reduction, 48-hour EWMA, state and provenance | `path:pathreliability` |
+| [ADR-0347](../decisions/ADR-0347-voacap-flux-and-daily-forecast.md) | Accepted (partially superseded) | 2026-11-12 | solar input, native geometry, cache lifetime, renewal, migration and diagnostics | `path:pathreliability` |
+| [ADR-0344](../decisions/ADR-0344-required-shared-geography.md) | Accepted | 2026-11-11 | H3 startup, GRID, NEARBY, CustomSCP, replay | `path:pathreliability` |
+| [ADR-0310](../decisions/ADR-0310-live-forecast-cache-retention.md) | Proposed | 2026-10-16 | replacement-only refresh, deterministic live eviction, original map scans | `path:pathreliability` |
+| [ADR-0309](../decisions/ADR-0309-recent-report-support-and-receiver-units.md) | Accepted | 2026-10-15 | recent fractional report support, receiver qualification, observed provenance | `path:pathreliability` |
+| [ADR-0308](../decisions/ADR-0308-path-population-identity.md) | Accepted | 2026-10-15 | regional SNR selection, physical evidence and receiver identity | `path:pathreliability` |
+| [ADR-0306](../decisions/ADR-0306-path-key-shard-distribution.md) | Accepted | 2026-10-15 | path locks, full-key placement, owner-accepted S4 performance exception | `path:pathreliability` |
+| [ADR-0305](../decisions/ADR-0305-path-map-distributed-compaction.md) | Accepted | 2026-10-14 | retained path maps, maintenance, refill | `path:pathreliability` |
+| [ADR-0304](../decisions/ADR-0304-bounded-incremental-forecast-persistence.md) | Accepted | 2026-10-14 | VOACAP persistence, bounded indexes, recovery diagnostics | `path:pathreliability` |
+| [ADR-0303](../decisions/ADR-0303-deterministic-persisted-forecast-retention.md) | Accepted | 2026-10-14 | VOACAP persistence, capacity ties, restart equivalence | `path:pathreliability` |
+| [ADR-0301](../decisions/ADR-0301-exact-path-median-and-snapshot-recovery.md) | Accepted | 2026-10-13 | p50 precision, per-band modern log recovery | `path:pathreliability` |
+| [ADR-0300](../decisions/ADR-0300-path-observation-time-accounting.md) | Accepted | 2026-10-13 | path timestamps, numerical admission, coherent sampling/reporting | `path:pathreliability` |
+| [ADR-0201](../decisions/ADR-0201-native-160m-endpoint-daylight-gate.md) | Accepted | 2026-06-20 | pathreliability, telnet, config, operations, supportability, experiments | `area:pathreliability, path:pathreliability` |
+| [ADR-0200](../decisions/ADR-0200-voacap-unsupported-platform-startup-skip.md) | Accepted | 2026-06-19 | startup, voacap, pathreliability, operations, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0198](../decisions/ADR-0198-160m-merge-readiness-cleanup.md) | Accepted | 2026-06-19 | workflow, docs, tests, code maps, pathreliability, custom_scp | `area:pathreliability, path:solarweather` |
+| [ADR-0197](../decisions/ADR-0197-native-160m-closed-solar-proxy.md) | Superseded | 2026-06-19 | pathreliability, telnet, config, operations, supportability, experiments | `area:pathreliability, path:pathreliability` |
+| [ADR-0196](../decisions/ADR-0196-native-160m-solar-darkness-fallback.md) | Superseded | 2026-06-18 | pathreliability, solarweather, telnet, config, operations, experiments | `area:pathreliability, area:solarweather, path:internal/solarpath, path:pathreliability` |
+| [ADR-0192](../decisions/ADR-0192-adr-reader-guide-and-current-contract-map.md) | Accepted | 2026-06-17 | docs, ADR, supportability, pathreliability, voacap | `area:pathreliability` |
+| [ADR-0191](../decisions/ADR-0191-voacap-cache-overview-counters.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `area:pathreliability, path:pathreliability` |
+| [ADR-0190](../decisions/ADR-0190-voacap-ssn-overview-visibility.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `area:pathreliability, path:pathreliability` |
+| [ADR-0187](../decisions/ADR-0187-show-prop-open-row-display.md) | Accepted | 2026-06-16 | telnet, pathreliability, voacap, commands, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0185](../decisions/ADR-0185-shared-pebble-directory-open-helper.md) | Accepted | 2026-06-16 | pebble, archive, voacap, pathreliability, retained state | `area:pathreliability, path:pathreliability` |
+| [ADR-0184](../decisions/ADR-0184-voacap-forecast-cache-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `area:pathreliability, path:pathreliability` |
+| [ADR-0182](../decisions/ADR-0182-voacap-runtime-ssn-state-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `area:pathreliability, path:pathreliability` |
+| [ADR-0180](../decisions/ADR-0180-voacap-runtime-output-cleanup.md) | Accepted | 2026-06-16 | voacap, pathreliability, operations, file lifecycle | `area:pathreliability, path:pathreliability` |
+| [ADR-0178](../decisions/ADR-0178-voacap-invalid-request-reason-diagnostics.md) | Accepted | 2026-06-12 | pathreliability, telnet, voacap, operations, observability, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0177](../decisions/ADR-0177-distance-selected-voacap-method.md) | Accepted | 2026-06-11 | voacap, pathreliability, operations, model calibration | `area:pathreliability, path:pathreliability` |
+| [ADR-0176](../decisions/ADR-0176-path-prediction-admission-reuse.md) | Accepted | 2026-06-11 | telnet, pathreliability, voacap, hot path, observability | `area:pathreliability` |
+| [ADR-0175](../decisions/ADR-0175-sparse-p50-voacap-outcome-diagnostics.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, operations, observability, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0174](../decisions/ADR-0174-beacon-rx-only-path-prediction.md) | Accepted | 2026-06-11 | pathreliability, telnet, voacap, config, operations, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0173](../decisions/ADR-0173-voacap-rel-gated-open-fallback.md) | Accepted | 2026-06-11 | voacap, pathreliability, telnet, operations, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0172](../decisions/ADR-0172-show-prop-worker-refresh-and-glyph-columns.md) | Accepted | 2026-06-10 | telnet, voacap, pathreliability, config, commands, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0171](../decisions/ADR-0171-show-prop-voacap-outlook.md) | Superseded | 2026-06-10 | telnet, voacap, pathreliability, commands, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0170](../decisions/ADR-0170-fine-coarse-union-scalar-evidence.md) | Superseded | 2026-06-10 | pathreliability, telnet diagnostics, receiver caps, model calibration | `area:pathreliability, path:pathreliability` |
+| [ADR-0169](../decisions/ADR-0169-bidirectional-noise-aware-voacap-fallback.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, model calibration | `area:pathreliability, path:pathreliability` |
+| [ADR-0168](../decisions/ADR-0168-voacap-p50-cache-comparison.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `area:pathreliability, path:pathreliability` |
+| [ADR-0167](../decisions/ADR-0167-voacap-closed-sparse-p50-stage-counters.md) | Accepted | 2026-06-10 | voacap, pathreliability, operations, observability | `area:pathreliability, path:pathreliability` |
+| [ADR-0166](../decisions/ADR-0166-closed-path-filter-token.md) | Accepted | 2026-06-09 | telnet, filter, pathreliability, voacap | `area:pathreliability, path:pathreliability` |
+| [ADR-0165](../decisions/ADR-0165-voacap-ham-median-card-template.md) | Accepted | 2026-06-09 | voacap, pathreliability, model calibration | `area:pathreliability` |
+| [ADR-0164](../decisions/ADR-0164-voacap-rolling-hour-runtime-forecast-window.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, observability | `area:pathreliability, path:pathreliability` |
+| [ADR-0163](../decisions/ADR-0163-voacap-aligned-sparse-p50-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, operations, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0162](../decisions/ADR-0162-voacap-hourly-forecast-window-cache.md) | Accepted | 2026-06-09 | voacap, pathreliability, retained-state, operations | `area:pathreliability, path:pathreliability` |
+| [ADR-0161](../decisions/ADR-0161-voacap-closed-only-path-fallback.md) | Accepted | 2026-06-09 | voacap, pathreliability, config, operations | `area:pathreliability, path:pathreliability` |
+| [ADR-0160](../decisions/ADR-0160-voacap-ft8-snr-output-contract.md) | Accepted | 2026-06-09 | voacap, pathreliability, experiments | `area:pathreliability` |
+| [ADR-0157](../decisions/ADR-0157-voacap-ssn-moving-average-experiment.md) | Accepted | 2026-06-08 | voacap, solarweather, experiments | `area:solarweather, path:solarweather` |
+| [ADR-0153](../decisions/ADR-0153-startup-config-diagnostics-and-gridstore-logging.md) | Accepted | 2026-06-07 | config, startup, pathreliability, gridstore, operations | `area:pathreliability, path:pathreliability` |
+| [ADR-0146](../decisions/ADR-0146-h3-path-cell-duplicate-work-removal.md) | Accepted | 2026-06-05 | spot, internal/cluster, pathreliability, hot path | `area:pathreliability, path:pathreliability` |
+| [ADR-0139](../decisions/ADR-0139-active-path-p50-histogram-lane-retention.md) | Accepted | 2026-06-04 | pathreliability, retained state, hot path, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0135](../decisions/ADR-0135-path-cap8-enforcement-and-shadow-candidate-retirement.md) | Accepted | 2026-05-11 | pathreliability, config, retained state, propagation logs, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0134](../decisions/ADR-0134-path-observation-floor-and-receiver-diversity-gate.md) | Superseded | 2026-05-11 | pathreliability, config, telnet diagnostics, propagation logs | `area:pathreliability, path:pathreliability` |
+| [ADR-0133](../decisions/ADR-0133-path-receiver-cap-p50-shadow-histograms.md) | Superseded | 2026-05-11 | pathreliability, config, propagation logs, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0132](../decisions/ADR-0132-path-receiver-cap-shadow-candidates.md) | Superseded | 2026-05-10 | pathreliability, config, propagation logs, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0131](../decisions/ADR-0131-path-p50-midpoint-and-even-split-semantics.md) | Accepted | 2026-05-10 | pathreliability, telnet display, PATH filters | `area:pathreliability, path:pathreliability` |
+| [ADR-0130](../decisions/ADR-0130-path-receiver-cap-count-decay.md) | Accepted | 2026-05-10 | pathreliability, retained state, config semantics | `area:pathreliability, path:pathreliability` |
+| [ADR-0129](../decisions/ADR-0129-path-receiver-capacity-and-enforcement.md) | Accepted | 2026-05-10 | pathreliability, config, retained state | `area:pathreliability, path:pathreliability` |
+| [ADR-0128](../decisions/ADR-0128-remove-pathp50-diagnostics-and-clamp-config.md) | Accepted | 2026-05-10 | pathreliability, telnet diagnostics, config, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0127](../decisions/ADR-0127-location-specific-path-noise-penalties.md) | Accepted | 2026-05-09 | pathreliability, config, telnet, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0126](../decisions/ADR-0126-active-p50-path-scoring.md) | Accepted | 2026-05-09 | pathreliability, telnet diagnostics, propagation logs | `area:pathreliability, path:pathreliability` |
+| [ADR-0125](../decisions/ADR-0125-gated-pathp50-shadow-comparison.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, propagation logs | `area:pathreliability, path:pathreliability` |
+| [ADR-0124](../decisions/ADR-0124-no-noise-penalty-path-evaluation.md) | Superseded | 2026-05-08 | pathreliability, config, telnet | `area:pathreliability, path:pathreliability` |
+| [ADR-0123](../decisions/ADR-0123-dedicated-propagation-log.md) | Accepted | 2026-05-08 | logging, pathreliability, propagation reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0122](../decisions/ADR-0122-path-p50-shadow-diagnostics.md) | Superseded | 2026-05-08 | pathreliability, telnet diagnostics, config | `area:pathreliability, path:pathreliability` |
+| [ADR-0097](../decisions/ADR-0097-yaml-ownership-boundary-docs.md) | Accepted | 2026-05-01 | config, docs, customgpt | `path:pathreliability` |
+| [ADR-0096](../decisions/ADR-0096-path-prediction-low-count-logging.md) | Accepted | 2026-04-30 | pathreliability, telnet diagnostics, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0095](../decisions/ADR-0095-path-reliability-receiver-contribution-caps.md) | Accepted | 2026-04-30 | pathreliability, config, telnet diagnostics, reports | `area:pathreliability, path:pathreliability` |
+| [ADR-0086](../decisions/ADR-0086-user-path-sample-floor.md) | Accepted | 2026-04-26 | telnet, pathreliability, user records | `area:pathreliability, path:pathreliability` |
+| [ADR-0085](../decisions/ADR-0085-path-reliability-min-observation-count.md) | Accepted | 2026-04-26 | pathreliability, config, telnet diagnostics | `area:pathreliability` |
+| [ADR-0084](../decisions/ADR-0084-set-diag-modes-and-path-count.md) | Accepted | 2026-04-26 | telnet diagnostics, pathreliability | `area:pathreliability, path:pathreliability` |
+| [ADR-0069](../decisions/ADR-0069-single-spot-taxonomy-yaml.md) | Accepted | 2026-04-22 | spot, config, filter, telnet, pskreporter, pathreliability | `area:pathreliability` |
+| [ADR-0067](../decisions/ADR-0067-centralized-yaml-settings-enforcement.md) | Accepted | 2026-04-22 | config, pathreliability, solarweather, spot, runtime, reports | `area:pathreliability, area:solarweather, path:pathreliability, path:solarweather` |
+| [ADR-0065](../decisions/ADR-0065-path-reliability-freshness-gate.md) | Accepted | 2026-04-20 | pathreliability, telnet, reports, config | `area:pathreliability, path:pathreliability` |
+| [ADR-0064](../decisions/ADR-0064-band-specific-path-noise-penalties.md) | Superseded | 2026-04-20 | pathreliability, telnet, config | `area:pathreliability, path:pathreliability` |
 
 ## Limits
 

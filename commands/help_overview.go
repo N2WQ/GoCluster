@@ -44,6 +44,7 @@ func helpOverviewLines(dialect string) []string {
 		"  HELP TROUBLE     Get help when something isn't working.",
 		"", "Showing archive spots",
 		fmt.Sprintf("  %-17sShow up to 10 recent spots that match your filters.", show+" 10"),
+		"  Your own saved spots can bypass personal rules.",
 		fmt.Sprintf("  %-17sLearn to search by call, band, mode, or comment.", "HELP "+show),
 		"", "Managing filters",
 		fmt.Sprintf("  %-17sSee your active filters.", readback),
@@ -60,10 +61,10 @@ func helpOverviewLines(dialect string) []string {
 func symbolHelpLines(path PathGlyphHelpConfig) []string {
 	lines := []string{
 		"Call confidence",
-		"  ?  One reporter; no added support for the call.",
-		"  S  One reporter; stored or recent reports support the call.",
-		"  P  Several reporters support the call.",
-		"  V  Several reporters provide stronger support.",
+		"  ?  Unconfirmed, or current evidence is unavailable.",
+		"  S  A single-level confidence result.",
+		"  P  A probable or contested result.",
+		"  V  A stronger confidence result or a policy-defined exception.",
 		"  C  The cluster corrected the call.",
 		"  B  A correction failed checks; the original call remains.",
 	}

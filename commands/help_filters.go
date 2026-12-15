@@ -20,8 +20,8 @@ func filterGuideHelpLines(dialect string) []string {
 		"  PASS RULE BAND=20M AND SOURCE=HUMAN",
 		"This replaces all of rule 0. Other rules and delivery settings still apply.",
 		"AR-Cluster's SET DX FILTER replaces the whole DX filter.",
-		"Use PASS RULE 0 with your expression to replace a REJECT in rule 0.",
-		"A matching REJECT blocks the spot. Include a number in every REJECT RULE.",
+		"Use PASS RULE 0 to replace a REJECT; number every REJECT RULE.",
+		"A matching REJECT blocks the spot. SELF can allow your own spots.",
 		"If you have PASS rules, a spot must match at least one of them.",
 		"HELP RULE explains the syntax. HELP FILTER EXAMPLES shows complete setups.",
 	}

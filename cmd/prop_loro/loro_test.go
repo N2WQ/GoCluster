@@ -408,7 +408,7 @@ func TestDiagnosticSlicesNonPolarCliffAndHighBandRel(t *testing.T) {
 	for _, want := range []string{
 		"Non-Polar NA <-> EU",
 		"Geomagnetic Latitude Cliff",
-		"Per-Band Active-Pair `Rel` Calibration",
+		"Per-Band Active-Pair `Rel` Proxies",
 		"High-Band N-S (`NA <-> SA/CA`: `15m`/`12m`/`10m`)",
 	} {
 		if !strings.Contains(md, want) {

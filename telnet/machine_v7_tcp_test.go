@@ -3,14 +3,74 @@ package telnet
 import (
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"dxcluster/filter"
 	"gopkg.in/yaml.v3"
 )
+
+// Exercise the real reader and session teardown: unlike a browser message,
+// a Telnet stream must terminate its final YAML marker with LF or CRLF.
+func TestV7TelnetUploadClosingMarkerWire(t *testing.T) {
+	for _, transport := range []string{"native", "ziutek"} {
+		for _, ending := range []struct {
+			name, value string
+			accepted    bool
+		}{{"LF", "\n", true}, {"CRLF", "\r\n", true}, {"EOF", "", false}} {
+			t.Run(transport+"/"+ending.name, func(t *testing.T) {
+				s := newHandshakeTranscriptServerWithOptions(t, func(opts *ServerOptions) {
+					opts.Transport, opts.EchoMode, opts.LoginGreeting = transport, "off", "READY\n"
+					opts.CommandRatePerSecond, opts.CommandBurst = 1000, 1000
+					opts.DedupeFastEnabled, opts.DedupeMedEnabled, opts.DedupeSlowEnabled = true, true, true
+				})
+				const call = "N0CALL-88"
+				conn, reader, done, _ := connectUpgradeSession(t, s, call)
+				before, getFrame := upgradeWireGet(t, s, call, conn, reader, "")
+				_, revisionTail, found := strings.Cut(getFrame, "\r\nrevision: ")
+				revision, _, _ := strings.Cut(revisionTail, "\r\n")
+				if !found || revision == "" {
+					t.Fatalf("missing revision: %q", getFrame)
+				}
+				minutes := 15
+				if before.Settings.SolarSummaryMinutes == minutes {
+					minutes = 30
+				}
+				request := fmt.Sprintf("PATCH YAML SETTINGS SCHEMA 7\r\n---\r\nschema_version: 7\r\nrequest_id: Wire-End\r\nif_revision: %s\r\nconfiguration:\r\n  solar_summary_minutes: %d\r\n...%s", revision, minutes, ending.value)
+				if _, err := io.WriteString(conn, request); err != nil {
+					t.Fatal(err)
+				}
+				if ending.accepted {
+					frame := readMachineTestFrame(t, reader)
+					if !strings.Contains(frame, "persisted: true") {
+						t.Fatalf("terminated upload not persisted: %s", frame)
+					}
+					after, _ := upgradeWireGet(t, s, call, conn, reader, "")
+					if after.Settings.SolarSummaryMinutes != minutes {
+						t.Fatalf("setting = %d, want %d", after.Settings.SolarSummaryMinutes, minutes)
+					}
+					return
+				}
+				if err := conn.(*net.TCPConn).CloseWrite(); err != nil {
+					t.Fatal(err)
+				}
+				select {
+				case <-done:
+				case <-time.After(3 * time.Second):
+					t.Fatal("unterminated upload left session open")
+				}
+				record, err := filter.LoadV7UserRecord(call)
+				if err != nil || record.Configuration.Settings.SolarSummaryMinutes != before.Settings.SolarSummaryMinutes {
+					t.Fatalf("unterminated upload changed saved setting: %+v, %v", record, err)
+				}
+			})
+		}
+	}
+}
 
 func TestV7MachineRestoreOwnershipPresetsAndReconnectTCP(t *testing.T) {
 	for _, transport := range []string{"native", "ziutek"} {

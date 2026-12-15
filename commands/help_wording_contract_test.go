@@ -23,6 +23,30 @@ func loadHelpExampleTaxonomy(t *testing.T) {
 	t.Cleanup(func() { spot.ConfigureTaxonomy(previous) })
 }
 
+func TestHelpQualifiesPersistenceAndHistory(t *testing.T) {
+	p := NewProcessor(nil, nil, nil, nil, nil, nil)
+	for _, dialect := range []string{"go", "cc"} {
+		settings := p.ProcessCommandForClient("HELP SETTINGS", "N0CALL", "", nil, dialect)
+		for _, text := range []string{"warning if saving fails", "JSON readback does not pause"} {
+			if !strings.Contains(settings, text) {
+				t.Fatalf("%s settings help omits %q", dialect, text)
+			}
+		}
+		spots := p.ProcessCommandForClient("HELP SPOTS", "N0CALL", "", nil, dialect)
+		if !strings.Contains(spots, "saved spots can bypass personal rules") {
+			t.Fatalf("%s spots help omits the history exception", dialect)
+		}
+		index := p.ProcessCommandForClient("HELP COMMANDS", "N0CALL", "", nil, dialect)
+		if !strings.Contains(index, "SHOW CLUBLOG") {
+			t.Fatalf("%s command index omits SHOW CLUBLOG", dialect)
+		}
+		clublog := p.ProcessCommandForClient("HELP SHOW CLUBLOG", "N0CALL", "", nil, dialect)
+		if !strings.Contains(clublog, "availability and age") {
+			t.Fatalf("%s SHOW CLUBLOG help is not reachable: %q", dialect, clublog)
+		}
+	}
+}
+
 func TestHelpArchiveExamplesParse(t *testing.T) {
 	loadHelpExampleTaxonomy(t)
 	db := historyCanonicalCTY(t)
@@ -199,7 +223,8 @@ func TestHelpWordingBooleanReplacementAndExclusiveRecipe(t *testing.T) {
 				"A matching REJECT blocks the spot.",
 				"PASS RULE BAND=20M AND SOURCE=HUMAN",
 				"This replaces all of rule 0. Other rules and delivery settings still apply.",
-				"Use PASS RULE 0 with your expression to replace a REJECT in rule 0.",
+				"Use PASS RULE 0 to replace a REJECT; number every REJECT RULE.",
+				"SELF can allow your own spots.",
 				"HELP FILTER EXAMPLES",
 			} {
 				if !strings.Contains(flat, required) {

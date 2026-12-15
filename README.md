@@ -628,8 +628,7 @@ WHOSPOTSME 20M (last 10m):
 ```
 
 Ask for a point-to-point propagation outlook. The shipped configuration uses
-SondaML. Some nodes use Windows VOACAP instead; a single-band request may then
-wait briefly for a forecast. A node can also disable forecasts. Omitted mode
+the built-in SondaML model. A node can also disable forecasts. Omitted mode
 defaults to CW. Rows whose `REL` prediction is `UNLIKELY` or
 `CLOSED` are hidden:
 
@@ -647,10 +646,7 @@ class for the merged path. If all forecast rows are `UNLIKELY` or `CLOSED`, the
 command reports that there are no `HIGH`/`MEDIUM`/`LOW` rows in the current
 forecast window.
 
-SondaML forecasts cover up to 24 hours from the current UTC hour. With VOACAP,
-cached forecasts may refresh in the background; queue delays or failures can
-leave gaps. `ssn=mixed` in a VOACAP outlook means displayed bands use different
-solar inputs; each band then shows its own SSN.
+SondaML forecasts cover up to 24 hours from the current UTC hour.
 
 Long command responses also append a short read-pause footer:
 
@@ -823,6 +819,7 @@ Getting help
 
 Showing archive spots
   SHOW DX 10       Show up to 10 recent spots that match your filters.
+  Your own saved spots can bypass personal rules.
   HELP SHOW DX     Learn to search by call, band, mode, or comment.
 
 Managing filters
@@ -851,7 +848,6 @@ Older releases may offer only Windows amd64.
 Check the [download instructions](download/README.md) for the runtime data
 needed by the release you select. See the [Operator Guide](docs/OPERATOR_GUIDE.md)
 for installation and service operation. Linux operators can build from source.
-Runtime VOACAP execution requires Windows.
 
 ## Configuring A Real Node
 
@@ -907,7 +903,7 @@ The repo root now follows a simple ownership rule:
   private ignored config in `data/config.local/`, reference inputs such as CTY,
   FCC, ISED, H3, grids, beacons, and reputation/IPinfo data, plus runtime/local state
   such as users, logs, reports, diagnostics, peer topology, RBN data, SCP data,
-  VOACAP runtime state, and skew/correction data. Treat committed
+  and skew/correction data. Treat committed
   example/reference data differently from ignored operator-local state.
 - Domain packages such as `spot`, `peer`, `telnet`, `config`, and `pathreliability` remain reusable subsystems with their own tests and package-local docs.
 

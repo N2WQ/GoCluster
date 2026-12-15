@@ -175,6 +175,9 @@ Ordinary human lines and machine headers retain their configured limit,
 limit and its expression can use up to 1,024 bytes. Use YAML for exact export
 or longer native CC lists. Submit each replacement as a whole list.
 
+Schema 6 FILTER/CONFIG require a representable GO bank: slots 10–15 or
+CLUBLOG rules require schema 7. SETTINGS/CAPABILITIES remain available.
+
 Uploads use standalone `---`/`...` markers and a 30-second absolute reception
 deadline. Unknown/read-only fields, nulls, contradictions, duplicate keys,
 aliases, merges and extra documents are refused. Unsafe/incomplete/oversized

@@ -337,7 +337,11 @@ SCHEMA 7. Schema 6 FILTER/CONFIG is available only while GO is active; schema
 6 SETTINGS and CAPABILITIES work in both dialects. A schema 6 CONFIG write
 must remain GO. SETTINGS may switch the selected bank. Schema 7 CONFIG is the
 complete backup of both banks, both sets of switches and shared settings;
-schema 6 is a legacy view, not a complete backup. CAPABILITIES advertises
+schema 6 is a legacy view, not a complete backup. Schema 6 FILTER/CONFIG
+requires representable GO state: a current or proposed bank with slots 10–15
+or CLUBLOG rules returns `schema7_required`. SETTINGS and CAPABILITIES remain
+available. Preset libraries and other excluded state need separate backup.
+CAPABILITIES advertises
 supported schemas, fields, vocabulary and bounds. Optional GET IDs preserve
 case and accept 1-32 ASCII letters, digits or hyphens.
 

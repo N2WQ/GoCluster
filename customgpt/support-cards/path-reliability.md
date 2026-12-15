@@ -12,7 +12,7 @@ propagation outlook.
 Treat threshold edits as a last step. First identify the observed symptom and
 inspect user-visible diagnostics:
 
-- confirm the user's grid with `SET GRID`
+- confirm the user's grid with `SHOW SETTINGS`
 - inspect `SET PATHSAMPLES`
 - use `SET DIAG PATH` when detailed path evidence is needed
 - use `SHOW PROP <call|prefix|grid> [band] [mode]` when the question is "when
@@ -36,8 +36,8 @@ inspect user-visible diagnostics:
   Each tracked receiver needs at least one accepted aged unit, summing the same
   identity across disjoint selected populations. 0.6+0.6 qualifies once; shared
   0.6 does not. These are volume/aging gates, not calibrated confidence.
-  Fewer observed glyphs and more existing forecast fallbacks are expected;
-  CLOSED precedence is unchanged. See ADR-0309.
+  Fewer observed glyphs and more existing forecast fallbacks are expected.
+  Fusion can also produce CLOSED. See ADR-0309.
 
 - Minute stale purging and hourly path-map compaction retain their existing
   cadence. Compaction also handles contraction spread across small shards,
@@ -96,187 +96,71 @@ inspect user-visible diagnostics:
   version when analysing a deployment. Fine and coarse are selected at one
   common resolution. `a<age>` reflects selected populations; excluded stale local
   evidence does not age a fresh selected regional population.
-- `ppcap` / `ppaln` / `ppup` / `ppop` (and beacon `bppcap` / `bppaln` / `bppup`
-  / `bppop`) diagnostics are SondaML, the pure-Go `prop_prior_fallback` (`internal/propprior`)
-  results for closed, sparse-aligned, REL-gated one-tier sparse upgrade, and
-  REL-gated no-p50 open fallbacks (omitting VOACAP's `s<SSN>` suffix; `SHOW PROP`
-  headers emit `engine=propprior`). Legacy Windows VOACAP tags (`vcap` / `valn`
-  / `vup` / `vop` and `bv*`) appear when rolled back to `voacap_fallback.enabled: true`.
-  `Path predictions (5m)` retains existing `voacap_*` counter keys for
-  `cmd/prop_report` compatibility. SondaML cache metrics describe live entries.
-  Observed p50 comparisons can use an exact path already rated live.
-  `SHOW PROP` does not populate that cache. See
-  [ADR-0393](../../docs/decisions/ADR-0393-sondaml-live-cache-isolation.md).
-- `vcap` diagnostics are VOACAP closed fallback results; `valn` diagnostics
-  are sparse bucket p50 aligned with current-hour VOACAP; `vup` diagnostics
-  are REL-gated one-tier sparse p50 upgrades; `vop` diagnostics are REL-gated
-  no-p50 open VOACAP fallbacks. The VOACAP SNR in these tags is the rounded
-  bidirectional effective SNR after receive-side noise penalty, not one raw
-  VOACAP direction.
+- Runtime VOACAP was removed. Enabled legacy `voacap_fallback` fails startup;
+  a disabled mapping is ignored with a warning. Existing private YAML does not
+  automatically acquire shipped SondaML settings. See historical ADRs only for
+  old-version behavior.
+- Eligible sparse live p50 can fuse with the SondaML prior when enabled;
+  sufficient live evidence remains live. `ppbay` / `ppbayc` identify fused
+  open/closed results; beacon receive-only forms have a `b` prefix. `ppcap`,
+  `ppaln`, `ppup`, and `ppop` identify prior-only closed, sparse alignment,
+  one-tier upgrade and no-p50 open decisions. They are not QSO probabilities.
+- `brx` identifies beacon receive-only prediction: it uses the DX-to-user leg
+  and the user's noise penalty. PATH filtering and display use that same result.
+- `Path predictions (5m)` retains `voacap_*` counter names for compatibility
+  even though the current prior is SondaML; it also reports `bayesian_fused`,
+  `bayesian_closed`, native 160m and beacon counters. The `Sparse p50 VOACAP
+  (5m)` and `VOACAP p50 compare (5m)` names remain diagnostic log names, not
+  proof that the removed VOACAP runtime is active.
+- `very_low_count` in the sparse trace is selected by
+  `prop_prior_fallback.sparse_p50_diagnostic_max_observation_count` (shipped 5).
+  Zero disables that part of the trace. It is a diagnostic threshold, not a
+  replacement for the live-evidence floor or a fallback gate.
 - `n160c|uD|dNN` means native 160m fallback classified an insufficient 160m
   result as `CLOSED` because the user endpoint was in daylight. `xD` means DX
   endpoint daylight and `bD` means both endpoints. This is a solar-darkness
   proxy, not a VOACAP SNR result. Beacon receive-only native 160m diagnostics
   use the same suffixes with `bn160c`.
+
 - `n160|xT|dNN` means native 160m fallback classified an insufficient 160m
   result as `UNLIKELY` because the DX endpoint was in civil twilight. `uT`
   means user endpoint twilight and `bT` means both endpoints.
+
 - `n160|d100` means `LOW` native 160m fallback under shipped settings, with
   both endpoints and the whole shorter arc civil-dark. The arc calculation
   supplies the darkness diagnostic and an unknown-geometry guard. Beacon
   receive-only paths use `bn160|d100`.
-- Insufficient sparse/no-p50 diagnostics can add compact `v*` suffixes such as
-  `n0/u0|none|vdly` or `n2/u2|lown|vrel` to explain VOACAP state without changing the
-  blank glyph: queued, delayed, inflight, unsupported band, empty/unknown band,
-  invalid user/DX grid, invalid user/DX cell, missing SSN, missing current hour,
-  queue full, worker not running, disabled, unavailable, REL/tier guard failure,
-  or usable VOACAP that was not closed.
-- `vssn` means the VOACAP fallback had no current rounded SSN generation. Check
-  effective `voacap_fallback.ssn_state_path`, startup warnings about SSN state
-  restore, and NOAA observation-fetch errors before changing path thresholds. Zero is
-  valid SSN; unknown input is separate. The state file is per-node runtime state;
-  do not share it between running processes. The runtime polls NOAA sunspot
-  reports every 30 minutes and smooths the validated local `10 * groups + spots`
-  index with a default 48-hour exponential half-life. There is no blend or
-  percentage hold; only final SSN is rounded. Do not call this official smoothed
-  International SSN or claim improved glyph accuracy. Remove retired
-  `ssn_recent_flux_weight`. Old flux-v2 and Wolf-v1 state and validators are
-  discarded; version-3 continuity requires a matching source and smoothing
-  identity. Cold start replays usable reports oldest first. Missing or ambiguous
-  reports do not mean zero. After 48 hours without a newer observation, warn
-  and keep the last good compatible input; failed or unchanged polls do not
-  reset its age. Never-observed input is missing without an invented age.
-  On a first-upgrade NOAA outage, existing valid forecasts can serve until
-  original expiry but new jobs wait for count input. Legacy flux forecasts retain
-  their actual SSN and SFU provenance. See
-  [ADR-0350](../../docs/decisions/ADR-0350-voacap-observation-count-input.md).
-  When VOACAP is active, the local console's **Path Predictions** panel shows
-  that rounded generation on the `VOACAP input` line. The panel also shows
-  `VOACAP cache: <cache> (C) / <delay> (D) / <inflight> (I) / <queue> (Q)`
-  from the existing fallback snapshot counters.
-  The separate `VOACAP disk index` line reports cached metadata `(M)`, retention `(R)` and
-  eligibility `(E)` index counts, with `ready` and `dirty`. Successful maintenance
-  makes these counts equal and bounded by `max_cache_entries`. `ready=false`
-  means uncertified bookkeeping, so zero counts do not prove an empty database.
-  `dirty=true` means a failed/uncertain disk operation needs recovery; inspect
-  forecast-cache warnings. `VOACAP disk index: n/a` means no store is attached. Snapshot reads
-  do not wait behind disk I/O. `VOACAP input` reports differing SSN inventory
-  among usable current-hour forecasts; this is not queued backlog. `VOACAP worker`
-  shows current busy time and oldest waiting age, and `VOACAP jobs` shows
-  completed count/mean/max. Worker durations include persistence. One bounded
-  memory scan supplies the detailed inventory per overview; diagnostics never
-  enqueue work. See ADR-0304 and ADR-0347.
-- The separate historical live-cache campaign (ADR-0310 Proposed) remains
-  unaccepted after invalid short-batch timing evidence. It does not qualify
-  the current solar-input/daily-window change. See the
-  [execution record](../../docs/voacap-live-cache-execution.md); functional
-  correctness does not imply a performance pass or deployment recommendation.
-- Runtime VOACAP execution is Windows-only. If VOACAP is selected on Linux or
-  another non-Windows build, startup disables that provider. The shipped
-  SondaML configuration supports `SHOW PROP` on Windows and Linux. If no
-  provider is active, `SHOW PROP` reports that propagation fallback is disabled.
-- Completed VOACAP forecast windows persist separately in the per-node Pebble
-  cache at `voacap_fallback.forecast_cache_db_path`. Current restored records
-  become ordinary memory cache hits and bypass `voacap_fallback.delay_seconds`;
-  stale/malformed records are pruned. Valid current-model records retain original
-  coverage and expiry across restart, including when current SSN differs.
-  Model-generation-1 predictions are retired because the former CIRCUIT layout
-  could send the wrong receiver longitude. Valid unexpired recognized legacy
-  keys can seed one-time immediate ordinary admission in the bounded delay map;
-  no old predictions are served and no rebuilds are queued at startup. Lost or
-  evicted markers and other cold paths use normal warm-up. See TSR-0131.
-  The default forecast and lifetime are 24 hours from the worker's starting UTC
-  hour. Valid forecasts remain available during replacement. Every rounded SSN
-  change can refresh requested paths; ordinary final-hour requests renew without
-  initial warm-up even when SSN is unchanged. Failure cooldown remains. Idle
-  paths create no work, and queueing or failure can still leave expiry gaps.
-  Persisted capacity pruning retains newest storage timestamps, then lowest
-  canonical cache keys for ties. Equal-time refreshes have no recency advantage;
-  this does not change live-memory eviction.
-  Ordinary completion batches its replacement and actual removals atomically;
-  it maintains bounded indexes without scanning unrelated forecasts. Startup or
-  dirty-state recovery still scans disk with bounded candidates/prune batches.
-  Memory publication and waiter notification precede warning-only persistence;
-  shutdown waits for persistence. No firewall change is required.
-- `brx` diagnostics mean the spot was marked as a beacon and path prediction
-  used only the DX-to-user receive leg. Beacon VOACAP fallback diagnostics use
-  `bvcap`, `bvaln`, `bvup`, or `bvop`; their SNR and REL fields are receive-leg
-  values.
-- VOACAP REL is treated as reliability of VOACAP's request SNR. It is not a
-  direct probability that the path is HIGH, MEDIUM, LOW, or UNLIKELY.
-- Runtime VOACAP fallback decks select Method 20 below 7000 km and Method 30 at
-  and above 7000 km from the same Maidenhead grid-center endpoints used in the
-  VOACAP circuit. Cached records still reuse the existing fine path-cell
-  granularity, so near-threshold method reuse follows the res-2 cache boundary.
+
 - Closed fallback spots can be selected with numbered Boolean rules such as
   `PASS RULE 0 PATH=CLOSED` or rejected with `REJECT RULE 9 PATH=CLOSED`.
   PATH classes match exactly: `PATH=UNLIKELY` excludes CLOSED; use
   `PATH=UNLIKELY,CLOSED` when both are wanted. See `HELP RULE` and the
   [telnet filter contract](../../telnet/README.md#filters) for rule combination.
-  Native 160m `CLOSED` is a low-darkness solar proxy; VOACAP `CLOSED` is an
-  SNR threshold result.
-- `Path predictions (5m)` counts final emitted `voacap_closed`,
-  `voacap_aligned`, `voacap_sparse_upgrade`, `voacap_open`,
-  `native160_closed`, `native160_low`, and `native160_unlikely` glyphs.
-  Beacon final counters use `beacon_rx`, `beacon_rx_insufficient`,
-  `beacon_rx_<reason>`, and `beacon_rx_voacap_*`.
-  `VOACAP fallback (5m)` explains fallback stages such as queued, cache hit, no
-  current hour, open without sparse p50, class mismatch, REL missing, REL below
-  floor, and multi-tier sparse-upgrade candidates. Closed fallback stages split
-  no-p50 from sparse-p50 cases and report the sparse p50 class when VOACAP
-  closed overrides observed sparse evidence.
-- `Sparse p50 VOACAP (5m)` focuses on the blank/sparse population and splits it
-  by no-p50 versus very-low-count p50, cache/work state, invalid-request
-  reason, closed/open/REL outcome, beacon RX-only provenance, and non-beacon
-  provenance. It is diagnostic only.
+  Native 160m `CLOSED` is a solar-darkness proxy; SondaML prior or fused
+  posterior `CLOSED` uses the configured threshold.
+
 - `Native 160m fallback (5m)` focuses on insufficient 160m candidates and
   splits candidates, emissions, CLOSED/LOW/UNLIKELY, not-dark, unknown,
   display-disabled, endpoint daylight/twilight outcomes, `dark_le_closed`, and
   fixed civil-darkness buckets.
+
 - `VOACAP p50 compare (5m)` checks the active provider's cache for sufficient
   p50 predictions. With SondaML, a hit requires a current live entry for the
   exact grid centers. Hits report class agreement, stronger or weaker
   effective SNR, closed forecast versus p50 class, and SNR-delta buckets.
   A miss only records the counter.
+
 - `SHOW PROP` defaults omitted mode to CW. `EFF`, `RX`, and `TX` are
   mode-specific glyphs for the merged bidirectional path, target-to-user leg
   after `SET NOISE`, and user-to-target leg. `REL` is the configured class for
   the merged path. It only shows rows whose `REL` prediction is `HIGH`,
   `MEDIUM`, or `LOW`; it does not show p50.
-- SondaML is enabled in the shipped configuration; existing private configs do
-  not switch automatically. Its outlook uses `engine=propprior` in the header.
-  With Windows VOACAP, empty or partial single-band cache results enqueue a refresh
-  through the existing VOACAP fallback worker and may wait briefly. All-band
-  requests show cached rows while refreshing missing or partial bands in the
-  background.
-- A VOACAP `SHOW PROP` outlook shows the cached input SSN, including valid zero. `ssn=mixed`
-  means returned bands use different SSNs; each band then identifies its value.
-  This is expected while requested replacements progress.
-- Thresholds mix operator policy and algorithm calibration; do not retune them
-  as the first normal troubleshooting step.
-- Effective YAML matters before suggesting config edits.
 
 ## Must Avoid
 
-- For S4 performance questions, consult `docs/path-reliability-first-wave-execution.md`
-  and TSR-0097. Original Serial/off and repaired Serial/enforce tail guards
-  failed. Same-binary enforce diagnostics also exceeded repeatability bounds;
-  these do not prove production savings. Approved v4 accepts the unresolved
-  S4 performance risk for development continuation, retaining safety checks
-  and deferring S4 performance assessment until after S5-S7. ADR-0306 records
-  that exception; failed results retain their historical status. Local
-  qualification uses a separate frozen measurement protocol at the existing
-  stable Windows executable paths, with no firewall changes.
-- Do not call a blank glyph a bad path.
-- Do not call a `valn` glyph a pure VOACAP forecast; it requires sparse bucket
-  p50 and VOACAP to agree.
-- Do not call `vup` or `vop` a VOACAP probability result; REL is a gate on the
-  request-SNR forecast.
-- Do not tell users `SHOW PROP` always returns immediately or always waits for
-  every band; single-band requests may wait briefly, while all-band requests do
-  not wait for every missing band.
-- Do not recommend changing thresholds before confirming symptom, diagnostics,
-  and effective YAML.
+- Do not diagnose a closed path from a blank glyph or promise a contact.
+- Do not describe old VOACAP worker queues, SSN or rollback as current runtime.
+- Do not infer performance or production capacity from historical measurements.
 
 ## Sources
 

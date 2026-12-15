@@ -141,8 +141,8 @@ A has `0%` weighted support. With a two-report correction minimum, B cannot
 replace A, so A displays `P/0%` under the existing glyph rules. Independent
 historical recognition keeps its separate meaning. An all-zero weighted
 population adds no waiting-decoder support for any candidate; transitions and
-priors retain their existing rules. Missing reliability assets or entries still
-use the existing weight 1 default; they do not select raw coverage.
+priors retain their existing rules. A configured missing or invalid reliability file fails startup. Missing entries
+in a loaded table use weight 1; they do not select raw coverage.
 See [ADR-0298](../docs/decisions/ADR-0298-consistent-resolver-support-basis.md).
 
 These percentages describe retained receiver support, not calibrated correctness

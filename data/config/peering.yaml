@@ -17,7 +17,7 @@ peering:
   node_count: 1                    # Legacy fallback only; PC92 K derives the actual published direct population
   user_count: 1                    # Legacy fallback only; PC92 K derives current publishable telnet sessions
   log_keepalive: false             # Emit PC51 keepalive chatter to the console
-  log_line_too_long: false         # Log and drop oversized peer lines
+  log_line_too_long: false         # Emit the optional diagnostic for oversized lines; discard and sampled preview are separate
   telnet_transport: "native"       # Telnet parser/negotiation backend: native or ziutek
   keepalive_seconds: 600           # Periodic PC92 K/PC51 interval; 0 disables this timer, not recovery
   config_seconds: 1800             # Periodic PC92 C interval; 0 disables this timer, not mandatory recovery C/A

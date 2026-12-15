@@ -326,40 +326,9 @@ Predictions** shows the H3 publication's UTC date. If a refresh fails and
 previous counts are available, the next line marks them `(unavailable; cached)`.
 The periodic path logs retain exact sample timestamps.
 
-With VOACAP active, `VOACAP input` shows the rounded solar-derived input used for
-VOACAP decks. Zero is valid and `n/a` means the runtime has no initialized input.
-Each forecast records its input SSN alongside the forecast.
-The panel also shows the fallback snapshot as
-`VOACAP cache: <cache> (C) / <delay> (D) / <inflight> (I) / <queue> (Q)`
-before the H3 path-pair counts. These are the existing in-memory fallback cache
-entries, delayed lookups, inflight jobs, and queued jobs from the current
-process.
-The separate line `VOACAP disk index: <M>/<R>/<E> (M/R/E) ready=<bool> dirty=<bool>`
-shows cached persisted-cache metadata, retention and eligibility index counts.
-After successful maintenance these match and stay within `max_cache_entries`.
-`ready=false` means the database has not been certified; zero index counts do
-not then establish an empty database. `dirty=true` marks failed or uncertain
-persistence awaiting repair; inspect cache warnings. `VOACAP disk index: n/a` means no store
-is attached. These diagnostics do not scan disk or wait behind its operations.
-`VOACAP input` compares usable current-hour forecasts with one captured current
-SSN and reports `differs=<count|n/a>/<count> usable`. This is inventory, not a
-queue backlog: idle paths can differ without having a pending job. The worker
-line shows current busy time and oldest waiting age; the jobs line shows
-completed cycle count, mean and maximum. Busy and completed durations include
-persistence. The detailed inventory uses one bounded memory scan per overview,
-and diagnostic reads never enqueue work.
-
-The separate live-cache campaign in proposed ADR-0310 remains unaccepted after
-invalid short-batch timing evidence. Its
-[execution record](voacap-live-cache-execution.md) is historical evidence,
-not qualification of the current solar-input and daily-window change. Neither
-functional tests nor the accepted ADR authorize deployment or establish a
-performance pass.
-
-VOACAP fallback is a Windows-only runtime feature because it launches the
-Windows VOACAP engine. Linux startup skips VOACAP validation and logs that the
-fallback is disabled, so the cluster can still run with path reliability,
-native 160m fallback, and ordinary p50 predictions.
+Runtime VOACAP has been removed. An enabled legacy `voacap_fallback`
+section fails startup; a disabled mapping is ignored with a warning. Check
+the effective private configuration before migrating to SondaML.
 
 After inspection, set `ui.mode` back to `headless` before returning to
 unattended service mode.
@@ -677,7 +646,6 @@ Insufficient evidence is shown as:
 
 ```text
 n<count>/u<units>|<reason>
-n<count>/u<units>|<reason>|v<voacap-reason>
 n<raw>/u<units>|<reason>/c<capped>/rx<receivers>
 ```
 
@@ -690,21 +658,11 @@ For example, an FT8 report of -10 dB can leave only `n21/u10.5|lo`, or
 SondaML diagnostics use `ppcap`, `ppaln`, `ppup`, and `ppop` (or `bpp` for
 beacon receive-only variants). They indicate closed, aligned, upgraded, and
 open fallback results respectively. `engine=propprior` identifies SondaML in
-`SHOW PROP`; existing `voacap_*` aggregate counter names remain unchanged.
+`SHOW PROP`. Bayesian fusion uses `ppbay` or `ppbayc` for a closed result,
+with `b`-prefixed beacon variants.
 The local Overview shows `Prop prior cache` and `Prop prior weather` when active.
 
-Windows VOACAP fallback results are shown as:
-
-```text
-vcap|<snr>|h<hour>|s<ssn>
-valn|<p50>/<snr>h<hour>s<ssn>
-vup|<p50>/<snr>r<rel>s<ssn>
-vop|<snr>r<rel>h<hour>s<ssn>
-```
-
-Beacon RX-only decisions add `brx|` to bucket diagnostics. Beacon VOACAP
-fallback uses the same compact shapes with `bvcap`, `bvaln`, `bvup`, or `bvop`
-prefixes.
+Beacon RX-only decisions add `brx|` to bucket diagnostics.
 
 - `n<count>` is the selected lifetime raw report diagnostic, including
   numerically unusable and cap-rejected reports. It does not fund the floor.
@@ -729,50 +687,6 @@ prefixes.
   seconds; `m` and `h` mean minutes and hours. Prediction freshness applies
   before layer selection; excluded old fine evidence cannot age a fresh
   selected coarse population.
-- `vcap|<snr>|h<hour>|s<ssn>` means the optional VOACAP closed fallback
-  supplied the result. `<snr>` is the selected hour's rounded bidirectional
-  FT8-equivalent SNR after receive-side noise penalty, `h<hour>` is the
-  selected UTC forecast hour, and `<ssn>` is the rounded solar-derived SSN
-  used for the run. GO rules can select these spots with `PATH=CLOSED`;
-  `PATH=UNLIKELY` does not include CLOSED.
-  The runtime polls NOAA `sunspot_report.json` every 30 minutes by default.
-  Validated reports give a local `10 * groups + spots` index, smoothed with a
-  48-hour exponential half-life using actual observation time. Only the final
-  forecast SSN is rounded. There is no blend or percentage hold. This is not
-  official smoothed International SSN or a proven improvement in glyph accuracy.
-  Every rounded SSN change can refresh requested paths. Version-3 compatible
-  continuity and NOAA validators persist at `voacap_fallback.ssn_state_path`.
-  Old flux-v2 and Wolf-v1 state and validators are discarded; cold start replays
-  usable observations oldest first. Remove retired `ssn_recent_flux_weight`
-  from configuration. Missing/ambiguous reports do not mean SSN zero. At 48 hours
-  without a newer observation, warn and keep the last good compatible input,
-  including during failed or unchanged polls. Never-observed input is missing
-  without an age. A first-upgrade NOAA outage blocks new jobs while existing
-  valid forecasts can serve. See [ADR-0350](decisions/ADR-0350-voacap-observation-count-input.md).
-  Completed VOACAP hourly forecast windows persist
-  in the per-node Pebble cache at `voacap_fallback.forecast_cache_db_path`.
-  Valid current-model records restore with their original coverage and expiry,
-  including on a different current SSN. The default window and lifetime are
-  24 hours from the worker's starting UTC hour; reads and restarts never extend
-  it. A valid forecast stays available during replacement. Ordinary requests in
-  the final hour renew without initial warm-up even when SSN is unchanged;
-  failure cooldown still applies. Idle paths create no jobs. Model-generation-1
-  predictions are retired because the former CIRCUIT layout could send the
-  wrong receiver longitude. Valid unexpired recognized legacy keys may receive
-  bounded one-time immediate ordinary admission when requested. No old
-  predictions are served and startup queues no rebuilds. Other cold paths use
-  the normal ten-minute delay. Queueing or failure can still leave gaps.
-  Persisted capacity pruning retains newest storage timestamps, then lowest
-  canonical cache keys for ties. An identical-time refresh has no priority;
-  live-memory eviction keeps its separate policy.
-- `valn|<p50>/<snr>h<hour>s<ssn>` means sparse bucket p50 evidence was
-  insufficient by sample gates but aligned with the current-hour VOACAP class.
-  `<p50>` is rounded for display so the diagnostic fits the fixed-width line.
-- `vup|<p50>/<snr>r<rel>s<ssn>` means sparse p50 was insufficient, VOACAP
-  mapped one class stronger, and the VOACAP request-SNR REL gate passed. REL is
-  shown as percent and is not a direct HIGH/MEDIUM/LOW probability.
-- `vop|<snr>r<rel>h<hour>s<ssn>` means there was no sparse p50, but cached
-  current-hour VOACAP mapped to an open class and passed the REL gate.
 - `n160c|uD|dNN` means native 160m fallback classified an insufficient 160m
   result as `CLOSED` because the user endpoint was in daylight. `xD` means DX
   endpoint daylight and `bD` means both endpoints. This is a solar-darkness
@@ -787,9 +701,8 @@ prefixes.
   leaves paths with unknown geometry blank. Beacon receive-only paths use
   `bn160|d100`.
 - `brx|...` means the spot was marked as a beacon and the path decision used
-  only the DX-to-user receive leg. `bvcap`, `bvaln`, `bvup`, and `bvop` are the
-  equivalent beacon VOACAP fallback diagnostics; their SNR and REL fields are
-  receive-leg values, not bidirectional effective values.
+  only the DX-to-user receive leg. SondaML and fusion beacon diagnostics use
+  the receive leg rather than a bidirectional effective value.
 - `none` means no usable selected sample existed.
 - `lown` means selected recent report support was below the effective minimum.
 - `lowr` means recent report units met the support floor, but receiver
@@ -798,102 +711,46 @@ prefixes.
   the configured minimum.
 - `stale` means selected samples existed, but the selected evidence was too old
   for the band's freshness gate.
-- `v*` suffixes on insufficient diagnostics explain VOACAP state for sparse or
-  no-p50 candidates: `vq` queued, `vdly` delayed, `vinf` inflight, `vband`
-  unsupported band, `vnbnd` empty/unknown band, `vugrd` invalid user grid,
-  `vdgrd` invalid DX grid, `vucel` invalid user cell, `vdcel` invalid DX cell,
-  `vbad` other invalid request, `vssn` SSN unavailable, `vcur` no current-hour
-  cache record, `vqf` queue full, `vnr` worker not running, `vdis` disabled,
-  `vun` unavailable, `vrel` open forecast blocked by REL or tier guards, `vnc`
-  usable forecast that did not classify closed, and `vhit` ready cache hit with
-  no emitted fallback.
-
 The five-minute `Path predictions (5m)` propagation log uses the same reason
 split: `no_sample`, `low_count`, `low_receiver`, `low_weight`, and `stale`.
 `low_count` is the recent report-support gate; `low_receiver` is the
 receiver-diversity gate; `low_weight` is the decayed effective-weight gate; and
 `stale` describes an excluded stale direction from the selected common layer.
 A fresh fine hint is allowed only after all coarse candidates are unavailable.
-VOACAP fallback outcomes are counted separately as `voacap_closed`,
-`voacap_aligned`, `voacap_sparse_upgrade`, and `voacap_open`.
-Beacon spots add `beacon_rx`, `beacon_rx_insufficient`,
-`beacon_rx_<reason>`, and `beacon_rx_voacap_*` counters to the same final
-emission line.
-Native 160m darkness fallback emissions add `native160_closed`,
-`native160_low`, and `native160_unlikely` to the same line. These are
-conservative CLOSED/LOW/UNLIKELY fills for insufficient 160m p50 when no usable
-current-hour VOACAP result has precedence.
-
-When the optional VOACAP fallback has activity, a separate
-`VOACAP fallback (5m)` propagation log line explains the stage path:
-`queued`, `success`, `failure`, `cache_hit`, `no_current_hour`, `delay_wait`,
-`inflight`, `queue_full`, `not_running`, `ssn_unavailable`,
-`invalid_request`, split invalid-request reasons (`invalid_unsupported_band`,
-`invalid_empty_unknown_band`, `invalid_user_grid`, `invalid_dx_grid`,
-`invalid_user_cell`, `invalid_dx_cell`), `closed`, `closed_no_p50`,
-`closed_with_sparse_p50`, `closed_with_sparse_p50_class_*`, `aligned`,
-`open_no_p50`, and `class_mismatch`, plus the REL-gated counters
-`sparse_upgrade`, `open_no_p50_rel`, `rel_missing`, `rel_below_floor`, and
-`rel_multi_tier`.
-Use `Path predictions (5m)` to count final emitted glyphs.
-Use `VOACAP fallback (5m)` to explain why a fallback lookup did or did not
-emit.
-Runtime VOACAP fallback decks select Method 20 below 7000 km and Method 30 at
-and above 7000 km using the same Maidenhead grid-center endpoints written to
-the VOACAP circuit. Cached records still reuse the existing fine path-cell
-granularity, so near-threshold method reuse follows the same res-2 cache
-boundary as other VOACAP fallback data.
-When sparse or no-p50 candidates are present, a separate `Sparse p50 VOACAP
-(5m)` line splits those candidates by p50 evidence (`no_p50`,
-`very_low_count`), path kind (`beacon_rx`, `non_beacon`), cache/work state
-(`cache_miss_total`, `cache_hit`, `queued`, `delayed`, `inflight`,
-`invalid_request`, split invalid-request reasons, `ssn_unavailable`,
-`no_current_hour`, `queue_full`, `not_running`, `disabled`, `unavailable`), and
-outcome (`closed`, `aligned`, `sparse_upgrade`, `open_rel_pass`,
-`open_rel_fail`, `not_closed`, `rel_missing`, `rel_below_floor`,
-`rel_multi_tier`). It is diagnostic only; it does not change glyph decisions.
-When native 160m fallback evaluates candidates, `Native 160m fallback (5m)`
-reports `candidates`, `emitted`, class splits, `not_dark`, `unknown`,
-`display_disabled`, endpoint daylight/twilight outcome counters,
-`dark_le_closed`, and civil-darkness buckets `dark_ge_50`, `dark_ge_75`, and
-`dark_ge_90`.
-For sufficient p50 predictions, the `VOACAP p50 compare (5m)` line checks the
-active provider's cache. With SondaML, a hit requires a current live prediction
-for the exact grid centers. The line reports cache hits and misses, class
-agreement, stronger or weaker effective SNR, closed forecast versus p50
-class, and absolute SNR-delta buckets. A miss only records the counter.
-The shipped config writes these aggregate lines to `data/logs/propagation`,
-not the system log.
+The `Path predictions (5m)` line retains the compatibility counter names
+`voacap_closed`, `voacap_aligned`, `voacap_sparse_upgrade`, and `voacap_open`
+for prior fallback outcomes, alongside `bayesian_fused` and `bayesian_closed`
+and beacon receive-only variants. The historical log names `Sparse p50 VOACAP
+(5m)` and `VOACAP p50 compare (5m)` also remain in current output: the first
+breaks down sparse candidate outcomes, while the second compares sufficient
+observed p50 with the active provider cache. Their names do not mean the retired
+VOACAP runtime is running. A cache miss is a diagnostic, not a queued job.
+The `very_low_count` sparse diagnostic includes results with p50 whose
+diagnostic observation count is at most
+`prop_prior_fallback.sparse_p50_diagnostic_max_observation_count` (shipped 5).
+Zero disables that part of the trace. This threshold selects diagnostic
+records; it does not replace the live-evidence floor or change fallback gates.
+Beacon and native 160m fallback outcomes have their own counters. The
+`Native 160m fallback (5m)` line reports candidates, emitted classes,
+unknown/display-disabled, endpoint outcomes and darkness buckets. Aggregates
+are written to the configured propagation log directory.
 
 The fixed-width cluster format may clip the right edge of a long diagnostic
 comment to keep the grid, confidence, and time columns aligned. The leftmost
 fields remain the important ones: count and effective weight or reason for
-bucket results, and SNR plus selected UTC hour for VOACAP fallback results.
+bucket results, and prior/posterior details for SondaML fallback results.
 
 Example readings:
 
 - `n18/u12.5|w7`: 18 lifetime reports, 12.5 recent units, rounded weight 7.
 - `n0/u0|none`: no usable selected sample.
 - `n21/u10.5|lown`: 21 lifetime reports aged to 10.5 recent units, below 21.
-- `n0/u0|none|vdly`: no usable selected path sample, and VOACAP is still in its
-  configured delay window.
-- `n2/u2|lown|vrel`: very sparse p50 existed, VOACAP had a usable open forecast,
-  but the REL or one-tier guard blocked an open fallback glyph.
 - `n19/u5|lown/c5/rx1`: 19 raw reports existed, but only 5 recent admitted
   units remain. The recent count fails before the separate receiver gate.
 - `n19/u19/c5/rx1|w3`: shadow uses 19 recent raw units; caps reduced diagnostic
   evidence. Lifetime raw count is
   shown first, capped effective count after `/c`, and attributed receiver count
   after `/rx`.
-- `vcap|-34|h20|s112`: VOACAP fallback selected the 20:00 UTC forecast record,
-  blended both directions, applied the user's receive noise penalty, rounded the
-  effective FT8-equivalent SNR to -34, and used SSN generation 112.
-- `valn|-15/-15h20s112`: sparse bucket p50 rounded to -15 dB and the 20:00
-  UTC VOACAP forecast also mapped to that same path class.
-- `vup|-19/-15r84s112`: sparse p50 rounded to -19 dB, VOACAP rounded to
-  -15 dB, and VOACAP REL 84% passed the one-tier upgrade gate.
-- `vop|-19r75h20s112`: no sparse p50 existed, but the 20:00 UTC VOACAP record
-  rounded to -19 dB and REL 75% passed the open fallback gate.
 - `n160c|uD|d82`: native 160m fallback classified an insufficient 160m result
   as `CLOSED` because the user endpoint was in daylight. `xD` means DX endpoint
   daylight and `bD` means both endpoints.
@@ -909,17 +766,10 @@ Example readings:
 
 ### Reading `SHOW PROP`
 
-`SHOW PROP <call|prefix|grid> [band] [mode]` exposes the active propagation
-fallback outlook (SondaML, `prop_prior_fallback`, in the shipped Windows and
-Linux configuration, or Windows `voacap_fallback` when selected). Existing
-private configurations do not switch automatically. If neither provider is
-enabled, the command reports that the fallback is disabled. Omitted mode
-defaults to CW. Under `prop_prior_fallback`, both single-band and all-band
-outlooks compute on demand in pure Go with `engine=propprior` in the header.
-They use the weather available when requested and have no worker warm-up
-delay. Under legacy Windows
-`voacap_fallback`, missing/partial single-band requests wait briefly for the
-VOACAP worker, and non-Windows builds do not start VOACAP.
+`SHOW PROP <call|prefix|grid> [band] [mode]` uses the enabled SondaML prior.
+The shipped configuration enables it; older private YAML does not switch
+automatically. Disabled prior reports an unavailable outlook. Omitted mode
+defaults to CW. Forecasts compute on demand with `engine=propprior`.
 
 The target can be an explicit Maidenhead grid, a callsign found in the grid
 store, or a CTY-derived prefix/callsign center. With no band, the command
@@ -948,9 +798,6 @@ UTC  EFF  RX  TX  REL
   `HIGH`/`MEDIUM`/`LOW` rows in the current forecast window.
 - Bucket p50 is intentionally not shown; sufficient bucket p50 remains
   authoritative for live spot glyphs.
-- A VOACAP header shows the forecast's actual SSN, including valid zero. If returned
-  bands use different SSNs it shows `ssn=mixed`, with each band's SSN beside it.
-
 ## Logs And Health
 
 System logs, propagation logs, optional dropped-call logs, and file-only event
@@ -1002,15 +849,9 @@ Common startup failures are usually config-path or config-content issues:
   Replay requires the same tables when CustomSCP is enabled. See
   [ADR-0344](decisions/ADR-0344-required-shared-geography.md).
 - The Windows release supplies its public RBN models, FCC allowlist, and H3
-  tables. The public Windows config also enables the separately installed
-  VOACAP engine. Set `voacap_fallback.voacap_home` in the active
-  `path_reliability.yaml` to your installation, or set
-  `voacap_fallback.enabled: false` to run without it. The isolated release
-  smoke test disables VOACAP to avoid accessing the host installation.
-- On Linux and other non-Windows builds, `voacap_fallback.enabled: true` does
-  not fail startup only because the Windows VOACAP engine is unavailable.
-  Startup logs that the VOACAP fallback is disabled and continues without the
-  VOACAP SSN monitor, worker, or forecast cache.
+  tables. Runtime VOACAP was removed on all platforms. An enabled legacy
+  `voacap_fallback` section fails configuration; a disabled mapping is ignored
+  with a warning.
 - Gridstore startup open failures are written to the system log. Corruption
   starts checkpoint recovery and runs temporarily without persistence; other
   open failures abort startup.
@@ -1052,7 +893,7 @@ The monitor samples every 30 seconds. For example, a last handoff at 03:30:00
 can leave a feed green at 03:32:00 and amber at a 03:32:30 sample. These are
 status observations. Short interruptions can fall entirely between samples.
 Missing records, restarts, and retention gaps leave periods of unknown
-coverage. Use `arrived_unix` in Prop Capture to locate gaps in captured
+coverage. Use `arrived_unix` in [Prop Capture](propagation-capture.md) to locate gaps in captured
 path-learning arrivals when capture coverage is adequate. It records UTC at
 one-second precision downstream of the RBN receive queue. Exact per-socket
 outage boundaries require evidence from that socket.

@@ -492,6 +492,9 @@ reference test or diagnostic smoke alone is not a sustained-load qualification.
 
 Detailed peer events and `logs/peering_overlong.log` are written by the cluster
 executable through the same bounded logging machinery as other logs.
+The separate overlong sample stream can include a bounded preview of the input
+line. Oversized lines are discarded and submitted for sampling independently of
+`log_line_too_long`, which controls a separate optional diagnostic.
 The console Ingest Sources panel retains connectivity and peer callsigns but
 does not display peer-log health or loss counters. A stalled or overloaded
 log can lose records without stopping peering or producing a loss or recovery
