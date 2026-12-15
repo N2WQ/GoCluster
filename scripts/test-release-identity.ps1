@@ -39,19 +39,32 @@ try {
     Remove-Item -LiteralPath $probePath -Force -ErrorAction SilentlyContinue
 }
 
+$shared = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'release-package.ps1'), [ref]$tokens, [ref]$parseErrors)
+if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
 foreach ($name in @('Invoke-NativeResult', 'Invoke-CheckedCommand', 'Assert-ReleaseTargetsAvailable', 'New-ReleaseNotes', 'Publish-GitHubRelease')) {
-    $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+    $definition = @($ast,$shared) | ForEach-Object { $_.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true) } | Where-Object { $null -ne $_ }
     if (-not $definition) { throw "Missing helper: $name" }
     . ([scriptblock]::Create($definition.Extent.Text))
 }
 function Get-IdentityAssignment([string]$Name) {
-    $assignment = @($ast.FindAll({ param($node)
+    $assignment = @($shared.FindAll({ param($node)
         $node -is [Management.Automation.Language.AssignmentStatementAst] -and
         $node.Left -is [Management.Automation.Language.VariableExpressionAst] -and
         $node.Left.VariablePath.UserPath -ceq $Name
     }, $true))
     if ($assignment.Count -ne 1) { throw "Expected one assignment for $Name" }
     return [scriptblock]::Create($assignment[0].Extent.Text)
+}
+& {
+    $thread = [Threading.Thread]::CurrentThread
+    $original = $thread.CurrentCulture
+    try {
+        $thread.CurrentCulture = [Globalization.CultureInfo]::new('th-TH')
+        $buildUtc = [datetime]::new(2026,10,3,16,42,10,[DateTimeKind]::Utc)
+        . (Get-IdentityAssignment 'version')
+        . (Get-IdentityAssignment 'buildTime')
+        if ($version -cne '261003' -or $buildTime -cne '2026-10-03T16:42:10Z') { throw 'Culture-dependent release identity' }
+    } finally { $thread.CurrentCulture = $original }
 }
 $commit = '3d8c007ae164'
 $BaseReleaseTag = ''

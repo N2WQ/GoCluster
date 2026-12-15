@@ -1,5 +1,5 @@
 // Command release_assets stages public startup files and writes their expected
-// ZIP paths and SHA-256 digests into the packager's private run directory.
+// paths and SHA-256 digests into the packager's private run directory.
 package main
 
 import (
@@ -25,11 +25,22 @@ type manifestEntry struct {
 	SHA256 string `json:"sha256"`
 }
 
+// The minimal startup probe does not need distribution documents. For a
+// clean distribution, take their original bytes from Git, even on CRLF hosts.
+var distributionDocs = []struct{ source, destination string }{
+	{"docs/OPERATOR_GUIDE.md", "docs/OPERATOR_GUIDE.md"},
+	{"docs/clublog.md", "docs/clublog.md"},
+	{"third_party/go-sqlite3/LICENSE", "licenses/go-sqlite3-LICENSE.txt"},
+	{"third_party/go-sqlite3/engine/LICENSE", "licenses/go-sqlite3-engine-LICENSE.txt"},
+	{"third_party/go-sqlite3/provenance/GO-LICENSE.txt", "licenses/go-LICENSE.txt"},
+}
+
 func main() {
 	repo := flag.String("repo", "", "source checkout")
 	commit := flag.String("commit", "", "full release commit ID")
 	stage := flag.String("stage", "", "prepared package directory")
 	manifest := flag.String("manifest", "", "private output manifest path")
+	distribution := flag.Bool("distribution", false, "include committed companion files and licenses")
 	smoke := flag.String("check-smoke-config", "", "check an isolated startup probe's rewritten YAML directory")
 	flag.Parse()
 	var err error
@@ -40,7 +51,7 @@ func main() {
 			err = checkSmokeDirectory(*smoke)
 		}
 	} else {
-		err = run(*repo, *commit, *stage, *manifest)
+		err = run(*repo, *commit, *stage, *manifest, *distribution)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "release assets:", err)
@@ -48,7 +59,7 @@ func main() {
 	}
 }
 
-func run(repo, commit, stage, manifest string) error {
+func run(repo, commit, stage, manifest string, distribution bool) error {
 	if repo == "" || stage == "" || manifest == "" || !fullObjectID.MatchString(commit) {
 		return errors.New("supply -repo, -stage, -manifest and a full -commit")
 	}
@@ -117,6 +128,11 @@ func run(repo, commit, stage, manifest string) error {
 	if _, present := source.blobs[historicalTopologySeed]; present {
 		required[historicalTopologySeed] = true
 	}
+	if distribution {
+		for _, name := range []string{"data/config/README.md", "data/config/PATH_PREDICTIONS.md", "data/cty/cty.plist.status.json", "data/h3/README.md"} {
+			required[name] = true
+		}
+	}
 	entries := make([]manifestEntry, 0, len(required))
 	for name := range required {
 		entries = append(entries, manifestEntry{Path: name})
@@ -129,6 +145,16 @@ func run(repo, commit, stage, manifest string) error {
 		}
 		entries[i].SHA256 = digest
 	}
+	if distribution {
+		for _, doc := range distributionDocs {
+			digest, err := source.stageFile(stageRoot, doc.source, doc.destination)
+			if err != nil {
+				return fmt.Errorf("%s: %w", doc.source, err)
+			}
+			entries = append(entries, manifestEntry{Path: doc.destination, SHA256: digest})
+		}
+	}
+	slices.SortFunc(entries, func(a, b manifestEntry) int { return cmp.Compare(a.Path, b.Path) })
 	encoded, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
 		return err

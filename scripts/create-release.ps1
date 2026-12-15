@@ -64,100 +64,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-. (Join-Path $PSScriptRoot 'release-upgrade.ps1')
-
-function Resolve-RepoRoot {
-    $result = Invoke-NativeResult -CommandName 'git' -Arguments @('-C', (Join-Path $PSScriptRoot '..'), 'rev-parse', '--show-toplevel')
-    if ($result.ExitCode -ne 0 -or $result.Lines.Count -ne 1 -or [string]::IsNullOrWhiteSpace($result.Output)) {
-        throw "Unable to resolve repository root with git."
-    }
-    return [IO.Path]::GetFullPath($result.Output.Trim())
-}
-
-function Invoke-NativeResult {
-    param([string]$CommandName, [string[]]$Arguments)
-
-    Get-Command $CommandName -ErrorAction Stop | Out-Null
-    # Native stderr is diagnostic output on both supported engines. Only the
-    # exit status decides success. Convert PS5 stderr ErrorRecords to message
-    # text before formatting so successful progress is not printed as an error.
-    $ErrorActionPreference = 'Continue'
-    $PSNativeCommandUseErrorActionPreference = $false
-    $lines = [Collections.Generic.List[string]]::new()
-    $diagnostics = [Collections.Generic.List[string]]::new()
-    & $CommandName @Arguments 2>&1 | ForEach-Object {
-        if ($_ -is [Management.Automation.ErrorRecord]) {
-            $diagnostics.Add($_.ToString())
-        } else {
-            $lines.Add($_.ToString())
-        }
-    }
-    $exitCode = $LASTEXITCODE
-    return [pscustomobject]@{ Lines = $lines.ToArray(); Output = ($lines -join "`n")
-        Diagnostic = ($diagnostics -join "`n"); ExitCode = $exitCode }
-}
-
-function Invoke-CheckedCommand {
-    param(
-        [string]$CommandName,
-        [string[]]$Arguments,
-        [string]$FailureMessage
-    )
-
-    $result = Invoke-NativeResult -CommandName $CommandName -Arguments $Arguments
-    if ($result.ExitCode -ne 0) {
-        throw "$FailureMessage`n$($result.Output)`n$($result.Diagnostic)"
-    }
-    if ($result.Output) { Write-Host $result.Output }
-    if ($result.Diagnostic) { Write-Host $result.Diagnostic.TrimEnd() }
-}
-
-function Assert-CleanWorktree {
-    param(
-        [string]$RepoRoot,
-        [switch]$AllowDirty,
-        [string[]]$GeneratedPaths = @()
-    )
-
-    $result = Invoke-NativeResult -CommandName 'git' -Arguments @('-C', $RepoRoot, 'status', '--porcelain=v1', '-z', '--untracked-files=all')
-    if ($result.ExitCode -ne 0) {
-        throw "git status --porcelain failed for $RepoRoot.`n$($result.Output)`n$($result.Diagnostic)"
-    }
-    $status = @($result.Output.Split([char]0) | Where-Object { $_ -ne '' })
-    # The initial gate excludes nothing. After promotion, only untracked paths
-    # in this invocation's verified outputs can be exempted; never source edits.
-    $status = @($status | Where-Object {
-        $entry = $_
-        $owned = $false
-        if ($entry.StartsWith('?? ')) {
-            foreach ($path in $GeneratedPaths) {
-                $relative = $entry.Substring(3)
-                if ($relative -ceq $path -or $relative.StartsWith($path + '/', [StringComparison]::Ordinal)) { $owned = $true }
-            }
-        }
-        -not $owned
-    })
-
-    if ($status.Count -gt 0 -and -not $AllowDirty) {
-        throw @"
-Refusing to create a release from a dirty worktree.
-Repository: $RepoRoot
-Git status:
-$($status -join "`n")
-Commit or stash local changes before release, or rerun with -PackageOnly -AllowDirty for a local test package.
-"@
-    }
-
-    return $status
-}
-
-function Assert-GoModulesTidy {
-    Invoke-GoRunHost -Arguments @("mod", "tidy", "-diff")
-}
-
-function Assert-CodeMapsFresh {
-    Invoke-GoRunHost -Arguments @("run", "./cmd/codemap", "check", "-all")
-}
+. (Join-Path $PSScriptRoot 'release-package.ps1')
 
 function Assert-GitHubCliReady {
     param([string]$HostName)
@@ -247,67 +154,6 @@ function Resolve-PublicationTarget {
     return [pscustomobject]@{ PushUrl = $pushUrl; HostName = $hostName; NameWithOwner = "$owner/$repo"; Repository = "$hostName/$owner/$repo" }
 }
 
-function Copy-TrackedPayload {
-    param(
-        [string]$RepoRoot,
-        [string]$StageRoot,
-        [string[]]$AllowlistPrefixes
-    )
-
-    $result = Invoke-NativeResult -CommandName 'git' -Arguments @('-C', $RepoRoot, 'ls-files', '-z', '--', 'data')
-    if ($result.ExitCode -ne 0) { throw "git ls-files data failed.`n$($result.Output)`n$($result.Diagnostic)" }
-    $tracked = @($result.Output.Split([char]0) | Where-Object { $_ -ne '' })
-
-    foreach ($relativePath in $tracked) {
-        $normalized = $relativePath -replace "\\", "/"
-        $allowed = $false
-        foreach ($prefix in $AllowlistPrefixes) {
-            if ($normalized -eq $prefix -or $normalized.StartsWith($prefix + "/")) {
-                $allowed = $true
-                break
-            }
-        }
-        if (-not $allowed) {
-            continue
-        }
-
-        if ($normalized -eq "data/config/openai.yaml") {
-            throw "Refusing to package secret-bearing data/config/openai.yaml."
-        }
-
-        $source = Join-Path $RepoRoot ($normalized -replace "/", [IO.Path]::DirectorySeparatorChar)
-        Assert-NoReparsePath $source
-        $destination = Join-Path $StageRoot ($normalized -replace "/", [IO.Path]::DirectorySeparatorChar)
-        $destinationDir = Split-Path -Parent $destination
-        New-Item -ItemType Directory -Path $destinationDir -Force | Out-Null
-        Copy-Item -LiteralPath $source -Destination $destination -Force
-    }
-}
-
-function Assert-ForbiddenPayloadAbsent {
-    param([string]$StageRoot)
-
-    $forbiddenPatterns = @(
-        "data/config/openai.yaml",
-        "data/archive",
-        "data/grids",
-        "data/ipinfo",
-        "data/scp",
-        "data/logs",
-        "logs",
-        "data/users",
-        "data/reputation",
-        "data/secrets"
-    )
-
-    foreach ($pattern in $forbiddenPatterns) {
-        $path = Join-Path $StageRoot ($pattern -replace "/", [IO.Path]::DirectorySeparatorChar)
-        if (Test-Path -LiteralPath $path) {
-            throw "Forbidden release payload path found: $pattern"
-        }
-    }
-}
-
 function Assert-ReleaseArchive {
     param([string]$ZipPath, [string]$PackageDirectoryName, [object[]]$Inventory, [string]$AssetManifest)
 
@@ -366,236 +212,6 @@ function Assert-ReleaseArchive {
     } finally { $zip.Dispose() }
 }
 
-function Copy-ReleaseDocument {
-    param(
-        [string]$RepoRoot,
-        [string]$StageRoot,
-        [string]$SourceRelativePath,
-        [string]$DestinationRelativePath
-    )
-
-    $source = Join-Path $RepoRoot ($SourceRelativePath -replace "/", [IO.Path]::DirectorySeparatorChar)
-    if (-not (Test-Path -LiteralPath $source)) {
-        throw "Required release document is missing: $SourceRelativePath"
-    }
-
-    $destination = Join-Path $StageRoot ($DestinationRelativePath -replace "/", [IO.Path]::DirectorySeparatorChar)
-    $destinationDir = Split-Path -Parent $destination
-    if (-not [string]::IsNullOrWhiteSpace($destinationDir)) {
-        New-Item -ItemType Directory -Path $destinationDir -Force | Out-Null
-    }
-    Copy-Item -LiteralPath $source -Destination $destination -Force
-}
-
-function Invoke-GoRunHost {
-    param([string[]]$Arguments)
-
-    $oldGOOS = $env:GOOS
-    $oldGOARCH = $env:GOARCH
-    $oldCGO = $env:CGO_ENABLED
-    try {
-        Remove-Item Env:GOOS -ErrorAction SilentlyContinue
-        Remove-Item Env:GOARCH -ErrorAction SilentlyContinue
-        # Executed helper tools use pure Go to avoid the observed Windows CGO
-        # policy denial. Tidy and packaged binaries retain caller build settings.
-        if ($Arguments[0] -eq 'run') { $env:CGO_ENABLED = '0' }
-        Invoke-CheckedCommand -CommandName 'go' -Arguments $Arguments -FailureMessage "go $($Arguments -join ' ') failed."
-    }
-    finally {
-        if ($null -eq $oldCGO) {
-            Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue
-        } else {
-            $env:CGO_ENABLED = $oldCGO
-        }
-        if ($null -eq $oldGOOS) {
-            Remove-Item Env:GOOS -ErrorAction SilentlyContinue
-        }
-        else {
-            $env:GOOS = $oldGOOS
-        }
-        if ($null -eq $oldGOARCH) {
-            Remove-Item Env:GOARCH -ErrorAction SilentlyContinue
-        }
-        else {
-            $env:GOARCH = $oldGOARCH
-        }
-    }
-}
-
-function Render-ReleaseReadme {
-    param(
-        [string]$RepoRoot,
-        [string]$StageRoot
-    )
-
-    $templatePath = Join-Path $RepoRoot "docs/release/README.md.template"
-    $configDir = Join-Path $StageRoot "data/config"
-    $outputPath = Join-Path $StageRoot "README.md"
-    Invoke-GoRunHost -Arguments @(
-        "run",
-        "./cmd/release_readme",
-        "-template",
-        $templatePath,
-        "-config-dir",
-        $configDir,
-        "-out",
-        $outputPath
-    )
-}
-
-function Read-StagedPayloadText {
-    param(
-        [string]$StageRoot,
-        [string]$RelativePath
-    )
-
-    $path = Join-Path $StageRoot ($RelativePath -replace "/", [IO.Path]::DirectorySeparatorChar)
-    if (-not (Test-Path -LiteralPath $path)) {
-        throw "Required release payload file is missing: $RelativePath"
-    }
-    return Get-Content -LiteralPath $path -Raw
-}
-
-function Assert-MatchingLinesAllowed {
-    param(
-        [string]$Text,
-        [string]$LinePattern,
-        [string]$AllowedPattern,
-        [string]$Description
-    )
-
-    foreach ($line in ($Text -split "\r?\n")) {
-        if ($line.TrimStart().StartsWith("#")) {
-            continue
-        }
-        if ($line -match $LinePattern -and $line -notmatch $AllowedPattern) {
-            throw "$Description contains a non-public release value."
-        }
-    }
-}
-
-function Assert-RequiredLinePresent {
-    param(
-        [string]$Text,
-        [string]$AllowedPattern,
-        [string]$Description
-    )
-
-    if ($Text -notmatch $AllowedPattern) {
-        throw "$Description is missing the required public release value."
-    }
-}
-
-function Assert-PublicReleaseConfig {
-    param([string]$StageRoot)
-
-    $app = Read-StagedPayloadText -StageRoot $StageRoot -RelativePath "data/config/app.yaml"
-    $ingest = Read-StagedPayloadText -StageRoot $StageRoot -RelativePath "data/config/ingest.yaml"
-    $peering = Read-StagedPayloadText -StageRoot $StageRoot -RelativePath "data/config/peering.yaml"
-    $reputation = Read-StagedPayloadText -StageRoot $StageRoot -RelativePath "data/config/reputation.yaml"
-
-    Assert-RequiredLinePresent -Text $app `
-        -AllowedPattern '(?m)^\s*node_id:\s*"N0CALL-\d+"\s*(#.*)?$' `
-        -Description "data/config/app.yaml server.node_id"
-
-    Assert-MatchingLinesAllowed -Text $ingest `
-        -LinePattern '^\s*callsign:\s*' `
-        -AllowedPattern '^\s*callsign:\s*"N0CALL-\d+"\s*(#.*)?$' `
-        -Description "data/config/ingest.yaml callsign"
-    Assert-MatchingLinesAllowed -Text $ingest `
-        -LinePattern '^\s*host:\s*' `
-        -AllowedPattern '^\s*host:\s*"(telnet\.reversebeacon\.net|upstream\d+\.example\.invalid)"\s*(#.*)?$' `
-        -Description "data/config/ingest.yaml host"
-
-    Assert-RequiredLinePresent -Text $peering `
-        -AllowedPattern '(?m)^\s*local_callsign:\s*"N0CALL-\d+"\s*(#.*)?$' `
-        -Description "data/config/peering.yaml local_callsign"
-    Assert-MatchingLinesAllowed -Text $peering `
-        -LinePattern '^\s*enabled:\s*' `
-        -AllowedPattern '^\s*enabled:\s*false\s*(#.*)?$' `
-        -Description "data/config/peering.yaml enabled"
-    Assert-MatchingLinesAllowed -Text $peering `
-        -LinePattern '^\s*host:\s*' `
-        -AllowedPattern '^\s*host:\s*"peer\d+\.example\.invalid"\s*(#.*)?$' `
-        -Description "data/config/peering.yaml host"
-    Assert-MatchingLinesAllowed -Text $peering `
-        -LinePattern '^\s*password:\s*' `
-        -AllowedPattern '^\s*password:\s*""\s*(#.*)?$' `
-        -Description "data/config/peering.yaml password"
-    Assert-MatchingLinesAllowed -Text $peering `
-        -LinePattern '^\s*login_callsign:\s*' `
-        -AllowedPattern '^\s*login_callsign:\s*"N0CALL-\d+"\s*(#.*)?$' `
-        -Description "data/config/peering.yaml login_callsign"
-    Assert-MatchingLinesAllowed -Text $peering `
-        -LinePattern '^\s*remote_callsign:\s*' `
-        -AllowedPattern '^\s*remote_callsign:\s*"N0PEER-\d+"\s*(#.*)?$' `
-        -Description "data/config/peering.yaml remote_callsign"
-
-    Assert-RequiredLinePresent -Text $reputation `
-        -AllowedPattern '(?m)^\s*ipinfo_download_enabled:\s*auto\s*(#.*)?$' `
-        -Description "data/config/reputation.yaml ipinfo_download_enabled"
-    Assert-RequiredLinePresent -Text $reputation `
-        -AllowedPattern '(?m)^\s*ipinfo_download_token:\s*"file:\.\./secrets/\.env"\s*(#.*)?$' `
-        -Description "data/config/reputation.yaml ipinfo_download_token"
-    Assert-RequiredLinePresent -Text $reputation `
-        -AllowedPattern '(?m)^\s*ipinfo_api_enabled:\s*false\s*(#.*)?$' `
-        -Description "data/config/reputation.yaml ipinfo_api_enabled"
-    Assert-RequiredLinePresent -Text $reputation `
-        -AllowedPattern '(?m)^\s*ipinfo_api_token:\s*""\s*(#.*)?$' `
-        -Description "data/config/reputation.yaml ipinfo_api_token"
-}
-
-function New-ReleaseNotes {
-    param(
-        [string]$Version,
-        [string]$ReleaseTag,
-        [string]$Commit,
-        [string]$BuildTime,
-        [string]$BaseTag,
-        [string]$BaseCommit,
-        [string]$CommitId,
-        [string]$RepositoryUrl,
-        [string]$YamlSummary
-    )
-
-    return @"
-# GoCluster $Version
-
-IMPORTANT DOWNLOAD NOTE
-
-Download $PackageName.zip.
-
-Do not use GitHub's automatic "Source code (zip)" or "Source code (tar.gz)"
-downloads unless you want the developer source tree.
-
-- Product version: $Version
-- Release tag: $ReleaseTag
-- Commit: $Commit
-- Built: $BuildTime
-- Asset: $PackageName.zip
-
-Extract the asset and open the $PackageDirectoryName directory.
-
-## Upgrade from $BaseTag to $ReleaseTag
-
-- Baseline commit: $BaseCommit
-- Candidate commit: $CommitId
-- [Full source comparison]($RepositoryUrl/compare/$BaseCommit...$CommitId)
-
-This report is generated automatically and has not been reviewed for all
-operator-facing changes. The source comparison and YAML changes may not reveal
-all required upgrade actions. Review relevant changes and back up the existing
-installation before upgrading.
-
-## Shipped YAML changes
-
-$YamlSummary
-
-See CONFIG-DIFF.md in the release ZIP for the YAML comparison and
-data/config-bundle.json for the public YAML inventory and checksums.
-"@
-}
-
 function Assert-SafePackageName {
     param([string]$Name, [string]$Description)
 
@@ -603,26 +219,6 @@ function Assert-SafePackageName {
         $Name.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0 -or
         $Name -match '[\\/:*?"<>|\x00-\x1f]' -or $Name -match '^(?i:CON|PRN|AUX|NUL|COM[1-9\u00b9\u00b2\u00b3]|LPT[1-9\u00b9\u00b2\u00b3])(?:\.|$)') {
         throw "$Description must be a safe single Windows path component."
-    }
-}
-
-function Test-PathWithin {
-    param([string]$Path, [string]$Root)
-
-    return $Path.Equals($Root, [StringComparison]::OrdinalIgnoreCase) -or
-        $Path.StartsWith($Root.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
-}
-
-function Assert-NoReparsePath {
-    param([string]$Path)
-
-    $current = [IO.Path]::GetFullPath($Path)
-    while ($current) {
-        if (Test-Path -LiteralPath $current) {
-            $item = Get-Item -LiteralPath $current -Force
-            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Reparse-point path is unsafe: $current" }
-        }
-        $current = [IO.Path]::GetDirectoryName($current)
     }
 }
 
@@ -676,44 +272,6 @@ function Get-ReleasePaths {
     return [pscustomobject]@{ RepoRoot = $repoPath; OutputRoot = $outputPath; StageRoot = $stagePath; ZipPath = $zipPath }
 }
 
-function Get-StageInventory {
-    param([string]$StageRoot)
-
-    Assert-NoReparsePath $StageRoot
-    $pending = [Collections.Generic.Stack[string]]::new()
-    $pending.Push($StageRoot)
-    $entries = [Collections.Generic.List[object]]::new()
-    while ($pending.Count) {
-        foreach ($item in (Get-ChildItem -LiteralPath $pending.Pop() -Force)) {
-            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Reparse-point payload is unsafe: $($item.FullName)" }
-            $relative = $item.FullName.Substring($StageRoot.Length + 1).Replace('\', '/')
-            if ($relative -ieq '.gocluster-release-owner.json') { continue }
-            $kind = if ($item.PSIsContainer) { 'directory' } else { 'file' }
-            $hash = if ($item.PSIsContainer) { ''; $pending.Push($item.FullName) } else { (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash }
-            $entries.Add([pscustomobject]@{ Path = $relative; Kind = $kind; Sha256 = $hash })
-        }
-    }
-    return $entries.ToArray() | Sort-Object Path
-}
-
-function Assert-StageInventory {
-    param([string]$StageRoot, [object[]]$Expected)
-
-    $actual = @(Get-StageInventory $StageRoot)
-    if ($actual.Count -ne $Expected.Count) { throw "Generated staging contents changed: $StageRoot" }
-    $byPath = @{}
-    foreach ($entry in $Expected) {
-        if ($entry.Path -isnot [string] -or $byPath.ContainsKey($entry.Path)) { throw 'Invalid generated ownership inventory.' }
-        $byPath[$entry.Path] = $entry
-    }
-    foreach ($entry in $actual) {
-        $expectedEntry = $byPath[$entry.Path]
-        if ($null -eq $expectedEntry -or $entry.Kind -cne $expectedEntry.Kind -or $entry.Sha256 -cne $expectedEntry.Sha256) {
-            throw "Generated staging contents changed: $($entry.Path)"
-        }
-    }
-}
-
 function Assert-OwnedReleaseOutputs {
     param([object]$Paths, [switch]$AllowLegacy)
 
@@ -752,18 +310,6 @@ function Write-ReleaseOwnership {
     # Written after archiving: private replacement bookkeeping is never shipped.
     $owner | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $PreparedStage '.gocluster-release-owner.json') -Encoding UTF8
     return [pscustomobject]$owner
-}
-
-function Remove-RunDirectory {
-    param([string]$Path, [string]$RunRoot)
-
-    $absolute = [IO.Path]::GetFullPath($Path)
-    if (-not (Test-PathWithin $absolute $RunRoot)) { throw "Cleanup escaped owned run directory: $absolute" }
-    if (Test-Path -LiteralPath $absolute) {
-        Assert-NoReparsePath $absolute
-        Get-StageInventory $absolute | Out-Null
-        Remove-Item -LiteralPath $absolute -Recurse -Force
-    }
 }
 
 function Complete-ReleaseOutputs {
@@ -827,19 +373,6 @@ function Complete-ReleaseOutputs {
         Write-Warning "Previous output disposal failed: $($_.Exception.Message). Preserve $stageBackup and $zipBackup; inspect both destinations before retrying."
         throw
     }
-}
-
-function Get-HeadCommit {
-    $result = Invoke-NativeResult -CommandName 'git' -Arguments @('rev-parse', '--verify', 'HEAD^{commit}')
-    if ($result.ExitCode -ne 0 -or $result.Output.Trim() -notmatch '^(?:[0-9a-f]{40}|[0-9a-f]{64})$') { throw 'Unable to capture a valid HEAD commit.' }
-    return $result.Output.Trim()
-}
-
-function Assert-ReleaseSourceUnchanged {
-    param([string]$RepoRoot, [string]$CommitId, [string[]]$GeneratedPaths = @(), [switch]$AllowDirty)
-
-    if ((Get-HeadCommit) -cne $CommitId) { throw 'HEAD changed during release preparation. No release refs will be created.' }
-    Assert-CleanWorktree -RepoRoot $RepoRoot -GeneratedPaths $GeneratedPaths -AllowDirty:$AllowDirty | Out-Null
 }
 
 function Publish-GitHubRelease {
@@ -910,13 +443,9 @@ try {
     }
 
     $commitId = Get-HeadCommit
-    $shortCommit = Invoke-NativeResult -CommandName 'git' -Arguments @('rev-parse', '--short=12', $commitId)
-    if ($shortCommit.ExitCode -ne 0 -or $shortCommit.Output.Trim() -notmatch '^[0-9a-f]{12,64}$') { throw 'Unable to abbreviate captured commit.' }
-    $commit = $shortCommit.Output.Trim()
-    $buildUtc = (Get-Date).ToUniversalTime()
-    $version = $buildUtc.ToString("yyMMdd")
-    $releaseTag = "${version}r$($commitId.Substring($commitId.Length - 4))"
-    $buildTime = $buildUtc.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    $identity = New-ReleaseIdentity $commitId
+    $version = $identity.Version
+    $releaseTag = $identity.ReleaseTag
 
     $paths = Get-ReleasePaths -RepoRoot $repoRoot -OutputDir $OutputDir -PackageName $PackageName -PackageDirectoryName $PackageDirectoryName
     Assert-OwnedReleaseOutputs $paths -AllowLegacy | Out-Null
@@ -945,60 +474,11 @@ try {
     $stageRoot = Join-Path $runRoot $PackageDirectoryName
     $preparedZip = Join-Path $runRoot "$PackageName.zip"
     $zipPath = $paths.ZipPath
-    New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
-
-    Copy-TrackedPayload -RepoRoot $repoRoot -StageRoot $stageRoot -AllowlistPrefixes @(
-        "data/config",
-        "data/cty",
-        "data/h3"
-    )
-    # Check the working config before canonicalizing committed inputs, including
-    # package-only previews, so a private config never silently becomes public.
-    Assert-PublicReleaseConfig -StageRoot $stageRoot
-    $assetManifest = $stageRoot + '.assets.json'
-    Invoke-GoRunHost @('run', './cmd/release_assets', '-repo', $repoRoot, '-commit', $commitId, '-stage', $stageRoot, '-manifest', $assetManifest)
-    Render-ReleaseReadme -RepoRoot $repoRoot -StageRoot $stageRoot
-    Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `
-        -SourceRelativePath "docs/OPERATOR_GUIDE.md" `
-        -DestinationRelativePath "docs/OPERATOR_GUIDE.md"
-    Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `
-        -SourceRelativePath "docs/clublog.md" `
-        -DestinationRelativePath "docs/clublog.md"
-    Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `
-        -SourceRelativePath "third_party/go-sqlite3/LICENSE" `
-        -DestinationRelativePath "licenses/go-sqlite3-LICENSE.txt"
-    Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `
-        -SourceRelativePath "third_party/go-sqlite3/engine/LICENSE" `
-        -DestinationRelativePath "licenses/go-sqlite3-engine-LICENSE.txt"
-    Copy-ReleaseDocument -RepoRoot $repoRoot -StageRoot $stageRoot `
-        -SourceRelativePath "third_party/go-sqlite3/provenance/GO-LICENSE.txt" `
-        -DestinationRelativePath "licenses/go-LICENSE.txt"
-    Assert-PublicReleaseConfig -StageRoot $stageRoot
-    Assert-ForbiddenPayloadAbsent -StageRoot $stageRoot
-    $yaml = Get-StagedReleaseYaml $stageRoot
-    Write-ReleaseConfigBundle $stageRoot $yaml $releaseTag $commitId $dirtyPreview
-    if ($baseCommit) {
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $repoUrl = "https://$($target.Repository)"
-        $yamlSummary = Write-ReleaseYamlDiff $stageRoot $runRoot $yaml $baseCommit $commitId
-        $notes = New-ReleaseNotes -Version $version -ReleaseTag $releaseTag -Commit $commit -BuildTime $buildTime `
-            -BaseTag $BaseReleaseTag -BaseCommit $baseCommit -CommitId $commitId -RepositoryUrl $repoUrl `
-            -YamlSummary $yamlSummary
-        [IO.File]::WriteAllText((Join-Path $stageRoot 'UPGRADE.md'), $notes + [Environment]::NewLine)
-    }
-
-    $exePath = Join-Path $stageRoot "gocluster.exe"
-    $ldflags = "-X main.Version=$version -X main.ReleaseTag=$releaseTag -X main.Commit=$commit -X main.BuildTime=$buildTime"
-
-    $env:GOOS = "windows"
-    $env:GOARCH = "amd64"
-    Invoke-CheckedCommand -CommandName 'go' -Arguments @('build', '-trimpath', '-ldflags', $ldflags, '-o', $exePath, '.') -FailureMessage 'go build failed.'
-    $manifest = @($exePath | ForEach-Object {
-        [ordered]@{ file = [IO.Path]::GetFileName($_); sha256 = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }
-    })
-    ConvertTo-Json -InputObject $manifest | Set-Content -LiteralPath (Join-Path $stageRoot 'binaries.json')
-
-    Compress-Archive -LiteralPath $stageRoot -DestinationPath $preparedZip
+    $repositoryUrl = if ($baseCommit) { "https://$($target.Repository)" } else { '' }
+    $assetManifest = New-CommonPayload $repoRoot $runRoot $stageRoot $identity $dirtyPreview `
+        $BaseReleaseTag $baseCommit $repositoryUrl @("$PackageName.zip") $PackageDirectoryName
+    New-TargetArchive -RepoRoot $repoRoot -StageRoot $stageRoot -DirectoryName $PackageDirectoryName `
+        -Identity $identity -Platform windows-amd64 -Archive $preparedZip -Local
     $owner = Write-ReleaseOwnership -Paths $paths -PreparedStage $stageRoot -PreparedZip $preparedZip
     Assert-ReleaseArchive $preparedZip $PackageDirectoryName $owner.Entries $assetManifest
     & (Join-Path $PSScriptRoot 'test-release-smoke.ps1') -ZipPath $preparedZip -PackageDirectoryName $PackageDirectoryName

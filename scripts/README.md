@@ -241,9 +241,9 @@ new release. The annotated tag points explicitly to the captured full commit ID.
 Source and output directories must have no concurrent writers. Persistent HEAD
 or source changes abort publication; rechecks cannot detect transient changes
 that are reverted between checks. Caller location and `GOOS`/`GOARCH` are restored
-on every exit. The code-map checker and README renderer run with
+on every exit. Go helper tools run with
 `CGO_ENABLED=0`, restoring the caller setting on success and failure. Module
-tidy and both packaged binary builds retain the caller CGO setting. This avoids
+tidy and the local Windows executable build retain the caller CGO setting. This avoids
 the observed CGO helper execution denial without changing shipped binaries;
 other Windows Application Control denials still require policy diagnosis.
 Local output promotion retains recoverable previous artifacts;
@@ -252,6 +252,37 @@ Tag/push/release failures require
 manual inspection of local/remote state before retrying, without automatic ref
 deletion. See [ADR-0242](../docs/decisions/ADR-0242-release-preparation-safety.md)
 and [TSR-0040](../docs/troubleshooting/TSR-0040-release-preflight-and-output-safety.md).
+
+### Four-target package rehearsal
+
+Use a clean, trusted checkout with Git LFS, Go, PowerShell 7 and Python 3.12+
+for independent inspection. Hydrate `data/fcc/allowlist.txt` and the four
+files under `data/rbn/priors/` named `confusion_model.json`,
+`spotter_reliability.txt`, `spotter_reliability_cw.txt` and
+`spotter_reliability_rtty.txt`. Run from the repository root.
+
+```powershell
+pwsh -NoProfile -File scripts/test-release-package.ps1 -TestLastFailure
+```
+
+Add `-BaseReleaseTag` with a local ancestor tag and dyff 1.12.0 on PATH to
+exercise the upgrade report. Without a baseline, only the configuration
+bundle is generated alongside the normal package contents. The optional
+failure check builds a second set and interrupts the fourth archive. It
+requires the first set to survive unchanged.
+
+The shared helper `New-ReleasePackageSet` in `release-package.ps1` returns
+the private workspace, release identity, baseline commit and archive SHA-256
+values after checking the complete set. In `.tmp/packages-<id>/`, look for
+`gocluster-windows-{amd64,arm64}.zip` and
+`gocluster-linux-{amd64,arm64}.tar.gz`. Each contains `ready_to_run/`.
+Only the executable, its manifest and platform README vary across targets.
+All four use CGO disabled. The Linux binaries are static.
+
+The independent test runs the matching host executable with `--version`.
+Native startup still needs separate qualification. No tag, upload, release
+or scheduling action occurs. Remove the private workspace after inspection.
+See [ADR-0413](../docs/decisions/ADR-0413-shared-release-packaging.md).
 
 ## Pinned DXSpider Spot Interoperability
 
