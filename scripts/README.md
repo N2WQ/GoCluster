@@ -176,6 +176,43 @@ No firewall or production database changes occur. Run
 runner failure fixtures. See the [regression runbook](../docs/runbooks/custom-scp-regression.md)
 for evidence boundaries and interpretation.
 
+## Native platform qualification
+
+`.github/workflows/qualify-platforms.yml` runs only on pushes to
+`qualify-stage1` in `N2WQ/GoCluster`. An authorized push starts all four
+jobs. Check the exact push SHA and attempt in the **Native platform
+qualification** summary. Re-run **all jobs** after an infrastructure failure.
+Rerunning only failed jobs cannot supply four results for the same attempt.
+The workflow has read-only repository access. It creates no tags or releases.
+
+Each job checks the native CPU and Go toolchain, fetches only the FCC
+allowlist and four configured RBN inputs, and builds with CGO disabled.
+It verifies an extracted test ZIP on Windows or TAR.GZ on Linux, including
+the executable header, embedded source identity and asset hashes. Linux also
+requires static linkage and executable permissions. These disposable archives
+omit distribution documentation and upgrade reports. Never distribute them.
+
+The two uncached native Go tests exercise table-backed H3 mapping and
+SQLite row persistence across close and reopen. The extracted node runs
+separately with private smoke settings. The probe needs the existing enforced
+Windows firewall helper or a private Linux network namespace with only
+loopback. On Linux, sudo creates the namespace and the probe drops privileges
+before starting the node. Do not run the hosted driver on a live machine.
+Isolation failure blocks startup. The probe checks the listener owner, unique
+prompt, three reliability tables and confusion model. It allows 60 seconds
+for startup and 30 for signal-driven shutdown. A forced stop fails the run.
+
+Inspect the failing job log and its one-day JSON result for the last
+completed check. Missing evidence, skipped tests, mixed attempts, duplicate
+binaries and failed cleanup all block qualification. Preserve the failing
+SHA and runner image when reporting problems. A pass covers only the tested
+images and scenarios. Existing release and CI checks remain separate.
+
+For local checker fixtures from the repository root with Python 3.12 or later,
+run `python -B scripts/qualification/fixtures.py`. These use
+temporary files and loopback sockets without starting GoCluster or changing
+firewall policy.
+
 ## Release Preparation
 
 Run `create-release.ps1` with no arguments to publish. It selects the latest

@@ -1,0 +1,78 @@
+name: Native platform qualification
+
+on:
+  push:
+    branches: [qualify-stage1]
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: '0'
+  GOTOOLCHAIN: local
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  native:
+    if: >-
+      github.repository == 'N2WQ/GoCluster' && github.event.repository.visibility == 'public' &&
+      !github.event.deleted && github.ref == 'refs/heads/qualify-stage1'
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {target: windows-amd64, image: windows-latest, arch: x64}
+          - {target: windows-arm64, image: windows-11-arm, arch: arm64}
+          - {target: linux-amd64, image: ubuntu-24.04, arch: x64}
+          - {target: linux-arm64, image: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          architecture: ${{ matrix.arch }}
+          cache: false
+      - name: Qualify native build
+        shell: pwsh
+        env:
+          QUALIFICATION_IMAGE: ${{ matrix.image }}
+        run: |
+          $interpreter = if ($IsWindows) { 'python' } else { 'python3' }
+          & $interpreter -B scripts/qualification/qualify.py ${{ matrix.target }}
+      - name: Retain only the result
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: qualification-${{ github.run_attempt }}-${{ matrix.target }}
+          path: ${{ runner.temp }}/qualification.json
+          if-no-files-found: error
+          retention-days: 1
+
+  report:
+    needs: native
+    if: >-
+      always() && github.repository == 'N2WQ/GoCluster' && github.event.repository.visibility == 'public' &&
+      !github.event.deleted && github.ref == 'refs/heads/qualify-stage1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: qualification-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/results
+      - name: Verify this complete attempt
+        if: always()
+        env:
+          MATRIX_RESULT: ${{ needs.native.result }}
+        run: python3 -B scripts/qualification/report.py
