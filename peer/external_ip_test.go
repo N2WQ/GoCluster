@@ -154,6 +154,49 @@ func TestExternalIPv4ManagerLifecycle(t *testing.T) {
 	}
 }
 
+// A live private lease must never appear in local PC92, even after a
+// refresh. Check the actual emitted records, including K's separate IP field.
+func TestConsoleIPv4PrivateWire(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p, s, _, _ := controllerTestOwner(t)
+		p.manager.cfg.Enabled = true
+		p.manager.cfg.AdvertiseExternalIP = false
+		if p.manager.AdvertisesIPv4() {
+			t.Fatal("unexpected public worker")
+		}
+		calls := 0
+		local := StartConsoleIPv4(t.Context(), discoveryTransport(func(r *http.Request) (*http.Response, error) {
+			if r.Method == http.MethodPut {
+				return discoveryReply("token"), nil
+			}
+			calls++
+			if calls == 1 {
+				return discoveryReply("8.8.8.8"), nil
+			}
+			return discoveryReply("1.1.1.1"), nil
+		}))
+		defer local.Stop()
+		for i, want := range []string{"8.8.8.8", "1.1.1.1"} {
+			if i != 0 {
+				time.Sleep(15 * time.Minute)
+			}
+			synctest.Wait()
+			if local.ExternalIPv4().String() != want {
+				t.Fatal("console lookup missing")
+			}
+			for _, action := range []string{"C", "K"} {
+				if err := p.sendRecord([]*session{s}, action, nil, false); err != nil {
+					t.Fatal(err)
+				}
+				records := publicationRecords(t, s)
+				if len(records) != 1 || records[0].Subject.IP.IsValid() {
+					t.Fatalf("%s leaked a private address or was not emitted: %v", action, records)
+				}
+			}
+		}
+	})
+}
+
 func TestExternalIPv4Retry(t *testing.T) {
 	m := newProtocolTestManager(t)
 	now := time.Now()
@@ -221,7 +264,7 @@ func TestExternalIPv4WorkerSchedule(t *testing.T) {
 			return discoveryReply("8.8.8.8"), nil
 		})}
 		done := make(chan struct{})
-		go func() { defer close(done); m.discoverExternalIP(ctx, client) }()
+		go func() { defer close(done); m.externalIP.run(ctx, client, m.reportIPv4) }()
 		synctest.Wait()
 		for i, delay := range []time.Duration{1, 2, 4, 8, 15, 15, 15, 1, 15} {
 			time.Sleep(delay*time.Minute - time.Nanosecond)
@@ -278,4 +321,8 @@ func TestConsoleExternalIPv4(t *testing.T) {
 			t.Fatal("replacement not visible")
 		}
 	})
+}
+
+func (m *Manager) refreshIPv4(now time.Time, addr netip.Addr, source string, retry time.Duration) time.Duration {
+	return m.externalIP.refreshIPv4(m.reportIPv4, now, addr, source, retry)
 }

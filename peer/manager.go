@@ -36,7 +36,7 @@ type Manager struct {
 	// bounds sessions to configured N<=64. Retry keys belong to those identities.
 	parseBudget         *frameParseBudget
 	protocolStats       atomic.Pointer[ProtocolStats]
-	externalIP          atomic.Pointer[externalIPv4]
+	externalIP          ipv4Lease
 	admissionFailures   *boundedIndex[string, admissionFailure]
 	admissionGeneration uint64           // mu owns failure episode identity, including undrained failures
 	retry               retryCoordinator // mu owns shared directional retry history
@@ -272,13 +272,13 @@ func (m *Manager) start(ctx context.Context, loopback bool, discovery *http.Clie
 		m.wg.Add(1)
 		go func(ep PeerEndpoint) { defer m.wg.Done(); m.runOutbound(ep) }(endpoint)
 	}
-	if !loopback && m.cfg.Enabled && m.cfg.AdvertiseExternalIP {
+	if !loopback && m.AdvertisesIPv4() {
 		if discovery == nil {
 			discovery = discoveryClient()
 		}
 		parent, stop := context.WithCancel(startCtx)
 		m.wg.Add(1)
-		go func() { defer m.wg.Done(); defer stop(); m.discoverExternalIP(parent, discovery) }()
+		go func() { defer m.wg.Done(); defer stop(); m.externalIP.run(parent, discovery, m.reportIPv4) }()
 	}
 	started = true
 	return nil

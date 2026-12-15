@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -161,6 +163,7 @@ type clusterRuntime struct {
 	outputRetirement   sync.Once
 
 	peerManager     *peer.Manager
+	consoleIPv4     *peer.ConsoleIPv4
 	peerLogEmitter  peerdiag.StreamEmitter
 	archiveWriter   *archive.Writer
 	bulletinHistory *bulletinhistory.Store
@@ -1206,7 +1209,10 @@ func (r *clusterRuntime) initializePeerManager() bool {
 		return true
 	}
 	diagnostics := peerdiag.New(r.cfg.Logging.PeerConnections.Enabled, r.peerLogEmitter, streamPeerConnections, streamPeerOverlong)
-	pm, err := peer.NewManager(r.cfg.Peering, r.cfg.Peering.LocalCallsign, r.peerIngress, r.cfg.SpotPolicy.MaxAgeSeconds, diagnostics)
+	// Limit the runtime copy only. Preserve the configured preference.
+	peering := r.cfg.Peering
+	peering.AdvertiseExternalIP = peering.AdvertiseExternalIP && r.cfg.Server.DiscoverPublicIPv4
+	pm, err := peer.NewManager(peering, r.cfg.Peering.LocalCallsign, r.peerIngress, r.cfg.SpotPolicy.MaxAgeSeconds, diagnostics)
 	if err != nil {
 		diagnostics.Stop()
 		return r.failStartup("Failed to init peering manager: %v", err)
@@ -1298,7 +1304,32 @@ func (r *clusterRuntime) startNetworkServices() bool {
 		}
 		log.Printf("Peering: listen_port=%d peers=%d hop=%d keepalive=%ds forward_spots=%t", r.cfg.Peering.ListenPort, len(r.cfg.Peering.Peers), r.cfg.Peering.HopCount, r.cfg.Peering.KeepaliveSeconds, r.cfg.Peering.ForwardSpots)
 	}
+	r.startConsoleIPv4(nil)
 	return true
+}
+
+// An active advertiser already owns the one lease the console needs.
+// Headless and failed console startup create no extra network traffic.
+func (r *clusterRuntime) startConsoleIPv4(transport http.RoundTripper) {
+	if r.surface != nil && r.cfg.Server.DiscoverPublicIPv4 && !r.peerManager.AdvertisesIPv4() {
+		r.consoleIPv4 = peer.StartConsoleIPv4(r.ctx, transport)
+	}
+}
+
+func (r *clusterRuntime) consoleNode() dashboardPeerStatus {
+	if r.consoleIPv4 == nil {
+		return r.peerManager
+	}
+	return consoleNodeStatus{r.peerManager, r.consoleIPv4}
+}
+
+type consoleNodeStatus struct {
+	*peer.Manager
+	local *peer.ConsoleIPv4
+}
+
+func (s consoleNodeStatus) ExternalIPv4() netip.Addr {
+	return s.local.ExternalIPv4()
 }
 
 func (r *clusterRuntime) buildTelnetServerOptions() telnet.ServerOptions {
@@ -1709,7 +1740,7 @@ func (r *clusterRuntime) startMonitors() {
 		r.pskrClient,
 		r.dxsummitClient,
 		r.pskrPathOnlyStats,
-		r.peerManager,
+		r.consoleNode(),
 		r.cfg.Server.NodeID,
 		r.cfg.Skew.File,
 		dashboardIngestSourceConfigFromConfig(r.cfg),
@@ -1798,6 +1829,7 @@ func (r *clusterRuntime) waitForShutdown() error {
 }
 
 func (r *clusterRuntime) shutdown() {
+	r.consoleIPv4.Stop()
 	r.stopClubLog()
 	r.stopPSKReporterFeed()
 	r.retireOutputPipeline()
@@ -1861,6 +1893,7 @@ func (r *clusterRuntime) stopIngestPipeline() {
 }
 
 func (r *clusterRuntime) close() {
+	r.consoleIPv4.Stop()
 	r.stopClubLog()
 	r.stopPSKReporterFeed()
 	r.retireOutputPipeline()

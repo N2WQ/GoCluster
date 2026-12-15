@@ -303,10 +303,13 @@ WWV/WCY (`PC23`/`PC73`) and announcement (`PC93` to `ALL`/`*` or a named group) 
 
 ## Public IPv4 discovery
 
-When peering starts, the manager starts one background lookup unless
-[`peering.advertise_external_ip`](../data/config/README.md#public-ipv4-advertisement)
-is false. This also applies to existing configuration files. The dedicated
-loopback startup path skips discovery. There is no startup wait or disk cache.
+The [discovery and advertisement settings](../data/config/README.md#public-ipv4-advertisement)
+control one background lookup. When advertising, the peer manager shares
+its result with the console. Otherwise an active console with discovery
+enabled owns a private lookup, even without peering. Console-only transitions
+appear in system logs as `Console public IPv4` without the address.
+The dedicated loopback startup path skips discovery. There is no startup
+wait or disk cache.
 
 Each refresh tries EC2 IMDSv2 at `169.254.169.254` with one five-second
 deadline for the token and `public-ipv4`. Failure or an unusable response

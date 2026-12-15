@@ -453,7 +453,7 @@ func collectStructPresenceDiagnostics(raw map[string]any, t reflect.Type, prefix
 		value, present := yamlValueAt(raw, path...)
 		// These settings can be absent on older deployments. Supplied
 		// sections still require their complete operator contract.
-		if !present && (joined == "web" || joined == "rbn_node_locations" || joined == "peering.advertise_external_ip") {
+		if !present && (joined == "web" || joined == "rbn_node_locations" || joined == "peering.advertise_external_ip" || joined == "server.discover_public_ipv4") {
 			continue
 		}
 		if !present {

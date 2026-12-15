@@ -6,6 +6,9 @@
 
 # Cluster identity used in greetings, logs, and node metadata.
 server:
+  # Public IPv4 for the local console and optional peer advertisement.
+  # Omitted inherits peering.advertise_external_ip (default true). False blocks both lookups.
+  # discover_public_ipv4: true
   name: "Go Cluster beta\r\n" # Display name; include protocol line ending when needed by clients.
   node_id: "N0CALL-1"         # Stable cluster node callsign/identifier.
 

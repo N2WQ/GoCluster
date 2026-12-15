@@ -487,6 +487,10 @@ These rules must be explicit, deterministic, and testable.
 - One manager owner orders local timestamps/publication and remote authority.
   Startup PC92 remains staged until establishment wins. Actual current telnet
   owners define local membership; available IP addresses are published.
+- Public IPv4 discovery defaults on for the local console, including standalone
+  nodes. An absent server switch inherits the peer advertisement preference.
+  Discovery off prevents both lookup and publication. With advertisement off,
+  the console lease stays private. See [settings](../data/config/README.md#public-ipv4-advertisement).
 - [Local public IPv4](../peer/README.md#public-ipv4-discovery) is optional
   PC92 metadata. A changed address schedules K independently of the periodic
   timer. Losing the address does not withdraw the node. A record that fits

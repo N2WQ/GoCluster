@@ -195,8 +195,9 @@ type Config struct {
 
 // ServerConfig contains general server settings
 type ServerConfig struct {
-	Name   string `yaml:"name"`
-	NodeID string `yaml:"node_id"`
+	Name               string `yaml:"name"`
+	NodeID             string `yaml:"node_id"`
+	DiscoverPublicIPv4 bool   `yaml:"discover_public_ipv4" json:"-"`
 }
 
 // TelnetConfig contains telnet server settings
@@ -1641,6 +1642,11 @@ func LoadWithDiagnostics(path string) (*Config, LoadDiagnostics, error) {
 			diagnostics.addError("peering.advertise_external_ip must be true or false")
 		}
 	}
+	if v, present := yamlValueAt(raw, "server", "discover_public_ipv4"); present && v != nil {
+		if _, ok := v.(bool); !ok {
+			diagnostics.addError("server.discover_public_ipv4 must be true or false")
+		}
+	}
 	if err := validateRawPeeringMaxPeers(raw); err != nil {
 		diagnostics.addError(err.Error())
 	}
@@ -1705,6 +1711,11 @@ func LoadWithDiagnostics(path string) (*Config, LoadDiagnostics, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	if err := decoder.Decode(&cfg); err != nil {
 		return nil, diagnostics, fmt.Errorf("failed to parse config file %q: %w", path, err)
+	}
+	// Before discovery had its own switch, disabling advertisement also
+	// promised no network lookups. Preserve that opt-out across upgrades.
+	if _, present := yamlValueAt(raw, "server", "discover_public_ipv4"); !present {
+		cfg.Server.DiscoverPublicIPv4 = cfg.Peering.AdvertiseExternalIP
 	}
 	cfg.LoadedFrom = filepath.Clean(path)
 	if err := validateConfiguredRuntimeValues(cfg); err != nil {

@@ -620,10 +620,20 @@ DXSummit ingest:
 
 ### Public IPv4 advertisement
 
-With peering enabled, `peering.advertise_external_ip` defaults to `true`,
-including on upgrades with the key absent. Use a YAML boolean. Set it to
-`false` and restart to prevent both discovery requests and publication of
-the local address. This does not change member addresses or relayed traffic.
+The local console discovers public IPv4 even when peering is disabled.
+Use YAML booleans and restart after changes.
+
+- Set `server.discover_public_ipv4: false` in `app.yaml` to prevent all
+  discovery and local address publication.
+- For console display only, set `server.discover_public_ipv4: true` and
+  `peering.advertise_external_ip: false` in their respective files.
+- If the server key is absent, discovery inherits `peering.advertise_external_ip`
+  from `peering.yaml`, which defaults to true. This preserves an existing
+  explicit opt-out on upgrade. Other standalone consoles begin making requests.
+
+Only active peering with both switches enabled publishes the address.
+Without an active console or publisher there are no lookups. These controls
+do not change member addresses or relayed traffic.
 
 The node tries EC2 IMDSv2, then contacts `https://api.ipify.org` directly
 if metadata fails or provides no usable public IPv4. This reveals the egress

@@ -1,6 +1,6 @@
 # ADR-0412: Automatic public IPv4 in PC92
 
-- Status: Accepted
+- Status: Accepted, discovery ownership superseded by [ADR-0414](ADR-0414-console-ipv4.md)
 - Date: 2026-12-14
 - Decision Origin: Design
 

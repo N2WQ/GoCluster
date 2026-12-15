@@ -6,7 +6,7 @@
 
 peering:
   enabled: false                   # Enable DXSpider peering (PC11/PC61/PC92/PC51)
-  advertise_external_ip: true     # Discover public IPv4 via EC2 IMDSv2 then HTTPS (ipify) for local PC92. False disables both lookups.
+  advertise_external_ip: true     # Publish public IPv4 in local PC92. Also controls discovery unless server.discover_public_ipv4 is set.
   max_peers: 64                    # Required maximum enabled direct identities, integer 1-64; restart to change
   forward_spots: false             # Peer spot data-plane forwarding; false = receive-only except local DX posts
   local_callsign: "N0CALL-1"       # Our node callsign sent in PC92/PC19 frames

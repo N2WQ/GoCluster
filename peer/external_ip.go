@@ -1,4 +1,4 @@
-// File role: Public IPv4 discovery is optional peer metadata. Keep network waits and
+// File role: Public IPv4 discovery serves the local console and optional peer metadata. Keep network waits and
 // untrusted HTTP response bytes outside the protocol owner.
 package peer
 
@@ -6,10 +6,12 @@ import (
 	"context"
 	"crypto/tls"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"dxcluster/internal/peerdiag"
@@ -36,16 +38,67 @@ func (ip *externalIPv4) validAt(now time.Time) bool {
 	return ip != nil && now.Sub(ip.confirmed) < externalIPLifetime
 }
 
-// ExternalIPv4 returns the current discovery result for the local console.
-// A missing manager or expired lease has no address. Reading the snapshot
-// never starts discovery and does not depend on connected peer count.
-func (m *Manager) ExternalIPv4() netip.Addr {
-	if m != nil {
-		if ip := m.externalIP.Load(); ip.validAt(time.Now()) {
-			return ip.addr
-		}
+// Only the owner launches a writer. Console-only leases are never attached
+// to a Manager, so even a later address change cannot reach PC92.
+type ipv4Lease struct{ atomic.Pointer[externalIPv4] }
+
+func (l *ipv4Lease) address() netip.Addr {
+	if ip := l.Load(); ip.validAt(time.Now()) {
+		return ip.addr
 	}
 	return netip.Addr{}
+}
+
+// AdvertisesIPv4 reports whether normal startup owns public IPv4 discovery.
+// The local console uses this same gate to avoid launching a second worker.
+func (m *Manager) AdvertisesIPv4() bool {
+	return m != nil && m.cfg.Enabled && m.cfg.AdvertiseExternalIP
+}
+
+// ExternalIPv4 reads the advertised lease independently of session count.
+func (m *Manager) ExternalIPv4() netip.Addr {
+	if m == nil {
+		return netip.Addr{}
+	}
+	return m.externalIP.address()
+}
+
+// ConsoleIPv4 owns discovery when no peer publisher is running.
+type ConsoleIPv4 struct {
+	lease  ipv4Lease
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// StartConsoleIPv4 starts a single serial lookup loop. A nil transport uses
+// the same direct, IPv4-only connection policy as peer discovery.
+func StartConsoleIPv4(parent context.Context, transport http.RoundTripper) *ConsoleIPv4 {
+	ctx, cancel := context.WithCancel(parent)
+	c := &ConsoleIPv4{cancel: cancel, done: make(chan struct{})}
+	client := discoveryClient()
+	if transport != nil {
+		client.Transport = transport
+	}
+	go func() {
+		defer close(c.done)
+		defer cancel()
+		c.lease.run(ctx, client, func(reason string, _ *externalIPv4) {
+			// Keep addresses and untrusted response bytes out of general logs.
+			log.Printf("Console public IPv4: %s", reason)
+		})
+	}()
+	return c
+}
+
+// ExternalIPv4 returns an invalid address until discovery succeeds or after expiry.
+func (c *ConsoleIPv4) ExternalIPv4() netip.Addr { return c.lease.address() }
+
+// Stop cancels an in-flight request before joining, including on partial startup.
+func (c *ConsoleIPv4) Stop() {
+	if c != nil {
+		c.cancel()
+		<-c.done
+	}
 }
 
 // Discovery accepts plain dotted decimal only. Go's global unicast predicate
@@ -150,11 +203,11 @@ func (m *Manager) reportIPv4(reason string, ip *externalIPv4) {
 // refreshIPv4 is single-writer. Unchanged confirmations renew the lease
 // without triggering another K. Recovery after expiry owes a fresh K even
 // when the same address returns. Failures never extend the last success.
-func (m *Manager) refreshIPv4(now time.Time, addr netip.Addr, source string, retry time.Duration) time.Duration {
-	old := m.externalIP.Load()
+func (l *ipv4Lease) refreshIPv4(report func(string, *externalIPv4), now time.Time, addr netip.Addr, source string, retry time.Duration) time.Duration {
+	old := l.Load()
 	if !addr.IsValid() {
 		if retry == 0 {
-			m.reportIPv4("lookup_failed", old)
+			report("lookup_failed", old)
 			return time.Minute
 		}
 		return min(2*retry, discoveryInterval)
@@ -166,31 +219,30 @@ func (m *Manager) refreshIPv4(now time.Time, addr netip.Addr, source string, ret
 			next.generation++
 		}
 	}
-	m.externalIP.Store(next)
+	l.Store(next)
 	switch {
 	case retry != 0:
-		m.reportIPv4("recovered", next)
+		report("recovered", next)
 	case old == nil:
-		m.reportIPv4("discovered", next)
+		report("discovered", next)
 	case old.addr != addr:
-		m.reportIPv4("address_changed", next)
+		report("address_changed", next)
 	case old.source != source:
-		m.reportIPv4("source_changed", next)
+		report("source_changed", next)
 	}
 	return 0
 }
 
-// A single permanent child of the manager owns serial lookup deadlines.
-// Stop joins this worker before retiring diagnostics. No address survives
-// restart, and no timer or network operation runs on a peer session.
-func (m *Manager) discoverExternalIP(ctx context.Context, client *http.Client) {
+// The owner joins this worker before retiring diagnostics. Neither timers
+// nor network operations run on the dashboard or protocol controller.
+func (l *ipv4Lease) run(ctx context.Context, client *http.Client, report func(string, *externalIPv4)) {
 	var retry time.Duration
 	for ctx.Err() == nil {
 		addr, source := discoverIPv4(ctx, client)
 		if ctx.Err() != nil {
 			return
 		}
-		retry = m.refreshIPv4(time.Now(), addr, source, retry)
+		retry = l.refreshIPv4(report, time.Now(), addr, source, retry)
 		delay := retry
 		if delay == 0 {
 			delay = discoveryInterval

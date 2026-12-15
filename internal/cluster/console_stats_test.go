@@ -7,11 +7,15 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/http"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"dxcluster/config"
 	"dxcluster/pskreporter"
 	"dxcluster/rbn"
 	"dxcluster/stats"
@@ -56,17 +60,138 @@ func runConsoleStatsTicker(ctx context.Context, tracker *stats.Tracker, surface 
 		nil, nil, nil, nil, client, nil, counts, nil, "", "", dashboardIngestSourceConfig{})
 }
 
-type consoleNode struct{ ip netip.Addr }
+type consoleTransport func(*http.Request) (*http.Response, error)
 
-func (consoleNode) ActiveSessionCount() int      { return 0 }
-func (consoleNode) ActiveSessionSSIDs() []string { return nil }
-func (n consoleNode) ExternalIPv4() netip.Addr   { return n.ip }
+func (f consoleTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func consoleResponse(body string) *http.Response {
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}
+}
+
+func TestConsoleIPv4Ownership(t *testing.T) {
+	for _, tc := range []struct {
+		name                                                 string
+		peers, discover, advertise, headless, local, publish bool
+	}{
+		{"standalone", false, true, true, false, true, false},
+		{"console only", true, true, false, false, true, false},
+		{"shared", true, true, true, false, false, true},
+		{"headless peer", true, true, true, true, false, true},
+		{"headless standalone", false, true, true, true, false, false},
+		{"headless private", true, true, false, true, false, false},
+		{"disabled", true, false, true, false, false, false},
+		{"disabled headless", true, false, true, true, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cfg := peerRuntimeTestConfig()
+				cfg.Peering.Enabled = tc.peers
+				cfg.Peering.AdvertiseExternalIP = tc.advertise
+				cfg.Server.DiscoverPublicIPv4 = tc.discover
+				r := newClusterRuntime(peerRuntimeTestBuild(), cfg, "", config.LoadDiagnostics{})
+				r.ctx, r.cancel = context.WithCancel(t.Context())
+				defer r.close()
+				if !tc.headless {
+					r.surface = &captureSurface{}
+				}
+				if !r.initializePeerManager() {
+					t.Fatal(r.startupErr)
+				}
+				if (r.peerManager != nil) != tc.peers || r.peerManager.AdvertisesIPv4() != tc.publish || cfg.Peering.AdvertiseExternalIP != tc.advertise {
+					t.Fatal("wrong manager or advertisement policy")
+				}
+				var requests atomic.Int32
+				r.startConsoleIPv4(consoleTransport(func(req *http.Request) (*http.Response, error) {
+					call := requests.Add(1)
+					if req.Method == http.MethodPut {
+						return consoleResponse("token"), nil
+					}
+					if call == 2 {
+						return consoleResponse("8.8.8.8"), nil
+					}
+					return consoleResponse("1.1.1.1"), nil
+				}))
+				if tc.publish && r.consoleNode() != r.peerManager {
+					t.Fatal("dashboard must read the advertising manager directly")
+				}
+				for i, addr := range []string{"8.8.8.8", "1.1.1.1"} {
+					if i > 0 {
+						time.Sleep(15 * time.Minute)
+					}
+					synctest.Wait()
+					want := netip.Addr{}
+					wantCalls := 0
+					if tc.local {
+						want = netip.MustParseAddr(addr)
+						wantCalls = 2 * (i + 1)
+					}
+					if calls := int(requests.Load()); calls != wantCalls || r.consoleNode().ExternalIPv4() != want || r.peerManager.ExternalIPv4().IsValid() {
+						t.Fatalf("calls=%d console=%v peer=%v", calls, r.consoleNode().ExternalIPv4(), r.peerManager.ExternalIPv4())
+					}
+				}
+			})
+		})
+	}
+}
+
+func TestConsoleIPv4BlockedStop(t *testing.T) {
+	for _, normal := range []bool{true, false} {
+		synctest.Test(t, func(t *testing.T) {
+			cfg := peerRuntimeTestConfig()
+			cfg.Peering.Enabled = false
+			cfg.Server.DiscoverPublicIPv4 = true
+			r := newClusterRuntime(peerRuntimeTestBuild(), cfg, "", config.LoadDiagnostics{})
+			r.ctx, r.cancel = context.WithCancel(t.Context())
+			r.surface = &captureSurface{}
+			ended := make(chan struct{})
+			r.startConsoleIPv4(consoleTransport(func(req *http.Request) (*http.Response, error) {
+				defer close(ended)
+				<-req.Context().Done()
+				return nil, req.Context().Err()
+			}))
+			synctest.Wait()
+			start := time.Now()
+			if normal {
+				r.shutdown()
+			} else {
+				r.close()
+			}
+			select {
+			case <-ended:
+			default:
+				t.Fatal("lookup outlived stop")
+			}
+			if time.Since(start) != 0 {
+				t.Fatal("stop waited for network deadline")
+			}
+			if normal {
+				r.close()
+			}
+		})
+	}
+}
 
 func TestConsoleExternalIPv4WithoutSessions(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	capture := &consoleStatsCapture{ctx: ctx, snapshots: make(chan ui.Snapshot), next: make(chan struct{})}
 	done := make(chan struct{})
-	node := consoleNode{ip: netip.MustParseAddr("8.8.8.8")}
+	cfg := peerRuntimeTestConfig()
+	cfg.Peering.Enabled = false
+	cfg.Server.DiscoverPublicIPv4 = true
+	r := newClusterRuntime(peerRuntimeTestBuild(), cfg, "", config.LoadDiagnostics{})
+	r.ctx = ctx
+	r.surface = capture
+	r.startConsoleIPv4(consoleTransport(func(req *http.Request) (*http.Response, error) {
+		if req.Method == http.MethodPut {
+			return consoleResponse("token"), nil
+		}
+		return consoleResponse("8.8.8.8"), nil
+	}))
+	defer r.consoleIPv4.Stop()
+	node := r.consoleNode()
+	for !node.ExternalIPv4().IsValid() && ctx.Err() == nil {
+		time.Sleep(time.Millisecond)
+	}
 	go func() {
 		defer close(done)
 		displayStatsWithFCC(ctx, 5*time.Millisecond,
@@ -77,7 +202,7 @@ func TestConsoleExternalIPv4WithoutSessions(t *testing.T) {
 	defer func() { cancel(); <-done }()
 	select {
 	case snapshot := <-capture.snapshots:
-		if snapshot.ExternalIPv4 != node.ip || !strings.Contains(snapshot.OverviewLines[0], "N0CALL-1") {
+		if snapshot.ExternalIPv4 != netip.MustParseAddr("8.8.8.8") || !strings.Contains(snapshot.OverviewLines[0], "N0CALL-1") {
 			t.Fatalf("unexpected console identity %v %q", snapshot.ExternalIPv4, snapshot.OverviewLines)
 		}
 	case <-ctx.Done():
