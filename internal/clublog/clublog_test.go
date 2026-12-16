@@ -159,7 +159,11 @@ func TestClubLogConnectionIdentity(t *testing.T) {
 		if i == 2 {
 			client.CloseIdleConnections()
 		}
-		response, err := client.Get(p.server.URL)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, p.server.URL, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := client.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
