@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0422 | Isolate the external scheduler rehearsal | Accepted | 2026-12-16 | release tooling | none | none | [ADR-0422](decisions/ADR-0422-scheduler-proof.md) |
 | ADR-0421 | Supervise the Windows cluster package by completed cases | Accepted | 2026-12-16 | Windows package tests | ADR-0265 cluster default timeout only | none | [ADR-0421](decisions/ADR-0421-windows-cluster-test-progress.md) |
 | ADR-0420 | Recover missed daily release starts | Accepted | 2026-12-16 | release tooling | revises scheduling in ADR-0416 | none | [ADR-0420](decisions/ADR-0420-release-schedule-recovery.md) |
 | ADR-0419 | Supervise checkout command fixtures by verified progress | Accepted | 2026-12-16 | Windows command tests | none | none | [ADR-0419](decisions/ADR-0419-command-fixture-progress.md) |

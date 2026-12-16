@@ -1,0 +1,7 @@
+.wrangler/
+.dev.vars*
+.env*
+*.pem
+*.key
+*.der
+node_modules/
