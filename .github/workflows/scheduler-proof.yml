@@ -36,11 +36,12 @@ jobs:
           ):
               sys.exit("Rejected scheduler identity or context")
           try:
-              slot = datetime.strptime(e["SLOT"], "%Y-%m-%dT%H:30:00.000Z").replace(tzinfo=timezone.utc)
+              slot = datetime.strptime(e["SLOT"], "%Y-%m-%dT%H:%M:00.000Z").replace(tzinfo=timezone.utc)
           except ValueError:
               sys.exit("Malformed scheduler time")
           now = datetime.now(timezone.utc)
-          if (slot.strftime("%Y-%m-%dT%H:30:00.000Z") != e["SLOT"] or slot.hour < 8
+          if (slot.strftime("%Y-%m-%dT%H:%M:00.000Z") != e["SLOT"]
+                  or slot.minute != 30 or slot.hour < 8
                   or not timedelta(0) <= now - slot < timedelta(hours=1)):
               sys.exit("Invalid or expired scheduler time")
           for field in ("GITHUB_RUN_ID", "GITHUB_REPOSITORY", "GITHUB_REF", "GITHUB_SHA",
