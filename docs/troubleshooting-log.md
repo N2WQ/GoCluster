@@ -17,7 +17,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 | TSR-0159 | Unexpected RTTY and inherited spot modes | Monitoring | 2026-12-15 | human telnet, mode inference | ADR-0418 | `docs/troubleshooting/TSR-0159-mode-evidence.md` |
 | TSR-0158 | DXSpider link falls back to traditional startup | Monitoring | 2026-12-15 | peer | ADR-0417 | `docs/troubleshooting/TSR-0158-dxspider-login.md` |
 | TSR-0157 | Stale published code maps | Monitoring | 2026-12-14 | workflow, Git hooks | ADR-0413 | `docs/troubleshooting/TSR-0157-stale-published-code-maps.md` |
-| TSR-0156 | PC92 membership rejected on self-reference | Monitoring | 2026-12-14 | peer, DXSpider, routing | ADR-0411 | [TSR-0156](troubleshooting/TSR-0156-pc92-self-reference.md) |
+| TSR-0156 | PC92 membership rejected on self-reference | Monitoring | 2026-12-14 | peer, DXSpider, routing | ADR-0411 | `docs/troubleshooting/TSR-0156-pc92-self-reference.md` |
 | TSR-0155 | RBN socket green without spots | Resolved | 2026-12-10 | RBN, ingest health, native console | ADR-0407 | `docs/troubleshooting/TSR-0155-rbn-socket-green-without-spots.md` |
 | TSR-0154 | Browser Band Map selection and stale markers | Monitoring | 2026-12-02 | Browser console, Band Map | ADR-0397 | `docs/troubleshooting/TSR-0154-browser-band-map-selection-and-stale-markers.md` |
 | TSR-0153 | SondaML cache interference | Monitoring | 2026-12-01 | Path reliability, SondaML, Telnet | ADR-0393 | `docs/troubleshooting/TSR-0153-sondaml-cache-interference.md` |
