@@ -372,9 +372,5 @@ spot_policy:
 # Purpose: Infer mode when comments omit explicit mode token.
 ################################################################################
 mode_inference:
-  dx_freq_cache_ttl_seconds: 300      # DXcall+frequency cache TTL (seconds)
-  dx_freq_cache_size: 50000           # Maximum DXcall+frequency cache entries
-  digital_window_seconds: 180         # Corroborator window for digital map (seconds)
-  digital_min_corroborators: 5        # Distinct skimmers required to trust a digital mode
-  digital_seed_ttl_seconds: 21600     # Seed expiry without explicit refresh (seconds)
-  digital_cache_size: 2500            # Maximum digital frequency buckets
+  dx_freq_cache_ttl_seconds: 300      # Maximum original observation age (seconds, inclusive)
+  dx_freq_cache_size: 50000           # Maximum distinct DX + 10 Hz evidence records

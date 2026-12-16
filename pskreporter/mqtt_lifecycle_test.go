@@ -3,10 +3,13 @@ package pskreporter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"testing"
 	"time"
+
+	"dxcluster/spot"
 
 	"github.com/eclipse/paho.mqtt.golang/packets"
 )
@@ -269,6 +272,70 @@ func TestMQTTStopWhilePending(t *testing.T) {
 			mqttTestStop(t, client)
 			mqttTestClosed(t, broker)
 		})
+	}
+}
+
+func TestMQTTModeReceipt(t *testing.T) {
+	client := mqttTestClient()
+	peers := make(chan net.Conn)
+	client.start(t.Context(), func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return mqttTestPipe(ctx, peers)
+	}, nil)
+	t.Cleanup(client.Stop)
+	broker := mqttTestAccept(t, peers)
+	if err := mqttTestAck(broker, mqttTestSubscribe(t, broker), 0); err != nil {
+		t.Fatal(err)
+	}
+	mqttTestWait(t, client.IsConnected, "accepted subscription")
+	now := time.Now().Unix()
+	for _, observed := range []int64{now - 1, now + 600, now - 1} {
+		before := spot.NextModeReceipt()
+		p := packets.NewControlPacket(packets.Publish).(*packets.PublishPacket)
+		p.TopicName = mqttTestTopic
+		p.Payload = []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":-1,"t":%d,"sc":"K1ABC","rc":"N0CALL"}`, observed))
+		if err := p.Write(broker); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case s := <-client.GetSpotChannel():
+			after := spot.NextModeReceipt()
+			if s == nil || s.Time.Unix() != observed || s.Mode != "FT8" || s.SourceType != spot.SourcePSKReporter {
+				t.Fatalf("unexpected delivery %+v", s)
+			}
+			if observed > now {
+				if s.ModeReceipt != 0 {
+					t.Fatal("future report gained evidence authority")
+				}
+			} else if s.ModeReceipt <= before || s.ModeReceipt >= after {
+				t.Fatalf("receipt %d outside shared sequence (%d, %d)", s.ModeReceipt, before, after)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("missing publication")
+		}
+	}
+	mqttTestStop(t, client)
+}
+
+func TestModeReceiptAtRead(t *testing.T) {
+	client := mqttTestClient()
+	observed := time.Now().Unix() - 60
+	payload := []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":-1,"t":%d,"sc":"K1ABC","rc":"N0CALL"}`, observed))
+	// Process in reverse receipt order. The earliest report was future at
+	// read, even though its timestamp looks old by the time a worker runs.
+	for _, tc := range []struct {
+		sequence uint64
+		readAt   int64
+		want     uint64
+	}{{103, observed + 1, 103}, {102, observed, 102}, {101, observed - 1, 0}, {0, observed, 0}} {
+		client.handlePublication(publication{payload: payload, receipt: packets.PublishReceipt{Sequence: tc.sequence, UnixSeconds: tc.readAt}})
+		select {
+		case s := <-client.spotChan:
+			if s.ModeReceipt != tc.want || s.Time.Unix() != observed {
+				t.Fatalf("read %+v got receipt %d observation %d", tc, s.ModeReceipt, s.Time.Unix())
+			}
+		default:
+			t.Fatalf("missing delivery for %+v", tc)
+		}
 	}
 }
 

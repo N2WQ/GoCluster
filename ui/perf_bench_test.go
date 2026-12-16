@@ -162,7 +162,7 @@ func benchmarkOverviewLines() []string {
 		"Stabilizer Glyph: avg turns ? 1.00 | S 2.00 | P 3.00",
 		"CACHES & DATA FRESHNESS",
 		"Grid cache: [100%] 326,629 | Meta: [99%] 5,479",
-		"Mode cache: DX hit 98.5% | Digital 100/128 | Mix E1 I2 RC3 RV4 RM5 RU6",
+		"Mode cache: 100/128 | DX hit 98.5% H197 M3 C1 | Mix E1 DG2 RC3 RV4 RM5 RU6",
 		"",
 		"Custom SCP: 120 (R) / 80 (S)",
 		"160m: 1 80m: 2 40m: 3 20m: 4 15m: 5",

@@ -332,7 +332,7 @@ func (p *outputPipeline) processSpotBody(s *spot.Spot, temporalRelease *runtimeT
 	} else if p.peerManager != nil && p.peerManager.ShouldPublishLocalSpot(s) {
 		peerOriginal = captureOriginalPeerPublication(s)
 	}
-	ctx, ok := p.prepareSpotContext(s)
+	ctx, ok := p.prepareSpotAdmission(s, temporalRelease == nil)
 	if !ok {
 		return
 	}

@@ -19,6 +19,9 @@ This directory owns PSKReporter MQTT ingest and normalization into canonical spo
 - missing or null reports are dropped before ingest; zero does not mean missing
 - PSK variants are normalized into the `PSK` family for filtering and stats while keeping the original variant for display
 - PSKReporter spots do not carry a free-form comment string in the runtime pipeline
+- The MQTT reader orders complete publications before either worker pool.
+  A report dated after that read can still be delivered under the normal
+  clock tolerance, but it cannot supply mode evidence for another spot.
 
 ## FT Frequency Handling
 

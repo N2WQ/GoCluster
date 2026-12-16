@@ -74,6 +74,28 @@ func TestLoadRejectsUnknownYAMLFile(t *testing.T) {
 	}
 }
 
+func TestModeLearningSettingsRetired(t *testing.T) {
+	dir := testConfigDir(t)
+	keys := []string{"digital_window_seconds", "digital_min_corroborators", "digital_seed_ttl_seconds", "digital_cache_size"}
+	overlay := "mode_inference:\n  dx_freq_cache_size: 17\n  dx_freq_cache_ttl_seconds: 51\n"
+	for _, key := range keys {
+		overlay += "  " + key + ": 9\n"
+	}
+	writeTestConfigOverlay(t, dir, "pipeline.yaml", overlay)
+	cfg, d, err := LoadWithDiagnostics(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range keys {
+		if !containsDiagnostic(d.Warnings, "mode_inference."+key) {
+			t.Fatalf("no warning for %s: %+v", key, d)
+		}
+	}
+	if cfg.ModeInference.DXFreqCacheSize != 17 || cfg.ModeInference.DXFreqCacheTTLSeconds != 51 || len(cfg.ModeInference.DigitalSeeds) == 0 {
+		t.Fatalf("lost evidence settings: %+v", cfg.ModeInference)
+	}
+}
+
 func TestLoadWarnsUnknownRuntimeKey(t *testing.T) {
 	dir := testConfigDir(t)
 	writeTestConfigOverlay(t, dir, "runtime.yaml", "telnet:\n  mystery_knob: 1\n")

@@ -9,6 +9,7 @@ import (
 	"dxcluster/archive"
 	"dxcluster/buffer"
 	"dxcluster/config"
+	"dxcluster/cty"
 	"dxcluster/pathreliability"
 	"dxcluster/spot"
 	"dxcluster/telnet"
@@ -131,6 +132,35 @@ func TestPathIngestPathOnlyChannel(t *testing.T) {
 	}
 	if result := pathTimestampPrediction(predictor, reports[0], after); result.RawCount != 3 {
 		t.Fatalf("actual channel loop raw report count=%d, want 3", result.RawCount)
+	}
+}
+
+func TestPathIngestHumanModeEvidence(t *testing.T) {
+	requirePathReportH3Mappings(t)
+	predictor := pathTimestampPredictor()
+	p, _, _ := pathTimestampDeliveryPipeline(t, predictor, newPathReportMetrics())
+	p.ctyLookup = func() *cty.CTYDatabase { return nil }
+	p.modeAssigner = newModeAssigner(config.ModeInferenceConfig{
+		DXFreqCacheSize: 2, DXFreqCacheTTLSeconds: 300,
+		DigitalSeeds: []config.ModeSeed{{FrequencyKHz: 14074, Mode: "FT8"}},
+	})
+	at := time.Now().UTC().Add(-time.Second)
+	for i, want := range []spot.ModeProvenance{spot.ModeProvenanceDigitalGuard, spot.ModeProvenanceRecentEvidence} {
+		if i == 1 {
+			auto := pathTimestampSpot("FT8", at)
+			auto.ObservedFrequency = 14076.2
+			auto.ModeReceipt, auto.ModeProvenance = spot.NextModeReceipt(), spot.ModeProvenanceSourceExplicit
+			p.modeAssigner.Assign(auto, true)
+		}
+		s := pathTimestampSpot("", at)
+		s.SourceType, s.DECall, s.DECallNorm = spot.SourceUpstream, "W2XYZ", "W2XYZ"
+		ctx, ok := p.prepareSpotContext(s)
+		if !ok || s.ModeProvenance != want || !p.prepareFanoutSpot(&ctx) {
+			t.Fatalf("human report %d: %+v", i, s)
+		}
+		if (predictor.TotalBuckets() > 0) != (i == 1) {
+			t.Fatalf("path buckets after %s: %d", want, predictor.TotalBuckets())
+		}
 	}
 }
 

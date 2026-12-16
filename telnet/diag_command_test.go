@@ -277,4 +277,12 @@ func TestFormatSpotForClientModeDiagBlankRegional(t *testing.T) {
 	if !strings.Contains(line, "--|RMIX") {
 		t.Fatalf("expected blank mode provenance diagnostic in output, got %q", line)
 	}
+	sp.ModeProvenance = spot.ModeProvenanceDigitalGuard
+	if line := server.formatSpotForClient(client, &spotEnvelope{spot: sp}); !strings.Contains(line, "--|DG") {
+		t.Fatalf("digital guard diagnostic: %q", line)
+	}
+	client.server = server
+	if record := writeTestJSONLive(t, client, sp); record[6] != "" || record[7] != "digital_guard" {
+		t.Fatalf("digital guard JSON: %v", record)
+	}
 }

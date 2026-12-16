@@ -108,6 +108,10 @@ type ClientOptions struct {
 	// InboundPublishWorkers controls the fixed worker pool size for inbound publish
 	// dispatch when Order is false. Values <= 0 default to 1.
 	InboundPublishWorkers int
+	// NextInboundSequence optionally orders complete PUBLISH reads before
+	// dispatch. This runs on the network reader and must not block or panic.
+	// Return a nonzero ordinal. Gaps are normal when a queue drops a packet.
+	NextInboundSequence func() uint64
 	// InboundPublishEnqueueTimeout bounds how long QoS1/2 publishes may wait to
 	// enqueue when the inbound queue is full. Zero disables the wait.
 	InboundPublishEnqueueTimeout time.Duration

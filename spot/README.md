@@ -8,19 +8,22 @@ on beacon spots display as `BEACON` in telnet and newly archived rows while
 leaving the original peer-forwarded comment unchanged. `NCDXF B` source-class
 spots use `NCDXF BEACON` as that blank-comment display/archive fallback.
 
-## Digital mode observations
+## Mode evidence
 
-For each frequency and mode, GoCluster remembers up to 2,048 distinct
-skimmers. Repeated reports from one skimmer refresh its timestamp and count
-as one observation. If the group is still full after expired observations
-are removed, a new skimmer replaces one of the oldest observations. An observation
-exactly `mode_inference.digital_window_seconds` old still counts.
+The output pipeline owns a bounded cache keyed by normalized DX and exact
+10 Hz operating frequency. Only original explicit RBN and PSKReporter
+observations on the ordinary output path can populate it. Neither human
+input nor reading a result extends its lifetime.
 
-Each frequency and mode tracks the earliest time a remaining report could
-have arrived. Updates and mode lookups skip the scan while even that report
-is within the window. Refreshing or evicting the oldest skimmer can trigger
-an early scan. The scan removes expired reports and finds the oldest survivor
-in one pass.
+For example, a blank spot at 14074.10 kHz can inherit a mode reported
+for that DX at 14073.90 kHz, just 200 Hz away across a whole-kHz boundary.
+A report at 14074.61 kHz is 510 Hz away and cannot qualify. If no report
+qualifies, the shipped 14074 kHz digital dial keeps the mode blank.
+Outside the configured dial guards, the regional classifier decides.
+
+See [assignment and tie rules](../docs/domain-contract.md#mode-assignment),
+[cache settings](../data/config/README.md#mode-inference) and
+[diagnostics](../docs/OPERATOR_GUIDE.md#reading-set-diag-mode).
 
 ## Human Spot Comments
 

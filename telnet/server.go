@@ -5836,8 +5836,8 @@ func diagModeProvenanceToken(provenance spot.ModeProvenance) string {
 		return "CMT"
 	case spot.ModeProvenanceRecentEvidence:
 		return "EVD"
-	case spot.ModeProvenanceDigitalFrequency:
-		return "FQ"
+	case spot.ModeProvenanceDigitalGuard:
+		return "DG"
 	case spot.ModeProvenanceRegionalCW:
 		return "RCW"
 	case spot.ModeProvenanceRegionalVoiceDefault:

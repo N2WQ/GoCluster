@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"dxcluster/spot"
+
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"golang.org/x/net/proxy"
 )
@@ -120,6 +122,7 @@ func (c *Client) mqttOptions() mqtt.ClientOptions {
 	opts.SetWriteTimeout(mqttWriteTimeout)
 	opts.SetCleanSession(true)
 	opts.SetOrderMatters(false)
+	opts.NextInboundSequence = spot.NextModeReceipt
 	opts.SetAutoReconnect(false)
 	opts.SetConnectRetry(false)
 

@@ -18,6 +18,11 @@ func intPtr(v int) *int {
 	return &v
 }
 
+// Parser fixtures bypass the MQTT reader and carry no receipt authority.
+func (c *Client) handlePayload(payload []byte) {
+	c.handlePublication(publication{payload: payload})
+}
+
 func TestDecorateSpotterCall(t *testing.T) {
 	with := &Client{appendSSID: true}
 
@@ -259,7 +264,7 @@ func (m testMessage) Ack()            {}
 func TestMessageHandlerDropsOversizePayload(t *testing.T) {
 	client := NewClient("localhost", 1883, nil, "", 1, 0, 0, 0, nil, nil, false, 16, 4)
 	client.processingMu.Lock()
-	client.processing = make(chan []byte, 1)
+	client.processing = make(chan publication, 1)
 	client.processingMu.Unlock()
 
 	client.messageHandler(nil, testMessage{payload: make([]byte, 10)})

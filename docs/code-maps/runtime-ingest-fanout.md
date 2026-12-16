@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `4ae8e345767ff2a4`
+- Source fingerprint: `09330d4c562c065d`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -14,7 +14,7 @@
 | `dxcluster/commands` | `commands` | 15 | 26 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 67 | 236 |
 | `dxcluster/peer` | `peer` | 65 | 144 |
-| `dxcluster/spot` | `spot` | 48 | 91 |
+| `dxcluster/spot` | `spot` | 50 | 92 |
 | `dxcluster/telnet` | `telnet` | 96 | 209 |
 
 ## In-Scope Package Edges
@@ -702,8 +702,10 @@ Source files:
 - `spot/iaru_region.go`
 - `spot/meta_bands.go`
 - `spot/mode_alloc.go`
+- `spot/mode_evidence.go`
 - `spot/mode_infer.go`
 - `spot/mode_provenance.go`
+- `spot/mode_receipt.go`
 - `spot/mode_region.go`
 - `spot/normalize_ascii.go`
 - `spot/recent_band.go`
@@ -782,6 +784,7 @@ Test files:
 - `spot/human_explicit_report_test.go`
 - `spot/iaru_region_test.go`
 - `spot/meta_bands_test.go`
+- `spot/mode_bench_test.go`
 - `spot/mode_infer_test.go`
 - `spot/mode_region_test.go`
 - `spot/numerical_integrity_resolver_test.go`
@@ -1136,6 +1139,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0418](../decisions/ADR-0418-mode-evidence.md) | Accepted | 2026-12-15 | spot, ingest, output | `area:spot, path:internal/cluster, path:spot` |
 | [ADR-0417](../decisions/ADR-0417-dxspider-login.md) | Accepted | 2026-12-15 | peer | `area:peer, path:peer` |
 | [ADR-0414](../decisions/ADR-0414-console-ipv4.md) | Accepted | 2026-12-14 | console, peering | `path:internal/cluster, path:peer` |
 | [ADR-0412](../decisions/ADR-0412-public-ipv4.md) | Accepted | 2026-12-14 | peering, discovery | `path:peer` |

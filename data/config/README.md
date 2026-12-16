@@ -15,7 +15,7 @@ contract. Not every YAML file is the same kind of knob.
 | --- | --- | --- |
 | Deployment/runtime settings | Node identity, ports, source credentials, storage paths, logging, memory, enabled sources, and report scheduling. | Review before running a node and edit for the local deployment. |
 | Operator policy settings | Explicit cluster policy that changes what users see, such as dedupe windows, flood rails, filter defaults, supported mode/event routing, path sample floors, and logging/event retention. | Change deliberately, document the operational reason, restart when required, and validate behavior. |
-| Reference tables | Domain tables consumed at startup, such as supported taxonomy, regional mode inference, IARU region mapping, and seeded digital frequencies. | Edit only to correct or extend known domain/reference data; deploy with the matching binary/config directory. |
+| Reference tables | Domain tables consumed at startup, such as supported taxonomy, regional mode inference, IARU region mapping, and digital dial frequencies. | Edit only to correct or extend known domain/reference data; deploy with the matching binary/config directory. |
 | Algorithm calibration | Thresholds, weights, distance models, decay/merge rules, correction rails, and path/scoring calibration used by call correction, path reliability, mode inference, solar overrides, and similar methods. | Do not change during normal operation. Change only with field evidence, replay/validation, documentation review, and decision-memory handling. |
 | Optional tool config | Settings loaded only by a specific command or experiment boundary, not by server startup. | Keep optional at startup; validate strictly at the tool boundary before use. |
 
@@ -125,12 +125,31 @@ Configuration is split by concern so you only edit the relevant file:
 - See [Flood configuration](#flood-configuration) for source-key normalization, numeric limits and the restart impact on private policies.
 - Flood cleanup preserves live events through the configured sliding window, including its exact cutoff. Cleanup does not reset an actor's count; actions and fail-open actor-cap behavior remain owned by `floodcontrol.yaml`. See [TSR-0120](../../docs/troubleshooting/TSR-0120-flood-cleanup-live-history.md).
 - `spot_taxonomy.yaml` - reference table plus limited operator policy for supported modes, events, and PSKReporter routing; YAML can only select behavior families already implemented by the binary.
-- `mode_seeds.yaml` - reference table / algorithm calibration for digital frequency hints.
+- `mode_seeds.yaml` - digital dial frequencies for the blank-mode guard and PSKReporter FT normalization.
 - `iaru_regions.yaml` - reference table for DXCC/ADIF to IARU region mapping.
 - `iaru_mode_inference.yaml` - reference table / algorithm calibration for final regional frequency policy.
 - `pipeline.yaml` - algorithm calibration for call correction, harmonics, mode inference, and spot-quality policy; not a normal operator tuning surface.
 - `path_reliability.yaml` - operator policy for path display, sample floors, receiver caps, glyphs, SondaML prior fallback, and algorithm calibration.
 - `solarweather.yaml` - operator policy for enable/fetch/reporting controls, plus algorithm calibration for daylight/high-latitude/level thresholds and override glyph behavior.
+
+### Mode inference
+
+In `pipeline.yaml`, `mode_inference.dx_freq_cache_ttl_seconds` sets the
+maximum observation age (shipped 300 seconds, inclusive).
+`mode_inference.dx_freq_cache_size` limits total records (shipped 50,000).
+Each normalized DX and exact 10 Hz operating frequency uses one record.
+Capacity pressure can evict a report before it expires.
+
+Keep `mode_inference.digital_seeds` in `mode_seeds.yaml`. The node uses
+the list for PSKReporter FT dial mapping and to leave ambiguous modes
+blank near any listed dial. Both same-DX matching and this guard use
+a fixed 500 Hz inclusive radius. The guard only runs after a miss.
+
+When upgrading private files, remove `digital_window_seconds`,
+`digital_min_corroborators`, `digital_seed_ttl_seconds` and
+`digital_cache_size` from `mode_inference`. They generate unknown-key
+warnings and have no effect. The node no longer learns modes by frequency
+alone. See the [assignment contract](../../docs/domain-contract.md#mode-assignment).
 
 ### Call-correction Bayes cells
 

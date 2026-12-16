@@ -1,17 +1,12 @@
-# Purpose: Seeded digital frequency hints for mode inference.
-# Ownership: reference table / algorithm calibration; frequency-only inference is a fallback hint, not proof of a spot's mode.
+# Purpose: Static digital dials for the mode guard and PSKReporter FT normalization.
+# Ownership: reference table / algorithm calibration.
 # Runtime behavior: Required merged runtime config loaded from the active config directory at startup.
 # Safe edits: Add or correct stable dial-frequency hints only with domain evidence; use spot_taxonomy.yaml for mode capability/routing.
 # Source: data/config/README.md.
 #
-# These seeds are used only after explicit mode tokens and recent trusted
-# DX+frequency evidence fail to identify a mode. They help classify common
-# FT4/FT8/JS8 dial frequencies before enough live evidence is learned.
-#
-# Values are in kHz and are matched as exact seed frequencies by the runtime
-# mode-inference code. Keep this table limited to stable dial-frequency hints;
-# use spot_taxonomy.yaml for mode capability/routing and iaru_mode_inference.yaml
-# for final region-aware CW/voice/mixed frequency policy.
+# After a same-DX evidence miss, every configured dial blocks regional
+# inference within 500 Hz inclusive on either side. It never supplies a mode.
+# Eligible FT dials also normalize PSKReporter frequencies under ADR-0058.
 #
 # Original source note: derived from C:\Ham\frequencies.ini. FT8 wins ties.
 mode_inference:

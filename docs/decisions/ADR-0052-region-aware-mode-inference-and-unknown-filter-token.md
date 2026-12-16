@@ -8,6 +8,10 @@ Decision Origin: Design
 Troubleshooting Record(s): none
 Tags: mode-inference, iaru-region, filter-contract, observability
 
+Partially superseded by [ADR-0418](ADR-0418-mode-evidence.md) for reusable
+evidence and when the regional classifier runs. Regional outcomes and the
+blank-mode `UNKNOWN` token remain in force.
+
 ## Context
 - ADR-0051 replaced the old within-band heuristic with a whole-band default label, but that still over-applied `USB/LSB` or `CW` where regional band plans are mixed.
 - Operators want the final frequency-based step to use IARU regional context, not a single global band default.

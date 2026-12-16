@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"dxcluster/buffer"
 	"dxcluster/config"
+	"dxcluster/cty"
 	"dxcluster/spot"
 )
 
@@ -48,8 +50,10 @@ func TestTwoHumanTelnetFeedsDeliverDistinctSourceNodes(t *testing.T) {
 	runtime.connectHumanTelnetFeeds()
 	t.Cleanup(runtime.stopHumanTelnetFeeds)
 
+	var upstream net.Conn
 	for i, listener := range listeners {
 		conn := acceptRuntimeTestConnection(t, listener, i)
+		upstream = conn
 		defer conn.Close()
 		dxCall := fmt.Sprintf("W%dAW", i+1)
 		line := fmt.Sprintf("DX de K%dABC: 14074.0 %s FT8 -10 dB CQ %s\r\n", i+1, dxCall, time.Now().UTC().Format("1504Z"))
@@ -79,6 +83,69 @@ func TestTwoHumanTelnetFeedsDeliverDistinctSourceNodes(t *testing.T) {
 		if !runtime.humanTelnetFeeds[i].client.HealthSnapshot().Connected {
 			t.Fatalf("%s disconnected after delivering its spot", runtime.humanTelnetFeeds[i].label)
 		}
+	}
+	checkUpstreamModes(t, upstream, ingest)
+}
+
+func checkUpstreamModes(t *testing.T, conn net.Conn, ingest <-chan *spot.Spot) {
+	t.Helper()
+	if err := spot.LoadIARUModeInferenceFile("../../data/config/iaru_mode_inference.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	p := outputPipeline{ctyLookup: func() *cty.CTYDatabase { return nil }, modeAssigner: spot.NewModeAssigner(spot.ModeInferenceSettings{})}
+	for i, tc := range []struct {
+		freq, comment, parsed, mode string
+		prov                        spot.ModeProvenance
+	}{
+		{"14250.0", "+5 dB booming", "", "USB", spot.ModeProvenanceRegionalVoiceDefault},
+		{"14100.0", "booming", "", "", spot.ModeProvenanceRegionalMixedBlank},
+		{"14250.0", "SSB booming", "USB", "USB", spot.ModeProvenanceCommentExplicit},
+		{"14100.0", "RTTY booming", "RTTY", "RTTY", spot.ModeProvenanceCommentExplicit},
+		{"14100.0", "booming", "", "", spot.ModeProvenanceRegionalMixedBlank},
+	} {
+		if _, err := fmt.Fprintf(conn, "DX de K%dABC: %s W2AW %s %s\r\n", i+1, tc.freq, tc.comment, time.Now().UTC().Format("1504Z")); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case s := <-ingest:
+			if s == nil || s.SourceType != spot.SourceUpstream || !s.IsHuman || s.SourceNode != "FEED-2" ||
+				s.Mode != tc.parsed || s.ModeNorm != tc.parsed || s.ModeReceipt != 0 || s.Comment != "booming" ||
+				(tc.parsed == "" && s.ModeProvenance != spot.ModeProvenanceUnknown) || (i == 0 && (!s.HasReport || s.Report != 5)) {
+				t.Fatalf("upstream %q before inference: %+v", tc.comment, s)
+			}
+			s.DXMetadata.IARURegion = spot.IARURegion2
+			if _, ok := p.prepareSpotContext(s); !ok || s.Mode != tc.mode || s.ModeProvenance != tc.prov {
+				t.Fatalf("upstream %q after inference: %+v", tc.comment, s)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("no upstream delivery for %q", tc.comment)
+		}
+	}
+	line := formatModeCacheLine(p.modeAssigner)
+	if !strings.Contains(line, "0/50,000") || !strings.Contains(line, "H0 M3 C0") || !strings.Contains(line, "E2 DG0 RC0 RV1 RM2 RU0") {
+		t.Fatalf("unexpected upstream cache accounting: %s", line)
+	}
+}
+
+func TestModeEvidenceOrdinaryDelivery(t *testing.T) {
+	ring := buffer.NewRingBuffer(4)
+	p := newTestFTOutputPipeline(config.CallCorrectionConfig{}, ring)
+	p.modeAssigner = spot.NewModeAssigner(spot.ModeInferenceSettings{})
+	when := time.Now().UTC().Truncate(time.Minute)
+	rbn := spot.NewSpot("K1ABC", "W1AAA", 14054.9, "RTTY")
+	rbn.SourceType, rbn.ModeProvenance, rbn.Time, rbn.ModeReceipt = spot.SourceRBN, spot.ModeProvenanceCommentExplicit, when, spot.NextModeReceipt()
+	psk := spot.NewSpot("K1ABC", "W2BBB", 14055.3, "CW")
+	psk.SourceType, psk.ModeProvenance, psk.Time, psk.ModeReceipt = spot.SourcePSKReporter, spot.ModeProvenanceSourceExplicit, when, spot.NextModeReceipt()
+	// Equal observation times and distances. The newer receipt reaches
+	// the consumer first, so completion order would pick the wrong mode.
+	p.processSpot(psk, nil)
+	p.processSpot(rbn, nil)
+	human := spot.NewSpot("K1ABC", "W3CCC", 14055.1, "")
+	p.processSpot(human, nil)
+	got, stats := ring.GetRecent(1), p.modeAssigner.Stats()
+	if len(got) != 1 || got[0].DECallNorm != "W3CCC" || got[0].Mode != "CW" || got[0].ModeProvenance != spot.ModeProvenanceRecentEvidence ||
+		stats.Explicit != 2 || stats.DXHits != 1 || stats.DXConflicts != 1 {
+		t.Fatalf("ordinary evidence delivery: %+v stats=%+v", got, stats)
 	}
 }
 

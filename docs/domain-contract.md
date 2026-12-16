@@ -245,6 +245,36 @@ The [native output guide](../telnet/README.md#ve7cc-native-spot-output) and
   [ADR-0349](decisions/ADR-0349-human-explicit-report-and-rejection-diagnostics.md) and
   [TSR-0132](troubleshooting/TSR-0132-human-comment-report-and-time-parsing.md).
 
+## Mode assignment
+
+1. Keep the explicit source mode if present. Otherwise take the first
+   recognized comment mode. Human telnet forwarding preserves a blank
+   when neither is available.
+2. If still blank, match the same normalized DX within 500 Hz inclusive on the 10 Hz
+   operating frequency grid. Select the closest report, then the newest
+   observation, then the last received. PSKReporter FT uses its existing
+   operational dial mapping and preserves observed RF separately.
+3. On a miss within 500 Hz inclusive of any configured digital seed,
+   leave mode blank. The static list never assigns a mode by itself.
+4. Otherwise use existing regional CW, voice or blank outcomes. Blank mode
+   remains the known filter value `UNKNOWN`.
+
+Step 2 uses only explicit modes from RBN comments (including RBN Digital)
+or the PSKReporter source field. Reports must reach ordinary assignment
+after primary deduplication. Require genuine observation time at or before receipt and
+age from zero through the configured lifetime at admission and lookup.
+Missing, invalid, substituted, future or expired times cannot contribute.
+This restriction leaves feed parsing, delivery and source clocks unchanged.
+Path-only reports bypass assignment.
+
+Order receipt across complete RBN line and MQTT PUBLISH reads before worker
+dispatch. Keep one newest observation per DX and exact frequency, breaking
+ties by receipt. Drop the oldest by that same order on overflow, considering
+the incoming record too. Human input, inferred results, reads and temporal
+reentry never create or refresh evidence. No evidence survives restart.
+See [ADR-0418](decisions/ADR-0418-mode-evidence.md) and the
+[configuration limits](../data/config/README.md#mode-inference).
+
 ## Telnet command pacing
 
 - Pace post-login command attempts per session with an initially full token

@@ -67,6 +67,7 @@ type Spot struct {
 	Band                string         // Band (e.g., "20m")
 	Mode                string         // Mode (e.g., "CW", "USB", "FT8")
 	ModeProvenance      ModeProvenance // How Mode was assigned (explicit/evidence/default)
+	ModeReceipt         uint64         `json:"-"` // Nonzero only for authentic automated observations valid at receipt.
 	Report              int            // Signal report in dB (SNR for digital modes, signal strength for CW)
 	Time                time.Time      // When the spot was created
 	RBNCQReceivedAt     time.Time      `json:"-"` // Live read time of an RBN CW CQ line, independent of its minute-resolution wire clock.
@@ -585,6 +586,7 @@ func (s *Spot) CloneWithComment(comment string) *Spot {
 		Band:                s.Band,
 		Mode:                s.Mode,
 		ModeProvenance:      s.ModeProvenance,
+		ModeReceipt:         s.ModeReceipt,
 		Report:              s.Report,
 		Time:                s.Time,
 		RBNCQReceivedAt:     s.RBNCQReceivedAt,

@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0418 | Reuse recent automated mode evidence for the same DX | Accepted | 2026-12-15 | spot, ingest, output | ADR-0052 (evidence and fallback order) | none | [ADR-0418](decisions/ADR-0418-mode-evidence.md) |
 | ADR-0417 | DXSpider login prompt before PC18 | Accepted | 2026-12-15 | peer | none | none | [ADR-0417](decisions/ADR-0417-dxspider-login.md) |
 | ADR-0416 | Scheduled four-platform releases and retention | Accepted | 2026-12-15 | release tooling | replaces publication portions of ADR-0076, ADR-0242, ADR-0366 and ADR-0415 | none | [ADR-0416](decisions/ADR-0416-automatic-release.md) |
 | ADR-0415 | Shared Windows and Linux release packaging | Accepted | 2026-12-14 | release tooling | extends ADR-0242, ADR-0366 and ADR-0378 | none | [ADR-0415](decisions/ADR-0415-shared-release-packaging.md) |
@@ -418,7 +419,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0049 | Peer Publish Limited to Local Non-Test Human/Manual Sources | Accepted | 2026-03-03 | main output pipeline, peer | - | - | `docs/decisions/ADR-0049-peer-publish-local-human-only.md` |
 | ADR-0050 | Peering Hop-Suffix Canonicalization, Semantic PC92 Dedupe, and Overlong Diagnostics | Accepted | 2026-03-05 | peer/protocol, peer/manager, peer/reader | - | - | `docs/decisions/ADR-0050-peering-hop-canonicalization-pc92-dedupe-and-overlong-diagnostics.md` |
 | ADR-0051 | Mode Inference Provenance and Band Default Policy | Superseded | 2026-03-06 | spot, rbn, pskreporter, commands | - | ADR-0052 | `docs/decisions/ADR-0051-mode-inference-provenance-and-band-default-policy.md` |
-| ADR-0052 | Region-Aware Final Mode Inference and UNKNOWN Filter Token | Accepted | 2026-03-07 | spot, main output pipeline, filter, telnet, docs | ADR-0051 | - | `docs/decisions/ADR-0052-region-aware-mode-inference-and-unknown-filter-token.md` |
+| ADR-0052 | Region-Aware Final Mode Inference and UNKNOWN Filter Token | Accepted | 2026-03-07 | spot, main output pipeline, filter, telnet, docs | ADR-0051 | ADR-0418 (evidence and fallback order) | `docs/decisions/ADR-0052-region-aware-mode-inference-and-unknown-filter-token.md` |
 | ADR-0053 | Peering Receive-Only Forwarding Knob With Local DX Exception | Accepted | 2026-03-07 | config, peer, main output pipeline | - | - | `docs/decisions/ADR-0053-peering-receive-only-forwarding-knob.md` |
 | ADR-0054 | Peering Control-Plane Priority and Local-Acceptance Relay Gate | Accepted | 2026-03-07 | peer | - | ADR-0239 (spot admission/relay refinement only) | `docs/decisions/ADR-0054-peering-control-priority-and-local-acceptance-relay.md` |
 | ADR-0055 | FT2 Explicit Mode Support and Filter Contract | Accepted | 2026-03-27 | spot, pskreporter, filter, telnet, commands, docs | - | - | `docs/decisions/ADR-0055-ft2-explicit-mode-support-and-filter-contract.md` |

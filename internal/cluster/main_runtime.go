@@ -1099,21 +1099,12 @@ func modeSeedsFromConfig(cfg config.ModeInferenceConfig) []spot.ModeSeed {
 func newModeAssigner(cfg config.ModeInferenceConfig) *spot.ModeAssigner {
 	modeSeeds := modeSeedsFromConfig(cfg)
 	assigner := spot.NewModeAssigner(spot.ModeInferenceSettings{
-		DXFreqCacheTTL:        time.Duration(cfg.DXFreqCacheTTLSeconds) * time.Second,
-		DXFreqCacheSize:       cfg.DXFreqCacheSize,
-		DigitalWindow:         time.Duration(cfg.DigitalWindowSeconds) * time.Second,
-		DigitalMinCorroborate: cfg.DigitalMinCorroborators,
-		DigitalSeedTTL:        time.Duration(cfg.DigitalSeedTTLSeconds) * time.Second,
-		DigitalCacheSize:      cfg.DigitalCacheSize,
-		DigitalSeeds:          modeSeeds,
+		DXFreqCacheTTL:  time.Duration(cfg.DXFreqCacheTTLSeconds) * time.Second,
+		DXFreqCacheSize: cfg.DXFreqCacheSize,
+		DigitalSeeds:    modeSeeds,
 	})
-	log.Printf("Mode inference: dx_cache=%d ttl=%ds digital_window=%ds min_corrob=%d seeds=%d seed_ttl=%ds",
-		cfg.DXFreqCacheSize,
-		cfg.DXFreqCacheTTLSeconds,
-		cfg.DigitalWindowSeconds,
-		cfg.DigitalMinCorroborators,
-		len(modeSeeds),
-		cfg.DigitalSeedTTLSeconds)
+	log.Printf("Mode inference: dx_cache=%d ttl=%ds radius=%dHz protected_dials=%d",
+		cfg.DXFreqCacheSize, cfg.DXFreqCacheTTLSeconds, spot.ModeRadiusHz, len(modeSeeds))
 	return assigner
 }
 
@@ -1574,10 +1565,8 @@ func (r *clusterRuntime) connectHumanTelnetFeeds() {
 				if strings.TrimSpace(sp.SourceNode) == "" {
 					sp.SourceNode = feed.config.Name
 				}
-				if strings.TrimSpace(sp.Mode) == "" {
-					sp.Mode = "RTTY" // Preserve the existing human-feed fallback.
-					sp.EnsureNormalized()
-				}
+				// Preserve an absent mode through activity admission. Only the
+				// shared output classifier may infer it from other reports.
 			})
 		}(feed)
 		if err := client.Start(feedCtx); err != nil {

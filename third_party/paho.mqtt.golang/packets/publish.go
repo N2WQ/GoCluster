@@ -22,6 +22,13 @@ import (
 	"io"
 )
 
+// PublishReceipt is local reader metadata. It never appears on the wire,
+// in a stored packet encoding, or on a newly originated copy.
+type PublishReceipt struct {
+	Sequence    uint64
+	UnixSeconds int64
+}
+
 // PublishPacket is an internal representation of the fields of the
 // Publish MQTT packet
 type PublishPacket struct {
@@ -29,6 +36,7 @@ type PublishPacket struct {
 	TopicName string
 	MessageID uint16
 	Payload   []byte
+	Receipt   PublishReceipt `json:"-"`
 }
 
 func (p *PublishPacket) String() string {
@@ -55,6 +63,7 @@ func (p *PublishPacket) Write(w io.Writer) error {
 // Unpack decodes the details of a ControlPacket after the fixed
 // header has been read
 func (p *PublishPacket) Unpack(b io.Reader) error {
+	p.Receipt = PublishReceipt{}
 	var payloadLength = p.FixedHeader.RemainingLength
 	var err error
 	p.TopicName, err = decodeString(b)

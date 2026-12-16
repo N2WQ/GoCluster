@@ -1287,6 +1287,10 @@ func (c *client) UpdateLastSent() {
 	}
 }
 
+func (c *client) inboundSequenceSource() func() uint64 {
+	return c.options.NextInboundSequence
+}
+
 // getWriteTimeOut returns the writetimeout (duration to wait when writing to the connection) or 0 if none
 func (c *client) getWriteTimeOut() time.Duration {
 	return c.options.WriteTimeout

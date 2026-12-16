@@ -4,10 +4,46 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/spot"
 )
+
+func TestRBNModeReceiptRequiresOriginalObservation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// Freeze parsing at an exact minute so a valid timestamp, a clamped
+		// timestamp, and the constructor's missing-time fallback all coincide.
+		time.Sleep(12 * time.Hour)
+		now := time.Now().UTC()
+		c := NewClient("example.invalid", 7000, "N0FT", "RBN", nil, false, 1)
+		for _, tc := range []struct {
+			token             string
+			received, display time.Time
+			eligible          bool
+		}{
+			{"1200Z", now, now, true},
+			{"1159Z", now, now.Add(-time.Minute), true},
+			{"", now, now, false},
+			{"bad", now, now, false},
+			{"2460Z", now, now, false},
+			{"1203Z", now, now, false},
+			{"1201Z", now, now.Add(time.Minute), false},
+			{"1200Z", now.Add(-time.Nanosecond), now, false},
+		} {
+			c.parseSpotAt("DX de K1ABC: 3547.0 OZ4ADX CW 5 dB CQ "+tc.token, tc.received)
+			s := mustReadSpot(t, c)
+			if !s.Time.Equal(tc.display) || !s.RBNCQReceivedAt.Equal(tc.received) || (s.ModeReceipt != 0) != tc.eligible {
+				t.Fatalf("token=%q received=%v display=%v CQ=%v receipt=%d", tc.token, tc.received, s.Time, s.RBNCQReceivedAt, s.ModeReceipt)
+			}
+		}
+		c.UseMinimalParser()
+		c.parseSpotAt("DX de K1ABC: 3547.0 OZ4ADX CW 5 dB CQ 1200Z", now)
+		if s := mustReadSpot(t, c); s.ModeReceipt != 0 {
+			t.Fatalf("human spot got mode receipt %d", s.ModeReceipt)
+		}
+	})
+}
 
 func TestACParserExtractsModeSNRAndGrid(t *testing.T) {
 	c := NewClient("example.com", 0, "N0FT", "UPSTREAM", nil, false, 10)

@@ -3,7 +3,7 @@ package pskreporter
 import "strings"
 
 // pskrPayload carries only the PSKReporter MQTT fields used by the cluster.
-// Byte slices point at the worker-owned payload and must not escape handlePayload.
+// Byte slices point at the worker-owned payload and must not escape handlePublication.
 type pskrPayload struct {
 	frequency int64
 	mode      []byte

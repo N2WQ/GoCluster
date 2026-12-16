@@ -18,6 +18,7 @@ import (
 	"dxcluster/strutil"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"github.com/eclipse/paho.mqtt.golang/packets"
 	jsoniter "github.com/json-iterator/go"
 )
 
@@ -46,6 +47,13 @@ type pskModeInfo struct {
 // non-blocking or very short because it runs in PSKReporter worker goroutines.
 type BadCallReporter func(source, role, reason, call, deCall, dxCall, mode, detail string)
 
+// Each existing queue slot owns one copied payload and its 16-byte read
+// stamp. Keep the stamp out of the reusable payload buffer and its pool.
+type publication struct {
+	payload []byte
+	receipt packets.PublishReceipt
+}
+
 // Client represents a PSKReporter MQTT client
 type Client struct {
 	broker       string
@@ -57,7 +65,7 @@ type Client struct {
 	pathOnlyChan chan *spot.Spot
 	shutdown     chan struct{}
 	workers      int
-	processing   chan []byte
+	processing   chan publication
 	payloadPool  chan []byte
 	// payloadPoolMaxBytes caps pooled buffer sizes to avoid retaining large arrays.
 	payloadPoolMaxBytes int
@@ -112,7 +120,7 @@ type PSKRMessage struct {
 
 // Purpose: Canonicalize a PSKReporter mode token once for filtering + conversion.
 // Key aspects: Returns canonical/variant/isPSK; empty canonical means invalid.
-// Upstream: handlePayload allowlist checks.
+// Upstream: handlePublication allowlist checks.
 // Downstream: normalizePayload conversion path.
 func parseModeInfo(raw string) (pskModeInfo, bool) {
 	canonical, variant, isPSK := spot.CanonicalPSKMode(raw)
@@ -275,7 +283,7 @@ func (c *Client) initPayloadPool(queueCapacity int) {
 // Purpose: Acquire a payload buffer (from pool when available).
 // Key aspects: Non-blocking; allocates when pool empty or size exceeds cap.
 // Upstream: messageHandler.
-// Downstream: handlePayload.
+// Downstream: handlePublication.
 func (c *Client) acquirePayloadBuffer(size int) []byte {
 	if c == nil || size <= 0 {
 		return nil
@@ -359,7 +367,7 @@ func (c *Client) messageHandler(client mqtt.Client, msg mqtt.Message) {
 	case <-c.shutdown:
 		c.releasePayloadBuffer(payload)
 		return
-	case processing <- payload:
+	case processing <- publication{payload: payload, receipt: mqtt.InboundReceipt(msg)}:
 		// payload enqueued for workers
 	default:
 		c.releasePayloadBuffer(payload)
@@ -386,7 +394,7 @@ func (c *Client) startWorkerPool() {
 	if capacity < 256 {
 		capacity = 256
 	}
-	processing := make(chan []byte, capacity)
+	processing := make(chan publication, capacity)
 	c.processing = processing
 	c.initPayloadPool(capacity)
 	c.processingMu.Unlock()
@@ -400,8 +408,8 @@ func (c *Client) startWorkerPool() {
 // Purpose: Process payloads from the processing queue.
 // Key aspects: Stops on shutdown; recovers from panics to avoid worker loss.
 // Upstream: startWorkerPool goroutine.
-// Downstream: handlePayload.
-func (c *Client) workerLoop(id int, processing <-chan []byte) {
+// Downstream: handlePublication.
+func (c *Client) workerLoop(id int, processing <-chan publication) {
 	log.Printf("PSKReporter worker %d started", id)
 	defer c.workerWg.Done()
 	defer func() {
@@ -413,9 +421,9 @@ func (c *Client) workerLoop(id int, processing <-chan []byte) {
 		select {
 		case <-c.shutdown:
 			return
-		case payload := <-processing:
-			c.handlePayload(payload)
-			c.releasePayloadBuffer(payload)
+		case pub := <-processing:
+			c.handlePublication(pub)
+			c.releasePayloadBuffer(pub.payload)
 		}
 	}
 }
@@ -423,17 +431,17 @@ func (c *Client) workerLoop(id int, processing <-chan []byte) {
 // Purpose: Parse a payload and emit a spot to the output channel.
 // Key aspects: Validates JSON and drops malformed inputs.
 // Upstream: workerLoop.
-// Downstream: convertToSpot, spotChan.
-func (c *Client) handlePayload(payload []byte) {
+// Downstream: convertPayloadToSpot, spotChan.
+func (c *Client) handlePublication(pub publication) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("PSKReporter: panic in handlePayload: %v", r)
 		}
 	}()
-	pskrMsg, ok := parsePSKRPayloadFast(payload)
+	pskrMsg, ok := parsePSKRPayloadFast(pub.payload)
 	if !ok {
 		var err error
-		pskrMsg, err = parsePSKRPayloadCompat(payload)
+		pskrMsg, err = parsePSKRPayloadCompat(pub.payload)
 		if err != nil {
 			c.lastParseErrAt.Store(time.Now().UnixNano())
 			if count, ok := c.parseErrorCounter.Inc(); ok {
@@ -456,6 +464,12 @@ func (c *Client) handlePayload(payload []byte) {
 	s := c.convertPayloadToSpot(&pskrMsg, modeInfo)
 	if s == nil {
 		return
+	}
+	// PSKR times have whole-second precision. A future report stays
+	// ineligible for reuse even if it becomes current in either queue.
+	// Conversion and delivery retain their existing skew tolerance.
+	if pskrMsg.timestamp <= pub.receipt.UnixSeconds {
+		s.ModeReceipt = pub.receipt.Sequence
 	}
 	nowUnixNano := time.Now().UnixNano()
 	if pathOnly {
@@ -491,7 +505,7 @@ func (c *Client) convertToSpot(msg *PSKRMessage, modeInfo pskModeInfo) *spot.Spo
 
 // Purpose: Convert a parsed PSKReporter payload into a canonical Spot.
 // Key aspects: Preserves observation timestamp; applies skew correction and attaches grids.
-// Upstream: handlePayload, convertToSpot.
+// Upstream: handlePublication, convertToSpot.
 // Downstream: normalizePayload, skew.ApplyCorrection, spot.NewSpotFromNormalizedIngest.
 // IMPORTANT: This function sets the spot's Time field to the actual observation time
 // from the PSKReporter message, NOT the current system time. This is critical for

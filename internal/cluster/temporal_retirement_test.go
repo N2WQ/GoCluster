@@ -86,8 +86,11 @@ func TestOutputPipelineRetirementReleasesFutureTemporalHold(t *testing.T) {
 	p.outputChan = output
 	start := time.Now().UTC().Add(-500 * time.Millisecond)
 	key := spot.NewResolverSignalKey(7010, "40m", "CW", 500)
+	p.modeAssigner = spot.NewModeAssigner(spot.ModeInferenceSettings{DXFreqCacheSize: 1})
+	held := spot.NewSpot("K1ABC", "W1XYZ", 7010, "CW")
+	held.ModeProvenance = spot.ModeProvenanceRecentEvidence
 	accepted, _, reason := p.temporal.Observe(start, key, "K1ABC", runtimeTemporalPending{
-		spot:      spot.NewSpot("K1ABC", "W1XYZ", 7010, "CW"),
+		spot:      held,
 		selection: runtimeTemporalTestSelection(key, "K1ABC", 2500, "K1ABD", 2500),
 	})
 	if !accepted {
@@ -95,6 +98,9 @@ func TestOutputPipelineRetirementReleasesFutureTemporalHold(t *testing.T) {
 	}
 	close(output)
 	p.run()
+	if held.ModeProvenance != spot.ModeProvenanceRecentEvidence || p.modeAssigner.Stats().Explicit != 0 {
+		t.Fatalf("temporal release reclassified held evidence: %s %+v", held.ModeProvenance, p.modeAssigner.Stats())
+	}
 	if recent := ring.GetRecent(1); len(recent) != 1 || recent[0].DXCallNorm != "K1ABC" {
 		t.Fatalf("pipeline did not process its retired temporal hold: %+v", recent)
 	}

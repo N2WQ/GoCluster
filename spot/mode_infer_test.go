@@ -2,311 +2,223 @@ package spot
 
 import (
 	"fmt"
-	"maps"
+	"math"
+	"math/rand/v2"
 	"testing"
 	"time"
 )
 
-func TestDigitalSpotterCapacity(t *testing.T) {
-	const window = 180 * time.Second
-	start := time.Unix(1000, 0)
-	m := newDigitalFreqMap(1, window, 5, 0)
-	want := make(map[string]time.Time, maxDigitalSpottersPerMode)
-	for i := range maxDigitalSpottersPerMode {
-		call := fmt.Sprintf("K%dABC", i)
-		seen := start.Add(time.Duration(i) * time.Millisecond)
-		m.Observe(14074, "FT8", call, seen)
-		want[call] = seen
-	}
-	check := func(step string) {
-		t.Helper()
-		got := m.entries[14074].Value.(*digitalFreqEntry).modes["FT8"].spotters
-		if !maps.Equal(got, want) {
-			t.Fatalf("%s: wrong spotter membership or timestamps (got %d, want %d)", step, len(got), len(want))
-		}
-	}
-	check("filled")
-	now := start.Add(3 * time.Second)
-	m.Observe(14074, "FT8", " k5abc ", now)
-	want["K5ABC"] = now
-	check("refresh non-oldest")
-	now = now.Add(time.Second)
-	m.Observe(14074, "FT8", "K0ABC", now)
-	want["K0ABC"] = now
-	check("refresh oldest")
-
-	// At exactly the window boundary K1ABC still counts and is the oldest.
-	now = start.Add(window + time.Millisecond)
-	m.Observe(14074, "FT8", "W1NEW", now)
-	delete(want, "K1ABC")
-	want["W1NEW"] = now
-	check("new spotter at capacity")
-
-	// Both expired calls must be pruned. K4ABC is exactly at the cutoff.
-	now = start.Add(window + 4*time.Millisecond)
-	m.Observe(14074, "FT8", "W2NEW", now)
-	delete(want, "K2ABC")
-	delete(want, "K3ABC")
-	want["W2NEW"] = now
-	check("reuse expired slot")
+func modeInput(dx string, freq float64, mode string, observed time.Time, receipt uint64) *Spot {
+	s := NewSpot(dx, "W1AAA", freq, mode)
+	s.SourceType, s.ModeProvenance, s.Time, s.ModeReceipt = SourceRBN, ModeProvenanceCommentExplicit, observed, receipt
+	return s
 }
 
-func TestDigitalSpotterExpiry(t *testing.T) {
-	const window = 180 * time.Second
-	m := newDigitalFreqMap(1, window, 1, 0)
-	zero := time.Time{}
-	before, after := zero.Add(-time.Nanosecond), zero.Add(time.Nanosecond)
-	// An earlier timestamp must move the next check forward. The first
-	// scan then leaves a valid zero timestamp alongside a later report.
-	m.Observe(14074, "FT8", "A", after)
-	m.Observe(14074, "FT8", "B", before)
-	m.Observe(14074, "FT8", "C", zero)
-	check := func(now time.Time, want map[string]time.Time) {
-		t.Helper()
-		if got := m.Infer(14074, now); got != "FT8" {
-			t.Fatalf("at %v inferred %q, want FT8", now, got)
-		}
-		got := m.entries[14074].Value.(*digitalFreqEntry).modes["FT8"].spotters
-		if !maps.Equal(got, want) {
-			t.Fatalf("at %v got %v, want %v", now, got, want)
-		}
-	}
-	check(zero.Add(window), map[string]time.Time{"A": after, "C": zero})
-	check(after.Add(window), map[string]time.Time{"A": after})
-	now := after.Add(window + time.Nanosecond)
-	if got := m.Infer(14074, now); got != "" || m.BucketCount() != 0 {
-		t.Fatalf("expired group: mode %q, buckets %d", got, m.BucketCount())
-	}
-	m.Observe(14074, "FT8", "D", now)
-	check(now, map[string]time.Time{"D": now})
+func testModes(now *time.Time, limit int, seeds ...ModeSeed) *ModeAssigner {
+	return newModeAssigner(ModeInferenceSettings{DXFreqCacheSize: limit, DigitalSeeds: seeds}, func() time.Time { return *now }, ClassifyRegionalMode)
 }
 
-func TestModeAssignerDigitalRefreshWindow(t *testing.T) {
-	const window = 180 * time.Second
-	start := time.Unix(1000, 0)
-	now := start
-	a := newModeAssigner(ModeInferenceSettings{
-		DigitalWindow: window, DigitalMinCorroborate: 5,
-	}, func() time.Time { return now }, func(*Spot) RegionalModeResult { return RegionalModeResult{} })
-	for _, call := range []string{"W1A", "W2B", "W3C", "W4D", "W5E", "W1A"} {
-		s := NewSpot("K1DX", call, 14074, "FT8")
-		s.SourceType = SourcePSKReporter
-		a.Assign(s, true)
-		now = now.Add(time.Second)
+func wantMode(t *testing.T, a *ModeAssigner, freq float64, want string, prov ModeProvenance) {
+	t.Helper()
+	s := NewSpot("K1ABC", "W2BBB", freq, "")
+	s.DXMetadata.IARURegion = IARURegion2
+	if got := a.Assign(s, false); got != want || s.Mode != want || s.ModeProvenance != prov {
+		t.Fatalf("%.2f: %q/%s, want %q/%s", freq, got, s.ModeProvenance, want, prov)
 	}
-	// W1A refreshed, so W2B expires first. Use fresh DX calls so neither
-	// the explicit reports nor the first inference can supply a cache hit.
-	now = start.Add(window + time.Second)
-	at := NewSpot("K2DX", "W6F", 14074, "")
-	if got := a.Assign(at, false); got != "FT8" || at.ModeProvenance != ModeProvenanceDigitalFrequency {
-		t.Fatalf("at cutoff: mode %q, provenance %v", got, at.ModeProvenance)
+}
+
+func TestModeGuardAndEvidenceEdges(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	a := testModes(&now, 10, ModeSeed{7074, "FT8"}, ModeSeed{7074, "FT8"}, ModeSeed{7078, "JS8"}, ModeSeed{7090, "FT4"})
+	now = now.Add(48 * time.Hour)
+	for _, delta := range []float64{-.51, .51} {
+		wantMode(t, a, 7074+delta, "LSB", ModeProvenanceRegionalVoiceDefault)
 	}
+	for _, freq := range []float64{7073.50, 7073.51, 7074, 7074.49, 7074.50, 7078, 7090} {
+		wantMode(t, a, freq, "", ModeProvenanceDigitalGuard)
+	}
+	if a.Stats().Guarded != 7 || a.Stats().Resident != 0 {
+		t.Fatal(a.Stats())
+	}
+	s := modeInput("K1ABC", 7074, "FT8", now, 1)
+	s.SourceType = SourceFT8
+	a.Assign(s, true)
+	for _, delta := range []float64{-.50, -.49, 0, .49, .50} {
+		wantMode(t, a, 7074+delta, "FT8", ModeProvenanceRecentEvidence)
+	}
+	for _, delta := range []float64{-.51, .51} {
+		wantMode(t, a, 7074+delta, "LSB", ModeProvenanceRegionalVoiceDefault)
+	}
+	now = now.Add(300 * time.Second)
+	wantMode(t, a, 7074, "FT8", ModeProvenanceRecentEvidence)
 	now = now.Add(time.Nanosecond)
-	if got := a.Assign(NewSpot("K3DX", "W6F", 14074, ""), false); got != "" {
-		t.Fatalf("after cutoff: got %q with only four current skimmers", got)
-	}
+	wantMode(t, a, 7074, "", ModeProvenanceDigitalGuard)
 }
 
-func BenchmarkDigitalSpotterRefresh(b *testing.B) {
-	for _, interval := range []time.Duration{10 * time.Millisecond, time.Second} {
-		b.Run(interval.String(), func(b *testing.B) {
-			m := newDigitalFreqMap(1, 180*time.Second, 5, 0)
-			now := time.Unix(1000, 0)
-			var calls [500]string
-			for i := range calls {
-				calls[i] = fmt.Sprintf("K%dABC", i)
-				m.Observe(14074, "FT8", calls[i], now)
-				now = now.Add(interval)
+func TestModeOnlyOriginalAutomatedEvidence(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	a := testModes(&now, 20)
+	for _, source := range []SourceType{SourceManual, SourceUpstream, SourcePeer} {
+		s := modeInput("K1ABC", 14250, "RTTY", now, 1)
+		s.SourceType = source
+		if a.Assign(s, true) != "RTTY" {
+			t.Fatal(source)
+		}
+	}
+	for _, prov := range []ModeProvenance{ModeProvenanceUnknown, ModeProvenanceRecentEvidence, ModeProvenanceRegionalCW, ModeProvenanceRegionalVoiceDefault} {
+		s := modeInput("K1ABC", 14250, "CW", now, 2)
+		s.ModeProvenance = prov
+		a.Assign(s, true)
+	}
+	for _, s := range []*Spot{
+		modeInput("K1ABC", 14250, "RTTY", now, 0),
+		modeInput("K1ABC", 14250, "RTTY", time.Time{}, 3),
+		modeInput("K1ABC", 14250, "RTTY", now.Add(time.Second), 4),
+		modeInput("K1ABC", 14250, "RTTY", now.Add(-301*time.Second), 5),
+		modeInput("K1ABC", math.NaN(), "RTTY", now, 6),
+	} {
+		a.Assign(s, true)
+	}
+	if a.Stats().Resident != 0 {
+		t.Fatal(a.Stats())
+	}
+	wantMode(t, a, 14250, "USB", ModeProvenanceRegionalVoiceDefault)
+	wantMode(t, a, 14025, "CW", ModeProvenanceRegionalCW)
+	wantMode(t, a, 14100, "", ModeProvenanceRegionalMixedBlank)
+	// No cross-DX learning, even with more than the former quorum.
+	for i := range 8 {
+		s := modeInput("N0XYZ", 14250, "FT4", now, uint64(i+7))
+		s.SourceType, s.DECallNorm = SourceFT4, fmt.Sprintf("K%dAAA", i)
+		a.Assign(s, true)
+	}
+	wantMode(t, a, 14250, "USB", ModeProvenanceRegionalVoiceDefault)
+	if a.Stats().Resident != 1 {
+		t.Fatal(a.Stats())
+	}
+	s := modeInput("K1ABC", 14250, "RTTY", now, 20)
+	a.Assign(s, true)
+	human := NewSpot("K1ABC", "W1BBB", 14250, "SSB")
+	human.ModeProvenance = ModeProvenanceCommentExplicit
+	if a.Assign(human, true) != "USB" {
+		t.Fatal("cache overrode voice")
+	}
+	wantMode(t, a, 14250, "RTTY", ModeProvenanceRecentEvidence)
+}
+
+func TestModeEvidenceOrderingAndExpiry(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	a := testModes(&now, 5)
+	earlier := now.Add(-240 * time.Second)
+	cw := modeInput("K1ABC", 14054.9, "CW", earlier, 11)
+	rtty := modeInput("K1ABC", 14055.1, "RTTY", now, 9)
+	rtty.SourceType, rtty.ModeProvenance = SourcePSKReporter, ModeProvenanceSourceExplicit
+	a.Assign(rtty, true)
+	a.Assign(cw, true)
+	wantMode(t, a, 14054.99, "CW", ModeProvenanceRecentEvidence)
+	wantMode(t, a, 14055, "RTTY", ModeProvenanceRecentEvidence)
+	cw.Time = now
+	a.Assign(cw, true)
+	a.Assign(rtty, true)
+	wantMode(t, a, 14055, "CW", ModeProvenanceRecentEvidence)
+	a.Assign(modeInput("K1ABC", 14054.9, "RTTY", now, 10), true)
+	a.Assign(modeInput("K1ABC", 14054.9, "RTTY", earlier, 12), true)
+	wantMode(t, a, 14055, "CW", ModeProvenanceRecentEvidence)
+	if a.Stats().DXConflicts != 4 {
+		t.Fatal(a.Stats())
+	}
+	a.Assign(modeInput("K1ABC", 14054.9, "RTTY", now, 13), true)
+	wantMode(t, a, 14055, "RTTY", ModeProvenanceRecentEvidence)
+	if a.Stats().DXConflicts != 4 {
+		t.Fatal(a.Stats())
+	}
+	a.Assign(modeInput("K1ABC", 14055, "CW", earlier, 14), true)
+	now = now.Add(time.Minute)
+	wantMode(t, a, 14055, "CW", ModeProvenanceRecentEvidence)
+	now = now.Add(time.Nanosecond)
+	wantMode(t, a, 14055, "RTTY", ModeProvenanceRecentEvidence)
+}
+
+// A linear reference uses integer Hz, a separate key space and a full scan.
+// It also checks that expired records cannot mask valid farther candidates.
+func TestModeEvidenceLinearOracle(t *testing.T) {
+	rng := rand.New(rand.NewPCG(7, 37))
+	now := time.Unix(1_800_000_000, 0)
+	a := testModes(&now, 500)
+	type observation struct {
+		hz      int
+		age     int
+		receipt int
+		mode    string
+	}
+	var observations []observation
+	for _, i := range rng.Perm(400) {
+		row := observation{14053900 + rng.IntN(225)*10, rng.IntN(8) * 50, i + 1, []string{"CW", "RTTY"}[i%2]}
+		observations = append(observations, row)
+		a.Assign(modeInput("K1ABC", float64(row.hz)/1000, row.mode, now.Add(-time.Duration(row.age)*time.Second), uint64(row.receipt)), true)
+		query := 14053400 + rng.IntN(325)*10
+		var best observation
+		distance := 501
+		for _, o := range observations {
+			d := int(math.Abs(float64(query - o.hz)))
+			if o.age > 300 || d > 500 {
+				continue
 			}
-			// At 10 ms the same calls refresh before expiration. At 1 s
-			// one report expires per update, forcing a scan every time.
-			b.ReportAllocs()
-			i := 0
-			for b.Loop() {
-				m.Observe(14074, "FT8", calls[i%len(calls)], now)
-				now = now.Add(interval)
-				i++
+			if d < distance || d == distance && (o.age < best.age || o.age == best.age && o.receipt > best.receipt) {
+				best, distance = o, d
 			}
-		})
+		}
+		if distance == 501 {
+			wantMode(t, a, float64(query)/1000, "CW", ModeProvenanceRegionalCW)
+		} else {
+			wantMode(t, a, float64(query)/1000, best.mode, ModeProvenanceRecentEvidence)
+		}
 	}
 }
 
-func TestModeAssignerDXCacheHit(t *testing.T) {
-	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
-	assigner := newModeAssigner(ModeInferenceSettings{
-		DXFreqCacheTTL:        5 * time.Minute,
-		DXFreqCacheSize:       10,
-		DigitalWindow:         5 * time.Minute,
-		DigitalMinCorroborate: 2,
-		DigitalSeedTTL:        5 * time.Minute,
-		DigitalCacheSize:      10,
-	}, func() time.Time { return now }, func(*Spot) RegionalModeResult {
-		return RegionalModeResult{Mode: "LSB", Provenance: ModeProvenanceRegionalVoiceDefault}
-	})
-
-	explicit := NewSpot("K1ABC", "W1AAA", 14074.0, "FT8")
-	explicit.IsHuman = false
-	explicit.SourceType = SourcePSKReporter
-	assigner.Assign(explicit, true)
-
-	missing := NewSpot("K1ABC", "W1BBB", 14074.0, "")
-	missing.IsHuman = false
-	missing.SourceType = SourcePSKReporter
-	mode := assigner.Assign(missing, false)
-	if mode != "FT8" {
-		t.Fatalf("expected DX+freq cache to return FT8, got %q", mode)
-	}
-}
-
-func TestModeAssignerDigitalSeedExpires(t *testing.T) {
-	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
-	assigner := newModeAssigner(ModeInferenceSettings{
-		DXFreqCacheTTL:        1 * time.Minute,
-		DXFreqCacheSize:       10,
-		DigitalWindow:         5 * time.Minute,
-		DigitalMinCorroborate: 10,
-		DigitalSeedTTL:        5 * time.Second,
-		DigitalCacheSize:      10,
-		DigitalSeeds: []ModeSeed{
-			{FrequencyKHz: 7074, Mode: "FT8"},
-		},
-	}, func() time.Time { return now }, func(*Spot) RegionalModeResult {
-		return RegionalModeResult{Mode: "LSB", Provenance: ModeProvenanceRegionalVoiceDefault}
-	})
-
-	seeded := NewSpot("K1ABC", "W1AAA", 7074.0, "")
-	mode := assigner.Assign(seeded, false)
-	if mode != "FT8" {
-		t.Fatalf("expected seed to infer FT8, got %q", mode)
-	}
-
-	now = now.Add(10 * time.Second)
-	after := NewSpot("K2ABC", "W1CCC", 7074.0, "")
-	mode = assigner.Assign(after, false)
-	if mode != "LSB" {
-		t.Fatalf("expected expired seed to fall back to regional label, got %q", mode)
-	}
-}
-
-func TestModeAssignerDigitalCorroborators(t *testing.T) {
-	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
-	assigner := newModeAssigner(ModeInferenceSettings{
-		DXFreqCacheTTL:        1 * time.Minute,
-		DXFreqCacheSize:       10,
-		DigitalWindow:         5 * time.Minute,
-		DigitalMinCorroborate: 2,
-		DigitalSeedTTL:        10 * time.Minute,
-		DigitalCacheSize:      10,
-	}, func() time.Time { return now }, func(*Spot) RegionalModeResult {
-		return RegionalModeResult{Mode: "LSB", Provenance: ModeProvenanceRegionalVoiceDefault}
-	})
-
-	first := NewSpot("K1ABC", "W1AAA", 14074.0, "FT8")
-	first.IsHuman = false
-	first.SourceType = SourcePSKReporter
-	assigner.Assign(first, true)
-
-	second := NewSpot("K1ABC", "W1BBB", 14074.0, "FT8")
-	second.IsHuman = false
-	second.SourceType = SourcePSKReporter
-	assigner.Assign(second, true)
-
-	missing := NewSpot("K2ABC", "W1CCC", 14074.0, "")
-	missing.IsHuman = false
-	missing.SourceType = SourcePSKReporter
-	mode := assigner.Assign(missing, false)
-	if mode != "FT8" {
-		t.Fatalf("expected corroborators to infer FT8, got %q", mode)
-	}
-}
-
-func TestModeAssignerIgnoresHumanForDigitalMap(t *testing.T) {
-	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
-	assigner := newModeAssigner(ModeInferenceSettings{
-		DXFreqCacheTTL:        1 * time.Minute,
-		DXFreqCacheSize:       10,
-		DigitalWindow:         5 * time.Minute,
-		DigitalMinCorroborate: 1,
-		DigitalSeedTTL:        10 * time.Minute,
-		DigitalCacheSize:      10,
-	}, func() time.Time { return now }, func(*Spot) RegionalModeResult {
-		return RegionalModeResult{Mode: "LSB", Provenance: ModeProvenanceRegionalVoiceDefault}
-	})
-
-	human := NewSpot("K1ABC", "W1AAA", 14074.0, "FT8")
-	human.IsHuman = true
-	human.SourceType = SourceManual
-	assigner.Assign(human, true)
-
-	missing := NewSpot("K2ABC", "W1BBB", 14074.0, "")
-	missing.IsHuman = false
-	missing.SourceType = SourcePSKReporter
-	mode := assigner.Assign(missing, false)
-	if mode != "LSB" {
-		t.Fatalf("expected human evidence to be ignored, got %q", mode)
-	}
-}
-
-func TestModeAssignerRegionalDefaultDoesNotSeedDXCache(t *testing.T) {
-	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
-	defaultMode := "LSB"
-	assigner := newModeAssigner(ModeInferenceSettings{
-		DXFreqCacheTTL:        5 * time.Minute,
-		DXFreqCacheSize:       10,
-		DigitalWindow:         5 * time.Minute,
-		DigitalMinCorroborate: 2,
-		DigitalSeedTTL:        5 * time.Minute,
-		DigitalCacheSize:      10,
-	}, func() time.Time { return now }, func(*Spot) RegionalModeResult {
-		return RegionalModeResult{Mode: defaultMode, Provenance: ModeProvenanceRegionalVoiceDefault}
-	})
-
-	first := NewSpot("K1ABC", "W1AAA", 1843.0, "")
-	first.SourceType = SourceManual
-	mode := assigner.Assign(first, false)
-	if mode != "LSB" {
-		t.Fatalf("expected first regional default LSB, got %q", mode)
-	}
-	if first.ModeProvenance != ModeProvenanceRegionalVoiceDefault {
-		t.Fatalf("expected regional voice provenance, got %q", first.ModeProvenance)
-	}
-
-	defaultMode = "USB"
-	second := NewSpot("K1ABC", "W1BBB", 1843.0, "")
-	second.SourceType = SourceManual
-	mode = assigner.Assign(second, false)
-	if mode != "USB" {
-		t.Fatalf("expected second lookup to re-run fallback, got %q", mode)
-	}
-	if second.ModeProvenance != ModeProvenanceRegionalVoiceDefault {
-		t.Fatalf("expected second regional voice provenance, got %q", second.ModeProvenance)
-	}
-}
-
-func TestModeAssignerCacheHitMarksRecentEvidence(t *testing.T) {
-	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
-	assigner := newModeAssigner(ModeInferenceSettings{
-		DXFreqCacheTTL:        5 * time.Minute,
-		DXFreqCacheSize:       10,
-		DigitalWindow:         5 * time.Minute,
-		DigitalMinCorroborate: 2,
-		DigitalSeedTTL:        5 * time.Minute,
-		DigitalCacheSize:      10,
-	}, func() time.Time { return now }, func(*Spot) RegionalModeResult {
-		return RegionalModeResult{Mode: "LSB", Provenance: ModeProvenanceRegionalVoiceDefault}
-	})
-
-	explicit := NewSpot("K1ABC", "W1AAA", 14074.0, "FT8")
-	explicit.SourceType = SourcePSKReporter
-	assigner.Assign(explicit, true)
-
-	missing := NewSpot("K1ABC", "W1BBB", 14074.0, "")
-	missing.SourceType = SourceManual
-	mode := assigner.Assign(missing, false)
-	if mode != "FT8" {
-		t.Fatalf("expected cached FT8, got %q", mode)
-	}
-	if missing.ModeProvenance != ModeProvenanceRecentEvidence {
-		t.Fatalf("expected recent-evidence provenance, got %q", missing.ModeProvenance)
+func TestModeEvidenceBoundedChurn(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	for _, limit := range []int{1, 17} {
+		a := testModes(&now, limit)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for range 5000 {
+				_ = a.Stats()
+			}
+		}()
+		for i := range 2000 {
+			if i%100 == 0 {
+				now = now.Add(301 * time.Second)
+			}
+			s := modeInput(fmt.Sprintf("K%dA", i/5), 14055+float64(i%5)/100, "RTTY", now, uint64(i*2+1))
+			a.Assign(s, true)
+			s.ModeReceipt++
+			a.Assign(s, true)
+			c := &a.cache
+			if len(c.oldest) != min(limit, i+1) || cap(c.oldest) > 2*limit || len(c.buckets) > limit {
+				t.Fatal("cache not bounded")
+			}
+			count := 0
+			for key, head := range c.buckets {
+				if head == nil {
+					t.Fatal("empty chain")
+				}
+				for r := head; r != nil; r = r.next {
+					count++
+					if count > limit || r.key != key || c.oldest[r.index] != r || r.index > 0 && c.oldest.Less(r.index, (r.index-1)/2) {
+						t.Fatal("stale index")
+					}
+				}
+			}
+			if count != len(c.oldest) || int(a.Stats().Resident) != count {
+				t.Fatal(a.Stats())
+			}
+		}
+		<-done
+		oldest := a.cache.oldest[0].receipt
+		a.Assign(modeInput("K1ABC", 14055, "CW", now.Add(-time.Second), 5000), true)
+		if a.cache.oldest[0].receipt != oldest || oldest != uint64(4000-2*(limit-1)) {
+			t.Fatal("older observation displaced fresh evidence", oldest)
+		}
 	}
 }

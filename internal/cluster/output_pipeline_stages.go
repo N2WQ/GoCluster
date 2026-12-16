@@ -21,10 +21,10 @@ import (
 	"dxcluster/strutil"
 )
 
-// prepareSpotContext normalizes and hydrates metadata before any output-stage
-// decision. Keeping mode inference and beacon stamping up front makes later
-// support traces easier: downstream stages can assume canonical fields.
-func (p *outputPipeline) prepareSpotContext(s *spot.Spot) (outputSpotContext, bool) {
+// prepareSpotAdmission normalizes and hydrates before resolver decisions.
+// A temporal release already owns its first assignment. Reclassifying it
+// could promote inferred modes, replay evicted evidence or double-count.
+func (p *outputPipeline) prepareSpotAdmission(s *spot.Spot, first bool) (outputSpotContext, bool) {
 	if s == nil {
 		return outputSpotContext{}, false
 	}
@@ -32,10 +32,10 @@ func (p *outputPipeline) prepareSpotContext(s *spot.Spot) (outputSpotContext, bo
 	spot.ApplySourceHumanFlag(s)
 	ctyDB := p.ctyLookup()
 	explicitMode := strings.TrimSpace(s.Mode) != ""
-	if !explicitMode && ctyDB != nil {
+	if first && !explicitMode && ctyDB != nil {
 		hydrateDXMetadataForModeInference(s, ctyDB, p.metaCache)
 	}
-	if p.modeAssigner != nil {
+	if first && p.modeAssigner != nil {
 		p.modeAssigner.Assign(s, explicitMode)
 	}
 	s.EnsureNormalized()

@@ -3883,21 +3883,14 @@ func formatPercentString(pct float64) string {
 
 func formatModeCacheLine(assigner *spot.ModeAssigner) string {
 	if assigner == nil {
-		return "[yellow]Mode cache[-]: [yellow]DX hit[-] n/a | [yellow]Digital[-] n/a | [yellow]Mix[-] E0 I0 RC0 RV0 RM0 RU0"
+		return "[yellow]Mode cache[-]: n/a"
 	}
-	stats := assigner.Stats()
-	dxHitPct := percentValue(stats.DXHits, stats.DXLookups)
-	return fmt.Sprintf("[yellow]Mode cache[-]: [yellow]DX hit[-] %s | [yellow]Digital[-] %s/%s | [yellow]Mix[-] E%s I%s RC%s RV%s RM%s RU%s",
-		formatPercentString(dxHitPct),
-		humanize.Comma(int64(stats.DigitalBuckets)),
-		humanize.Comma(int64(stats.DigitalMax)),
-		humanize.Comma(int64(stats.Explicit)),
-		humanize.Comma(int64(stats.Inferred)),
-		humanize.Comma(int64(stats.RegionalCW)),
-		humanize.Comma(int64(stats.RegionalVoice)),
-		humanize.Comma(int64(stats.RegionalMixed)),
-		humanize.Comma(int64(stats.RegionalUnknown)),
-	)
+	s := assigner.Stats()
+	n := humanize.Comma
+	return fmt.Sprintf("[yellow]Mode cache[-]: %s/%s | [yellow]DX hit[-] %s H%s M%s C%s | [yellow]Mix[-] E%s DG%s RC%s RV%s RM%s RU%s",
+		n(int64(s.Resident)), n(int64(s.Limit)), formatPercentString(percentValue(s.DXHits, s.DXLookups)),
+		n(int64(s.DXHits)), n(int64(s.DXMisses)), n(int64(s.DXConflicts)), n(int64(s.Explicit)),
+		n(int64(s.Guarded)), n(int64(s.RegionalCW)), n(int64(s.RegionalVoice)), n(int64(s.RegionalMixed)), n(int64(s.RegionalUnknown)))
 }
 
 func formatPercentBarWithLabel(pct float64, width int, label string) string {

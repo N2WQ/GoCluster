@@ -36,6 +36,8 @@ func TestClassifyRegionalMode(t *testing.T) {
 }
 
 func TestLoadIARUModeInferenceFileWarnsUnknownKeys(t *testing.T) {
+	saved, loaded := regionModes, regionModesSet
+	t.Cleanup(func() { regionModes, regionModesSet = saved, loaded })
 	path := filepath.Join(t.TempDir(), "iaru_mode_inference.yaml")
 	data := []byte(`voice_mode_by_band:
   40m: LSB

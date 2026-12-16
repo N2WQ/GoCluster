@@ -1369,19 +1369,11 @@ type SpotPolicy struct {
 // ModeInferenceConfig controls how the cluster assigns modes when the
 // comment does not provide an explicit mode token.
 type ModeInferenceConfig struct {
-	// DXFreqCacheTTLSeconds bounds how long a DX+frequency mode stays in memory.
+	// DXFreqCacheTTLSeconds bounds evidence age from the original observation.
 	DXFreqCacheTTLSeconds int `yaml:"dx_freq_cache_ttl_seconds"`
 	// DXFreqCacheSize bounds the DX+frequency mode cache size.
 	DXFreqCacheSize int `yaml:"dx_freq_cache_size"`
-	// DigitalWindowSeconds is the recency window for counting distinct corroborators.
-	DigitalWindowSeconds int `yaml:"digital_window_seconds"`
-	// DigitalMinCorroborators is the minimum distinct spotters needed to trust a mode.
-	DigitalMinCorroborators int `yaml:"digital_min_corroborators"`
-	// DigitalSeedTTLSeconds controls how long seeded frequencies remain valid without refresh.
-	DigitalSeedTTLSeconds int `yaml:"digital_seed_ttl_seconds"`
-	// DigitalCacheSize bounds the number of frequency buckets tracked in the digital map.
-	DigitalCacheSize int `yaml:"digital_cache_size"`
-	// DigitalSeeds pre-populates the digital map with known FT4/FT8/JS8 dial frequencies.
+	// DigitalSeeds protect dial frequencies and normalize FT observations.
 	DigitalSeeds []ModeSeed `yaml:"digital_seeds"`
 }
 
@@ -3239,18 +3231,7 @@ func normalizeSignalPolicyConfig(cfg *Config) {
 	if cfg.ModeInference.DXFreqCacheSize <= 0 {
 		cfg.ModeInference.DXFreqCacheSize = 50000
 	}
-	if cfg.ModeInference.DigitalWindowSeconds <= 0 {
-		cfg.ModeInference.DigitalWindowSeconds = 300
-	}
-	if cfg.ModeInference.DigitalMinCorroborators <= 0 {
-		cfg.ModeInference.DigitalMinCorroborators = 10
-	}
-	if cfg.ModeInference.DigitalSeedTTLSeconds <= 0 {
-		cfg.ModeInference.DigitalSeedTTLSeconds = 21600
-	}
-	if cfg.ModeInference.DigitalCacheSize <= 0 {
-		cfg.ModeInference.DigitalCacheSize = 5000
-	}
+
 }
 
 func normalizeReferenceDataConfig(cfg *Config, presence loadRawPresence) error {

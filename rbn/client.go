@@ -692,11 +692,19 @@ func parseTimeFromRBN(timeStr string) time.Time {
 }
 
 func parseTimeFromRBNAt(timeStr string, now time.Time) time.Time {
+	at, _ := parseRBNObservationAt(timeStr, now)
+	return at
+}
+
+// Keep the display clock and its origin together. A fallback can equal a
+// legitimate minute timestamp, so comparing the returned time to now cannot
+// establish that the sender supplied it.
+func parseRBNObservationAt(timeStr string, now time.Time) (time.Time, bool) {
 	// timeStr format is "HHMMZ" e.g. "0531Z"
 	if len(timeStr) != 5 || !strings.HasSuffix(timeStr, "Z") {
 		// Invalid format, return current time as fallback
 		log.Printf("Warning: Invalid RBN time format: %s", timeStr)
-		return now
+		return now, false
 	}
 
 	// Extract hour and minute
@@ -708,7 +716,7 @@ func parseTimeFromRBNAt(timeStr string, now time.Time) time.Time {
 
 	if err1 != nil || err2 != nil || hour < 0 || hour > 23 || min < 0 || min > 59 {
 		log.Printf("Warning: Failed to parse RBN time: %s", timeStr)
-		return now
+		return now, false
 	}
 
 	// Construct timestamp with parsed HH:MM and today's date.
@@ -717,10 +725,10 @@ func parseTimeFromRBNAt(timeStr string, now time.Time) time.Time {
 	spotTime := time.Date(year, month, day, hour, min, 0, 0, time.UTC)
 
 	if spotTime.After(now.Add(rbnMaxFutureSkew)) {
-		return now
+		return now, false
 	}
 
-	return spotTime
+	return spotTime, true
 }
 
 // Purpose: Build a comment string from unconsumed tokens.
@@ -961,6 +969,12 @@ func (c *Client) parseSpot(line string) {
 }
 
 func (c *Client) parseSpotAt(line string, receivedAt time.Time) {
+	// The reader calls this synchronously for each complete DX line. Reserve
+	// order before parsing so other feeds cannot overtake us during parsing.
+	var receipt uint64
+	if !c.minimalParse {
+		receipt = spot.NextModeReceipt()
+	}
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return
@@ -1096,7 +1110,13 @@ func (c *Client) parseSpotAt(line string, receivedAt time.Time) {
 	if c.minimalParse {
 		s.Time = parseTimeFromRBN(humanWireTime)
 	} else if parsed.TimeToken != "" {
-		s.Time = parseTimeFromRBN(parsed.TimeToken)
+		var original bool
+		s.Time, original = parseRBNObservationAt(parsed.TimeToken, time.Now().UTC())
+		// Display tolerates small future skew. Mode evidence must have
+		// already occurred at receipt, even if processing was delayed.
+		if original && !s.Time.After(receivedAt) {
+			s.ModeReceipt = receipt
+		}
 	}
 	if hasReport {
 		s.Report = report

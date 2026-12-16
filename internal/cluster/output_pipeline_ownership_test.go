@@ -15,6 +15,10 @@ import (
 	"dxcluster/telnet"
 )
 
+func (p *outputPipeline) prepareSpotContext(s *spot.Spot) (outputSpotContext, bool) {
+	return p.prepareSpotAdmission(s, true)
+}
+
 func TestOutputPipelineEmitSpotReusesFinalOwnedSnapshot(t *testing.T) {
 	ring := buffer.NewRingBuffer(4)
 	writer, err := archive.NewWriter(config.ArchiveConfig{

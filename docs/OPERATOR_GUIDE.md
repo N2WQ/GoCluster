@@ -621,11 +621,32 @@ For example, a new DX call of `K1ABC-2` is materialized and displayed as
 login has a numeric SSID. Existing archive files are not rewritten; old stored
 rows can still contain a numeric SSID.
 
-`SET DIAG MODE` is useful when the displayed mode is surprising. It shows
-`<mode>|<provenance>`, where blank modes are shown as `--`. Provenance tokens
-are `SRC` source explicit, `CMT` comment explicit, `EVD` recent evidence, `FQ`
-digital frequency, `RCW` regional CW default, `RVO` regional voice default,
-`RMIX` regional mixed blank, `RUNK` regional unknown blank, and `UNK` unknown.
+### Reading `SET DIAG MODE`
+
+Use `SET DIAG MODE` to see how the node chose a spot's mode. For example,
+`CW|EVD` means the node inherited CW from a recent automated report for
+the same DX. `--|DG` means there was no matching report and the frequency
+was near a known digital dial. The field stays blank and matches
+`MODE=UNKNOWN` in GO rules. Restore comments with `SET DIAG OFF`.
+
+| Token | How the node decided |
+|---|---|
+| `SRC`, `CMT` | Explicit source mode or first recognized mode in the comment. Human telnet input has no automatic RTTY default. |
+| `EVD` | Closest eligible RBN or PSKReporter report within 500 Hz, including the boundary. Ties favor newer observations, then later receipt. The shipped lifetime is five minutes from observation. |
+| `DG` | Within 500 Hz of a configured digital dial after an evidence miss. Older versions could assign a mode from frequency alone (`FQ`). |
+| `RCW`, `RVO` | Regional CW or voice default. |
+| `RMIX`, `RUNK` | Blank from a mixed segment or unresolved regional classification. |
+| `UNK` | Provenance unavailable. |
+
+The mode cache display shows resident records against capacity. Expired
+records can occupy a slot until replacement, but cannot match. `H` counts
+inherited modes, `M` counts misses, and `C` counts hits where more than
+one eligible mode competed across retained frequencies. Each conflict has
+one winner. `E` counts explicit modes and `DG` counts guard blanks.
+Regional results use the tokens above. A restart clears the cache.
+For a surprising label, check
+[observation timing and source](troubleshooting/TSR-0159-mode-evidence.md)
+before changing [mode settings](../data/config/README.md#mode-inference).
 
 ### Reading `SET DIAG PATH`
 

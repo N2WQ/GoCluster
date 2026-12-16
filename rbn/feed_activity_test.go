@@ -77,7 +77,9 @@ func TestRBNHandoffFollowsConnectionAcrossReconnect(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			spot := func() string { return feed.line + time.Now().UTC().Format("1504") + "Z" }
+			// Reuse the same wire minute across reconnects. Both feeds must
+			// order receipts independently of the coarse observation clock.
+			spot := feed.line + "0000Z"
 			readLogin(firstPeer)
 			send(firstPeer, "Welcome")
 			send(firstPeer, "DX de invalid")
@@ -88,7 +90,7 @@ func TestRBNHandoffFollowsConnectionAcrossReconnect(t *testing.T) {
 			if s := c.HealthSnapshot(); !s.Connected || !s.LastHandoffAt.IsZero() {
 				t.Fatalf("non-spot traffic marked ready: %+v", s)
 			}
-			send(firstPeer, spot())
+			send(firstPeer, spot)
 			awaitRBNHealth(t, c, func(s HealthSnapshot) bool { return !s.LastHandoffAt.IsZero() })
 			oldGeneration, oldHandoff, at := c.currentConnectionHandoff()
 			if oldGeneration == nil || oldHandoff.IsZero() || oldHandoff.After(at) {
@@ -98,7 +100,7 @@ func TestRBNHandoffFollowsConnectionAcrossReconnect(t *testing.T) {
 				!hasMonotonicClock(s.HandoffSampledAt) || s.HandoffSampledAt.Before(s.LastHandoffAt) {
 				t.Fatalf("handoff and observation require coherent monotonic times: %+v", s)
 			}
-			send(firstPeer, spot())
+			send(firstPeer, spot)
 			awaitRBNHealth(t, c, func(s HealthSnapshot) bool { return s.SpotDrops == 1 })
 			if s := c.HealthSnapshot(); !s.LastHandoffAt.Equal(oldHandoff) {
 				t.Fatalf("same-connection queue drop advanced handoff: %+v", s)
@@ -159,7 +161,7 @@ func TestRBNHandoffFollowsConnectionAcrossReconnect(t *testing.T) {
 			readLogin(secondPeer)
 			send(secondPeer, "Welcome back")
 			// The first connection's spot still occupies the sole queue slot.
-			send(secondPeer, spot())
+			send(secondPeer, spot)
 			awaitRBNHealth(t, c, func(s HealthSnapshot) bool { return s.SpotDrops == 2 })
 			observe(func(o observation) bool {
 				return o.generation != nil && o.generation != oldGeneration && o.at.IsZero()
@@ -168,15 +170,18 @@ func TestRBNHandoffFollowsConnectionAcrossReconnect(t *testing.T) {
 				t.Fatalf("replacement reported a dropped spot as a handoff: %+v", s)
 			}
 
-			awaitValue(t, c.GetSpotChannel(), "first connection's queued spot")
+			initial := awaitValue(t, c.GetSpotChannel(), "first connection's queued spot")
 			allowNewHandoff.Store(true)
 			func() {
 				c.lifecycleMu.Lock()
 				defer c.lifecycleMu.Unlock()
-				send(secondPeer, spot())
+				send(secondPeer, spot)
 				// A subscriber can receive the spot while handoff publication
 				// is waiting for an observer to release the lifecycle lock.
-				awaitValue(t, c.GetSpotChannel(), "replacement spot while lifecycle lock is held")
+				replacement := awaitValue(t, c.GetSpotChannel(), "replacement spot while lifecycle lock is held")
+				if initial.ModeReceipt == 0 || replacement.ModeReceipt <= initial.ModeReceipt {
+					t.Fatalf("mode receipts out of order across reconnect: first=%d replacement=%d", initial.ModeReceipt, replacement.ModeReceipt)
+				}
 			}()
 			observe(func(o observation) bool {
 				return o.generation != nil && o.generation != oldGeneration && o.at.After(oldHandoff)

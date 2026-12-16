@@ -100,6 +100,10 @@ Local source behavior does not establish publication, deployment or validation.
 
 ## Human Comment Reports
 
+For an unexpected mode, check [SET DIAG MODE](../../docs/OPERATOR_GUIDE.md#reading-set-diag-mode)
+before changing MODE rules. A blank near a digital dial can be intentional.
+See [upstream RTTY and inherited modes](../../docs/troubleshooting/TSR-0159-mode-evidence.md).
+
 For an unexpected SNR result or missing COMMENT search text, identify the input
 source and obtain one complete source spot line. Retrieve
 [human spot comments](../../spot/README.md#human-spot-comments) and

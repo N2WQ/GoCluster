@@ -45,8 +45,18 @@ type message struct {
 	topic     string
 	messageID uint16
 	payload   []byte
+	receipt   packets.PublishReceipt
 	once      sync.Once
 	ack       func()
+}
+
+// InboundReceipt returns the local PUBLISH read stamp, or zero when
+// unavailable. Existing Message implementations need no additional method.
+func InboundReceipt(msg Message) packets.PublishReceipt {
+	if m, ok := msg.(*message); ok {
+		return m.receipt
+	}
+	return packets.PublishReceipt{}
 }
 
 func (m *message) Duplicate() bool {
@@ -85,6 +95,7 @@ func messageFromPublish(p *packets.PublishPacket, ack func()) Message {
 		topic:     p.TopicName,
 		messageID: p.MessageID,
 		payload:   p.Payload,
+		receipt:   p.Receipt,
 		ack:       ack,
 	}
 }

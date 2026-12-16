@@ -112,7 +112,7 @@ type inbound struct {
 // startIncoming initiates a goroutine that reads incoming messages off the wire and sends them to the channel (returned).
 // If there are any issues with the network connection then the returned channel will be closed and the goroutine will exit
 // (so closing the connection will terminate the goroutine)
-func startIncoming(conn io.Reader) <-chan inbound {
+func startIncoming(conn io.Reader, nextSequence func() uint64) <-chan inbound {
 	var err error
 	var cp packets.ControlPacket
 	ibound := make(chan inbound)
@@ -131,6 +131,12 @@ func startIncoming(conn io.Reader) <-chan inbound {
 				close(ibound)
 				DEBUG.Println(NET, "incoming complete")
 				return
+			}
+			// Capture the read before any handoff. Dispatch workers can finish
+			// out of order, and a stored packet is not a new network receipt.
+			if pub, ok := cp.(*packets.PublishPacket); ok && nextSequence != nil {
+				pub.Receipt.Sequence = nextSequence()
+				pub.Receipt.UnixSeconds = time.Now().Unix()
 			}
 			DEBUG.Println(NET, "startIncoming Received Message")
 			ibound <- inbound{cp: cp}
@@ -157,7 +163,7 @@ func startIncomingComms(conn io.Reader,
 	c commsFns,
 	inboundFromStore <-chan packets.ControlPacket,
 ) <-chan incomingComms {
-	ibound := startIncoming(conn) // Start goroutine that reads from network connection
+	ibound := startIncoming(conn, c.inboundSequenceSource())
 	output := make(chan incomingComms)
 
 	DEBUG.Println(NET, "startIncomingComms started")
@@ -357,6 +363,7 @@ func startOutgoingComms(conn net.Conn,
 
 // commsFns provide access to the client state (messageids, requesting disconnection and updating timing)
 type commsFns interface {
+	inboundSequenceSource() func() uint64
 	getToken(id uint16) tokenCompletor       // Retrieve the token for the specified messageid (if none then a dummy token must be returned)
 	freeID(id uint16)                        // Release the specified messageid (clearing out of any persistent store)
 	UpdateLastReceived()                     // Must be called whenever a packet is received
