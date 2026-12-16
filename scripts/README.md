@@ -260,7 +260,7 @@ for evidence boundaries and interpretation.
 
 Run `pwsh -NoProfile -File scripts/create-release.ps1 -PackageOnly` to
 prepare a local Windows package. Omitting the switch stops the command.
-Only [the scheduled workflow](#automatic-release) publishes releases.
+Only [Automatic release](#automatic-release) publishes releases.
 
 Install the Windows build of [dyff 1.12.0](https://github.com/homeport/dyff/releases/tag/v1.12.0)
 on the maintainer's PATH for report generation. The release package contains
@@ -359,10 +359,12 @@ See [ADR-0415](../docs/decisions/ADR-0415-shared-release-packaging.md).
 
 [Automatic release](../.github/workflows/release.yml) has 16 opportunities
 daily, hourly from 08:30 through 23:30 UTC. The first is 03:30 Eastern
-standard time or 04:30 daylight time. GitHub can delay or drop scheduled
-events. If all 16 are missed, the next opportunity is the following day.
+standard time or 04:30 daylight time. The [Cloudflare Worker](../cloudflare/gocluster-scheduler/README.md)
+and GitHub cron independently request a check at each slot. Both use the
+same queue. Neither waits for the other to fail. If both miss every slot,
+the next opportunity is the following day.
 
-The first scheduled run to start comparing its captured `main` commit with
+The first eligible run to start comparing its captured `main` commit with
 Latest uses the day's attempt. A missing trigger or a confirmed skip before
 that comparison lets the next hourly check take over. Once comparison
 starts, later checks skip even if the commit is unchanged, tests fail, the
@@ -372,7 +374,11 @@ run and inspect that run's result.
 
 If it matches Latest, only cleanup is needed. Otherwise the commit must descend
 from Latest. Both CI and Nightly Race must pass afresh on that commit.
-The independent race schedule continues. No manual trigger or rerun can publish.
+The independent race schedule continues. The Run workflow button is visible
+because the App uses dispatch. A human request or rerun cannot publish,
+run cleanup or use the daily attempt. Only a first attempt on the public
+repository's exact main branch can write. The App sends the slot alone.
+GitHub captures the commit, qualifies it and supplies the publication token.
 
 All four native checks and the combined report must pass before a draft
 can be created. The publisher checks the previous release again, uploads
@@ -381,7 +387,7 @@ then publishes a regular release as Latest. It verifies immutability, the
 tag, assets and Latest after publication. There is no second nightly channel.
 
 **Cutover.** Check the [workflow runs](https://github.com/N2WQ/GoCluster/actions/workflows/release.yml)
-for queued or active schedules using the previous workflow. Let them finish
+for queued or active runs using the previous workflow. Let them finish
 and check the outcome before updating `main`. A run already admitted can
 finish after midnight. If its release appeared today in UTC, today's next
 comparison skips both publication and cleanup, even for a different commit.
@@ -397,13 +403,20 @@ this workflow manages releases, Latest and release tags. GitHub cannot
 lock the interval between these checks and the next write.
 
 **Recovery.** The read-only check examines up to 100 workflow runs and the
-original job results for earlier scheduled runs today. Preserve these records.
+original job results for earlier GitHub and App runs today. Preserve these
+records, including skipped checks and rehearsal pushes. Human dispatches
+remain in the sequence but cannot consume the day. A rerun cannot erase
+the original comparison. If the queue starts a later run first, it must
+stand down until the earlier candidate is resolved.
 Missing run numbers, ambiguous cancellations and API errors block the check.
 Inspect the failing step, verify Actions read access and check prior runs,
 drafts and release tags. Later checks can proceed when history is conclusive.
 Never delete a run to force recovery. A new UTC day can proceed once the
 check has a complete history back to a previous day or the first run.
-See [ADR-0420](../docs/decisions/ADR-0420-release-schedule-recovery.md).
+See [ADR-0420](../docs/decisions/ADR-0420-release-schedule-recovery.md) and
+[ADR-0424](../docs/decisions/ADR-0424-dual-release-scheduling.md).
+For deployment and rollback follow the [scheduler runbook](../cloudflare/gocluster-scheduler/README.md).
+Keep the history check that understands both sources after rollback.
 
 Check the Actions run and actual GitHub state before intervening.
 A failed run can leave a draft or even a published release if confirmation

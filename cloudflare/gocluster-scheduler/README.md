@@ -1,72 +1,84 @@
-# GoCluster scheduler rehearsal
+# GoCluster release scheduler
 
-The isolated Worker calls only the scheduler-proof workflow on N2WQ/GoCluster
-main. The workflow has empty permissions, no checkout and no publishing steps.
-The current release schedule and ADR-0420 remain in force.
+The Worker requests [Automatic release](../../.github/workflows/release.yml)
+on N2WQ/GoCluster main at minute 30 of hours 08 through 23 UTC. GitHub cron
+requests the same checks. GitHub owns the shared daily limit, captured commit,
+tests, publication and retention. The separate [proof workflow](../../.github/workflows/scheduler-proof.yml)
+has no publication permissions and remains available for rollback.
 
 ## Local checks
 
-From this directory use Node 24, Python 3, actionlint and Wrangler 4.
+From the repository root use Node 24, Python 3.11 or newer, the CI-pinned
+actionlint and Wrangler 4. Use fixtures only. Running the production handler
+with real credentials can initiate a release.
 
 ```powershell
-node --test test/scheduler.test.mjs
-python -B test/test_workflow.py
-actionlint ../../.github/workflows/scheduler-proof.yml
-wrangler deploy --dry-run
+node --test cloudflare/gocluster-scheduler/test/scheduler.test.mjs
+python -B cloudflare/gocluster-scheduler/test/test_workflow.py
+python -B -m unittest discover -s scripts/qualification
+actionlint .github/workflows/*.yml
+wrangler deploy --dry-run --config cloudflare/gocluster-scheduler/wrangler.toml
 ```
 
-The fixtures generate a disposable RSA key and replace fetch. No live credentials
-are needed. Also exercise the scheduled handler in workerd with a mock outbound
-service for both requests. Verify the cron timestamp, successful run ID and
-exactly two POSTs. Node alone may accept unsupported redirect settings.
+Exercise the scheduled handler in workerd with disposable RSA keys and a mock
+outbound service. Expect one installation token request and one dispatch to
+release.yml. Test a timestamp 49 seconds into the scheduled minute. Node alone
+can accept unsupported redirect settings.
 
-## Later activation with separate authorization
+## Before activation
 
-1. Review and merge the proof workflow to main. Confirm the release workflow is
-   unchanged. Keep the Worker disconnected until the following controls are ready.
-2. Register a private GitHub App owned by N2WQ. Disable webhooks. Install only
-   on GoCluster with Actions read/write and required metadata. Grant no Contents
-   write. Record its numeric App ID and installation ID. Resolve the App bot's
-   numeric user ID via GitHub's users API for its slug followed by [bot].
-   Confirm the login and bot type. Set repository Actions variable
-   SCHEDULER_BOT_ID to this user ID, distinct from the two other IDs.
-3. Use a dedicated Worker in the verified account. Confirm its name is unused,
-   no HTTP routes, preview URLs, public endpoint or other bindings. Configure
-   APP_ID and INSTALLATION_ID as decimal strings. Provision APP_KEY_PKCS8 as a
-   Worker secret containing single-line base64 of the unencrypted PKCS#8 DER.
-   Convert the downloaded GitHub PEM locally using a trusted key tool and pipe
-   the result privately into secret provisioning. Never print it, put it on a
-   command line, in chat, in the checkout or in a log. Protect the source PEM.
-   Limit Worker deployment privileges. Anyone able to replace the code can read
-   the key. Prepare bindings before enabling the cron. Verify the deployed
-   version and trigger in the dashboard.
-4. Observe actual cron deliveries at minute 30 from 08 through 23 UTC. Correlate
-   the Worker slot and returned run ID with GitHub's run, original actor ID,
-   triggering actor, main SHA at dispatch, timestamps and successful verify step.
-   Compare multiple slots including a later delivery after a missed opportunity.
-   Record delays and missing events separately. A dispatch response or a skipped
-   job alone proves no identity check. Verify a human dispatch and rerun fail.
-   Protect the repository variable and trust only reviewed workflow revisions.
-   Stop before any production integration.
+1. Confirm the private N2WQ GitHub App is installed only on GoCluster with
+   Actions read/write and metadata read. No webhooks or Contents write.
+   Verify the bot login gocluster-release-scheduler[bot] and numeric user ID
+   369972313. Set the repository variable SCHEDULER_BOT_ID to that ID.
+   An absent or different value disables App admission. Restrict administrative
+   and branch write access to trusted maintainers.
+2. Verify the dedicated gocluster-scheduler Worker has no public endpoint,
+   preview URLs, routes or other bindings. Record its current proof version.
+   Preserve APP_ID and INSTALLATION_ID as decimal strings and APP_KEY_PKCS8
+   as a secret. The secret contains single-line base64 of unencrypted PKCS#8
+   DER. For rotation convert the PEM locally, supply the secret privately and
+   verify the new key before revoking the old key. Never print a credential or
+   put it on the command line, in chat or in the checkout.
+3. Complete the [release activation checks](../../scripts/README.md#automatic-release),
+   including immutability, Latest, baseline, drafts and prior runs. Drain old
+   runs before changing main. Merging the workflow enables automatic publication
+   immediately through GitHub cron. Confirm the new workflow is active and CI
+   passes on the exact revision before switching the Worker.
+4. Deploy the reviewed Worker last. From this directory use Wrangler deploy
+   with --keep-vars to preserve existing IDs and confirm the secret remains
+   bound. Verify the live version, bindings and single cron. Do not start a
+   manual production dispatch to test deployment.
 
-## Operations and rollback
+## Confirm the outcome
 
-Cloudflare may report a time such as 17:30:49 UTC. The Worker sends 17:30:00
-as the slot and rejects it from 18:30:00 onward. Check the scheduled timestamp
-in Cloudflare Cron Events when comparing GitHub runs.
+Cloudflare may report 17:30:49 UTC. The Worker sends 17:30:00 as the slot.
+Admission expires at 18:30:00 or UTC midnight, whichever comes first.
+Each invocation allows one token request and at most one dispatch with
+10-second request deadlines, no redirects and no application retries.
 
-Each invocation makes at most one token request and one dispatch, with a
-10-second timeout per request. No redirects or application retries. An expired
-slot fails. A repeated delivery may create a second harmless proof. The slot
-is diagnostic input, never authority to release. For an unconfirmed dispatch,
-inspect GitHub history before assuming failure. The next hourly invocation
-is independent. Check the Worker invocation log, App installation, IDs,
-permissions, GitHub API status and Actions history if evidence is missing.
+Correlate the Worker log's run ID with GitHub, original App actor, main SHA,
+slot and first attempt. A successful dispatch proves only that GitHub accepted
+the request. Check the original comparison, CI, race, native jobs, report,
+published immutable Latest, exact tag commit, archives, checksums and cleanup
+outcome. If unchanged, verify only eligible cleanup. Confirm later same-day
+checks skip comparison and writes. Record any queue cancellation or incomplete
+job evidence. A repeated delivery can create a separate run.
 
-Remove the cron and verify deliveries stop. Suspend the App installation in
-GitHub to block access immediately, inspect in-flight jobs and audit Actions
-history. Disable the proof workflow separately if needed. For suspected
-exposure revoke the key, remove the Worker secret and investigate before
-resuming. The App can also cancel, delete, disable or trigger other Actions
-work in this repository. Rotation requires provisioning a replacement key,
-verifying a proof, then revoking the old key. No release rollback is needed.
+For an unconfirmed response inspect GitHub history. Never blindly repeat a
+write or delete run records. Check App installation and IDs, key, Worker
+invocations, UTC time and GitHub availability. See [ADR-0424](../../docs/decisions/ADR-0424-dual-release-scheduling.md).
+
+## Rollback
+
+Restore the recorded proof Worker version first, or disable the Worker cron.
+Confirm which workflow receives the next trigger. Leave the GitHub workflow
+and its dual-source history reader in place. Old schedule-only code rejects
+dispatch records, even across the day boundary. Inspect queued and active runs
+and drafts before further changes. Switching the Worker does not stop a run
+already admitted, or the GitHub backup. To stop both sources disable Automatic
+release and inspect any work already in progress.
+
+Protect Worker deployment access. The App can also cancel, disable or delete
+Actions work. For suspected compromise suspend the installation, revoke the
+key, remove the Worker secret and audit Actions history before resuming.

@@ -1,4 +1,4 @@
-// The proof cannot select a different repository, workflow or ref.
+// The scheduler cannot select a different repository, workflow or ref.
 const api = "https://api.github.com";
 const repo = "N2WQ/GoCluster";
 const encode = text => new TextEncoder().encode(text);
@@ -51,7 +51,7 @@ export default {
     const current = () => Date.now() >= scheduled && Date.now() < slot + 3600000;
     if (event.cron !== "30 8-23 * * *" || !Number.isSafeInteger(scheduled) ||
         slot % 3600000 !== 1800000 || time.getUTCHours() < 8 || !current()) {
-      throw new Error("Invalid or expired proof slot");
+      throw new Error("Invalid or expired release slot");
     }
     const stamp = time.toISOString();
     let failure = "authentication failed";
@@ -67,13 +67,13 @@ export default {
       if (!current()) throw new Error();
       // A lost reply can follow acceptance. Never retry the dispatch here.
       failure = "dispatch unconfirmed";
-      const run = await post("/repos/" + repo + "/actions/workflows/scheduler-proof.yml/dispatches",
+      const run = await post("/repos/" + repo + "/actions/workflows/release.yml/dispatches",
         auth.token, { ref: "main", inputs: { slot: stamp } }, 200);
       if (!Number.isSafeInteger(run.workflow_run_id) || run.workflow_run_id < 1) throw new Error();
-      console.log("Proof accepted", stamp, run.workflow_run_id);
+      console.log("Release check requested", stamp, run.workflow_run_id);
     } catch {
       // Never propagate credentials, response text or exception details.
-      throw new Error("Scheduler proof " + stamp + " " + failure);
+      throw new Error("Release scheduler " + stamp + " " + failure);
     }
   },
 };

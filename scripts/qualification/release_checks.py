@@ -13,6 +13,11 @@ if __name__ == "__main__":
             "window_and_midnight", "missed_and_cancelled", "claim_survives_rerun_and_failure",
             "intervening_runs", "history_integrity", "incomplete_attempt", "entry_points",
         ),
+        "test_scheduler.Scheduler": (
+            "both_orders_and_repeated_delivery", "three_runs_out_of_order",
+            "history_after_rollback_and_manual_rerun", "window_and_current_run_evidence",
+            "entry_and_slow_history", "job_and_write_guards",
+        ),
         "test_history.HistoryTests": (
             "multi_page_boundary_and_exact_cutoff", "latest_survives_long_idle_period",
             "disallow_rollback_duplicate_or_partial_history", "draft_exception_requires_exact_pending_id",

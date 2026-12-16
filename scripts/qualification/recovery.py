@@ -1,10 +1,10 @@
-"""Admit at most one scheduled comparison per UTC day without writing a lock."""
+"""Admit at most one automatic comparison per UTC day without writing a lock."""
 
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 import os
 import re
 
-from repository import GitHub, production
+from repository import GitHub, SCHEDULER_ID, SCHEDULER_LOGIN, production
 
 RUNS = "actions/workflows/release.yml/runs?per_page=100"
 COMPARE = "Compare captured commit with latest release"
@@ -55,7 +55,32 @@ def run_time(run):
     return datetime.fromisoformat(run["created_at"])
 
 
-def admit(api, now, number, run_id, sha):
+def scheduler_dispatch(run):
+    # actor is the original identity. triggering_actor may be a human rerunning
+    # a job. Neither that change nor disabling the App reopens the UTC day.
+    actor = run.get("actor")
+    require(isinstance(actor, dict) and type(actor.get("id")) is int and actor["id"] > 0,
+            "missing original dispatch identity")
+    if actor["id"] != SCHEDULER_ID:
+        return False
+    require(run["head_branch"] == "main", "unexpected scheduler branch")
+    return True
+
+
+def valid_slot(text, created, now):
+    # A queued request must have been valid at creation too. Once admitted,
+    # the slot cannot expire partway through qualification or publication.
+    if not isinstance(text, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:30:00[.]000Z", text):
+        return False
+    try:
+        slot = datetime.fromisoformat(text)
+    except ValueError:
+        return False
+    return (slot.time() >= OPEN and slot.date() == now.date()
+            and slot <= created <= now and now - slot < timedelta(hours=1))
+
+
+def admit(api, now, number, run_id, sha, *, slot=None):
     # Keep rehearsal pushes in the sequence. A filtered list could hide a
     # deleted or not-yet-visible scheduled run, including a failed publisher.
     records = api.get(RUNS)
@@ -67,10 +92,17 @@ def admit(api, now, number, run_id, sha):
             "missing current run or duplicate records")
     current = runs[number]
     created = run_time(current)
+    event = "schedule" if slot is None else "workflow_dispatch"
     require(current["id"] == run_id and current["head_sha"] == sha
-            and current["event"] == "schedule" and current["head_branch"] == "main"
+            and current["event"] == event and current["head_branch"] == "main"
             and current["run_attempt"] == 1 and current["status"] == "in_progress",
-            "wrong scheduled event")
+            "wrong automatic release event")
+    if event == "workflow_dispatch":
+        require(scheduler_dispatch(current) and current["actor"]["login"] == SCHEDULER_LOGIN
+                and current.get("triggering_actor", {}).get("id") == SCHEDULER_ID,
+                "wrong scheduler identity")
+        if not valid_slot(slot, created, now):
+            return False, "Invalid or expired scheduler request"
     if created > now or created.date() != now.date() or created.time() < OPEN or now.time() < OPEN:
         return False, "Outside the current UTC release window"
 
@@ -84,9 +116,12 @@ def admit(api, now, number, run_id, sha):
         require(stamp <= previous and run["workflow_id"] == current["workflow_id"],
                 f"inconsistent run #{index}")
         previous = stamp
-        if run["event"] == "schedule":
+        if run["event"] == "workflow_dispatch" and not scheduler_dispatch(run):
+            # An original human dispatch cannot reach start or consume the day.
+            pass
+        elif run["event"] in ("schedule", "workflow_dispatch"):
             require(run["head_branch"] == "main" and run["status"] == "completed",
-                    f"unexpected or unfinished schedule #{index}")
+                    f"unexpected or unfinished release #{index}")
             if stamp.date() == now.date() and comparison_started(api, run):
                 return False, f"Run #{index} ({run['id']}) already started today's comparison"
         else:
@@ -100,8 +135,14 @@ def admit(api, now, number, run_id, sha):
 def main():
     now = datetime.now(UTC)
     if production():
+        slot = os.environ["SCHEDULER_SLOT"] if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" else None
         allowed, reason = admit(GitHub(), now, int(os.environ["GITHUB_RUN_NUMBER"]),
-                                int(os.environ["GITHUB_RUN_ID"]), os.environ["GITHUB_SHA"])
+                                int(os.environ["GITHUB_RUN_ID"]), os.environ["GITHUB_SHA"], slot=slot)
+        if allowed and slot is not None:
+            # The bounded REST history walk can cross the hourly cutoff.
+            finished = datetime.now(UTC)
+            if not valid_slot(slot, now, finished):
+                allowed, reason = False, "Scheduler request expired during history check"
     else:
         allowed, reason = True, "Read-only branch rehearsal"
     print(reason)
