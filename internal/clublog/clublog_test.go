@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -34,9 +36,12 @@ func (c *wireClock) set(at time.Time) {
 	c.at = at
 }
 
+type fixtureConnectionKey struct{}
+
 type wireEvidence struct {
-	path, agent, conn, proto string
-	at                       time.Time
+	path, agent, remote, proto string
+	connID                     uint64
+	at                         time.Time
 }
 
 type fixtureProvider struct {
@@ -51,8 +56,12 @@ func newFixtureProvider(t testing.TB, respond func(http.ResponseWriter, *http.Re
 	p := &fixtureProvider{clock: &wireClock{at: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)}}
 	p.server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		now := p.clock.now()
+		connID, _ := r.Context().Value(fixtureConnectionKey{}).(uint64)
 		p.mu.Lock()
-		p.wires = append(p.wires, wireEvidence{r.URL.RequestURI(), r.UserAgent(), r.RemoteAddr, r.Proto, now})
+		p.wires = append(p.wires, wireEvidence{
+			path: r.URL.RequestURI(), agent: r.UserAgent(), remote: r.RemoteAddr, proto: r.Proto,
+			connID: connID, at: now,
+		})
 		count := len(p.wires)
 		p.mu.Unlock()
 		w.Header().Set("X-RateLimit-Scope", "general")
@@ -63,6 +72,12 @@ func newFixtureProvider(t testing.TB, respond func(http.ResponseWriter, *http.Re
 		w.Header().Set("X-RateLimit-Reset", fmt.Sprint((now.Unix()/60+1)*60))
 		respond(w, r, count)
 	}))
+	// A later TCP connection may reuse the same remote port. ConnContext runs
+	// once per accept and every request on a persistent connection shares its ID.
+	var accepted atomic.Uint64
+	p.server.Config.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
+		return context.WithValue(ctx, fixtureConnectionKey{}, accepted.Add(1))
+	}
 	// Exercise the client protocol choice even when the server offers H2.
 	p.server.EnableHTTP2 = true
 	p.server.StartTLS()
@@ -119,6 +134,55 @@ func writeRankFixture(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, `{"10":291,"20":223,"30":227}`)
 }
 
+func checkFreshConnections(requests []wireEvidence) error {
+	first := make(map[uint64]int, len(requests))
+	for i, request := range requests {
+		if request.connID == 0 {
+			return fmt.Errorf("request %d missing accepted connection ID", i+1)
+		}
+		if previous, ok := first[request.connID]; ok {
+			return fmt.Errorf("requests %d and %d reused connection %d (%s)", previous+1, i+1, request.connID, request.remote)
+		}
+		first[request.connID] = i
+	}
+	return nil
+}
+
+func TestClubLogConnectionIdentity(t *testing.T) {
+	p := newFixtureProvider(t, func(w http.ResponseWriter, r *http.Request, _ int) { writeRankFixture(w, r) })
+	transport := newTransport()
+	transport.TLSClientConfig.RootCAs = p.server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
+	transport.DisableKeepAlives = false
+	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
+	for i := range 3 {
+		if i == 2 {
+			client.CloseIdleConnections()
+		}
+		response, err := client.Get(p.server.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = io.Copy(io.Discard, response.Body)
+		response.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := p.calls()
+	if len(calls) != 3 || calls[0].connID != calls[1].connID || calls[1].connID == calls[2].connID {
+		t.Fatalf("expected two requests on one connection then a new accept: %+v", calls)
+	}
+	if err := checkFreshConnections(calls[:2]); err == nil {
+		t.Fatal("keep-alive reuse was accepted")
+	}
+	// Model port recycling without depending on the OS ephemeral port selection.
+	calls[2].remote = calls[1].remote
+	if err := checkFreshConnections(calls[1:]); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestClubLogFullGridUsesFreshSerialHTTP1AndKeepsCachedRanks(t *testing.T) {
 	p := newFixtureProvider(t, func(w http.ResponseWriter, r *http.Request, _ int) { writeRankFixture(w, r) })
 	dir := t.TempDir()
@@ -127,19 +191,30 @@ func TestClubLogFullGridUsesFreshSerialHTTP1AndKeepsCachedRanks(t *testing.T) {
 		t.Fatal(err)
 	}
 	requests := p.calls()
-	if len(requests) != 35 || requests[0].path != "/api/v1/me/usage?days=1" {
-		t.Fatalf("wire requests=%d", len(requests))
+	if len(requests) != 35 {
+		t.Fatalf("wire requests=%d, want 35", len(requests))
 	}
-	paths, connections := make(map[string]bool), make(map[string]bool)
+	if requests[0].path != "/api/v1/me/usage?days=1" {
+		t.Fatalf("expected usage first, got %q", requests[0].path)
+	}
+	if err := checkFreshConnections(requests); err != nil {
+		t.Fatal(err)
+	}
+	paths := make(map[string]bool)
 	for i, request := range requests {
-		if request.proto != "HTTP/1.1" || request.agent != "GoCluster/test (N2WQ)" ||
-			paths[request.path] || connections[request.conn] {
-			t.Fatalf("invalid wire request %+v", request)
+		if request.proto != "HTTP/1.1" {
+			t.Fatalf("request %d protocol=%q, want HTTP/1.1", i+1, request.proto)
+		}
+		if request.agent != "GoCluster/test (N2WQ)" {
+			t.Fatalf("request %d user agent=%q, want GoCluster/test (N2WQ)", i+1, request.agent)
+		}
+		if paths[request.path] {
+			t.Fatalf("request %d repeated path %q", i+1, request.path)
 		}
 		if i > 0 && request.at.Sub(requests[i-1].at) < 2*time.Second {
-			t.Fatal("missing request pacing")
+			t.Fatalf("request %d spacing=%v, want at least 2s", i+1, request.at.Sub(requests[i-1].at))
 		}
-		paths[request.path], connections[request.conn] = true, true
+		paths[request.path] = true
 	}
 	for _, band := range []int{160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6} {
 		for _, mode := range []int{1, 2, 3} {

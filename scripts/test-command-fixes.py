@@ -2776,7 +2776,8 @@ def decode_help_routing(raw, query, contract, minimum_rows, minimum_seconds, rem
                  f"  {show + ' K1ABC 10':<29}Search for a callsign.",
                  f"  {show + ' 10 BAND 20 MODE CW':<29}Search for CW spots on 20m.",
                  f"  {show + ' 10 COMMENT CQ':<29}Find spots with CQ in the comment.",
-                 "These searches don't change your saved filters.", ""]
+                 "These searches don't change your saved filters.", "",
+                 "Your own saved spots can bypass personal rules; other controls still apply."]
     elif header.startswith(("PASS - ", "REJECT - ")):
         intro = ["Spot rules (GO only)", "  PASS RULE 0 MODE=CW       Allow CW under rule 0.",
                  "  REJECT RULE 9 MODE=FT8    Block FT8 even if a PASS rule allows it.",

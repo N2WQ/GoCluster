@@ -88,6 +88,27 @@ intended-job membership precede release; aggregate process totals alone are not
 admission. Failed invocations require confirmed retirement before fixture reuse.
 See [ADR-0314](../decisions/ADR-0314-ordinary-fixture-paths-and-native-test-ownership.md).
 
+## Telnet HELP changes
+
+Run these checks together for changes to HELP wording, rendering, routing,
+reviewed screens or their validators. From the repository root on Windows,
+use the pinned environment below and run sequentially.
+
+```powershell
+pwsh -NoProfile -File scripts/test-windows.ps1 -Packages ./commands -Run '^Test(Help|ArchiveHelp)'
+if ($LASTEXITCODE) { throw 'Go HELP checks failed' }
+& .tmp/telnet-test-venv/Scripts/python.exe -B -m unittest discover -s scripts -p 'test*_test.py' -k help
+if ($LASTEXITCODE) { throw 'Python HELP checks failed' }
+```
+
+Go compares the rendered GO and CC archive and filter pages to reviewed
+screens in `commands/testdata/help-{archive,filters}-{go,cc}.txt`. Python
+passes those same pages through the integration decoders, with simulated
+echo and pause framing. Review changes to the screens and the independent
+expectations separately. Never derive the expected reply from the test input.
+Finish with the offline suite and live driver below to verify actual framing,
+saved preferences and restart behavior on both transports.
+
 ## Command collection and fixture isolation
 
 Use PyYAML 6.0.3 in the pinned environment, without optimized Python:

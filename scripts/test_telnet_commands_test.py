@@ -444,7 +444,8 @@ class HelpTaskFixtures(unittest.TestCase):
                             "HELP RULE explains the syntax. HELP FILTER EXAMPLES shows complete setups." if dialect == "GO" else
                             "HELP SET/FILTER lists the options. HELP FILTER EXAMPLES shows complete setups.",
                             ["PASS RULE BAND=20M AND SOURCE=HUMAN",
-                             "A matching REJECT blocks the spot. Include a number in every REJECT RULE."] if dialect == "GO" else
+                             "Use PASS RULE 0 to replace a REJECT; number every REJECT RULE.",
+                             "A matching REJECT blocks the spot. SELF can allow your own spots."] if dialect == "GO" else
                             ["Band, mode, source, country, and state filters all apply together."]),
                 "FILTER EXAMPLES": (
                     "Coming from AR-Cluster? Try this GO shortcut for human reports on 20m." if dialect == "GO" else

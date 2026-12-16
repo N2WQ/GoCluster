@@ -106,7 +106,8 @@ def task_help_literal(topic, dialect):
         if dialect == "go":
             return ["SHOW FILTER shows your active rules. Use RESUME if live spots pause.",
                     "  PASS RULE BAND=20M AND SOURCE=HUMAN",
-                    "A matching REJECT blocks the spot. Include a number in every REJECT RULE.",
+                    "Use PASS RULE 0 to replace a REJECT; number every REJECT RULE.",
+                    "A matching REJECT blocks the spot. SELF can allow your own spots.",
                     "HELP RULE explains the syntax. HELP FILTER EXAMPLES shows complete setups."]
         return ["SHOW/FILTER shows your active filters.",
                 "Band, mode, source, country, and state filters all apply together.",
@@ -971,6 +972,7 @@ class DriverControls(unittest.TestCase):
                     driver.require_discovery_help([*decoded, claim], key, dialect)
                 required = (("Spot rules (GO only)", "Delivery switches (GO and CC)", "Old category mutation syntax is refused") if key in ("PASS", "REJECT") and dialect == "go" else
                             ("Spot rules (GO only)", "Numbered PASS and REJECT rules are for GO.") if key in ("PASS", "REJECT") else
+                            ("number every REJECT RULE", "SELF can allow") if key == "FILTERS" and dialect == "go" else
                             ("Shows canonical numbered rules",) if key == "SHOW FILTER" else
                             ("see all native selections", "Band INHERIT") if key == "SHOW/FILTER" else
                             ("HELP SYMBOLS", "Showing archive spots") if key == "OVERVIEW" else
@@ -1127,6 +1129,21 @@ class DriverControls(unittest.TestCase):
                 driver.decode_help_routing(fault, query, contract, 10, 30, True)
         self.assertEqual(driver.decode_help_routing(routing_help_wire(["", *lines], query, pause=True), query, contract, 10, 30, True), (lines, True))
 
+    def test_reviewed_help_screens_pass_live_decoders(self):
+        # Go tests compare these inputs with the real processor. Expected
+        # wording, aliases and usage still come from the independent checks.
+        screens = support.ROOT / "commands" / "testdata"
+        for dialect, archive in (("go", "SHOW DX"), ("cc", "SHOW/DX")):
+            for page, topic in (("archive", archive), ("filters", "FILTERS")):
+                with self.subTest(dialect=dialect, topic=topic):
+                    lines = (screens / f"help-{page}-{dialect}.txt").read_text(encoding="ascii").splitlines()
+                    query = "HELP " + topic
+                    wire = routing_help_wire(lines, query, pause=len(lines) >= 10)
+                    decoded, _ = driver.decode_help_routing(
+                        wire, query, driver.help_route_contract(topic, dialect), 10, 30, True)
+                    if topic == "FILTERS":
+                        driver.require_discovery_help(decoded, topic, dialect)
+
     def test_archive_help_requires_exact_introduction_before_matching_details(self):
         for key in ("SHOW DX", "SHOW/DX"):
             with self.subTest(key=key):
@@ -1134,7 +1151,8 @@ class DriverControls(unittest.TestCase):
                          f"  {key + ' K1ABC 10':<29}Search for a callsign.",
                          f"  {key + ' 10 BAND 20 MODE CW':<29}Search for CW spots on 20m.",
                          f"  {key + ' 10 COMMENT CQ':<29}Find spots with CQ in the comment.",
-                         "These searches don't change your saved filters.", ""]
+                         "These searches don't change your saved filters.", "",
+                         "Your own saved spots can bypass personal rules; other controls still apply."]
                 contract = driver.help_route_contract(key, "go" if key == "SHOW DX" else "cc")
                 body = [contract[0], "Usage: " + contract[1][0],
                         *("       " + usage for usage in contract[1][1:]),
@@ -1144,6 +1162,9 @@ class DriverControls(unittest.TestCase):
                 self.assertEqual(driver.decode_help_routing(routing_help_wire(lines, query, pause=True),
                                  query, contract, 10, 30, True), (lines, True))
                 for fault in (lines[1:], ["Unexpected text", *lines], [*intro[:-1], *body],
+                              [*intro[:-2], intro[-1], *body],
+                              [*intro[:-2], intro[-1], "", *body],
+                              [*intro[:-1], intro[-1].replace("can bypass", "always bypass"), *body],
                               [*intro, body[0].replace("Alias", "Wrong"), *body[1:]],
                               [*intro, body[0], *body[2:]]):
                     with self.assertRaises(ValueError):

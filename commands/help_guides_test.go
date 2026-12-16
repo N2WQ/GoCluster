@@ -40,6 +40,25 @@ func TestHelpGuidePresentation(t *testing.T) {
 	}
 }
 
+// The offline Python routing checks consume these same reviewed screens.
+// Keep the renderer comparison independent of the Python expectations.
+func TestArchiveHelpPresentation(t *testing.T) {
+	p := NewProcessor(nil, nil, nil, nil, nil, nil)
+	for _, tc := range []struct{ dialect, topic string }{{"go", "SHOW DX"}, {"cc", "SHOW/DX"}} {
+		t.Run(tc.dialect, func(t *testing.T) {
+			got := p.ProcessCommandForClient("HELP "+tc.topic, "N0CALL", "", nil, tc.dialect)
+			want, err := os.ReadFile(filepath.Join("testdata", "help-archive-"+tc.dialect+".txt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != strings.ReplaceAll(string(want), "\r\n", "\n") {
+				t.Fatalf("HELP %s differs from reviewed screen: %q", tc.topic, got)
+			}
+			assertHelpWidth(t, got)
+		})
+	}
+}
+
 func assertHelpGuideWordLimits(t *testing.T, text string) {
 	t.Helper()
 	// Wrapped prose is counted as a whole, so wrapping cannot conceal long

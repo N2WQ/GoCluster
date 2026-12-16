@@ -10,6 +10,27 @@ Led To ADR(s): none
 
 ## RCA Summary
 
+### 2026-12-15 HELP wording drift and Club Log connection evidence
+
+In [job 152890391512](https://github.com/N2WQ/GoCluster/actions/runs/49641791062/job/152890391512),
+174 offline tests passed. Native and ziutek then rejected the updated
+archive introduction and GO filter instructions on initial and restarted
+sessions. Commit b827e471 changed the screens while the Python tests and
+their synthetic inputs still agreed on the old wording. The
+[paired checks](../runbooks/testing-architecture.md#telnet-help-changes)
+reproduced both discrepancies before the expectations were corrected.
+Keep separate failure controls for the blank line, the personal-rule
+exception and the numbered REJECT instructions.
+
+In [job 152785121721](https://github.com/N2WQ/GoCluster/actions/runs/49612428223/job/152785121721),
+the Club Log full-grid test reported a generic invalid request. Its combined
+assertion cannot identify which check failed. A client address can recur
+across distinct accepts. The test now compares per-accept IDs and reports
+protocol, user agent, path, pacing and connection failures separately.
+`TestClubLogConnectionIdentity` exercises real HTTP/1.1 reuse and models
+address recycling on two independent accepts. A repeated ID in the grid
+test merits investigation of the transport.
+
 ### 2026-12-14 Windows command discovery rejected the correct package
 
 In [job 151376618149](https://github.com/N2WQ/GoCluster/actions/runs/49206693806/job/151376618149)

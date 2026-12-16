@@ -1,0 +1,50 @@
+Example: SHOW DX 10 - Show up to 10 recent spots that match your filters.
+  SHOW DX K1ABC 10             Search for a callsign.
+  SHOW DX 10 BAND 20 MODE CW   Search for CW spots on 20m.
+  SHOW DX 10 COMMENT CQ        Find spots with CQ in the comment.
+These searches don't change your saved filters.
+
+Your own saved spots can bypass personal rules; other controls still apply.
+SHOW DX - Alias of SHOW MYDX (stored history).
+Usage: SHOW DX [count]
+       SHOW DX <prefix|callsign> [count]
+       SHOW DX [count] <prefix|callsign>
+       SHOW DX NEXT [cursor]
+       SHOW DX [selector] [count] COMMENT <phrase>
+       SHOW DX [selector] [count] BAND <list> MODE <list>
+Aliases: SH DX
+Notes:
+  Count range is 1-250 (default 50).
+  Full calls select exact normalized DX identities; prefixes select entities.
+  DX suffixes and numeric SSIDs follow stored station normalization.
+  Each page selects newest matches and displays them chronologically.
+  History excludes reports older than the configured retention cutoff.
+  Work limits may return zero spots with a continuation; this is incomplete.
+  Type SHOW DX NEXT on the same connection to search older spots.
+  With VE7CC output, use the continuation command in the reply.
+  Matching settings changes require a fresh search; observations stay current.
+  A valid fresh search replaces the previous cursor even if its read fails.
+  A failed continuation retains its position unless independently invalidated.
+  Canonical CTY labels, including slash labels, take precedence over
+  callsigns.
+  Numeric arguments remain counts, not DXCC selectors.
+Notes:
+  Append BAND <list> and/or MODE <list> after the optional selector/count.
+  Lists require commas between values; spaces around commas are allowed.
+  OR within lists, AND between selections; for example BAND 20,40 MODE CW,FT8.
+  BAND and MODE may appear in either order, at most once each.
+  Bands accept 20 or 20m; modes use existing names/aliases, including UNKNOWN.
+  Aliases named BAND/MODE are values first or after a comma; otherwise
+  clauses.
+  BAND/MODE ALL and NONE are invalid; omit a category to leave it
+  unrestricted.
+  Explicit BAND/MODE selections are required even for self-spots.
+  Put COMMENT <phrase> last; it consumes the remaining literal text.
+  The literal phrase is required even for self-spots; saved filters still
+  apply.
+  Uses stored comments, printable ASCII, case-insensitive matching, 1-64
+  bytes.
+  Interior spaces and punctuation are literal; NEXT retains all selections.
+  Searching does not change saved comment rules or other preferences.
+
+See HELP BANDS for individual bands and fixed band groups.

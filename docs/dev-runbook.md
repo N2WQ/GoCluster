@@ -119,6 +119,11 @@ See [native test ownership](decisions/ADR-0314-ordinary-fixture-paths-and-native
 
 ## CI Backstops
 
+For changes to Telnet HELP output, its reviewed screens or command checks,
+run the [paired HELP checks](runbooks/testing-architecture.md#telnet-help-changes)
+before publication. Include wording-only edits. Go and Python can each pass
+against separate expectations while disagreeing on the reply.
+
 The [testing architecture runbook](runbooks/testing-architecture.md) owns explicit
 command and maintained-module selections, required case identities, fixture
 isolation and reduction accounting. Root `./...` does not run local Paho/SQLite

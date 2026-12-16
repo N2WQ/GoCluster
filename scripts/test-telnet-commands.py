@@ -285,7 +285,8 @@ def help_task_contract(topic, dialect):
             return ("SHOW FILTER shows your active rules. Use RESUME if live spots pause.",
                     "HELP RULE explains the syntax. HELP FILTER EXAMPLES shows complete setups.",
                     ("PASS RULE BAND=20M AND SOURCE=HUMAN",
-                     "A matching REJECT blocks the spot. Include a number in every REJECT RULE."))
+                     "Use PASS RULE 0 to replace a REJECT; number every REJECT RULE.",
+                     "A matching REJECT blocks the spot. SELF can allow your own spots."))
         return ("SHOW/FILTER shows your active filters.",
                 "HELP SET/FILTER lists the options. HELP FILTER EXAMPLES shows complete setups.",
                 ("Band, mode, source, country, and state filters all apply together.",))
