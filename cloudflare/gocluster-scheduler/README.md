@@ -51,6 +51,10 @@ exactly two POSTs. Node alone may accept unsupported redirect settings.
 
 ## Operations and rollback
 
+Cloudflare may report a time such as 17:30:49 UTC. The Worker sends 17:30:00
+as the slot and rejects it from 18:30:00 onward. Check the scheduled timestamp
+in Cloudflare Cron Events when comparing GitHub runs.
+
 Each invocation makes at most one token request and one dispatch, with a
 10-second timeout per request. No redirects or application retries. An expired
 slot fails. A repeated delivery may create a second harmless proof. The slot

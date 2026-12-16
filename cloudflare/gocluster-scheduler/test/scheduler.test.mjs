@@ -59,6 +59,22 @@ test("scheduled only, pinned target and independently verifiable JWT", async t =
   assert.deepEqual(logs, Array(2).fill(["Proof accepted", "2026-12-16T08:30:00.000Z", 123]));
 });
 
+test("Cloudflare schedules within minute 30 but GitHub receives the minute boundary", async t => {
+  const { calls } = setup(t, [token, accepted, token, accepted]);
+  const start = Date.parse("2026-12-16T17:30:00Z");
+  for (const offset of [49000, 59999]) {
+    Date.now.mock.mockImplementation(() => start + offset);
+    await worker.scheduled({ ...event, scheduledTime: start + offset }, env);
+    assert.equal(JSON.parse(calls.at(-1)[1].body).inputs.slot, "2026-12-16T17:30:00.000Z");
+  }
+  for (const offset of [-1, 60000, 3600000]) {
+    Date.now.mock.mockImplementation(() => start + offset);
+    const scheduledTime = start + (offset === 3600000 ? 49000 : offset);
+    await assert.rejects(worker.scheduled({ ...event, scheduledTime }, env), /expired/);
+  }
+  assert.equal(calls.length, 4);
+});
+
 test("invalid configuration or stale time cannot dispatch", async t => {
   const { calls } = setup(t, []);
   for (const patch of [{ cron: "*" }, ...[-3600000, 1, 3600000].map(n => ({ scheduledTime: slot + n }))]) {

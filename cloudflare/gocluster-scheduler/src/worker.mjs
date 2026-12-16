@@ -43,10 +43,13 @@ async function post(path, bearer, body, status) {
 
 export default {
   async scheduled(event, env) {
-    const slot = event.scheduledTime;
+    // Cloudflare assigns a second within the cron minute (observed :30:49).
+    // Keep the original instant for future checks and the minute for expiry.
+    const scheduled = event.scheduledTime;
+    const slot = Math.floor(scheduled / 60000) * 60000;
     const time = new Date(slot);
-    const current = () => Date.now() >= slot && Date.now() < slot + 3600000;
-    if (event.cron !== "30 8-23 * * *" || !Number.isSafeInteger(slot) ||
+    const current = () => Date.now() >= scheduled && Date.now() < slot + 3600000;
+    if (event.cron !== "30 8-23 * * *" || !Number.isSafeInteger(scheduled) ||
         slot % 3600000 !== 1800000 || time.getUTCHours() < 8 || !current()) {
       throw new Error("Invalid or expired proof slot");
     }
