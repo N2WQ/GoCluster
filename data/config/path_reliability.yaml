@@ -11,7 +11,10 @@
 # validation and decision-memory handling.
 
 # Path reliability tuning
-# This feature uses a single combined FT8-equivalent dB bucket family.
+# Opt in only after fresh CW validation. Omission preserves the original predictor.
+cw_agreement_enabled: false
+
+# The default uses a single combined FT8-equivalent dB bucket family.
 # It ingests FT8/FT4/CW/RTTY/PSK/WSPR into the same bucket set.
 # Voice modes (LSB/USB) are display-only and never ingested.
 # The glyph reflects the p50 SNR of selected, decayed path evidence adjusted for

@@ -10,6 +10,7 @@ import "time"
 
 // Predictor coordinates store access and presentation mapping.
 type Predictor struct {
+	cw       *cwHistory
 	combined *Store
 	cfg      Config
 }
@@ -17,10 +18,14 @@ type Predictor struct {
 // NewPredictor builds a predictor with normalized configuration.
 func NewPredictor(cfg Config, bands []string) *Predictor {
 	cfg.normalize()
-	return &Predictor{
+	p := &Predictor{
 		combined: NewStore(cfg, bands),
 		cfg:      cfg,
 	}
+	if cfg.Enabled && cfg.CWAgreementEnabled {
+		p.cw = newCWHistory(cfg, p.combined.bandIndex)
+	}
+	return p
 }
 
 // Config returns the normalized configuration in use.
@@ -104,6 +109,8 @@ func (r InsufficientReason) String() string {
 
 // Result carries merged glyph and diagnostics.
 type Result struct {
+	// Nonzero only on selected live CW evidence. Fallback may replace the result.
+	cwHighDB float64
 	Glyph    string
 	Class    string
 	P50DB    float64
@@ -171,8 +178,11 @@ func (p *Predictor) PredictWithMinObservationCount(userCell, dxCell CellID, user
 	receiverMinObservationCount := 0
 	if p != nil {
 		receiverMinObservationCount = p.cfg.MinObservationCount
+		if p.cw != nil && normalizeMode(mode) == "CW" && cwBand(band) {
+			return p.predictCW(userCell, dxCell, userCoarse, dxCoarse, band, noisePenalty, minObservationCount, now)
+		}
 	}
-	return p.predictWithSelectedEvidence(userCell, dxCell, userCoarse, dxCoarse, band, mode, noisePenalty, minObservationCount, receiverMinObservationCount, SourceCombined, false, now, p.mergeFromStoreWithDistribution)
+	return p.predictWithSelectedEvidence(userCell, dxCell, userCoarse, dxCoarse, band, mode, noisePenalty, minObservationCount, receiverMinObservationCount, false, now, p.mergeFromStoreWithDistribution)
 }
 
 // PredictBeaconReceiveOnlyWithMinObservationCount returns a beacon path glyph
@@ -183,12 +193,12 @@ func (p *Predictor) PredictBeaconReceiveOnlyWithMinObservationCount(userCell, dx
 	if p == nil {
 		return Result{Glyph: "?", Source: SourceInsufficient, BeaconRX: true}
 	}
-	return p.predictWithSelectedEvidence(userCell, dxCell, userCoarse, dxCoarse, band, mode, noisePenalty, minObservationCount, p.cfg.BeaconMinObservationCount, SourceCombined, true, now, p.receiveFromStoreWithDistribution)
+	return p.predictWithSelectedEvidence(userCell, dxCell, userCoarse, dxCoarse, band, mode, noisePenalty, minObservationCount, p.cfg.BeaconMinObservationCount, true, now, p.receiveFromStoreWithDistribution)
 }
 
 type evidenceSelector func(store *Store, userCell, dxCell CellID, userCoarse, dxCoarse CellID, band string, noisePenalty float64, now time.Time) (sampleWithBins, InsufficientReason, bool)
 
-func (p *Predictor) predictWithSelectedEvidence(userCell, dxCell CellID, userCoarse, dxCoarse CellID, band string, mode string, noisePenalty float64, minObservationCount int, receiverMinObservationCount int, source PredictionSource, beaconRX bool, now time.Time, selectEvidence evidenceSelector) Result {
+func (p *Predictor) predictWithSelectedEvidence(userCell, dxCell CellID, userCoarse, dxCoarse CellID, band string, mode string, noisePenalty float64, minObservationCount int, receiverMinObservationCount int, beaconRX bool, now time.Time, selectEvidence evidenceSelector) Result {
 	insufficient := "?"
 	if p != nil && p.cfg.GlyphSymbols.Insufficient != "" {
 		insufficient = p.cfg.GlyphSymbols.Insufficient
@@ -198,7 +208,7 @@ func (p *Predictor) predictWithSelectedEvidence(userCell, dxCell CellID, userCoa
 	}
 
 	modeKey := normalizeMode(mode)
-	makeResult := func(sample Sample, p50DB float64, hasP50 bool, source PredictionSource, capWouldBlock bool) Result {
+	makeResult := func(sample Sample, p50DB float64, hasP50 bool, capWouldBlock bool) Result {
 		class := classUnlikely
 		glyph := p.cfg.GlyphSymbols.Unlikely
 		if hasP50 {
@@ -227,7 +237,7 @@ func (p *Predictor) predictWithSelectedEvidence(userCell, dxCell CellID, userCoa
 			ReceiverRequired:              p.requiredReceiverCount(sample, receiverMinObservationCount),
 			CapLimited:                    sample.CapLimited,
 			CapWouldBlock:                 capWouldBlock,
-			Source:                        source,
+			Source:                        SourceCombined,
 			BeaconRX:                      beaconRX,
 		}
 	}
@@ -274,7 +284,7 @@ func (p *Predictor) predictWithSelectedEvidence(userCell, dxCell CellID, userCoa
 	countOK := merged.RecentSupport.meetsMinimum(minObservationCount)
 	receiverOK := p.receiverGateMeetsMinimum(merged.Sample, receiverMinObservationCount)
 	if ok && merged.Weight >= p.cfg.MinEffectiveWeight && countOK && receiverOK && merged.HasP50 {
-		return makeResult(merged.Sample, merged.P50DB, merged.HasP50, source, capWouldBlock)
+		return makeResult(merged.Sample, merged.P50DB, merged.HasP50, capWouldBlock)
 	}
 	if ok {
 		if reason == InsufficientNone {
@@ -594,6 +604,9 @@ func (p *Predictor) PurgeStale(now time.Time) int {
 	if p.combined != nil {
 		removed += p.combined.PurgeStale(now)
 	}
+	if p.cw != nil {
+		removed += p.cw.purge(now)
+	}
 	return removed
 }
 
@@ -602,7 +615,13 @@ func (p *Predictor) Compact(minPeak int, shrinkRatio float64) int {
 	if p == nil || !p.cfg.Enabled || p.combined == nil {
 		return 0
 	}
-	return p.combined.Compact(minPeak, shrinkRatio)
+	n := p.combined.Compact(minPeak, shrinkRatio)
+	if p.cw != nil {
+		p.cw.mu.Lock()
+		n += p.cw.store.Compact(minPeak, shrinkRatio)
+		p.cw.mu.Unlock()
+	}
+	return n
 }
 
 // TotalBuckets returns the total buckets across all stores.
@@ -610,7 +629,11 @@ func (p *Predictor) TotalBuckets() int {
 	if p == nil || !p.cfg.Enabled || p.combined == nil {
 		return 0
 	}
-	return p.combined.TotalBuckets()
+	n := p.combined.TotalBuckets()
+	if p.cw != nil {
+		n += p.CWStats().Buckets
+	}
+	return n
 }
 
 // RefreshStatsSnapshot recomputes the cached bucket-count snapshot used by

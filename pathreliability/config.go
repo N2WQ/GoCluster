@@ -19,6 +19,8 @@ import (
 
 // Config holds tuning knobs for path reliability aggregation and display.
 type Config struct {
+	// Preserve the replay fingerprint of pre-agreement configurations when off.
+	CWAgreementEnabled                 bool                       `yaml:"cw_agreement_enabled" json:",omitempty"`
 	Enabled                            bool                       `yaml:"enabled"`
 	AllowedBands                       []string                   `yaml:"allowed_bands"`
 	DefaultHalfLifeSec                 int                        `yaml:"default_half_life_seconds"`               // fallback half-life when band not listed
@@ -651,6 +653,10 @@ func rejectRemovedPathReliabilityKeys(bs []byte) error {
 		key := strings.ToLower(strings.TrimSpace(doc.Content[i].Value))
 		value := doc.Content[i+1]
 		switch key {
+		case "cw_agreement_enabled":
+			if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!bool" {
+				return fmt.Errorf("cw_agreement_enabled requires a boolean")
+			}
 		case "clamp_min", "clamp_max":
 			return fmt.Errorf("field %s not found in type pathreliability.Config", key)
 		case "glyph_thresholds":

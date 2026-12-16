@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `fddca907c6efb228`
+- Source fingerprint: `7ff9bdb8581c4e83`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,10 +12,10 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 239 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 240 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 92 |
-| `dxcluster/telnet` | `telnet` | 96 | 209 |
+| `dxcluster/telnet` | `telnet` | 96 | 210 |
 
 ## In-Scope Package Edges
 
@@ -281,6 +281,7 @@ Test files:
 - `internal/cluster/custom_scp_family_delivery_test.go`
 - `internal/cluster/custom_scp_freshness_delivery_test.go`
 - `internal/cluster/custom_scp_static_future_delivery_test.go`
+- `internal/cluster/cw_agreement_test.go`
 - `internal/cluster/cw_decay_retention_test.go`
 - `internal/cluster/cw_retention_delivery_test.go`
 - `internal/cluster/cw_speed_archive_test.go`
@@ -974,6 +975,7 @@ Test files:
 - `telnet/configuration_v7_integration_test.go`
 - `telnet/cty_grid_test.go`
 - `telnet/cty_jurisdiction_test.go`
+- `telnet/cw_agreement_test.go`
 - `telnet/cw_publication_bench_test.go`
 - `telnet/cw_publication_test.go`
 - `telnet/cwspeed_test.go`
@@ -1143,6 +1145,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0423](../decisions/ADR-0423-cw-agreement.md) | Accepted | 2026-12-16 | path reliability, cluster, telnet | `area:internal/cluster, area:telnet` |
 | [ADR-0421](../decisions/ADR-0421-windows-cluster-test-progress.md) | Accepted | 2026-12-16 | Windows package tests | `path:internal/cluster` |
 | [ADR-0418](../decisions/ADR-0418-mode-evidence.md) | Accepted | 2026-12-15 | spot, ingest, output | `area:spot, path:internal/cluster, path:spot` |
 | [ADR-0417](../decisions/ADR-0417-dxspider-login.md) | Accepted | 2026-12-15 | peer | `area:peer, path:peer` |

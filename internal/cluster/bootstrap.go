@@ -1230,7 +1230,7 @@ func processPSKRPathOnlySpot(s *spot.Spot, arrival time.Time, predictor *pathrel
 	}
 	// Spot SNR reflects DX -> DE (spotter is the receiver).
 	receiverHash := pathReceiverHash(s)
-	admission := predictor.UpdateWithReceiverHash(bucket, cells.deFine, cells.dxFine, cells.deCoarse, cells.dxCoarse, band, ft8, 1.0, pathreliability.ObservationTimes{ObservedAt: s.Time, ArrivedAt: arrival}, s.IsBeacon, receiverHash)
+	admission := predictor.UpdateModeWithReceiverHash(mode, bucket, cells.deFine, cells.dxFine, cells.deCoarse, cells.dxCoarse, band, ft8, 1.0, pathreliability.ObservationTimes{ObservedAt: s.Time, ArrivedAt: arrival}, s.IsBeacon, receiverHash)
 	if !admission.Accepted() {
 		if admission.Status == pathreliability.AdmissionRejectedTime {
 			recordPathOnlyDrop(stats, pathOnlyDropTime)

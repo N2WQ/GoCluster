@@ -492,6 +492,7 @@ func (r *clusterRuntime) startPathPredictorMaintenance() {
 		compactMinPeak := 1000
 		compactRatio := 0.5
 		var lastCompact time.Time
+		var lastCWResets uint64
 		for {
 			select {
 			case <-r.ctx.Done():
@@ -499,6 +500,11 @@ func (r *clusterRuntime) startPathPredictorMaintenance() {
 			case <-ticker.C:
 				now := time.Now().UTC()
 				r.pathPredictor.PurgeStale(now)
+				// Coalesce overloads on the existing tick, outside predictor locks.
+				if stats := r.pathPredictor.CWStats(); stats.Resets != lastCWResets {
+					log.Printf("CW agreement history reset after capacity limit: resets=%d buckets=%d open_pairs=%d", stats.Resets, stats.Buckets, stats.OpenPairs)
+					lastCWResets = stats.Resets
+				}
 				if lastCompact.IsZero() || now.Sub(lastCompact) >= compactInterval {
 					if compacted := r.pathPredictor.Compact(compactMinPeak, compactRatio); compacted > 0 {
 						log.Printf("Path predictor compacted %d shards", compacted)

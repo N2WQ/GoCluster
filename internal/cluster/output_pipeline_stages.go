@@ -404,7 +404,7 @@ func (p *outputPipeline) prepareFanoutSpot(ctx *outputSpotContext) bool {
 						// rejection must not drop fanout or rewrite the source timestamp.
 						arrival := time.Now().UTC()
 						receiverHash := pathReceiverHash(s)
-						admission := p.pathPredictor.UpdateWithReceiverHash(bucket, cells.deFine, cells.dxFine, cells.deCoarse, cells.dxCoarse, band, ft8, 1.0, pathreliability.ObservationTimes{ObservedAt: s.Time, ArrivedAt: arrival}, s.IsBeacon, receiverHash)
+						admission := p.pathPredictor.UpdateModeWithReceiverHash(mode, bucket, cells.deFine, cells.dxFine, cells.deCoarse, cells.dxCoarse, band, ft8, 1.0, pathreliability.ObservationTimes{ObservedAt: s.Time, ArrivedAt: arrival}, s.IsBeacon, receiverHash)
 						if admission.Accepted() {
 							if p.pathReport != nil {
 								p.pathReport.ObserveWithCells(s, admission.EffectiveObservation, cells.deCoarse, cells.dxCoarse)

@@ -5066,6 +5066,9 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 			return res, trace
 		}
 		s.recordVOACAPP50Compare(res, req, now)
+		if cfg.CWAgreementEnabled {
+			res = pathreliability.ApplyCWAgreement(res, res, res.P50DB, res.HasP50, cfg)
+		}
 		return res, trace
 	}
 	if res.Source != pathreliability.SourceInsufficient {
@@ -5094,6 +5097,9 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 	if res.BeaconRX {
 		return s.pathResultWithBeaconReceiveFallback(res, req, forecast, cfg, trace)
 	}
+	// Finalize CW after the existing gates select the source. Aligned and
+	// upgraded labels use the exact effective forecast, as in the CW replay.
+	// Rounded diagnostic values can hide which side of the cutoff it falls on.
 	voacapDB := forecast.EffectiveDB()
 	if res.HasP50 && forecast.HasPriorSigmaDB {
 		if bayesCfg, ok := cfg.BayesianFusionConfig(); ok {
@@ -5113,6 +5119,9 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 				} else {
 					trace.Outcome = sparseP50VOACAPOutcomeBayesianFused
 				}
+			}
+			if cfg.CWAgreementEnabled {
+				fused = pathreliability.ApplyCWAgreement(res, fused, fused.PosteriorDB, true, cfg)
 			}
 			return fused, trace
 		}
@@ -5149,7 +5158,11 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 		if trace.Active {
 			trace.Outcome = sparseP50VOACAPOutcomeAligned
 		}
-		return pathreliability.VOACAPAlignedResult(res, cfg, req.Mode, forecast), trace
+		final := pathreliability.VOACAPAlignedResult(res, cfg, req.Mode, forecast)
+		if cfg.CWAgreementEnabled {
+			final = pathreliability.ApplyCWAgreement(res, final, voacapDB, true, cfg)
+		}
+		return final, trace
 	}
 	upgradeSteps := pathreliability.ClassUpgradeSteps(p50Class, voacapClass)
 	if upgradeSteps > 1 {
@@ -5168,7 +5181,11 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 			if trace.Active {
 				trace.Outcome = sparseP50VOACAPOutcomeSparseUpgrade
 			}
-			return pathreliability.VOACAPSparseUpgradeResult(res, cfg, req.Mode, forecast), trace
+			final := pathreliability.VOACAPSparseUpgradeResult(res, cfg, req.Mode, forecast)
+			if cfg.CWAgreementEnabled {
+				final = pathreliability.ApplyCWAgreement(res, final, voacapDB, true, cfg)
+			}
+			return final, trace
 		}
 		s.recordVOACAPReliabilityGate(reason)
 		recordSparseTraceRELFailure(&trace, reason)

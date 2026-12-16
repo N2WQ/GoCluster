@@ -90,11 +90,13 @@ func TestPSKReporterRuntimeRecoversBothRoutes(t *testing.T) {
 		t.Fatal("recovered feed did not reach the ordinary ingest boundary")
 	}
 	pskrZeroAwaitPopulation(ctx, t, r.pathPredictor, pathOnly, observed)
+	// The path-only consumer publishes evidence before incrementing updates.
+	// Join it before checking both the counter and the retired client.
+	r.stopPSKReporterFeed()
 	if r.pskrPathOnlyStats.updates.Load() == 0 {
 		t.Fatal("recovered WSPR observation did not pass the production path-only consumer")
 	}
 
-	r.stopPSKReporterFeed()
 	if client.IsConnected() || len(ingest) != 0 {
 		t.Fatal("retired feed reported ready or sent an unexpected duplicate spot")
 	}

@@ -1,5 +1,24 @@
 # Understanding Path Predictions
 
+## Optional CW agreement
+
+Leave `cw_agreement_enabled: false` in `path_reliability.yaml` until fresh
+captures and a performance check confirm the change. The switch takes effect
+at startup. To roll back, set it to false and restart. Older configurations
+that omit the switch keep the original behavior.
+
+When enabled, ordinary CW spots on 80 through 10 metres use recent CW history
+where available. Otherwise the predictor adjusts the shared observations using
+the last six completed five-minute intervals. The HIGH label becomes more
+conservative. A path previously marked HIGH can appear as MEDIUM and disappear
+from a HIGH-only PATH filter. The switch leaves beacon predictions, other modes
+and forecasts without observations alone.
+
+The initial study reduced MEDIUM overestimates, at the cost of missing some
+strong signals. It measured reports that receivers decoded, not the chance
+of completing a contact. See [the decision](../../docs/decisions/ADR-0423-cw-agreement.md)
+for thresholds and recovery behavior.
+
 ## What Are Path Predictions?
 
 When path display is available, a single character can appear next to a spot. This character is a **path prediction glyph** - it's the cluster's educated guess about how good the radio path is between you and the DX station, based on real propagation data collected from thousands of stations worldwide.

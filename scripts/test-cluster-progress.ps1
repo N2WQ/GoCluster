@@ -2,6 +2,7 @@
 # services. Owner-loss deliberately leaves only this project's lease dirty.
 function Invoke-ClusterProgressFixtures([string]$Root) {
     $saved = @{}
+    $priorPath = $env:PATH
     try {
         foreach ($key in 'GOFLAGS', 'CCV2_PACED_QUAL', 'GOCLUSTER_CUSTOMSCP_FIXTURE', 'GOCLUSTER_FCC_RUNTIME_PROFILE',
             'GOCLUSTER_PATH_SHARDING_CAMPAIGN', 'GOCLUSTER_PATH_SHARDING_PROFILE', 'GOCLUSTER_PATH_SHARDING_SOAK',
@@ -11,8 +12,25 @@ function Invoke-ClusterProgressFixtures([string]$Root) {
         }
         # A nonempty value overrides any tags persisted by go env -w.
         $env:GOFLAGS = '-buildvcs=false'
-        Test-ClusterProgressProject $Root
+        $selectedGo = Resolve-ClusterProgressGo $Root
+
+        # A hosted image can already have Go when setup-go adds another.
+        # Keep the real tool first and exercise both direct launches with
+        # multiple application matches even on a single-install machine.
+        $extraRoot = Join-Path $Root 'additional Go'
+        $extraBin = Join-Path $extraRoot 'bin'
+        $null = [IO.Directory]::CreateDirectory($extraBin)
+        $extraGo = Join-Path $extraBin 'go.exe'
+        $first = Get-Command go.exe -CommandType Application -All -ErrorAction Stop | Select-Object -First 1
+        Copy-Item -LiteralPath $first.Source -Destination $extraGo
+        $env:PATH = $priorPath + [IO.Path]::PathSeparator + $extraBin
+        $matchesOnPath = @(Get-Command go -CommandType Application -ErrorAction Stop)
+        Assert ($matchesOnPath.Count -ge 2 -and $matchesOnPath[0].Source -eq $first.Source -and
+            $matchesOnPath.Source -contains $extraGo) 'Multiple Go applications were not visible in order.'
+        Test-ClusterProgressGoResolution $Root $extraRoot $extraGo
+        Test-ClusterProgressProject $Root $selectedGo
     } finally {
+        $env:PATH = $priorPath
         foreach ($key in $saved.Keys) {
             $prior = $saved[$key]
             if ($null -eq $prior) { $prior = [NullString]::Value }
@@ -21,7 +39,58 @@ function Invoke-ClusterProgressFixtures([string]$Root) {
     }
 }
 
-function Test-ClusterProgressProject([string]$Root) {
+# Match the runner's module-local toolchain selection. Get-Command can return
+# several paths, and even the first launcher can select another toolchain.
+function Resolve-ClusterProgressGo([string]$Root) {
+    Push-Location -LiteralPath $Root
+    try {
+        $roots = @(& go env GOROOT)
+        if ($LASTEXITCODE -ne 0) { throw "Progress fixture go env GOROOT failed (exit $LASTEXITCODE)." }
+        if ($roots.Count -ne 1 -or -not [IO.Path]::IsPathFullyQualified($roots[0])) {
+            throw 'Progress fixture requires one absolute GOROOT.'
+        }
+        $image = Join-Path $roots[0] 'bin/go.exe'
+        if (-not [IO.File]::Exists($image)) { throw "Progress fixture Go executable missing: $image" }
+        return $image
+    } finally { Pop-Location }
+}
+
+function Test-ClusterProgressGoResolution([string]$Root, [string]$ExtraRoot, [string]$ExtraGo) {
+    $callerDirectory = $PWD.Path
+    $callerPath = $env:PATH
+    $callerExit = $global:LASTEXITCODE
+    # Scope this stand-in to resolution only. The selected root deliberately
+    # differs from PATH's first match. All job tests below run real Go.
+    function go {
+        Assert ($PWD.Path -eq $Root -and ($args -join ' ') -ceq 'env GOROOT') 'Wrong Go lookup directory or arguments.'
+        $global:LASTEXITCODE = $probe.Exit
+        $probe.Output
+    }
+    try {
+        foreach ($probe in @(
+            @{ Exit=0; Output=$ExtraRoot; Error='' }
+            @{ Exit=9; Output=$ExtraRoot; Error='go env GOROOT failed (exit 9)' }
+            @{ Exit=0; Output=@(); Error='requires one absolute GOROOT' }
+            @{ Exit=0; Output=@($ExtraRoot, $Root); Error='requires one absolute GOROOT' }
+            @{ Exit=0; Output='relative'; Error='requires one absolute GOROOT' }
+            @{ Exit=0; Output=$Root; Error='Go executable missing' }
+        )) {
+            $failure = $null
+            $resolved = $null
+            try { $resolved = Resolve-ClusterProgressGo $Root }
+            catch { $failure = $_.Exception.Message }
+            Assert ($PWD.Path -ceq $callerDirectory -and $env:PATH -ceq $callerPath) 'Go lookup changed caller state.'
+            if ($probe.Error) {
+                Assert ($failure -and $failure.Contains($probe.Error)) "Expected $($probe.Error), got: $failure"
+            } else {
+                Assert (-not $failure -and $resolved -is [string] -and $resolved -eq $ExtraGo) "Wrong selected Go: $resolved $failure"
+            }
+        }
+    } finally { $global:LASTEXITCODE = $callerExit }
+    Write-Host 'PASS: multiple Go applications, project-selected executable and invalid toolchain refusal.'
+}
+
+function Test-ClusterProgressProject([string]$Root, [string]$SelectedGo) {
     $runner = Join-Path $Root 'scripts/test-windows.ps1'
     $directory = Join-Path $Root 'internal/cluster'
     $binary = Join-Path $Root '.tmp/windows-tests/dxcluster/internal/cluster/package.test.exe'
@@ -157,7 +226,8 @@ func TestFault(t *testing.T) {
     # Use the same prepared image and converter. The first completed case
     # starts a fresh idle interval. Startup failure or a different cancellation
     # cannot qualify as an idle timeout during the fault.
-    $go = (Get-Command go -CommandType Application).Source
+    $go = Resolve-ClusterProgressGo $Root
+    Assert ($go -is [string] -and $go -eq $SelectedGo) 'Adding a Go candidate changed the selected toolchain.'
     $arguments = @('tool', 'test2json', '-t', '-p', $package, $binary,
         '-test.v=test2json', '-test.paniconexit0', '-test.count=1', '-test.timeout=1m')
     foreach ($mode in 'silent', 'chatter', 'hold') {

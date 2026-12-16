@@ -8,6 +8,15 @@ The main landing page [`../README.md`](../README.md) explains path reliability i
 
 ## Data Sources
 
+The optional [CW agreement method](../docs/decisions/ADR-0423-cw-agreement.md)
+adds a bounded CW store alongside the shared store. Both production ingestion
+routes must preserve the mode via `UpdateModeWithReceiverHash`. The older
+bucket-only API cannot distinguish modes. Select evidence before fallback
+and call `ApplyCWAgreement` once with the original live result and the
+unrounded final signal. The selected median and posterior retain their
+numeric meaning. The final class and glyph drive PATH filtering and display.
+The general class thresholds below continue to apply to measured reports.
+
 The predictor accepts only these ingest modes:
 
 - `FT8`

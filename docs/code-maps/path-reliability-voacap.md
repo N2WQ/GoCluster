@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `6f850a010d3195c0`
+- Source fingerprint: `0e0c5b91e23e9f40`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -14,7 +14,7 @@
 | `dxcluster/internal/propprior` | `internal/propprior` | 4 | 5 |
 | `dxcluster/internal/propprior/feed` | `internal/propprior/feed` | 5 | 4 |
 | `dxcluster/internal/solarpath` | `internal/solarpath` | 3 | 1 |
-| `dxcluster/pathreliability` | `pathreliability` | 29 | 62 |
+| `dxcluster/pathreliability` | `pathreliability` | 32 | 63 |
 | `dxcluster/solarweather` | `solarweather` | 9 | 8 |
 
 ## In-Scope Package Edges
@@ -89,6 +89,9 @@ Source files:
 - `pathreliability/band.go`
 - `pathreliability/candidate_query.go`
 - `pathreliability/config.go`
+- `pathreliability/cw_calibration.go`
+- `pathreliability/cw_history.go`
+- `pathreliability/cw_prediction.go`
 - `pathreliability/grid.go`
 - `pathreliability/h3map.go`
 - `pathreliability/h3map_stub.go`
@@ -129,6 +132,7 @@ Test files:
 - `pathreliability/compaction_contract_test.go`
 - `pathreliability/compaction_heap_test.go`
 - `pathreliability/config_test.go`
+- `pathreliability/cw_agreement_test.go`
 - `pathreliability/grid_test.go`
 - `pathreliability/h3map_test.go`
 - `pathreliability/h3required_test.go`
@@ -206,6 +210,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0423](../decisions/ADR-0423-cw-agreement.md) | Accepted | 2026-12-16 | path reliability, cluster, telnet | `path:pathreliability` |
 | [ADR-0408](../decisions/ADR-0408-bayesian-sparse-path-fusion.md) | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | `path:pathreliability` |
 | [ADR-0403](../decisions/ADR-0403-sondaml-v44-weights-cutover.md) | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | `area:internal/propprior, path:internal/propprior, path:pathreliability` |
 | [ADR-0402](../decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md) | Accepted | 2026-12-02 | path reliability, SondaML, config, SHOW PROP | `path:internal/propprior, path:pathreliability` |
