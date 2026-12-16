@@ -11,13 +11,26 @@ import zipfile
 
 import history
 import receipt
+import recovery
 import report
 from repository import GitHub, production
 
 
-def select(api, sha):
+def already_published(snapshot, day):
+    # Use the verified GitHub publication time, not the build date in the tag.
+    published = snapshot.proof[snapshot.latest["id"]].published.date()
+    if published > day:
+        raise RuntimeError("Latest publication time is in the future")
+    return published == day
+
+
+def select(api, sha, *, scheduled_day=None):
     snapshot = history.scan(api)
     latest = snapshot.latest
+    if scheduled_day is not None and already_published(snapshot, scheduled_day):
+        # Distinct from an unchanged commit, which still requires retention.
+        return dict(changed="closed", base=snapshot.sha, base_tag=latest["tag_name"],
+                    base_id=str(latest["id"]))
     # Equality is a valid no-op. Strict ancestry is for actual upgrades only.
     if sha != snapshot.sha:
         if sha in snapshot.commits.values():
@@ -28,11 +41,13 @@ def select(api, sha):
                 changed="true" if snapshot.sha != sha else "false")
 
 
-def check_history(api, build, base_id, draft=None):
+def check_history(api, build, base_id, draft=None, *, dry_run=False):
     snapshot = history.scan(api, ignore_draft=draft)
     if (str(snapshot.latest["id"]) != base_id or snapshot.sha != build["base"]
             or snapshot.latest["tag_name"] != build["base_tag"]):
         raise RuntimeError("release baseline moved")
+    if not dry_run and already_published(snapshot, datetime.now(UTC).date()):
+        raise RuntimeError("Latest was already published today")
     # The historical anchor occupies one commit slot. The pending draft
     # is excluded from the second scan, so reserve its slot both times.
     if len(snapshot.commits) - 1 >= history.MAX_MANAGED or len(snapshot.releases) >= history.MAX_ROWS:
@@ -81,7 +96,7 @@ def publish(api, folder, build, base_id, *, dry_run):
     tag = build["tag"]
     fields = dict(tag_name=tag, target_commitish=build["sha"], name=tag, body=body,
                   draft=True, prerelease=False)
-    check_history(api, build, base_id)
+    check_history(api, build, base_id, dry_run=dry_run)
     if dry_run:
         print(f"Read-only rehearsal passed for {tag} at {build['sha']}. No remote changes.")
         return
@@ -130,7 +145,15 @@ def main(phase):
             subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, timeout=15).strip() != sha):
         raise RuntimeError("checkout differs from event")
     if phase == "select":
-        data = select(GitHub(), sha)
+        day = None
+        if live:
+            now = datetime.now(UTC)
+            day = now.date()
+            if os.environ["ADMISSION_DAY"] != day.isoformat() or now.time() < recovery.OPEN:
+                raise RuntimeError("scheduled comparison expired before selection")
+        data = select(GitHub(), sha, scheduled_day=day)
+        if data["changed"] == "closed":
+            print("Latest was published today. Skipping both qualification and cleanup.")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             for key, value in data.items():
                 print(f"{key}={value}", file=out)

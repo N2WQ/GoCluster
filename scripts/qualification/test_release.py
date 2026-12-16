@@ -1,6 +1,7 @@
 """Exercise the live decision path against an in-memory repository, never GitHub."""
 
 from copy import deepcopy
+from datetime import UTC, datetime
 import hashlib
 import json
 import os
@@ -67,6 +68,8 @@ class Publisher(Inventory):
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
+        self.clock = self.enterContext(patch("release.datetime"))
+        self.clock.now.return_value = datetime(2026, 12, 16, 9, tzinfo=UTC)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
@@ -101,6 +104,26 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(api.get("releases/latest")["id"], 482628969)
         self.assertEqual(release.select(api, "a"*40)["changed"], "false")
         self.assertEqual(api.deletes, [])
+
+    def test_publication_day(self):
+        api = Publisher()
+        self.invoke(api)
+        # Previous day's tag, actually published just after midnight.
+        api.draft["published_at"] = "2026-12-17T00:00:01Z"
+        day = datetime(2026, 12, 17, tzinfo=UTC).date()
+        with patch("release.subprocess.run") as ancestry:
+            for sha in (self.build["sha"], "b"*40):
+                self.assertEqual(release.select(api, sha, scheduled_day=day)["changed"], "closed")
+            ancestry.assert_not_called()
+        self.assertEqual(api.deletes, [])
+        with self.assertRaisesRegex(RuntimeError, "future"):
+            release.select(api, "b"*40, scheduled_day=self.clock.now.return_value.date())
+        # Exercise the publisher independently of the upstream gate.
+        self.clock.now.return_value = datetime(2026, 12, 15, 23, tzinfo=UTC)
+        api = Publisher()
+        with self.assertRaisesRegex(RuntimeError, "already published"):
+            self.invoke(api)
+        self.assertEqual(api.writes, [])
 
     def test_capacity(self):
         api = Publisher()

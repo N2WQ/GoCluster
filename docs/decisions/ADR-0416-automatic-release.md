@@ -12,6 +12,9 @@ and Arm startup or keep the hosted build and published bytes together.
 
 ## Decision
 
+[ADR-0420](ADR-0420-release-schedule-recovery.md) updates the schedule
+and defines when a daily comparison has already started.
+
 Schedule one regular release daily at 08:30 UTC on the public repository's
 main branch. Use the scheduled commit throughout, including fresh CI and race
 runs. Skip packaging for an unchanged commit. Require strict ancestry from

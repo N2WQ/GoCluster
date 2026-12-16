@@ -4,7 +4,7 @@ on:
   push:
     branches: [qualify-stage4]
   schedule:
-    - cron: '30 8 * * *'
+    - cron: '30 8-23 * * *'
 
 # Serialize publication and expiration without interrupting a pending draft.
 concurrency:
@@ -15,13 +15,38 @@ permissions:
   contents: read
 
 jobs:
-  # Every gate depends on this job. A partial rerun inherits its old
-  # attempt number and cannot qualify a mix of old and new jobs.
-  start:
+  recovery:
     if: >-
       github.repository == 'N2WQ/GoCluster' && github.event.repository.visibility == 'public' &&
       ((github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/qualify-stage4') ||
-       (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))
+       (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == '1'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+      day: ${{ steps.check.outputs.day }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/qualification
+          persist-credentials: false
+      - name: Check for an earlier release attempt
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/qualification/recovery.py
+
+  # The job and comparison step names identify the daily attempt in
+  # GitHub's original job records. Keep them stable across upgrades.
+  start:
+    needs: recovery
+    if: >-
+      (github.event_name == 'push' || github.run_attempt == '1') &&
+      needs.recovery.outputs.allowed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -41,21 +66,23 @@ jobs:
       - name: Compare captured commit with latest release
         id: select
         env:
+          ADMISSION_DAY: ${{ needs.recovery.outputs.day }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -B scripts/qualification/release.py select
 
   ci:
     needs: start
-    if: needs.start.outputs.changed == 'true'
+    if: (github.event_name == 'push' || github.run_attempt == '1') && needs.start.outputs.changed == 'true'
     uses: ./.github/workflows/ci.yml
 
   race:
     needs: start
-    if: needs.start.outputs.changed == 'true'
+    if: (github.event_name == 'push' || github.run_attempt == '1') && needs.start.outputs.changed == 'true'
     uses: ./.github/workflows/nightly-race.yml
 
   build:
     needs: [start, ci, race]
+    if: github.event_name == 'push' || github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
@@ -118,6 +145,7 @@ jobs:
 
   native:
     needs: build
+    if: github.event_name == 'push' || github.run_attempt == '1'
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -170,7 +198,8 @@ jobs:
   report:
     needs: [start, ci, race, build, native]
     if: >-
-      always() && needs.start.result == 'success' && needs.start.outputs.changed == 'true'
+      always() && (github.event_name == 'push' || github.run_attempt == '1') &&
+      needs.start.result == 'success' && needs.start.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:

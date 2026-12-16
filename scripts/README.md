@@ -276,9 +276,19 @@ See [ADR-0415](../docs/decisions/ADR-0415-shared-release-packaging.md).
 
 ### Automatic release
 
-After activation on `main`, [Automatic release](../.github/workflows/release.yml)
-is scheduled daily at 08:30 UTC (03:30 Eastern standard time, 04:30 daylight).
-The scheduled event supplies the commit. Later pushes wait for another day.
+[Automatic release](../.github/workflows/release.yml) has 16 opportunities
+daily, hourly from 08:30 through 23:30 UTC. The first is 03:30 Eastern
+standard time or 04:30 daylight time. GitHub can delay or drop scheduled
+events. If all 16 are missed, the next opportunity is the following day.
+
+The first scheduled run to start comparing its captured `main` commit with
+Latest uses the day's attempt. A missing trigger or a confirmed skip before
+that comparison lets the next hourly check take over. Once comparison
+starts, later checks skip even if the commit is unchanged, tests fail, the
+run is cancelled or a new commit arrives. A green hourly check alone does
+not mean a release was published. See the check summary for the earlier
+run and inspect that run's result.
+
 If it matches Latest, only cleanup is needed. Otherwise the commit must descend
 from Latest. Both CI and Nightly Race must pass afresh on that commit.
 The independent race schedule continues. No manual trigger or rerun can publish.
@@ -288,6 +298,12 @@ can be created. The publisher checks the previous release again, uploads
 four archives and `SHA256SUMS`, checks GitHub's digests and the draft,
 then publishes a regular release as Latest. It verifies immutability, the
 tag, assets and Latest after publication. There is no second nightly channel.
+
+**Cutover.** Check the [workflow runs](https://github.com/N2WQ/GoCluster/actions/workflows/release.yml)
+for queued or active schedules using the previous workflow. Let them finish
+and check the outcome before updating `main`. A run already admitted can
+finish after midnight. If its release appeared today in UTC, today's next
+comparison skips both publication and cleanup, even for a different commit.
 
 **Activation checklist.** Before integrating this workflow, a repository
 administrator must enable [immutable releases](https://docs.github.com/en/repositories/releasing-projects-on-github/immutable-releases)
@@ -299,7 +315,16 @@ migration boundary before activation. Check for drafts and confirm only
 this workflow manages releases, Latest and release tags. GitHub cannot
 lock the interval between these checks and the next write.
 
-**Recovery.** Check the Actions run and actual GitHub state before intervening.
+**Recovery.** The read-only check examines up to 100 workflow runs and the
+original job results for earlier scheduled runs today. Preserve these records.
+Missing run numbers, ambiguous cancellations and API errors block the check.
+Inspect the failing step, verify Actions read access and check prior runs,
+drafts and release tags. Later checks can proceed when history is conclusive.
+Never delete a run to force recovery. A new UTC day can proceed once the
+check has a complete history back to a previous day or the first run.
+See [ADR-0420](../docs/decisions/ADR-0420-release-schedule-recovery.md).
+
+Check the Actions run and actual GitHub state before intervening.
 A failed run can leave a draft or even a published release if confirmation
 failed. Stop automation if protection is missing. Inspect any conflicting
 draft, tag or unexpected release with the owner. Never blindly retry a write.

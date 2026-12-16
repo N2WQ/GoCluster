@@ -9,6 +9,10 @@ from fixtures import require_pass
 
 if __name__ == "__main__":
     cases = {
+        "test_recovery.RecoveryTests": (
+            "window_and_midnight", "missed_and_cancelled", "claim_survives_rerun_and_failure",
+            "intervening_runs", "history_integrity", "incomplete_attempt", "entry_points",
+        ),
         "test_history.HistoryTests": (
             "multi_page_boundary_and_exact_cutoff", "latest_survives_long_idle_period",
             "disallow_rollback_duplicate_or_partial_history", "draft_exception_requires_exact_pending_id",
@@ -17,7 +21,7 @@ if __name__ == "__main__":
             "unconfirmed_ref_delete_never_retried", "backlog_and_malformed_pagination_are_bounded",
         ),
         "test_release.ReleaseTests": (
-            "publish", "capacity", "selection", "collision_and_substitution", "unverified_draft",
+            "publish", "publication_day", "capacity", "selection", "collision_and_substitution", "unverified_draft",
             "ambiguous_publication", "trigger_boundary", "rest_boundary",
         ),
     }
