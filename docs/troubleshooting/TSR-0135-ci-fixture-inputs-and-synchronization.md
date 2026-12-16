@@ -10,6 +10,43 @@ Led To ADR(s): ADR-0419, ADR-0421
 
 ## RCA Summary
 
+### 2026-12-16 Login mismatch control closed its own pipe
+
+[Windows job 153645984118](https://github.com/N2WQ/GoCluster/actions/runs/49861150151/job/153645984118)
+failed `TestDeliveryLoginFailures` with `io: read/write on closed pipe`
+after the real client had registered. The empty command in the failure
+came from the synthetic greeting check. Its peer could send a buffered
+receipt and close before `deliveryExchange` set the deadline. Go rejects
+that operation when either end of a pipe is closed. Forcing the peer to
+run first reproduced the failure on the original fixture.
+
+Keep the real TCP submission failure, retirement and readmission outside
+the virtual clock. In the four synthetic exchanges the peer now waits for
+client EOF or one forbidden extra byte. Check that it remains blocked
+through the exchange, then close the client, join the reader and check
+the exact bytes and read result. Require just the seventeenth line to
+remain unread. A defect that stopped at fifteen still reported the same
+sixteen-line error and failed this remaining-input check.
+
+### 2026-12-16 Windows progress fixture failed before the stall
+
+In [CI 49855801752](https://github.com/N2WQ/GoCluster/actions/runs/49855801752/job/153627042864)
+the Windows product suite passed 16,256 cases. The subsequent self-test
+reported `Wrong silent expiry` with an invalid filename at process creation.
+Check whether the child reached `TestReady` before investigating a timeout.
+
+With two Go installations on PATH, `(Get-Command go -CommandType Application).Source`
+returned both paths. PowerShell combined them into one filename for the native
+launcher. The unchanged fixture reproduced Windows error 123 locally. The
+hosted log did not list every PATH entry. The earlier repair in `5d40e7f2`
+covered a different lookup in the runner tests.
+
+The progress fixture now asks Go for GOROOT inside the disposable module
+and requires one existing absolute `bin/go.exe` for both direct launch paths.
+The runner self-test adds a second Go candidate and separately checks a
+project-selected toolchain that differs from the first PATH match. A launch
+failure must still fail the fixture before it can earn a stall verdict.
+
 ### 2026-12-16 Distinguishing failed work from elapsed suite time
 
 [Windows CI 48799469705](https://github.com/N2WQ/GoCluster/actions/runs/48799469705/job/150033307541)

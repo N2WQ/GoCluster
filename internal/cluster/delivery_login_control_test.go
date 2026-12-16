@@ -90,24 +90,44 @@ func TestDeliveryLoginFailures(t *testing.T) {
 		{"", "CUSTOMSCP_READY", "CUSTOMSCP_READY_EXTRA"},
 		{"SET DIAG CONF", "Diagnostic comments: CONF", "Diagnostic comments: CONFLICT"},
 	} {
-		local, remote := net.Pipe()
-		wire := strings.Repeat(tc.wrong+"\r\n", 16) + tc.want + "\r\n"
-		received := make(chan string, 1)
-		go func() {
-			defer remote.Close()
+		synctest.Test(t, func(t *testing.T) {
+			local, remote := net.Pipe()
+			wantWire := ""
 			if tc.command != "" {
-				line, _ := bufio.NewReader(remote).ReadString('\n')
-				received <- line
-			} else {
-				received <- ""
+				wantWire = tc.command + "\r\n"
 			}
-		}()
-		err := deliveryExchange(local, bufio.NewReader(strings.NewReader(wire)), tc.command, tc.want)
-		local.Close()
-		got := <-received
-		if err == nil || !strings.Contains(err.Error(), "16 lines") || strings.TrimSpace(got) != tc.command {
-			t.Fatalf("wire %q, match %q: %v", got, tc.want, err)
-		}
+			var got []byte
+			var readErr error
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				defer remote.Close()
+				// Wait for client EOF even on greeting-only exchanges. One
+				// extra byte is enough to reject unexpected command output.
+				got, readErr = io.ReadAll(io.LimitReader(remote, int64(len(wantWire)+1)))
+			}()
+			// Force the reader-first schedule that used to close the peer
+			// before deliveryExchange could set its deadline.
+			synctest.Wait()
+			last := tc.want + "\r\n"
+			reader := bufio.NewReader(strings.NewReader(strings.Repeat(tc.wrong+"\r\n", 16) + last))
+			err := deliveryExchange(local, reader, tc.command, tc.want)
+			synctest.Wait()
+			select {
+			case <-done:
+				t.Errorf("%q peer finished before client close", tc.want)
+			default:
+			}
+			local.Close()
+			<-done
+			if readErr != nil || string(got) != wantWire {
+				t.Errorf("wire %q, want %q: %v", got, wantWire, readErr)
+			}
+			rest, restErr := io.ReadAll(reader)
+			if err == nil || !strings.Contains(err.Error(), "16 lines") || restErr != nil || string(rest) != last {
+				t.Fatalf("match %q: %v, remaining %q (want %q): %v", tc.want, err, rest, last, restErr)
+			}
+		})
 	}
 }
 
