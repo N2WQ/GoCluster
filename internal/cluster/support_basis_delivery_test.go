@@ -29,6 +29,9 @@ func newSupportBasisRuntimeFixture(t *testing.T, source string, custom bool, pat
 	t.Helper()
 	f := supportBasisRuntimeFixture{familyDeliveryFixture: acceptedLearningPathsFixture(t, source, custom, 1, 8, true, false)}
 	at := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Second)
+	if strings.HasPrefix(path, "retry_") {
+		accelerateManualReleases(t, f.pipeline)
+	}
 	f.control = acceptedLearningPathsControl(t, f.familyDeliveryFixture, at)
 	f.incoming = familyDeliveryInput{"K1ABC", "N0AAA", "zero weighted source", "P", at.Add(time.Second)}
 	p := f.pipeline
@@ -113,6 +116,7 @@ func (f supportBasisRuntimeFixture) resolveRetries(t *testing.T, suppress bool) 
 			envelope.spot.Confidence != "P" || !envelope.spot.ConfidencePercentOK || envelope.spot.ConfidencePercent != 0 {
 			t.Fatal("actual scheduler lost known-zero confidence or low-P reason")
 		}
+		f.assertPending(t, uint64(completed+1))
 		f.pipeline.handleStabilizerRelease(envelope)
 	}
 	p := f.pipeline

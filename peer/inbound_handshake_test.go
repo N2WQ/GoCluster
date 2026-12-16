@@ -39,7 +39,7 @@ func inboundEndSteps() []handshakeStep {
 
 func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 	t.Run("unknown peer rejected before banner", func(t *testing.T) {
-		runInboundScenario(t, inboundScenario{name: t.Name(), steps: []handshakeStep{
+		runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), steps: []handshakeStep{
 			{kind: handshakeExpectTx, matcher: exactLine("login:")},
 			{kind: handshakeSendRx, line: "N1REM"},
 			{kind: handshakeAwaitResult, timeout: time.Second, errCheck: errContains("unauthorized inbound peer")},
@@ -48,7 +48,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 	t.Run("disabled peer rejected before banner", func(t *testing.T) {
 		peer := inboundPeer(config.PeeringPeerFamilyDXSpider)
 		peer.Enabled = false
-		runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{peer}, steps: []handshakeStep{
+		runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{peer}, steps: []handshakeStep{
 			{kind: handshakeExpectTx, matcher: exactLine("login:")},
 			{kind: handshakeSendRx, line: "N1REM"},
 			{kind: handshakeAwaitResult, timeout: time.Second, errCheck: errContains("unauthorized inbound peer")},
@@ -57,7 +57,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 	t.Run("password rejected before banner", func(t *testing.T) {
 		peer := inboundPeer(config.PeeringPeerFamilyDXSpider)
 		peer.Password = "expected-test-password"
-		runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{peer}, wantRemoteCall: "N1REM", steps: []handshakeStep{
+		runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{peer}, wantRemoteCall: "N1REM", steps: []handshakeStep{
 			{kind: handshakeExpectTx, matcher: exactLine("login:")},
 			{kind: handshakeSendRx, line: "N1REM"},
 			{kind: handshakeExpectTx, matcher: exactLine("password:")},
@@ -68,7 +68,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 	t.Run("startup PC92 timeout remains unestablished", func(t *testing.T) {
 		steps := inboundLoginSteps(true)
 		steps = append(steps, handshakeStep{kind: handshakeSendRx, line: currentStartupPC92()}, handshakeStep{kind: handshakeAwaitResult, timeout: time.Second, errCheck: errIsTimeout})
-		runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyDXSpider)}, wantRemoteCall: "N1REM", wantPC9x: true, steps: steps})
+		runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyDXSpider)}, wantRemoteCall: "N1REM", wantPC9x: true, steps: steps})
 	})
 	t.Run("DXSpider completes without extra PC20", func(t *testing.T) {
 		steps := inboundLoginSteps(true)
@@ -80,7 +80,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 			handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC22^")},
 		)
 		steps = append(steps, inboundEndSteps()...)
-		runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyDXSpider)}, wantRemoteCall: "N1REM", wantPC9x: true, wantRegistered: true, steps: steps})
+		runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyDXSpider)}, wantRemoteCall: "N1REM", wantPC9x: true, wantRegistered: true, steps: steps})
 	})
 	for _, tc := range []struct {
 		name       string
@@ -101,7 +101,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 				handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC22^")},
 			)
 			steps = append(steps, inboundEndSteps()...)
-			runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{peer}, wantRemoteCall: "N1REM", wantRegistered: true, steps: steps})
+			runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{peer}, wantRemoteCall: "N1REM", wantRegistered: true, steps: steps})
 		})
 	}
 	for _, first := range []string{"PC18^CC Cluster Version: 6.0^6.0^", currentStartupPC92()} {
@@ -117,7 +117,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 				handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC22^")},
 			)
 			steps = append(steps, inboundEndSteps()...)
-			runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyCCluster)}, wantRemoteCall: "N1REM", wantPC9x: true, wantRegistered: true, steps: steps})
+			runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyCCluster)}, wantRemoteCall: "N1REM", wantPC9x: true, wantRegistered: true, steps: steps})
 		})
 	}
 	for _, tc := range []struct{ family, banner string }{
@@ -127,7 +127,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 		t.Run("family mismatch "+tc.family, func(t *testing.T) {
 			steps := inboundLoginSteps(true)
 			steps = append(steps, handshakeStep{kind: handshakeSendRx, line: tc.banner}, handshakeStep{kind: handshakeAwaitResult, timeout: time.Second, errCheck: errContains("family mismatch")})
-			runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{inboundPeer(tc.family)}, wantRemoteCall: "N1REM", steps: steps})
+			runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{inboundPeer(tc.family)}, wantRemoteCall: "N1REM", steps: steps})
 		})
 	}
 }
@@ -144,7 +144,7 @@ func TestInboundHandshakeCanonicalIdentityDoesNotWidenAuthentication(t *testing.
 		t.Run(tc.name, func(t *testing.T) {
 			peer := inboundPeer(config.PeeringPeerFamilyDXSpider)
 			peer.RemoteCallsign = tc.configured
-			runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{peer}, globalAllowCalls: tc.allow, steps: []handshakeStep{
+			runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{peer}, globalAllowCalls: tc.allow, steps: []handshakeStep{
 				{kind: handshakeExpectTx, matcher: exactLine("login:")},
 				{kind: handshakeSendRx, line: tc.presented},
 				{kind: handshakeAwaitResult, timeout: time.Second, errCheck: errContains("unauthorized inbound peer")},

@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `09330d4c562c065d`
+- Source fingerprint: `73de08ad85ce7b88`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -13,7 +13,7 @@
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 67 | 236 |
-| `dxcluster/peer` | `peer` | 65 | 144 |
+| `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 92 |
 | `dxcluster/telnet` | `telnet` | 96 | 209 |
 
@@ -661,6 +661,7 @@ Test files:
 - `peer/spot_relay_interop_test.go`
 - `peer/spot_relay_resources_test.go`
 - `peer/spot_relay_test.go`
+- `peer/startup_second_test.go`
 - `peer/timestamp_test.go`
 - `peer/topology_apply_test.go`
 - `peer/topology_sqlite_capacity_test.go`

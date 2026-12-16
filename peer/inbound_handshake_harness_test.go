@@ -40,6 +40,7 @@ type handshakeStep struct {
 }
 
 type inboundScenario struct {
+	advanceStartup    bool
 	name              string
 	peers             []config.PeeringPeer
 	globalAllowCalls  []string
@@ -165,7 +166,7 @@ func newInboundHarnessManager(t *testing.T, scenario inboundScenario) (*Manager,
 	}
 	setTestPeerIdentity(t, manager)
 	ctx, cancel := context.WithCancel(context.Background())
-	if err := manager.Start(ctx); err != nil {
+	if err := startSessionFixture(ctx, manager, scenario.advanceStartup); err != nil {
 		cancel()
 		t.Fatal(err)
 	}

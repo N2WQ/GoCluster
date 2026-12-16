@@ -40,6 +40,29 @@ Push/manual CI is post-landing verification. Windows/dependency jobs do not
 replace nightly Linux race or risk-triggered local validation. Full qualification
 remains outside ordinary CI.
 
+## Timing and fixture isolation
+
+- The RBN runtime test holds the health ticker until the real console snapshot,
+  then checks the TCP clients and serialized log observations. The separate
+  cadence test runs the monitor with virtual time through two 30-second polls
+  and cancellation. The application still uses `time.NewTicker`.
+- Selected manual delivery tests verify the configured one-second stabilizer,
+  shorten its queue delay before the first send, and inspect the actual release
+  before handling it. The scheduler test checks both the first and repeated
+  delays just before and at one second. Overflow and live timing tests retain
+  their original clocks.
+- Five serial correction and temporal delivery groups share one loopback manager
+  per group. Each case logs in on a fresh socket, verifies exclusive ownership,
+  and waits for session and context retirement. A failed child ends that group.
+  Cases that need simultaneous sessions retain separate managers.
+- Selected ordinary peer session tests give the startup gate a previous-second
+  first reading. Subsequent reads use real time. The gate itself has explicit
+  advance, cancellation and stalled-clock checks. Qualification builds always
+  use the original peer clock.
+
+See [TSR-0135](../troubleshooting/TSR-0135-ci-fixture-inputs-and-synchronization.md)
+for the measurement method and limits.
+
 ## Required Windows execution
 
 `-ModuleRoot` accepts only `.`, `third_party/go-sqlite3`,

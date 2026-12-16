@@ -13,6 +13,11 @@ import (
 	"time"
 )
 
+// Qualification always enters startup with the original clocks.
+func startSessionFixture(ctx context.Context, m *Manager, _ bool) error {
+	return m.Start(ctx)
+}
+
 func TestQualificationClockFaultBypassesActorQueue(t *testing.T) {
 	p, _, _, base := controllerTestOwner(t)
 	p.manager.ctx = t.Context()

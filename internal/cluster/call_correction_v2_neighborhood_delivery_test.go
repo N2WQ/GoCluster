@@ -23,9 +23,10 @@ func TestCCV2NeighborhoodAdmissionDelivered(t *testing.T) {
 		t.Fatal(err)
 	}
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, subject := range []string{"K1AXZ", "K1XYZ"} {
 		for _, path := range []string{"immediate", "temporal", "stabilizer_retry"} {
-			t.Run(subject+"/"+path, func(t *testing.T) {
+			if !t.Run(subject+"/"+path, func(t *testing.T) {
 				cfg := loaded.CallCorrection
 				// Plain distance fixes literal two/three-edit inputs independently
 				// of Morse tuning. All adaptive/temporal/stabilizer settings load
@@ -58,7 +59,7 @@ func TestCCV2NeighborhoodAdmissionDelivered(t *testing.T) {
 				if selection.UsedNeighborhood || selection.Snapshot.Winner != "K1ABC" {
 					t.Fatalf("excluded neighbor removed exact candidate: %+v", selection)
 				}
-				f := newAmbiguityDeliveryFixture(t, r, cfg)
+				f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 				f.pipeline.adaptiveMinReports = spot.NewAdaptiveMinReports(cfg)
 				s := newDeliveryTestSpot(subject, "N0AAA", at)
 				s.SourceType = spot.SourceManual
@@ -83,7 +84,9 @@ func TestCCV2NeighborhoodAdmissionDelivered(t *testing.T) {
 					f.pipeline.processSpotBody(releases[0].pending.spot, &releases[0])
 				}
 				f.check(t, correctionEvidenceDeliveryCase{subject: subject, wantCall: "K1ABC", wantGlyph: "C", wantPercent: 85, wantCorrections: 1}, at)
-			})
+			}) {
+				return
+			}
 		}
 	}
 }

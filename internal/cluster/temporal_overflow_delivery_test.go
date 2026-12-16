@@ -12,9 +12,10 @@ import (
 
 func TestRuntimeTemporalOverflowDeliveredFreshAuthority(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, action := range []string{"fallback_resolver", "bypass", "abstain"} {
 		for _, population := range []string{"expired_unswept", "fresh_new_settled"} {
-			t.Run(action+"/"+population, func(t *testing.T) {
+			if !t.Run(action+"/"+population, func(t *testing.T) {
 				cfg := temporalDeliveryConfig()
 				cfg.TemporalDecoder.MaxPending, cfg.TemporalDecoder.OverflowAction = 1, action
 				at := time.Now().UTC().Truncate(time.Second)
@@ -24,7 +25,7 @@ func TestRuntimeTemporalOverflowDeliveredFreshAuthority(t *testing.T) {
 				if !saved.SnapshotOK || saved.Snapshot.Winner != "K1ABC" || saved.Snapshot.TotalReporters != 4 {
 					t.Fatal("overflow control did not publish saved A3/B1 authority")
 				}
-				fixture := newAmbiguityDeliveryFixture(t, r, cfg)
+				fixture := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 				p := fixture.pipeline
 				p.recentBandStore, p.customSCPStore = nil, nil
 				controller := newRuntimeTemporalController(cfg)
@@ -88,7 +89,9 @@ func TestRuntimeTemporalOverflowDeliveredFreshAuthority(t *testing.T) {
 					t.Fatal("forced cleanup stranded the original overflow-control hold")
 				}
 				temporalDeliveryAssertAccounting(t, p, 0, 1, int(want.wantCorrections))
-			})
+			}) {
+				return
+			}
 		}
 	}
 }

@@ -20,6 +20,7 @@ func TestAcceptedLearningPathsHoldResolution(t *testing.T) {
 				temporalDeliveryDirectory(t)
 				f := newFamilyDeliveryFixture(t, source, custom, false, 1, 8, action, true)
 				p := f.pipeline
+				accelerateManualReleases(t, p)
 				p.correctionCfg.StabilizerMaxChecks = 3
 				at := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Second)
 				control := acceptedLearningPathsControl(t, f, at)
@@ -40,6 +41,7 @@ func TestAcceptedLearningPathsHoldResolution(t *testing.T) {
 						envelope.delayReason != stabilizerDelayReasonUnknownOrNonRecent.String() || envelope.peerOriginal == nil {
 						t.Fatal("actual scheduler lost pending ownership, retry count or reason")
 					}
+					assertManualReleaseUnprocessed(t, f, incoming.call)
 					p.handleStabilizerRelease(envelope)
 				}
 				if p.telnetStabilizer.Pending() != 0 || p.tracker.StabilizerHeld() != 3 {

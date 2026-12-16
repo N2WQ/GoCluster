@@ -12,7 +12,7 @@ import (
 	"dxcluster/config"
 )
 
-func retryV14WireManager(t *testing.T) *Manager {
+func retryV14WireManager(t *testing.T, advanceStartup bool) *Manager {
 	t.Helper()
 	cfg := completeProtocolTestConfig(config.PeeringConfig{
 		MaxPeers: 1, Backoff: config.PeeringBackoff{BaseMS: 2000, MaxMS: 300000},
@@ -32,7 +32,7 @@ func retryV14WireManager(t *testing.T) *Manager {
 	m.retryRetireLocked(old, time.Now())
 	m.sessions.Delete(old.id)
 	m.mu.Unlock()
-	if err := m.Start(t.Context()); err != nil {
+	if err := startSessionFixture(t.Context(), m, advanceStartup); err != nil {
 		m.Stop()
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func retryV14WireCandidate(t *testing.T, m *Manager) (*session, net.Conn, *bufio
 }
 
 func TestPC92V14RetryAuthenticationBoundary(t *testing.T) {
-	m := retryV14WireManager(t)
+	m := retryV14WireManager(t, true)
 	m.mu.RLock()
 	before := *m.retryIdentityLocked("N1PEER")
 	m.mu.RUnlock()
@@ -125,7 +125,7 @@ func TestPC92V14RetryAuthenticationBoundary(t *testing.T) {
 
 func TestPC92V14RetryDirectionRace(t *testing.T) {
 	for range 8 {
-		m := retryV14WireManager(t)
+		m := retryV14WireManager(t, true)
 		s, client, reader, result := retryV14WireCandidate(t, m)
 		if got := readSessionWire(t, reader, client); got != "login:" {
 			t.Fatal(got)
@@ -206,7 +206,7 @@ func TestPC92V14RetryCanceledWaitDoesNotFailAttempt(t *testing.T) {
 }
 
 func TestPC92V14RetryDialFailure(t *testing.T) {
-	m := retryV14WireManager(t)
+	m := retryV14WireManager(t, false)
 	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)

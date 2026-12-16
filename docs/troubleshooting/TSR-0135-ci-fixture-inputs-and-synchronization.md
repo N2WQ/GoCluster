@@ -10,6 +10,44 @@ Led To ADR(s): none
 
 ## RCA Summary
 
+### 2026-12-15 RBN polling and repeated fixture waits
+
+Windows jobs [153077865856](https://github.com/N2WQ/GoCluster/actions/runs/49694985924/job/153077865856),
+[152227685262](https://github.com/N2WQ/GoCluster/actions/runs/49452057487/job/152227685262)
+and [152172632166](https://github.com/N2WQ/GoCluster/actions/runs/49435895280/job/152172632166)
+rejected both initial RBN timestamps. The test inferred the earliest valid UTC
+sample by adding the 30-second ticker interval to a wall-clock reading. That
+assumes wall time and elapsed timer time advance together. The logs omitted
+the bounds, so they cannot establish the direction or cause of the discrepancy.
+
+The runtime test now brackets the real client observations between releasing
+the first poll and observing the log writes. A separate monitor test checks
+elapsed cadence and client timestamp provenance. For the remaining fixtures,
+blocking profiles identified repeated scheduler and startup waits. See
+[timing and isolation](../runbooks/testing-architecture.md#timing-and-fixture-isolation)
+for the coverage retained in each case.
+
+On Windows with Go 1.27.1, three ordinary runner samples at `9f0fc13e` and
+three after the change exercised the same 15 top-level tests in
+`./internal/cluster` and `./peer`, plus three new boundary tests afterward.
+Each run matched all 104 original RUN/PASS identities with zero skips. The
+only normalized field was the validated UTC second in one PC92 case name.
+The new checks brought the total to 110 including subtests.
+
+| Selected group | Before median (s) | After median (s) |
+| --- | ---: | ---: |
+| RBN runtime and cadence | 36.04 | 7.07 |
+| Accepted learning and weighted delivery | 50.14 | 28.56 |
+| Correction and temporal delivery, 31 cases | 30.59 | 6.09 |
+| Peer session, handshake, retry and startup | 38.92 | 0.56 |
+| Combined per-run time | 155.67 | 42.35 |
+
+Sum each top-level PASS duration once per run, excluding nested durations
+and duplicate output streams. Take the median of each group and the median
+of run totals separately. Builds, runner overhead and unrelated tests are
+excluded. These local measurements do not predict hosted job duration or a
+future failure rate.
+
 ### 2026-12-15 HELP wording drift and Club Log connection evidence
 
 In [job 152890391512](https://github.com/N2WQ/GoCluster/actions/runs/49641791062/job/152890391512),

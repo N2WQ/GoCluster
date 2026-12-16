@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/config"
@@ -288,6 +289,66 @@ func TestRBNHealthRecordsDoNotConsumeDedupeKeys(t *testing.T) {
 	}
 }
 
+func TestRBNHealthMonitorCadence(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		start := time.Now()
+		var mu sync.Mutex
+		var polls int
+		var events []rbnFeedHealthEvent
+		check := func(want int) rbnFeedHealthEvent {
+			t.Helper()
+			synctest.Wait()
+			mu.Lock()
+			defer mu.Unlock()
+			if polls != want || len(events) != want {
+				t.Fatalf("at %v want %d polls, snapshots=%d events=%+v", time.Since(start), want, polls, events)
+			}
+			if want == 0 {
+				return rbnFeedHealthEvent{}
+			}
+			return events[want-1]
+		}
+		source := ingestHealthSource{id: "rbn:cw", builtInRBN: true, snapshot: func() ingestHealthSnapshot {
+			mu.Lock()
+			defer mu.Unlock()
+			polls++
+			// The client owns observation time, independently of the poll clock.
+			snap := ingestHealthSnapshot{Connected: true, HandoffSampledAt: time.Now().Add(-time.Second)}
+			if polls == 2 {
+				snap.LastHandoffAt = start.Add(58 * time.Second)
+			}
+			return snap
+		}}
+		startIngestHealthMonitorWithReporter(ctx, time.NewTicker, []ingestHealthSource{source}, nil,
+			func(event rbnFeedHealthEvent) {
+				mu.Lock()
+				events = append(events, event)
+				mu.Unlock()
+			})
+		for i, state := range []rbnFeedState{rbnFeedAwaiting, rbnFeedReceiving} {
+			time.Sleep(30*time.Second - time.Nanosecond)
+			check(i)
+			time.Sleep(time.Nanosecond)
+			event := check(i + 1)
+			wantSample := start.Add(time.Duration(30*(i+1)-1) * time.Second)
+			var wantHandoff time.Time
+			if i == 1 {
+				wantHandoff = start.Add(58 * time.Second)
+			}
+			if event.initial != (i == 0) || event.activity.state != state ||
+				!event.activity.sampledAt.Equal(wantSample) || !event.activity.lastHandoff.Equal(wantHandoff) {
+				t.Fatalf("poll %d lost client observation: %+v", i+1, event)
+			}
+		}
+		cancel()
+		synctest.Wait()
+		time.Sleep(30 * time.Second)
+		check(2)
+	})
+}
+
 func TestRBNRuntimeRegistersFeedHealthAndConsole(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), ingestHealthInterval+20*time.Second)
 	defer cancel()
@@ -382,8 +443,20 @@ func TestRBNRuntimeRegistersFeedHealthAndConsole(t *testing.T) {
 		statsTracker:     stats.NewTracker(), surface: surface,
 		eventFileLogger: newUnifiedEventFileLogger(cfg.Logging, &logging.files),
 	}
-	started := time.Now()
-	r.startMonitors()
+	// Use the real monitor and clients. Release the first poll only after the
+	// console snapshot so a startup sample cannot satisfy the log assertion.
+	var health *time.Ticker
+	r.startMonitors(func(d time.Duration) *time.Ticker {
+		if health != nil || d != 30*time.Second {
+			t.Fatalf("expected one 30s health ticker, already created=%t interval=%v", health != nil, d)
+		}
+		health = time.NewTicker(d)
+		health.Stop()
+		return health
+	})
+	if health == nil {
+		t.Fatal("missing health ticker")
+	}
 
 	select {
 	case snapshot := <-surface.snapshots:
@@ -403,6 +476,10 @@ func TestRBNRuntimeRegistersFeedHealthAndConsole(t *testing.T) {
 		t.Fatal("startMonitors did not publish a console snapshot")
 	}
 
+	// Serialized UTC timestamps have no monotonic component. Bracket the
+	// observation with wall-clock reads and test elapsed cadence separately.
+	started := time.Now().UTC()
+	health.Reset(20 * time.Millisecond)
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	for logging.files.Status(streamIngestConnections).Written < 3 {
@@ -412,7 +489,7 @@ func TestRBNRuntimeRegistersFeedHealthAndConsole(t *testing.T) {
 		case <-tick.C:
 		}
 	}
-	finished := time.Now()
+	finished := time.Now().UTC()
 	cancel()
 	logging.close(time.Now().Add(3 * time.Second))
 	file := readRBNIngestLog(t, dir)
@@ -454,8 +531,8 @@ func TestRBNRuntimeRegistersFeedHealthAndConsole(t *testing.T) {
 				}
 			}
 		}
-		if sample.Before(started.Add(ingestHealthInterval)) || sample.After(finished) {
-			t.Errorf("sample for %s fell outside the first poll's window: %s", id, line)
+		if sample.Before(started) || sample.After(finished) {
+			t.Errorf("sample for %s outside first poll [%s, %s]: %s", id, started, finished, line)
 		}
 	}
 	if !strings.HasSuffix(byID["rbn:cw"], "last_handoff_at="+cwHandoff.UTC().Format(time.RFC3339Nano)) ||

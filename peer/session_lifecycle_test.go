@@ -165,7 +165,7 @@ func TestSessionCancellationPublicationRunCloseOverlap(t *testing.T) {
 	for _, dir := range []direction{dirInbound, dirOutbound} {
 		for i := 0; i < 4; i++ {
 			t.Run(fmt.Sprintf("direction=%d/cycle=%d", dir, i), func(t *testing.T) {
-				m, _ := newInboundHarnessManager(t, inboundScenario{name: t.Name()})
+				m, _ := newInboundHarnessManager(t, inboundScenario{name: t.Name(), advanceStartup: true})
 				local, remote := net.Pipe()
 				t.Cleanup(func() { _ = remote.Close() })
 				conn := &cancellationPublicationConn{Conn: local}
@@ -206,7 +206,12 @@ func TestSessionCancellationPublicationRunCloseOverlap(t *testing.T) {
 
 func outboundHarness(t *testing.T) (*session, *Manager, net.Conn, chan error, context.CancelFunc) {
 	t.Helper()
-	manager, _ := newInboundHarnessManager(t, inboundScenario{name: t.Name()})
+	return outboundHarnessWithStartup(t, false)
+}
+
+func outboundHarnessWithStartup(t *testing.T, advance bool) (*session, *Manager, net.Conn, chan error, context.CancelFunc) {
+	t.Helper()
+	manager, _ := newInboundHarnessManager(t, inboundScenario{name: t.Name(), advanceStartup: advance})
 	local, remote := net.Pipe()
 	endpoint := PeerEndpoint{host: "pipe", remoteCall: "N1REM", family: config.PeeringPeerFamilyDXSpider, preferPC9x: true}
 	settings := manager.sessionSettings(endpoint)
@@ -301,7 +306,7 @@ func TestOutboundHandshakePC22CompletesAndRecovers(t *testing.T) {
 func TestSessionCancellationInterruptsReadAndJoinsWorkers(t *testing.T) {
 	for i := 0; i < 8; i++ {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
-			_, manager, remote, done, cancel := outboundHarness(t)
+			_, manager, remote, done, cancel := outboundHarnessWithStartup(t, true)
 			if got := readSessionWire(t, bufio.NewReader(remote), remote); got != "N0CALL" {
 				t.Fatalf("login=%q", got)
 			}

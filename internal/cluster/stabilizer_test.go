@@ -2,10 +2,40 @@ package cluster
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/spot"
 )
+
+func TestTelnetSpotStabilizerDelayBoundary(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newTelnetSpotStabilizer(time.Second, 1)
+		s.Start()
+		defer s.Stop()
+		sp := spot.NewSpot("K1ABC", "W1XYZ", 7010.0, "CW")
+		for checks := range 2 {
+			if !s.EnqueueWithChecks(sp, checks, "retry") {
+				t.Fatalf("enqueue %d refused", checks)
+			}
+			time.Sleep(time.Second - time.Nanosecond)
+			synctest.Wait()
+			if s.Pending() != 1 || len(s.ReleaseChan()) != 0 {
+				t.Fatalf("early release on check %d", checks)
+			}
+			time.Sleep(time.Nanosecond)
+			synctest.Wait()
+			select {
+			case got := <-s.ReleaseChan():
+				if got == nil || got.spot != sp || got.checksCompleted != checks || s.Pending() != 0 {
+					t.Fatalf("wrong release on check %d: %+v", checks, got)
+				}
+			default:
+				t.Fatalf("missing release at one second on check %d", checks)
+			}
+		}
+	})
+}
 
 func TestTelnetSpotStabilizerReleasesAfterDelay(t *testing.T) {
 	stab := newTelnetSpotStabilizer(25*time.Millisecond, 8)

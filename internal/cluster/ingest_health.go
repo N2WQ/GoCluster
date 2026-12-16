@@ -80,11 +80,11 @@ type rbnFeedHealthEvent struct {
 // Key aspects: Reports only on connected/idle state changes and optionally mirrors transitions to file-only event logs.
 // Upstream: main startup after ingest clients are created.
 // Downstream: log.Printf and optional event reporter.
-func startIngestHealthMonitorWithReporter(ctx context.Context, sources []ingestHealthSource, reporter func(source, action, endpoint, reason, state string), rbnReporter func(rbnFeedHealthEvent)) {
+func startIngestHealthMonitorWithReporter(ctx context.Context, newTicker func(time.Duration) *time.Ticker, sources []ingestHealthSource, reporter func(source, action, endpoint, reason, state string), rbnReporter func(rbnFeedHealthEvent)) {
 	if len(sources) == 0 {
 		return
 	}
-	ticker := time.NewTicker(ingestHealthInterval)
+	ticker := newTicker(ingestHealthInterval)
 	go func() {
 		defer ticker.Stop()
 		states := make(map[string]ingestHealthState, len(sources))

@@ -69,15 +69,18 @@ func TestCallCorrectionMethodDeliveredAccounting(t *testing.T) {
 			wantWinnerWeight: 3000, wantTotalWeight: 4000, wantCorrections: 1,
 		},
 	}
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, tc := range cases {
 		bucketsToCheck := []int{1}
 		if tc.name == "duplicate_receivers_do_not_authorize_correction" || tc.name == "ineligible_replacement_dissent_keeps_its_weight" {
 			bucketsToCheck = append(bucketsToCheck, 2)
 		}
 		for _, buckets := range bucketsToCheck {
-			t.Run(fmt.Sprintf("%s/buckets=%d", tc.name, buckets), func(t *testing.T) {
-				checkCorrectionEvidenceDelivery(t, tc, buckets)
-			})
+			if !t.Run(fmt.Sprintf("%s/buckets=%d", tc.name, buckets), func(t *testing.T) {
+				checkCorrectionEvidenceDelivery(t, tc, buckets, peerFixture)
+			}) {
+				return
+			}
 		}
 	}
 }
@@ -104,7 +107,7 @@ func TestRuntimeTemporalPendingCompaction(t *testing.T) {
 	}
 }
 
-func checkCorrectionEvidenceDelivery(t *testing.T, tc correctionEvidenceDeliveryCase, buckets int) {
+func checkCorrectionEvidenceDelivery(t *testing.T, tc correctionEvidenceDeliveryCase, buckets int, peerFixture correctionEvidencePeerFixture) {
 	t.Helper()
 	cfg := config.CallCorrectionConfig{
 		Enabled: true, RecencySeconds: 120, MaxEditDistance: 6, MinConsensusReports: tc.minReports,
@@ -132,7 +135,7 @@ func checkCorrectionEvidenceDelivery(t *testing.T, tc correctionEvidenceDelivery
 			snapshot.WinnerWeightedSupportMilli, snapshot.TotalWeightedSupportMilli,
 			len(tc.aReceivers), wantTotal, tc.wantWinnerWeight, tc.wantTotalWeight)
 	}
-	f := newAmbiguityDeliveryFixture(t, resolver, cfg)
+	f := newAmbiguityDeliveryFixtureWithPeer(t, resolver, cfg, peerFixture.connect)
 	pipeline := f.pipeline
 	pipeline.spotterReliability = tc.weights
 	s := newDeliveryTestSpot(tc.subject, "N0AAA", at)

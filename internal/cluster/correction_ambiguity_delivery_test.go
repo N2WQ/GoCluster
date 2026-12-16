@@ -33,6 +33,7 @@ func TestCallCorrectionMethodDeliveredAmbiguity(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, tc := range []struct {
 		name, path                 string
 		neighborhood, changed, tie bool
@@ -48,7 +49,7 @@ func TestCallCorrectionMethodDeliveredAmbiguity(t *testing.T) {
 		{"stabilizer_changed_exact_population", "stabilizer", true, true, false, "K1ABC", "C", 66, 1},
 		{"equal_time_frequency_conflict", "immediate", false, false, true, "K1ABD", "P", 25, 0},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		if !t.Run(tc.name, func(t *testing.T) {
 			cfg := ambiguityDeliveryConfig(tc.neighborhood)
 			at := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Second)
 			resolver, driver, key := ambiguityDeliveryResolver(t, at, tc.tie)
@@ -91,7 +92,7 @@ func TestCallCorrectionMethodDeliveredAmbiguity(t *testing.T) {
 					t.Fatalf("fresh population failed legitimate exact reevaluation: %+v", changed)
 				}
 			}
-			fixture := newAmbiguityDeliveryFixture(t, resolver, cfg)
+			fixture := newAmbiguityDeliveryFixtureWithPeer(t, resolver, cfg, peerFixture.connect)
 			s := newDeliveryTestSpot("K1ABD", "N0AAA", at)
 			s.SourceType = spot.SourceManual
 			switch tc.path {
@@ -141,7 +142,9 @@ func TestCallCorrectionMethodDeliveredAmbiguity(t *testing.T) {
 				wantCorrections: tc.wantCorrections,
 			}
 			fixture.check(t, want, at)
-		})
+		}) {
+			return
+		}
 	}
 }
 
@@ -156,8 +159,9 @@ func TestCallCorrectionMethodDeliveredAmbiguityRetry(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, mode := range []string{"unchanged_retry", "changed_retry", "timeout_suppress", "full_queue_fail_open"} {
-		t.Run(mode, func(t *testing.T) {
+		if !t.Run(mode, func(t *testing.T) {
 			cfg := ambiguityDeliveryConfig(true)
 			cfg.StabilizerEnabled = true
 			cfg.StabilizerMaxChecks, cfg.StabilizerAmbiguousMaxChecks = 2, 2
@@ -168,7 +172,7 @@ func TestCallCorrectionMethodDeliveredAmbiguityRetry(t *testing.T) {
 			if !ok || exact.State != spot.ResolverStateSplit || exact.TotalReporters != 5 {
 				t.Fatalf("retry fixture did not establish qualifying exact ambiguity: %+v", exact)
 			}
-			fixture := newAmbiguityDeliveryFixture(t, resolver, cfg)
+			fixture := newAmbiguityDeliveryFixtureWithPeer(t, resolver, cfg, peerFixture.connect)
 			p := fixture.pipeline
 			p.stabilizerEnabled = true
 			store := p.recentBandStore.(*spot.RecentBandStore)
@@ -273,7 +277,9 @@ func TestCallCorrectionMethodDeliveredAmbiguityRetry(t *testing.T) {
 					t.Errorf("suppressed ambiguity reached persisted history: rows=%v err=%v", rows, err)
 				}
 			}
-		})
+		}) {
+			return
+		}
 	}
 }
 

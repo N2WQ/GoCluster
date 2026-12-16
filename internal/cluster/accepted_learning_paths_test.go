@@ -74,6 +74,32 @@ func acceptedLearningPathsFixture(t *testing.T, source string, custom bool, dela
 	return f
 }
 
+// These cases consume ReleaseChan themselves. Only time in the scheduler's
+// queue is shortened. The configured delay is checked before the first send,
+// which synchronizes with the owner reading delay after it receives input.
+func accelerateManualReleases(t *testing.T, p *outputPipeline) {
+	t.Helper()
+	s := p.telnetStabilizer
+	if s == nil || p.correctionCfg.StabilizerDelaySeconds != 1 || s.delay != time.Second || s.Pending() != 0 {
+		t.Fatal("expected a fresh, configured one-second scheduler")
+	}
+	s.delay = time.Nanosecond
+	t.Cleanup(func() {
+		s.Stop()
+		if s.Pending() != 0 || len(s.ReleaseChan()) != 0 {
+			t.Fatalf("unconsumed work after stop: pending=%d released=%d", s.Pending(), len(s.ReleaseChan()))
+		}
+	})
+}
+
+func assertManualReleaseUnprocessed(t *testing.T, f familyDeliveryFixture, call string) {
+	t.Helper()
+	acceptedLearningPathsWho(t, f, call, 0)
+	if acceptedLearningPathsSupport(f, call) != 0 || f.ring.GetCount() != 1 {
+		t.Fatal("scheduler handoff taught receiver history or reached output before handling")
+	}
+}
+
 func acceptedLearningPathsWho(t *testing.T, f familyDeliveryFixture, call string, want int) {
 	t.Helper()
 	var expected map[string][]spot.WhoSpotsMeCountryCount
@@ -191,6 +217,9 @@ func TestAcceptedLearningPathsIndependentOfOutputLanes(t *testing.T) {
 						delay, capacity = 3600, 1
 					}
 					f := acceptedLearningPathsFixture(t, source, custom, delay, capacity, path != "nonstabilized", false)
+					if path == "delayed" {
+						accelerateManualReleases(t, f.pipeline)
+					}
 					at := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Second)
 					control := acceptedLearningPathsControl(t, f, at)
 					incoming := familyDeliveryInput{"K1ACC", "K1ACC", "accepted source", "V", at.Add(time.Second)}
@@ -219,6 +248,7 @@ func TestAcceptedLearningPathsIndependentOfOutputLanes(t *testing.T) {
 						if envelope.spot.DXCallNorm != incoming.call || envelope.checksCompleted != 0 || !envelope.hasResolverKey || envelope.peerOriginal == nil {
 							t.Fatal("actual scheduler lost delayed ownership or original tuple")
 						}
+						assertManualReleaseUnprocessed(t, f, incoming.call)
 						acceptedLearningPathsPromote(t, f, envelope)
 						f.pipeline.handleStabilizerRelease(envelope)
 						if envelope.spot.Confidence != "V" {

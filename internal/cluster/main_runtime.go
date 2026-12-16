@@ -247,7 +247,7 @@ func (r *clusterRuntime) initialize() bool {
 	}
 	r.startClubLog()
 	r.connectFeeds()
-	r.startMonitors()
+	r.startMonitors(time.NewTicker)
 	r.logStartup()
 	return true
 }
@@ -1678,7 +1678,7 @@ func (r *clusterRuntime) stopPSKReporterFeed() {
 	}
 }
 
-func (r *clusterRuntime) startMonitors() {
+func (r *clusterRuntime) startMonitors(newHealthTicker func(time.Duration) *time.Ticker) {
 	ingestSources := make([]ingestHealthSource, 0, 4+len(r.humanTelnetFeeds))
 	if r.rbnClient != nil {
 		ingestSources = append(ingestSources, builtInRBNHealthSource("rbn:cw", ingestSourceName(r.cfg.RBN.Name, "RBN"), r.rbnClient))
@@ -1696,7 +1696,7 @@ func (r *clusterRuntime) startMonitors() {
 	if r.pskrClient != nil {
 		ingestSources = append(ingestSources, pskReporterHealthSource(ingestSourceName(r.cfg.PSKReporter.Name, "PSKReporter"), r.pskrClient))
 	}
-	startIngestHealthMonitorWithReporter(r.ctx, ingestSources, r.logIngestConnectionEvent, r.logRBNFeedHealthEvent)
+	startIngestHealthMonitorWithReporter(r.ctx, newHealthTicker, ingestSources, r.logIngestConnectionEvent, r.logRBNFeedHealthEvent)
 
 	statsInterval := time.Duration(r.cfg.Stats.DisplayIntervalSeconds) * time.Second
 	go displayStatsWithFCC(
