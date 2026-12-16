@@ -128,7 +128,7 @@ def command(args, *, timeout=180, cwd=ROOT, env=None, stdout_only=False):
             if process:
                 if process.poll() is None:
                     process.kill()  # Join the wrapper before retiring its job.
-                process.wait()
+                process.wait(timeout=10)
         finally:
             try:
                 job.join(terminate=True)
@@ -230,7 +230,8 @@ def source_manifest():
     names = command(["git", "ls-files", "--cached", "--others", "--exclude-standard",
                      "--", "*.go", "go.mod", "go.sum", "scripts/test-command-fixes.py",
                      "scripts/test-telnet-commands.py", "scripts/command_fixture_support.py",
-                     "scripts/command_fixture_process.py", "scripts/test_command_fixes_test.py",
+                     "scripts/command_fixture_process.py", "scripts/command_fixture_watch.py",
+                     "scripts/test_command_fixes_test.py", "scripts/test_command_fixture_watch_test.py",
                      "scripts/test_telnet_commands_test.py", "data/config", "data/h3/res1.bin",
                      "data/h3/res2.bin"]).splitlines()
     hashes = {name: digest(ROOT / name) for name in sorted(set(names))}
@@ -374,12 +375,12 @@ class Child:
         self.assets = {name: digest(root / name) for name in assets}
         spec = root / ("spec-" + self.nonce + ".json")
         spec.write_text(json.dumps({"root": str(root), "nonce": self.nonce,
-                                    "source_digest": source["digest"],
+                                    "source_digest": source["digest"], "supervisor": source.get("supervisor"),
                                     "reputation_enabled": reputation_enabled}), encoding="utf-8")
         self.log = self.log_path.open("wb")
         try:
             self.process = subprocess.Popen([str(binary), "-test.run=^TestCheckoutCommandFixture$",
-                                         "-test.count=1", "-test.paniconexit0", "-test.timeout=180s", "-test.v"],
+                                         "-test.count=1", "-test.paniconexit0", "-test.timeout=0", "-test.v"],
                                         cwd=ROOT / "telnet", stdin=subprocess.PIPE, stdout=self.log,
                                         stderr=subprocess.STDOUT,
                                             env={**os.environ, "GOCLUSTER_COMMAND_FIXTURE": str(spec)})
@@ -424,11 +425,15 @@ class Child:
         require(self.log_path.stat().st_size <= MAX_LOG, "fixture log limit exceeded")
 
     def abort(self):
-        if self.process.poll() is None:
-            self.process.kill()
-        self.process.wait(timeout=10)
-        self.process.stdin.close()
-        self.log.close()
+        try:
+            if self.process.poll() is None:
+                self.process.kill()
+            self.process.wait(timeout=10)
+        finally:
+            try:
+                self.process.stdin.close()
+            finally:
+                self.log.close()
 
     def stop(self):
         try:

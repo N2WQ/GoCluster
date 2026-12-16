@@ -22,8 +22,13 @@ import time
 from types import SimpleNamespace
 import uuid
 
-from command_fixture_support import (Child, ROOT, build, command, deny_record_replacement,
-                                     plain_output, require, resource_fixture, runner_lock, stage, yaml)
+if __name__ == "__main__":
+    sys.pycache_prefix = str(Path(__file__).resolve().parents[1] / ".tmp" / uuid.uuid4().hex)
+
+import command_fixture_watch as watch
+
+from command_fixture_support import (Child, ROOT, build, command, deny_record_replacement, digest,
+                                     plain_output, require, resource_fixture, runner_lock, source_manifest, stage, yaml)
 
 spec = importlib.util.spec_from_file_location("checkout_telnet_harness", ROOT / "scripts" / "test-telnet-commands.py")
 harness = importlib.util.module_from_spec(spec)
@@ -118,11 +123,28 @@ class CommandSuite(harness.Suite):
     admission and hide the remaining evidence. Cleanup errors remain failures.
     """
 
+    monitor = None
+    reported_counts = (0, 0)
+
+    def checkpoint(self, key):
+        if self.monitor and self.clean():
+            self.monitor.child.check_running()
+            self.monitor.send("step", {"case": self.case_name, "step": key})
+            self.deadline = time.monotonic() + watch.IDLE
+
+    def issues(self):
+        wire, cleanup = self.error_counts
+        return self.wire_failures[wire:] + self.cleanup_errors[cleanup:]
+
+    def clean(self):
+        return self.error_counts == (len(self.wire_failures), len(self.cleanup_errors))
+
     @contextlib.contextmanager
     def retirement_deadline(self):
         original = self.deadline
-        if time.monotonic() >= original:
-            self.deadline = time.monotonic() + 30
+        now = time.monotonic()
+        if now >= original:
+            self.deadline = now + 30
         try:
             yield
         finally:
@@ -132,9 +154,22 @@ class CommandSuite(harness.Suite):
         started = time.monotonic()
         existing = {id(current) for current in self.sessions}
 
+        if self.monitor:
+            self.case_name = name
+            # Include login and any other checks made outside the preceding
+            # case. Starting with the current counts would lose setup faults.
+            self.error_counts = self.reported_counts
+
         def owned_operation():
             try:
                 operation()
+                if self.monitor and not self.clean():
+                    self.monitor.send("fault", dict(case=name, error=f"{name}: {self.issues()}"[:2000]))
+            except Exception as error:
+                if self.monitor:
+                    # A teardown stall must not erase the original assertion.
+                    self.monitor.send("fault", dict(case=name, error=f"{type(error).__name__}: {error}"[:2000]))
+                raise
             finally:
                 with self.retirement_deadline():
                     for current in self.sessions:
@@ -144,7 +179,51 @@ class CommandSuite(harness.Suite):
                             except Exception as error:
                                 self.cleanup_errors.append(f"{name}: {error}")
         super().case(name, owned_operation, required)
-        self.results[-1]["elapsed_seconds"] = round(time.monotonic() - started, 3)
+        row = self.results[-1]
+        row["elapsed_seconds"] = round(time.monotonic() - started, 3)
+        if self.monitor:
+            if not self.clean():
+                row.update(result="FAIL", detail=f"{row.get('detail', '')} wire/cleanup: {self.issues()}"[:4000])
+            self.reported_counts = len(self.wire_failures), len(self.cleanup_errors)
+            self.monitor.child.check_running()
+            self.monitor.send("case", row)
+            if row["result"] == "PASS":
+                self.deadline = time.monotonic() + watch.IDLE
+
+
+def checkpoint(suite, key):
+    # Offline controls also exercise the individual oracles without a worker.
+    if isinstance(suite, CommandSuite):
+        suite.checkpoint(key)
+
+
+def finish_generation(child, suite, monitor, results, wire, cleanup):
+    # A failed close still owes STOP. A failed or unconfirmed STOP must
+    # escape the generation loop before any reuse of this profile root.
+    try:
+        # Setup can fail before Suite.case has anywhere to record the error.
+        # Persist this before attempting any teardown that might itself hang.
+        error = sys.exc_info()[1]
+        if error is not None:
+            monitor.send("interrupted", f"{type(error).__name__}: {error}"[:2000])
+        if suite:
+            with suite.retirement_deadline():
+                for current in suite.sessions:
+                    try:
+                        current.close()
+                    except Exception as error:
+                        suite.cleanup_errors.append(str(error))
+            suite.error_counts = suite.reported_counts
+            if not suite.clean():
+                monitor.send("interrupted", f"generation teardown: {suite.issues()}"[:2000])
+            suite.log.close()
+            results.extend(suite.results)
+            wire.extend(suite.wire_failures)
+            cleanup.extend(suite.cleanup_errors)
+    finally:
+        if child:
+            child.stop()
+            monitor.retired(child)
 
 
 def qualified(results, required, wire_failures, cleanup_errors):
@@ -485,6 +564,17 @@ def require_setting_control(session, record, command, feedback, field, value):
     return after
 
 
+SETTING_REFUSALS = (
+    ("DIALECT", (" GO EXTRA", " CC EXTRA", " LIST EXTRA", " UNKNOWN EXTRA"), "Usage: DIALECT [LIST|go|cc]"),
+    ("SET GRID", ("", " FN31PR EXTRA"), "Usage: SET GRID <4 or 6 character Maidenhead locator>"),
+    ("SET NOISE", ("", " URBAN EXTRA"), "Usage: SET NOISE <QUIET|RURAL|SUBURBAN|URBAN|INDUSTRIAL>"),
+    ("SET PATHSAMPLES", ("", " 40 EXTRA", " DEFAULT EXTRA"), "Usage: SET PATHSAMPLES <count|DEFAULT>"),
+    ("SET SOLAR", ("", " 15 EXTRA", " 30 EXTRA", " OFF EXTRA"), "Usage: SET SOLAR <15|30|60|OFF>"),
+    ("SET DEDUPE", ("", " SLOW EXTRA"), "Usage: SET DEDUPE <FAST|MED|SLOW>"),
+    ("SHOW DEDUPE", (" EXTRA",), "Usage: SHOW DEDUPE"),
+    ("SET DIAG", ("", " OFF EXTRA", " CONFIDENCE EXTRA"), "Usage: SET DIAG <OFF|DEDUPE|SOURCE|CONF|PATH|MODE>"))
+
+
 def fixed_setting_cases(suite, root, saved_settings):
     for dialect, call in (("go", "VE3ABC-56"), ("cc", "VE3ABC-57")):
         current = fixture_session(suite, call)
@@ -497,17 +587,10 @@ def fixed_setting_cases(suite, root, saved_settings):
         current.human("SET DEDUPE FAST")
         current.human("SET DIAG SOURCE")
         record = root / "users" / (call + ".yaml")
-        for prefix, tails, feedback in (
-                ("DIALECT", (" GO EXTRA", " CC EXTRA", " LIST EXTRA", " UNKNOWN EXTRA"), "Usage: DIALECT [LIST|go|cc]"),
-                ("SET GRID", ("", " FN31PR EXTRA"), "Usage: SET GRID <4 or 6 character Maidenhead locator>"),
-                ("SET NOISE", ("", " URBAN EXTRA"), "Usage: SET NOISE <QUIET|RURAL|SUBURBAN|URBAN|INDUSTRIAL>"),
-                ("SET PATHSAMPLES", ("", " 40 EXTRA", " DEFAULT EXTRA"), "Usage: SET PATHSAMPLES <count|DEFAULT>"),
-                ("SET SOLAR", ("", " 15 EXTRA", " 30 EXTRA", " OFF EXTRA"), "Usage: SET SOLAR <15|30|60|OFF>"),
-                ("SET DEDUPE", ("", " SLOW EXTRA"), "Usage: SET DEDUPE <FAST|MED|SLOW>"),
-                ("SHOW DEDUPE", (" EXTRA",), "Usage: SHOW DEDUPE"),
-                ("SET DIAG", ("", " OFF EXTRA", " CONFIDENCE EXTRA"), "Usage: SET DIAG <OFF|DEDUPE|SOURCE|CONF|PATH|MODE>")):
+        for prefix, tails, feedback in SETTING_REFUSALS:
             for tail in tails:
                 require_setting_argument_refusal(current, prefix.lower() + tail, record, feedback)
+                checkpoint(suite, dialect + prefix + tail)
             current = reconnect_fixture_session(current, record)
         require(current.get()["status"]["server"]["path_min_observation_count"] == 21,
                 "loaded fixture path floor differs from literal positive control")
@@ -552,6 +635,7 @@ def fixed_setting_cases(suite, root, saved_settings):
         require_setting_control(current, record, "DIALECT " + dialect,
                                 ("Dialect already set to " if unchanged else "Dialect set to ") + dialect.upper(), "dialect", dialect)
         saved_settings[call] = current.get()["configuration"]
+        checkpoint(suite, call)
 
 
 def command_arity_cases(suite, root, saved_arity):
@@ -599,6 +683,7 @@ def filter_argument_cases(suite, root, cw_label, saved_arguments):
                 require(active_fixture_bank(document)[key] is enabled,
                         "valid switch operation lost its live or saved direction")
                 current = reconnect_fixture_session(current, record)
+                checkpoint(suite, f"{dialect}/{domain}/{verb}")
         if dialect == "go":
             for old in ("PASS NOFILTER OFF", "PASS NOFILTER ALL", "REJECT BAND ALL",
                         "PASS MODE CW", "SET/FILTER BAND/ON", "SET/FILTER DXCALL/OFF"):
@@ -684,6 +769,7 @@ def filter_argument_cases(suite, root, cw_label, saved_arguments):
                 "final supported BEACON choice was lost")
         require_callsign_archive(current, cw_label, True)
         saved_arguments[call] = document["configuration"]
+        checkpoint(suite, call)
 
 
 def grid_exact_cases(suite, root, saved_grids):
@@ -975,10 +1061,12 @@ def resource_vectors(suite, root):
     base = suite.resource_seed
     admitted = resource_fixture(suite.binary, root, suite.source, "profile_admission", input_bytes=base)
     require(not admitted["measurements"]["input.yaml"]["error"], "resource baseline refused")
+    checkpoint(suite, "baseline")
     sizing = resource_fixture(suite.binary, root, suite.source, "profile_at_size",
                               input_bytes=base, target_bytes=RECORD_BYTES + 1)
     require(len(sizing["artifacts"]["canonical.yaml"]) == RECORD_BYTES + 1,
             "canonical overflow target was not exact")
+    checkpoint(suite, "overflow")
     vectors = {kind: refused_resource_record(kind, base, sizing["artifacts"]["compact.yaml"])
                for kind in ("RAW", "CANONICAL", "WORK")}
     for kind, raw in vectors.items():
@@ -988,6 +1076,7 @@ def resource_vectors(suite, root):
                     else "v7 document exceeds 1048576 bytes")
         require(measure["admission"] and expected in measure["error"],
                 f"{kind} fixture refused at wrong boundary: {measure}")
+        checkpoint(suite, kind)
     frames = resource_fixture(suite.binary, root, suite.source, "config_frames", input_bytes=base)
     fit, over = frames["measurements"]["fit.yaml"], frames["measurements"]["over.yaml"]
     require(not fit["error"] and 0 < fit["frame_bytes"] <= 262144 and
@@ -995,9 +1084,11 @@ def resource_vectors(suite, root):
             over["admission"] and over["reference_bytes"] > 262144 and over["error"] ==
             "response exceeds 65,536 bytes; request a smaller filter category or reduce the configuration",
             "native frame owner did not separate fitting compact output from refusal")
+    checkpoint(suite, "config")
     suite.resource_frame_measurements = frames["measurements"]
     dedupe = resource_fixture(suite.binary, root, suite.source, "dedupe_frames")
     require_dedupe_owner_receipt(dedupe)
+    checkpoint(suite, "dedupe")
     suite.resource_frame_measurements["human_dedupe"] = dedupe["measurements"]
     suite.resource_vectors = vectors
     return vectors
@@ -1124,6 +1215,7 @@ def resource_login_cases(suite, root, refused):
         require("saved user record is protected" in text,
                 "protected SAVE did not stop at the existing record-protection boundary")
         require_transaction_unchanged(before, after, record, raw, library, library_saved)
+        checkpoint(suite, call)
 
 
 def resource_warm_cases(suite, root, refused, repaired):
@@ -1170,6 +1262,7 @@ def resource_warm_cases(suite, root, refused, repaired):
                 "warm repair did not immediately persist complete native preferences")
         require_metadata(record.read_bytes(), timestamp, ip)
         repaired[call] = (after["configuration"], timestamp, ip)
+        checkpoint(suite, call)
 
     # A still-refused ordinary logout must preserve bytes; a repaired logout
     # must independently retry without a second mutating command masking it.
@@ -1191,6 +1284,7 @@ def resource_warm_cases(suite, root, refused, repaired):
         if not repair:
             require(record.read_bytes() == raw, "logout overwrote a still-refused resource file")
             refused[call] = raw
+            checkpoint(suite, call)
             continue
         deadline = time.monotonic() + 5
         while stored_configuration(record.read_bytes())["filters"]["go"]["rules"] != [dict(slot=0, action="pass", expr='COMMENT="LOGOUTRETRY"')]:
@@ -1198,6 +1292,7 @@ def resource_warm_cases(suite, root, refused, repaired):
             time.sleep(.025)
         require_metadata(record.read_bytes(), timestamp, ip)
         repaired[call] = (temporary["configuration"], timestamp, ip)
+        checkpoint(suite, call)
 
 
 def resource_prospective_case(suite, root, prospective):
@@ -1223,6 +1318,7 @@ def resource_prospective_case(suite, root, prospective):
     saved = sizing["artifacts"]["canonical.yaml"]
     require(len(saved) == RECORD_BYTES - 8 and not sizing["measurements"]["canonical.yaml"]["error"],
             "prospective destination is not an admitted fitting control")
+    checkpoint(suite, "prospective")
     record.write_bytes(saved)
     text, after = current.human("PASS RULE 1 COMMENT=HUMANPROSPECTIVEQUOTA", "Configuration command failed:")
     require("exceeds 1048576 bytes" in text and "load current user record:" not in text and
@@ -1249,8 +1345,7 @@ def resource_prospective_case(suite, root, prospective):
     prospective[call] = (saved, before["configuration"], before["status"]["presets"])
 
 
-def profile(binary, root, source, transport):
-    results, wire, cleanup, children = [], [], [], []
+def profile_cases(transport):
     required = [f"{transport}/0: held endpoint and loaded consumers",
                 f"{transport}: rejected lines have no command effects",
                 f"{transport}: stalled rejected tail disconnects",
@@ -1306,6 +1401,12 @@ def profile(binary, root, source, transport):
                 f"{transport}/1: HELP routing and full preferences survive fresh child",
                 f"{transport}/1: discovery wording and full preferences survive fresh child",
                 f"{transport}/1: HOLD preferences and delivery survive fresh child"]
+    return required
+
+
+def profile(binary, root, source, transport, monitor):
+    results, wire, cleanup, children = [], [], [], []
+    required = profile_cases(transport)
     call = "K1ABC-01"
     observer_call, observer_configuration = "VE3ABC-03", None
     failed_records, refused_records, compatible_records = {}, {}, {}
@@ -1332,10 +1433,12 @@ def profile(binary, root, source, transport):
         replacement_faults = contextlib.ExitStack()
         try:
             child = Child(binary, root, source)
+            monitor.ready(child, generation)
             children.append(child.identity)
             suite = CommandSuite(SimpleNamespace(host=child.host, port=child.port, call="K1ABC",
-                                                  timeout=8, run_seconds=240,
+                                                  timeout=8, run_seconds=watch.IDLE,
                                                   output=root / f"wire-{generation}"))
+            suite.monitor = monitor
             if generation == 0:
                 label = literal_archive_label(suite, "CW")
             suites.append(suite)
@@ -1953,22 +2056,7 @@ def profile(binary, root, source, transport):
                      lambda: hold_command_cases(suite, root, generation, saved_hold))
         finally:
             try:
-                if suite:
-                    with suite.retirement_deadline():
-                        for session in suite.sessions:
-                            try:
-                                session.close()
-                            except Exception as error:
-                                suite.cleanup_errors.append(str(error))
-                    suite.log.close()
-                    results.extend(suite.results)
-                    wire.extend(suite.wire_failures)
-                    cleanup.extend(suite.cleanup_errors)
-                if child:
-                    try:
-                        child.stop()
-                    except Exception as error:
-                        cleanup.append(str(error))
+                finish_generation(child, suite, monitor, results, wire, cleanup)
             finally:
                 try:
                     replacement_faults.close()
@@ -2944,6 +3032,7 @@ def help_routing_cases(suite, root, generation, saved_help_routes):
                 "Unknown help topic: " + topic, (), "Type HELP COMMANDS for available commands.", ())
             after, paused = help_routing_readback(current, topic, contract, minimum_rows, minimum_seconds)
             require_help_routing_state(before, after, record, saved, library, library_saved, paused)
+            checkpoint(suite, f"{dialect}/route/{index}")
             before = after
 
 
@@ -3169,6 +3258,7 @@ def filter_discovery_cases(suite, root, generation, saved_discovery):
             user_receipt, library_receipt = discovery_file_receipt(record), discovery_file_receipt(library)
             after = discovery_readback(current, query, feedback)
             require_discovery_owners(before, after, record, user_receipt, library, library_receipt)
+            checkpoint(suite, f"{dialect}/feedback/{index}")
             before = after
         current, before = resume_help_fixture(current, record, before, diagnostic="MODE")
         filter_topic = "SHOW FILTER" if dialect == "go" else "SHOW/FILTER"
@@ -3179,6 +3269,7 @@ def filter_discovery_cases(suite, root, generation, saved_discovery):
             after, paused = help_routing_readback(current, topic, help_route_contract(key, dialect), minimum_rows, minimum_seconds,
                                                 lambda lines: require_discovery_help(lines, key, dialect))
             require_discovery_owners(before, after, record, user_receipt, library, library_receipt, paused)
+            checkpoint(suite, f"{dialect}/help/{topic}")
             before = after
 
 
@@ -3443,8 +3534,10 @@ def hold_command_cases(suite, root, generation, saved_hold):
 
         for query in HOLD_VALID_QUERIES:
             check(query)
+            checkpoint(suite, dialect + query)
         for query, feedback in HOLD_REFUSALS:
             check(query, feedback)
+            checkpoint(suite, dialect + query)
         _, paused, observation = hold_readback(current, "PAUSE 15",
                                               harness.pause_footer(15))
         require_cc_unchanged(before, paused, record, user_receipt[0])
@@ -3501,6 +3594,7 @@ def hold_command_cases(suite, root, generation, saved_hold):
         require_hold_spot(rows[0], fresh_label, frequency + 1)
         final, _ = hold_snapshot(current)
         require_discovery_saved(final, expected, record, library, name)
+        checkpoint(suite, call)
 
 
 def require_taxonomy_rules(document, expected, record):
@@ -3668,8 +3762,7 @@ def solar_cases(suite, root, available, generation, saved_solar):
         saved_solar[call] = before["configuration"], before["status"]["presets"]
 
 
-def dedupe_profile(binary, root, source, transport):
-    """Real marked-record login and read-only fallback on a loaded FAST-only node."""
+def dedupe_profile_cases(transport):
     prefix = transport + "/dedupe"
     required = [f"{prefix}/0: held endpoint exposes loaded FAST-only availability",
                 f"{prefix}/0: saved SLOW readbacks preserve every preference owner",
@@ -3678,6 +3771,12 @@ def dedupe_profile(binary, root, source, transport):
                 f"{prefix}/1: held endpoint exposes loaded FAST-only availability",
                 f"{prefix}/1: saved SLOW survives fresh child without read effects",
                 f"{prefix}/1: disabled SOLAR cadence survives fresh child"]
+    return required
+
+
+def dedupe_profile(binary, root, source, transport, monitor):
+    """Real marked-record login and read-only fallback on a loaded FAST-only node."""
+    required = dedupe_profile_cases(transport)
     available = dict(FAST=True, MED=False, SLOW=False)
     calls = (("go", "K1ABC-58"), ("cc", "K1ABC-59"))
     users = root / "users"
@@ -3689,9 +3788,11 @@ def dedupe_profile(binary, root, source, transport):
         child, suite = None, None
         try:
             child = Child(binary, root, source, dedupe_available=available, solar_enabled=False)
+            monitor.ready(child, generation)
             children.append(child.identity)
             suite = CommandSuite(SimpleNamespace(host=child.host, port=child.port, call="K1ABC",
-                                                  timeout=8, run_seconds=120, output=root / f"wire-{generation}"))
+                                                  timeout=8, run_seconds=watch.IDLE, output=root / f"wire-{generation}"))
+            suite.monitor = monitor
             if generation == 0:
                 seed = fixture_session(suite, "VE3ABC-62")
                 seed.human("PAUSE 300")
@@ -3768,23 +3869,7 @@ def dedupe_profile(binary, root, source, transport):
                        lambda: solar_cases(suite, root, False, generation, saved_solar))
             child.check_running()
         finally:
-            try:
-                if suite:
-                    for current in suite.sessions:
-                        try:
-                            current.close()
-                        except Exception as error:
-                            suite.cleanup_errors.append(str(error))
-                    suite.log.close()
-                    results.extend(suite.results)
-                    wire.extend(suite.wire_failures)
-                    cleanup.extend(suite.cleanup_errors)
-            finally:
-                if child:
-                    try:
-                        child.stop()
-                    except Exception as error:
-                        cleanup.append(str(error))
+            finish_generation(child, suite, monitor, results, wire, cleanup)
     report = {"transport": transport, "profile": "dedupe", "required": required, "results": results,
               "wire_failures": wire, "cleanup_errors": cleanup, "children": children}
     (root / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -3792,8 +3877,7 @@ def dedupe_profile(binary, root, source, transport):
     return report
 
 
-def reputation_profile(binary, root, source, transport):
-    """Separate loaded-gate profile; counts are intentionally runtime-only."""
+def reputation_profile_cases(transport):
     prefix = transport + "/reputation"
     required = [f"{prefix}/0: held endpoint includes the loaded shared gate",
                 f"{prefix}: full-SSID settings save independently",
@@ -3802,6 +3886,12 @@ def reputation_profile(binary, root, source, transport):
                 f"{prefix}: baseline history keeps old SSID files untouched",
                 f"{prefix}/1: saved ownership and archive outcomes survive fresh child",
                 f"{prefix}: fresh runtime resets counts while retaining shared admission"]
+    return required
+
+
+def reputation_profile(binary, root, source, transport, monitor):
+    """Separate loaded-gate profile; counts are intentionally runtime-only."""
+    required = reputation_profile_cases(transport)
     results, wire, cleanup, children = [], [], [], []
     calls = ("K1ABC-81", "K1ABC-82")
     expected, labels, old_files = {}, {"accepted": [], "refused": [], "invalid": []}, {}
@@ -3824,10 +3914,12 @@ def reputation_profile(binary, root, source, transport):
         child, suite = None, None
         try:
             child = Child(binary, root, source, reputation_enabled=True)
+            monitor.ready(child, generation)
             children.append(child.identity)
             suite = CommandSuite(SimpleNamespace(host=child.host, port=child.port, call="K1ABC",
-                                                  timeout=8, run_seconds=120,
+                                                  timeout=8, run_seconds=watch.IDLE,
                                                   output=root / f"wire-{generation}"))
+            suite.monitor = monitor
             sessions = [fixture_session(suite, call) for call in calls]
             observer = fixture_session(suite, "VE3ABC-83")
 
@@ -3906,29 +3998,53 @@ def reputation_profile(binary, root, source, transport):
 
                 case(required[6], runtime_reset)
         finally:
-            try:
-                if suite:
-                    for current in suite.sessions:
-                        try:
-                            current.close()
-                        except Exception as error:
-                            suite.cleanup_errors.append(str(error))
-                    suite.log.close()
-                    results.extend(suite.results)
-                    wire.extend(suite.wire_failures)
-                    cleanup.extend(suite.cleanup_errors)
-            finally:
-                if child:
-                    try:
-                        child.stop()
-                    except Exception as error:
-                        cleanup.append(str(error))
+            finish_generation(child, suite, monitor, results, wire, cleanup)
     report = {"transport": transport, "profile": "reputation", "required": required,
               "results": results, "wire_failures": wire, "cleanup_errors": cleanup,
               "children": children, "runtime_counts": "reset on fresh child; not persisted"}
     (root / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     qualified(results, required, wire, cleanup)
     return report
+
+
+def progress_plan(operation, transport):
+    """Use the existing objective lists, independently of the worker's report."""
+    required = {profile: profile_cases, reputation_profile: reputation_profile_cases,
+                dedupe_profile: dedupe_profile_cases}[operation](transport)
+    split = next(i for i, name in enumerate(required) if "/1:" in name)
+    batches = [[(name, []) for name in group] for group in (required[:split], required[split:])]
+    if operation != profile:
+        return batches
+    for batch in batches:
+        for name, steps in batch:
+            if ": resource-refused login" in name:
+                steps.extend(watch.RESOURCE_STEPS)
+                steps.extend(("K1ABC-21", "K1ABC-22", "K1ABC-23"))
+            elif ": warm resource" in name:
+                steps.extend(f"K1ABC-{n}" for n in (24, 25, 26, 28, 29))
+            elif ": prospective human" in name:
+                steps.append("prospective")
+            for dialect, offset in (("go", 0), ("cc", 1)):
+                if ": HELP rout" in name:
+                    steps.extend(f"{dialect}/route/{i}" for i, _ in enumerate(help_routing_topics(dialect)))
+                elif ": filter discovery" in name or ": discovery wording" in name:
+                    steps.extend(f"{dialect}/feedback/{i}" for i, _ in enumerate(discovery_feedback_cases(dialect)))
+                    steps.extend(f"{dialect}/help/{topic}" for topic in
+                                 ("DX", "", "FILTERS", "FILTER EXAMPLES", "PRESETS", "PASS", "REJECT",
+                                  "SHOW FILTER" if dialect == "go" else "SHOW/FILTER"))
+                elif ": HOLD " in name:
+                    steps.extend(dialect + query for query in HOLD_VALID_QUERIES)
+                    steps.extend(dialect + query for query, _ in HOLD_REFUSALS)
+                    steps.append(f"VE3ABC-{77 + offset}")
+                elif ": fixed settings reject" in name:
+                    steps.extend(dialect + prefix + tail for prefix, tails, _ in SETTING_REFUSALS for tail in tails)
+                    steps.append(f"VE3ABC-{56 + offset}")
+                elif ": original filter arguments" in name:
+                    verbs = ("PASS", "REJECT") if dialect == "go" else ("SET/FILTER", "UNSET/FILTER")
+                    steps.extend(f"{dialect}/{domain}/{verb}" for domain in
+                                 ("BEACON", "WWV", "WCY", "ANNOUNCE", "SELF", "TOXIC") for verb in verbs)
+                    steps.append(f"VE3ABC-{46 + offset}")
+    return batches
 
 
 def main():
@@ -3943,6 +4059,7 @@ def main():
         with runner_lock():
             binary, source = build(args.race)
             report["source"] = source
+            binary_hash = report["binary_hash"] = digest(binary)
             report["tools"] = {"go": command(["go", "version"]), "python": sys.version,
                                "yaml": harness.yaml.__version__}
             require(harness.yaml.__version__ == "6.0.3", "use pinned PyYAML 6.0.3 test environment")
@@ -3952,18 +4069,22 @@ def main():
                         ("-reputation", reputation_profile, dict(reputation_enabled=True)),
                         ("-dedupe", dedupe_profile, dict(dedupe_fast_only=True, solar_enabled=False))):
                     root = run / (transport + suffix)
+                    supervisor = None
                     try:
                         stage(root, transport, **options)
-                        row = operation(binary, root, source, transport)
+                        supervisor = watch.prepare(root, source, binary, binary_hash, transport, operation,
+                                                   progress_plan(operation, transport))
+                        row = supervisor.run()
                         row["qualification"] = "PASS"
                     except Exception as error:
-                        # Keep independent profiles visible after a failure.
-                        # Missing or interrupted evidence remains a failure.
-                        receipt = root / "results.json"
-                        row = json.loads(receipt.read_text()) if receipt.is_file() else {}
-                        row.update(qualification="FAIL", error=f"{type(error).__name__}: {error}")
+                        row = (supervisor.failure(error) if supervisor else
+                               dict(qualification="FAIL", error=f"{type(error).__name__}: {error}"))
+                        if isinstance(error, watch.RetirementError):
+                            report["profiles"].append(dict(row, profile_name=root.name))
+                            raise
                     row["profile_name"] = transport + suffix
                     report["profiles"].append(row)
+            require(source_manifest() == source, "source changed during command qualification")
             require(len(report["profiles"]) == 6 and
                     all(row["qualification"] == "PASS" for row in report["profiles"]),
                     "one or more required integration profiles failed")

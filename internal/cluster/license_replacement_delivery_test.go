@@ -160,13 +160,14 @@ func TestReplacementLicenseRejectsBeforeMutation(t *testing.T) {
 func TestReplacementLicenseDeliveredOriginalAndCorrection(t *testing.T) {
 	cfg := replacementLicenseConfig(t)
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, path := range []string{"immediate", "stabilizer_retry", "temporal_apply"} {
 		for _, found := range []bool{false, true} {
 			name := "missing_retain_original"
 			if found {
 				name = "found_apply_replacement"
 			}
-			t.Run(path+"/"+name, func(t *testing.T) {
+			if !t.Run(path+"/"+name, func(t *testing.T) {
 				replacementLicenseFixture(t, found)
 				at := time.Now().UTC().Truncate(time.Second).Add(-time.Second)
 				winnerReports := 3
@@ -174,7 +175,7 @@ func TestReplacementLicenseDeliveredOriginalAndCorrection(t *testing.T) {
 					winnerReports = 4
 				} // 20% is below shipped strict 25% hold threshold.
 				r, key := replacementLicensePopulationCount(t, cfg, at, winnerReports)
-				f := newAmbiguityDeliveryFixture(t, r, cfg)
+				f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 				db := loadIngestCTY(t)
 				f.pipeline.ctyLookup = func() *cty.CTYDatabase { return db }
 				s := newDeliveryTestSpot("K1ABC", "N0AAA", at)
@@ -232,7 +233,9 @@ func TestReplacementLicenseDeliveredOriginalAndCorrection(t *testing.T) {
 					want.wantCall, want.wantGlyph, want.wantPercent, want.wantCorrections = "K1ABD", "C", winnerReports*100/(winnerReports+1), 1
 				}
 				f.check(t, want, at)
-			})
+			}) {
+				return
+			}
 		}
 	}
 }

@@ -33,6 +33,7 @@ import (
 )
 
 type commandFixtureSpec struct {
+	Supervisor        string `json:"supervisor"`
 	Nonce             string `json:"nonce"`
 	Root              string `json:"root"`
 	SourceDigest      string `json:"source_digest"`
@@ -129,7 +130,7 @@ func TestCheckoutCommandFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	var spec commandFixtureSpec
-	if err := json.Unmarshal(data, &spec); err != nil || len(spec.Nonce) < 8 || !filepath.IsAbs(spec.Root) {
+	if err := json.Unmarshal(data, &spec); err != nil || len(spec.Nonce) < 8 || len(spec.Supervisor) != 32 || !filepath.IsAbs(spec.Root) {
 		t.Fatalf("invalid fixture specification: %v", err)
 	}
 	configDir := filepath.Join(spec.Root, "config")
@@ -307,22 +308,11 @@ func TestCheckoutCommandFixture(t *testing.T) {
 	if err := writeFixtureReceipt(filepath.Join(spec.Root, "ready-"+spec.Nonce+".json"), receipt); err != nil {
 		t.Fatal(err)
 	}
-	control := make(chan string, 1)
-	go func() {
-		scanner := bufio.NewScanner(os.Stdin)
-		if scanner.Scan() {
-			control <- scanner.Text()
-		} else {
-			control <- "EOF"
-		}
-	}()
-	select {
-	case line := <-control:
-		if line != "STOP" {
-			t.Fatalf("fixture control failed: %s", line)
-		}
-	case <-time.After(150 * time.Second):
-		t.Fatal("fixture control deadline expired")
+	// The Windows lock owner enforces progress outside the worker and this
+	// job. Only an explicit STOP can qualify this generation. EOF is failure.
+	scanner := bufio.NewScanner(os.Stdin)
+	if !scanner.Scan() || scanner.Text() != "STOP" {
+		t.Fatalf("fixture control failed: expected STOP, got %q (%v)", scanner.Text(), scanner.Err())
 	}
 	fmt.Println("CHECKOUT_FIXTURE_EXECUTED " + spec.Nonce)
 }

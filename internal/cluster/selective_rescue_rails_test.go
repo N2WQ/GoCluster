@@ -61,8 +61,9 @@ func TestSelectiveRescueStabilizerRetryRemainsOrdinaryOnly(t *testing.T) {
 
 func TestSelectiveRescueDistanceThreeKeepsFullRails(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, rail := range []string{"allowed", "reports", "advantage", "confidence"} {
-		t.Run(rail, func(t *testing.T) {
+		if !t.Run(rail, func(t *testing.T) {
 			cfg := selectiveLiveConfig()
 			cfg.DistanceModelCW = "morse"
 			cfg.Distance3ExtraReports, cfg.Distance3ExtraAdvantage, cfg.Distance3ExtraConfidence = 1, 1, 5
@@ -79,7 +80,7 @@ func TestSelectiveRescueDistanceThreeKeepsFullRails(t *testing.T) {
 			}
 			at := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Second)
 			r, _, key := selectiveLivePopulation(t, cfg, "DF1PU", "DL9ZZZ", 3, at)
-			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 			f.pipeline.recentBandStore = nil
 			now := time.Now().UTC()
 			selection := correctionflow.SelectResolverPrimarySnapshotForCallAt(r, key, cfg, "DF1XC", now)
@@ -102,7 +103,9 @@ func TestSelectiveRescueDistanceThreeKeepsFullRails(t *testing.T) {
 			} else {
 				temporalDeliveryCheckWithoutPercent(t, f, want, at, true)
 			}
-		})
+		}) {
+			return
+		}
 	}
 }
 

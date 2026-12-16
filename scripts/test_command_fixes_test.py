@@ -551,7 +551,7 @@ class DriverControls(unittest.TestCase):
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
         counts = []
         for name in ("profile", "dedupe_profile", "reputation_profile"):
-            required = next(node.value for node in functions[name].body if isinstance(node, ast.Assign) and
+            required = next(node.value for node in functions[name + "_cases"].body if isinstance(node, ast.Assign) and
                             any(isinstance(target, ast.Name) and target.id == "required" for target in node.targets))
             self.assertIsInstance(required, ast.List)
             counts.append(len(required.elts))

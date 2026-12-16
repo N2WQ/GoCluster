@@ -16,8 +16,9 @@ import (
 
 func TestCallCorrectionTemporalDeliveredFreshAuthority(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, mode := range []string{"expired_unswept_publication", "fresh_settled_recovery", "fresh_new_winner_recovers_from_unsupported_proposal", "fresh_split_blocks_saved_apply"} {
-		t.Run(mode, func(t *testing.T) {
+		if !t.Run(mode, func(t *testing.T) {
 			cfg := temporalDeliveryConfig()
 			at := time.Now().UTC().Truncate(time.Second)
 			old := at.Add(-10 * time.Second)
@@ -26,7 +27,7 @@ func TestCallCorrectionTemporalDeliveredFreshAuthority(t *testing.T) {
 			if !saved.SnapshotOK || saved.Snapshot.Winner != "K1ABC" || saved.Snapshot.TotalReporters != 4 {
 				t.Fatalf("saved A3/B1 authority fixture was not published: %+v", saved)
 			}
-			fixture := newAmbiguityDeliveryFixture(t, r, cfg)
+			fixture := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 			p := fixture.pipeline
 			p.recentBandStore, p.customSCPStore = nil, nil // No support floor may conceal missing resolver evidence.
 			s := newDeliveryTestSpot("K1ABD", "N0AAA", at)
@@ -85,7 +86,9 @@ func TestCallCorrectionTemporalDeliveredFreshAuthority(t *testing.T) {
 			} else {
 				fixture.check(t, want, at)
 			}
-		})
+		}) {
+			return
+		}
 	}
 }
 

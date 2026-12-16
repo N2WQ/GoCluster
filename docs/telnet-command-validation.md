@@ -195,7 +195,7 @@ servers. It requires no external cluster or manual server setup. Run with the
 pinned test environment:
 
 ```powershell
-.tmp/telnet-test-venv/Scripts/python.exe -B -m unittest discover -s scripts -p test_command_fixes_test.py
+.tmp/telnet-test-venv/Scripts/python.exe -B -m unittest discover -s scripts -p 'test*_test.py'
 .tmp/telnet-test-venv/Scripts/python.exe -B scripts/test-command-fixes.py
 .tmp/telnet-test-venv/Scripts/python.exe -B scripts/test-command-fixes.py --race
 ```
@@ -206,6 +206,14 @@ stale builds, missing required cases, framing errors and incomplete cleanup.
 Each run retains source/config identity, results, child logs and socket transcripts
 under `.tmp/command-fixes`. Both telnet transports and both dialects are covered;
 fresh child processes verify saved preferences and actual archive data.
+
+Each of the six serial profiles has one supervised Python worker and two
+successive server processes. The lock owner requires a complete, ordered
+record of verified work. It fails the profile after 150 seconds without
+progress, even if a worker continues printing or polling. Ordinary command,
+HOLD, startup and shutdown limits still apply. See the
+[diagnostic procedure](runbooks/testing-architecture.md#command-collection-and-fixture-isolation)
+before investigating a missing reply or an interrupted restart.
 
 The main profiles load private MODE/EVENT names and a mode alias containing
 underscores. Human commands reach the real reader, canonical publication,

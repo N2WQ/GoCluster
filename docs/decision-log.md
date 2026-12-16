@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0419 | Supervise checkout command fixtures by verified progress | Accepted | 2026-12-16 | Windows command tests | none | none | [ADR-0419](decisions/ADR-0419-command-fixture-progress.md) |
 | ADR-0418 | Reuse recent automated mode evidence for the same DX | Accepted | 2026-12-15 | spot, ingest, output | ADR-0052 (evidence and fallback order) | none | [ADR-0418](decisions/ADR-0418-mode-evidence.md) |
 | ADR-0417 | DXSpider login prompt before PC18 | Accepted | 2026-12-15 | peer | none | none | [ADR-0417](decisions/ADR-0417-dxspider-login.md) |
 | ADR-0416 | Scheduled four-platform releases and retention | Accepted | 2026-12-15 | release tooling | replaces publication portions of ADR-0076, ADR-0242, ADR-0366 and ADR-0415 | none | [ADR-0416](decisions/ADR-0416-automatic-release.md) |

@@ -160,6 +160,45 @@ class LoginFixtures(unittest.TestCase):
 
 
 class FrameFixtures(unittest.TestCase):
+    def test_session_frame_stops_at_exact_marker_and_preserves_next_reply(self):
+        prefix = b"notice\r\n"
+        tail = frame()
+        for ending in (b"...\r\n", b"...\n", b"...\r\r\n"):
+            with self.subTest(ending=ending):
+                session = object.__new__(HARNESS.Session)
+                session.call = "FIXTURE"
+                session.suite = SimpleNamespace(log=io.BytesIO(), wire_failures=[])
+                body = frame()[:-5] + b"note: |-\r\n  ...\r\n  ...suffix\r\n"
+                session.reader, sock = reader([prefix + body + b".", b".\xff\xfb", b"\x01" + ending[2:] + tail])
+                doc, notice = session.frame("CONFIG", "Case-1", 3, "GET")
+                self.assertEqual(notice, prefix)
+                self.assertEqual(doc["note"], "...\n...suffix")
+                self.assertEqual(sock.sent, [b"\xff\xfd\x01"])
+                self.assertEqual(session.reader.buffer, tail)
+                self.assertEqual(session.suite.log.getvalue(), b"\n[FIXTURE] GET\n" + prefix + body + ending)
+                expected = [] if ending == b"...\r\n" else [
+                    {"call": "FIXTURE", "command": "GET", "errors": ["line endings violate CRLF contract"]}]
+                self.assertEqual(session.suite.wire_failures, expected)
+
+    def test_session_frame_counts_terminator_against_recovery_limit(self):
+        for extra in (0, 1):
+            with self.subTest(extra=extra):
+                session = object.__new__(HARNESS.Session)
+                session.call = "FIXTURE"
+                session.suite = SimpleNamespace(log=io.BytesIO(), wire_failures=[])
+                base = frame().replace(b"schema_version: 3", b"schema_version: 7")
+                padding = b"#" + b"x" * (HARNESS.MAX_BUFFER - len(base) - 3 + extra) + b"\r\n"
+                raw = base[:-5] + padding + base[-5:]
+                session.reader, _ = reader([raw])
+                if extra:
+                    with self.assertRaisesRegex(ValueError, "^frame recovery limit exceeded$"):
+                        session.frame("CONFIG", "Case-1", 7, "GET")
+                    self.assertTrue(session.suite.log.getvalue().endswith(b"[frame receipt truncated at 262144 bytes]\n"))
+                else:
+                    doc, _ = session.frame("CONFIG", "Case-1", 7, "GET")
+                    self.assertEqual(doc["revision"], "revision-a")
+                    self.assertEqual(session.suite.wire_failures, [])
+
     def test_schema_seven_keeps_both_independent_banks_and_identity(self):
         body = ('schema_version: 7\nrequest_id: Case-1\nresource: CONFIG\n'
                 'revision: rev-7\nconfiguration:\n  filters:\n'

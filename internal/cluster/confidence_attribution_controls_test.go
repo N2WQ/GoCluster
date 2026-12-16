@@ -14,8 +14,9 @@ import (
 
 func TestCallCorrectionDeliveredAttributionControls(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, mode := range []string{"gate_rejected", "unchanged", "split", "temporal_abstain", "missing", "disabled", "local_self", "ft_owned", "beacon_owned"} {
-		t.Run(mode, func(t *testing.T) {
+		if !t.Run(mode, func(t *testing.T) {
 			cfg := confidenceAttributionConfig()
 			at := time.Now().UTC().Truncate(time.Second)
 			observed := at.Add(-3 * time.Second)
@@ -40,7 +41,7 @@ func TestCallCorrectionDeliveredAttributionControls(t *testing.T) {
 			if mode == "missing" {
 				r = nil
 			}
-			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 			if mode == "ft_owned" {
 				// Default human filters exclude FT8; admit it through actual
 				// command replies before checking the owned-rail delivery.
@@ -109,7 +110,9 @@ func TestCallCorrectionDeliveredAttributionControls(t *testing.T) {
 			} else {
 				f.check(t, want, at)
 			}
-		})
+		}) {
+			return
+		}
 	}
 }
 

@@ -163,10 +163,15 @@ class Session:
                     prefix.extend(line)
                 if len(prefix) > MAX_BUFFER:
                     raise ValueError("no frame within prefix limit")
-            while frame.split(b"\n")[-2].rstrip(b"\r") != b"...":
-                frame.extend(self.reader.line())
+            while True:
+                line = self.reader.line()
+                frame.extend(line)
                 if len(frame) > MAX_BUFFER:
                     raise ValueError("frame recovery limit exceeded")
+                # Only the latest complete line can end the frame. Keep the
+                # original bytes so decode_frame can report CRLF violations.
+                if line.rstrip(b"\r\n") == b"...":
+                    break
             document, errors = decode_frame(bytes(frame), resource, identifier, version)
             if errors:
                 self.suite.wire_failures.append({"call": self.call, "command": command, "errors": errors})

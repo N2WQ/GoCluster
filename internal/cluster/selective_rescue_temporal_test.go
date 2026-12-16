@@ -111,28 +111,54 @@ func TestSelectiveRescueTemporalFallbackAndForbiddenActions(t *testing.T) {
 
 func TestSelectiveRescueOverflowNeverAcquiresImmediateAuthority(t *testing.T) {
 	temporalDeliveryDirectory(t)
-	for _, action := range []string{"fallback_resolver", "abstain", "bypass"} {
-		t.Run(action, func(t *testing.T) {
+	peerFixture := startCorrectionEvidencePeer(t)
+	for _, tc := range []struct {
+		action                    string
+		fallback, abstain, bypass uint64
+	}{
+		{"fallback_resolver", 1, 0, 0},
+		{"abstain", 0, 1, 0},
+		{"bypass", 0, 0, 1},
+	} {
+		if !t.Run(tc.action, func(t *testing.T) {
 			cfg := selectiveTemporalConfig()
-			cfg.TemporalDecoder.MaxPending, cfg.TemporalDecoder.OverflowAction = 1, action
+			cfg.TemporalDecoder.MaxPending, cfg.TemporalDecoder.OverflowAction = 1, tc.action
 			at := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Second)
 			r, _, key := selectiveLivePopulation(t, cfg, "K1ABC", "DL9ZZZ", 2, at)
-			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 			p := f.pipeline
 			p.recentBandStore, p.temporal = nil, newRuntimeTemporalController(cfg)
 			selectiveLivePrecondition(t, p, key, "K1ABD", "K1ABC")
-			p.processSpot(selectiveLiveSpot("K1ABD", at), nil)
-			if len(p.temporal.pending) != 1 {
+			first := selectiveLiveSpot("K1ABD", at)
+			p.processSpot(first, nil)
+			c := p.temporal
+			if len(c.pending) != 1 || len(c.queue) != 1 || c.decoder.PendingCount() != 1 {
 				t.Fatal("actual first hold must exhaust the one-request cap")
+			}
+			id := c.queue[0].id
+			if held := c.pending[id]; held.id != id || held.spot != first {
+				t.Fatal("first hold did not own the queued request")
 			}
 			incomingAt := at.Add(time.Second)
 			p.processSpot(selectiveLiveSpot("K1ABD", incomingAt), nil)
-			if p.tracker.TemporalFallbackResolver()+p.tracker.TemporalOverflowBypass()+p.tracker.TemporalAbstainLowMargin() != 1 || len(p.temporal.pending) != 1 {
-				t.Fatal("second actual input must execute one overflow branch without consuming the hold")
+			fallback, abstain, bypass := p.tracker.TemporalFallbackResolver(), p.tracker.TemporalAbstainLowMargin(), p.tracker.TemporalOverflowBypass()
+			if fallback != tc.fallback || abstain != tc.abstain || bypass != tc.bypass {
+				t.Fatalf("wrong overflow action: fallback=%d abstain=%d bypass=%d", fallback, abstain, bypass)
+			}
+			if len(c.pending) != 1 || len(c.queue) != 1 || c.decoder.PendingCount() != 1 ||
+				c.queue[0].id != id || c.pending[id].id != id || c.pending[id].spot != first {
+				t.Fatal("overflow consumed or replaced the first hold")
 			}
 			temporalDeliveryCheckWithoutPercent(t, f, correctionEvidenceDeliveryCase{subject: "K1ABD", wantCall: "K1ABD", wantGlyph: "?"}, incomingAt, true)
-			p.temporal.Drain(time.Now().UTC().Add(time.Hour), true) // Cleanup, not another output invocation.
-		})
+			// Retire the original hold without sending it through output again.
+			releases := c.Drain(time.Now().UTC().Add(time.Hour), true)
+			if len(releases) != 1 || releases[0].pending.id != id || releases[0].pending.spot != first ||
+				len(c.pending) != 0 || len(c.queue) != 0 || c.decoder.PendingCount() != 0 {
+				t.Fatal("forced cleanup did not retire the original hold exactly once")
+			}
+		}) {
+			return
+		}
 	}
 }
 

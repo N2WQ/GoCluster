@@ -51,10 +51,13 @@ remains outside ordinary CI.
   before handling it. The scheduler test checks both the first and repeated
   delays just before and at one second. Overflow and live timing tests retain
   their original clocks.
-- Five serial correction and temporal delivery groups share one loopback manager
-  per group. Each case logs in on a fresh socket, verifies exclusive ownership,
-  and waits for session and context retirement. A failed child ends that group.
-  Cases that need simultaneous sessions retain separate managers.
+- Serial delivery groups using `startCorrectionEvidencePeer` share one loopback
+  manager per group. Each case logs in on a fresh socket, acknowledges registration,
+  verifies exclusive ownership and waits for session and context retirement.
+  The five groups added in [Phase 2](../troubleshooting/TSR-0135-ci-fixture-inputs-and-synchronization.md#phase-2-command-collection-and-delivery-fixtures)
+  stop after a failed child completes cleanup. Resolvers, pipelines, clients,
+  archives and license fixtures remain case-local. Cases that need simultaneous
+  sessions retain separate managers.
 - Selected ordinary peer session tests give the startup gate a previous-second
   first reading. Subsequent reads use real time. The gate itself has explicit
   advance, cancellation and stalled-clock checks. Qualification builds always
@@ -134,6 +137,14 @@ saved preferences and restart behavior on both transports.
 
 ## Command collection and fixture isolation
 
+`Session.frame` checks only the newest complete line for the YAML end marker.
+The recovery limit includes the terminator. Keep the original bytes for strict
+decoding and wire errors. A successful read leaves any following reply buffered.
+On failure the receipt includes as much of the decoded partial suffix as fits
+within `MAX_BUFFER` and flags truncation. Offline checks exercise the Telnet
+reader directly because saved application transcripts cannot reproduce
+negotiation or packet boundaries.
+
 Use PyYAML 6.0.3 in the pinned environment, without optimized Python:
 
 ```powershell
@@ -145,6 +156,21 @@ The driver builds current source and runs native/ziutek command, reputation and
 dedupe profiles. In one checkout, run offline fixtures, the driver and the
 native runner sequentially. The offline controls exercise the shared exclusive
 lock and both builders write the same telnet test executable.
+
+For race qualification repeat the live command with `--race` on an idle
+runner. Keep the default race detector settings. Require both transports,
+55 main, seven reputation and seven dedupe objectives per transport in
+their original order, plus both graceful server exits per profile. Compare
+the names and table inputs with a known-good run when changing the harness.
+
+The [supervisor](../decisions/ADR-0419-command-fixture-progress.md) observes
+a 150-second gap between verified checkpoints. The clock covers each profile
+worker, including native helper work. After failure, retain the run directory
+under `.tmp/command-fixes/`. Match the last complete line of `progress.jsonl`
+to the case result, transcript and child nonce. Inspect `worker.log` and
+`child-*.log` for the first failure. A clean stopped receipt alone cannot
+qualify a run. If Windows cannot confirm process retirement, stop launching
+profiles and investigate the job before reusing the executable.
 
 On GitHub, two Windows jobs check out the same revision on separate runners.
 Require both results when assessing Windows coverage. `windows-product` runs

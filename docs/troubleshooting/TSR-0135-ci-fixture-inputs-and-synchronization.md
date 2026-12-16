@@ -6,9 +6,90 @@ Date Resolved: n/a
 Owner: Repository maintainer / Codex
 Technical Area: geography and synchronization fixtures, Windows CTY permissions, Linux identity widths, command integration
 Trigger Source: Chat request
-Led To ADR(s): none
+Led To ADR(s): ADR-0419
 
 ## RCA Summary
+
+### Phase 2 command collection and delivery fixtures
+
+On 2026-12-15, replay of 6,892 complete YAML frames from 12 recorded local
+command transcripts showed that checking for the end marker split the whole
+growing buffer 1,491,220 times. Checking just the last line removed those
+splits. The 33,901,439 input bytes and strict decoder stayed the same.
+
+With Python 3.13.18 and PyYAML 6.0.3 on Windows, three paired collection
+samples with decoding stubbed had median times of 27.24 s at `ed2b3f74` and
+2.97 s after the change. One separate replay with strict decoding took
+100.05 s and 71.03 s respectively. The decoded documents and expected log
+bytes matched. Replay excludes server pacing, network traffic and restarts.
+For malformed input, compare the exception, wire errors, remaining bytes and
+flushed receipt through the actual Telnet reader.
+
+The following serial groups now start five peer managers for 26 fresh sessions.
+
+| Parent | Cases |
+| --- | ---: |
+| `TestCallCorrectionDeliveredAttributionControls` | 9 |
+| `TestReplacementLicenseDeliveredOriginalAndCorrection` | 6 |
+| `TestCallCorrectionTemporalDeliveredFreshAuthority` | 4 |
+| `TestSelectiveRescueDistanceThreeKeepsFullRails` | 4 |
+| `TestSelectiveRescueOverflowNeverAcquiresImmediateAuthority` | 3 |
+
+Using the ordinary Windows runner with Go 1.27.1, the median sum of these
+five parent durations across three samples fell from 25.77 s to 5.80 s.
+All five parents and 26 children ran and passed without skips in each sample.
+Separate Linux blocking profiles showed less waiting in `waitStartupSecond`.
+Keep the [session isolation checks](../runbooks/testing-architecture.md#timing-and-fixture-isolation)
+when investigating any change in order or runtime. In the overflow cases, a
+count of one can hide an incorrect action or replacement of the pending spot.
+Check the configured action, original request ID and spot through forced cleanup.
+These measurements cover the selected workloads only.
+
+On 2026-12-16, the ordinary Windows command run passed all 138 objectives.
+The initial `scripts/test-command-fixes.py --race` run failed two HOLD cases.
+In isolation, the first native and ziutek children reached the 150-second
+control deadline in `telnet/command_fixture_test.go` during HOLD. The server
+then closed the sockets. Check the child log for `fixture control deadline
+expired` before attributing EOF or a missing restart preference to HOLD.
+
+An isolated control using the original collector reproduced both expirations
+with the same race binary. Only the collector differed in the two source
+manifests. In the revised run the eight resource helpers spanned about 29 s
+per transport from first specification to last receipt, compared with 7–9 s
+ordinarily. This accounts for part of the added time. Disabling only the Go
+race detector's exit sleep in a diagnostic run still reproduced the deadlines.
+Preserve failed receipts and investigate work inside the child lifetime
+before changing the fixture. A passing package race suite cannot qualify
+these command profiles.
+
+### 2026-12-16 Command fixture lifetime
+
+The ordinary and isolated race runs had identical source manifests and named
+objectives. The native and ziutek Go logs reported control expiry at 150.51 s
+and 150.47 s. Both stopped receipts still showed all cleanup flags true.
+The deferred shutdown path runs even after Go fails. Require execution markers,
+retirement and successful exits together. Another failed run lost the native
+case list when an early child exit interrupted report publication.
+
+[ADR-0419](../decisions/ADR-0419-command-fixture-progress.md) replaces the
+competing cumulative clocks with supervised progress. For a failed profile
+inspect its last verified work, `progress.jsonl`, `worker.log`, child log and
+per-generation transcript. An interrupted record grants no time. Preserve
+the first error even if stopping the process also fails. Do not reuse the
+private stores after uncertain retirement. If a table grows, identify its
+next finite checked row and verify the saved state before granting progress.
+A repeated read while waiting for the same result must never extend the wait.
+
+Local Windows qualification on December 16 retained all 138 ordered
+objectives. The ordinary run took 412.49 s. Two consecutive default race
+runs took 532.31 s and 527.27 s. All 36 server processes retired cleanly.
+The first main servers under race ran for 159.28–160.52 s from ready to
+confirmed retirement, with a maximum verified progress gap under 10.6 s.
+The six Python worker launches per run took about 1.6–1.8 s combined
+from opening their logs to creating their progress files. This measures
+startup only. A separate paced trial obtained matching replies in the same
+generation after 240 s for main and after 120 s for reputation and dedupe.
+These measurements describe local runs. Hosted timings may differ.
 
 ### 2026-12-15 RBN polling and repeated fixture waits
 
