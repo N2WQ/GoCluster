@@ -33,6 +33,79 @@ function Invoke-FixtureFailure([string]$Expected, [hashtable]$Parameters = @{}) 
     }
     throw "Expected failure: $Expected"
 }
+function Invoke-BrokenBuild([string]$ScriptPath, [hashtable]$Parameters, [string]$Package, [int]$MainLine = 0) {
+    $expected = "Test build failed: $Package"
+    $exact = $expected
+    $header = "# runnerfixture [runnerfixture.test]"
+    $diagnostic = '.\broken.go:2:14: undefined: missingIdentifier'
+    if ($Package -eq 'runnerfixture/empty') {
+        $header = '# runnerfixture/empty'
+        $diagnostic = 'empty\broken.go:2:14: undefined: missingIdentifier'
+    } elseif ($Package -eq 'dxcluster') {
+        $expected = 'Main test build failed'
+        $exact = 'Main test build failed (exit 1).'
+        $header = '# dxcluster'
+        $diagnostic = ".\main.go:$($MainLine):1: syntax error: non-declaration statement outside function body"
+    }
+
+    # Only these intentional failures need special rendering on GitHub. Go test
+    # writes to stderr, while the main builder forwards a multiline host record.
+    $failure = $null
+    $capture = $env:GITHUB_ACTIONS -ceq 'true'
+    $buffer = [Text.StringBuilder]::new()
+    $rendering = $false
+    try {
+        if (!$capture) {
+            & $ScriptPath @Parameters
+        } else {
+            & $ScriptPath @Parameters 2>&1 6>&1 | ForEach-Object {
+                $rendering = $true
+                $text = [string]$_
+                if ($_ -isnot [System.Management.Automation.InformationRecord] -or
+                    $_.MessageData -isnot [System.Management.Automation.HostInformationMessage] -or
+                    !$_.MessageData.NoNewLine) {
+                    $text += [Environment]::NewLine
+                }
+                # On overflow flush once, then stream the rest without filtering.
+                if ($capture -and $buffer.Length + $text.Length -gt 16384) {
+                    $capture = $false
+                    Write-Host -NoNewline $buffer.ToString()
+                }
+                if ($capture) { [void]$buffer.Append($text) }
+                else { Write-Host -NoNewline $text }
+                $rendering = $false
+            }
+        }
+    } catch {
+        if ($rendering) {
+            if ($capture) { Write-Host -NoNewline $buffer.ToString() }
+            throw
+        }
+        $failure = $_
+    }
+
+    if ($capture) {
+        $output = $buffer.ToString()
+        $lines = @($output -split '\r?\n' | Where-Object { $_ })
+        if ($Package -eq 'runnerfixture/empty') {
+            $lines = @($lines | Where-Object { $_ -cne "FAIL`trunnerfixture/empty [build failed]" -and $_ -cne 'FAIL' })
+        }
+        # Require the complete known transcript, including the runner failure.
+        # Leave the original verdict independent of the compiler wording.
+        if ($failure -and $failure.Exception.Message.Equals($exact) -and $lines.Count -eq 4 -and
+            $lines[0].StartsWith('RUNNER PowerShell=') -and $lines[1].StartsWith('BUILD ') -and
+            $lines[2].Equals($header) -and $lines[3].Equals($diagnostic)) {
+            $index = $output.LastIndexOf($diagnostic, [StringComparison]::Ordinal)
+            if ($index -ge 0) {
+                $summary = "PASS: $Package rejected intentionally invalid Go source."
+                $output = $output.Remove($index, $diagnostic.Length).Insert($index, $summary)
+            }
+        }
+        Write-Host -NoNewline $output
+    }
+    if (!$failure) { throw "Expected failure: $expected" }
+    Assert ($failure.Exception.Message.Contains($expected)) "Expected '$expected', got: $failure"
+}
 function Read-Observations {
     @(Get-Content -LiteralPath $env:WINDOWS_TEST_FIXTURE_LOG | ForEach-Object { $_ | ConvertFrom-Json })
 }
@@ -222,6 +295,7 @@ func main() {
 }
 '@
     $mainSourcePath = Join-Path $mainRoot 'main.go'
+    $invalidLine = ($mainSource -split '\n').Count + 1
     Set-Content -LiteralPath $mainSourcePath $mainSource
     $mainTest = @'
 package cluster
@@ -275,9 +349,7 @@ func TestPreparedMain(t *testing.T) {
         $before = $mainRows.Count
         Add-Content -LiteralPath $mainSourcePath 'this is not valid Go source'
         try {
-            try { & $mainRunner -Packages ./internal/cluster; throw 'Broken main build unexpectedly passed.' } catch {
-                Assert ($_.Exception.Message.Contains('Main test build failed')) "Wrong main-build failure: $_"
-            }
+            Invoke-BrokenBuild $mainRunner @{ Packages = @('./internal/cluster') } 'dxcluster' $invalidLine
         } finally { Set-Content -LiteralPath $mainSourcePath $mainSource }
         Assert (@(Get-Content -LiteralPath $mainLog).Count -eq $before) 'Failed main build launched stale main or package image.'
         foreach ($prior in @(
@@ -293,8 +365,11 @@ func TestPreparedMain(t *testing.T) {
                     switch ($outcome) {
                         'prepare' { & $mainRunner -Packages ./internal/cluster -PrepareOnly }
                         'success' { & $mainRunner -Packages ./internal/cluster -Run '^TestPreparedMain$' }
+                        'build-failure' {
+                            Invoke-BrokenBuild $mainRunner @{ Packages = @('./internal/cluster'); Run = '^TestPreparedMain$' } 'dxcluster' $invalidLine
+                        }
                         default {
-                            $expected = if ($outcome -eq 'build-failure') { 'Main test build failed' } else { 'Tests failed' }
+                            $expected = 'Tests failed'
                             try { & $mainRunner -Packages ./internal/cluster -Run '^TestPreparedMain$'; throw 'Expected failure was not raised.' } catch {
                                 Assert ($_.Exception.Message.Contains($expected)) "Wrong $outcome failure: $_"
                             }
@@ -553,7 +628,7 @@ func TestSpoofChild(t *testing.T) {
 
     $invalidSource = Join-Path $fixtureRoot 'broken.go'
     Set-Content -LiteralPath $invalidSource "package fixture`nvar broken = missingIdentifier"
-    Invoke-FixtureFailure 'Test build failed: runnerfixture' @{ Packages = @('.'); Run = '^TestRunner$' }
+    Invoke-BrokenBuild $runner @{ Packages = @('.'); Run = '^TestRunner$' } 'runnerfixture'
     Assert ((Read-Observations).Count -eq 15) 'Build failure executed a stale binary.'
     Remove-Item -LiteralPath $invalidSource
     & $runner -Packages '.' -PrepareOnly
@@ -561,7 +636,7 @@ func TestSpoofChild(t *testing.T) {
 
     $invalidEmptySource = Join-Path $fixtureRoot 'empty/broken.go'
     Set-Content -LiteralPath $invalidEmptySource "package empty`nvar broken = missingIdentifier"
-    Invoke-FixtureFailure 'Test build failed: runnerfixture/empty' @{ Packages = @('./empty') }
+    Invoke-BrokenBuild $runner @{ Packages = @('./empty') } 'runnerfixture/empty'
     Remove-Item -LiteralPath $invalidEmptySource
     $passed++
 
@@ -662,7 +737,7 @@ func TestSpoofChild(t *testing.T) {
                 'early-failure' { Invoke-FixtureFailure 'go list failed' @{ Packages = @('./missing') } }
                 'build-failure' {
                     Set-Content -LiteralPath $invalidSource "package fixture`nvar broken = missingIdentifier"
-                    try { Invoke-FixtureFailure 'Test build failed: runnerfixture' @{ Packages = @('.'); Run = '^TestRunner$' } }
+                    try { Invoke-BrokenBuild $runner @{ Packages = @('.'); Run = '^TestRunner$' } 'runnerfixture' }
                     finally { Remove-Item -LiteralPath $invalidSource }
                 }
                 'test-failure' {
