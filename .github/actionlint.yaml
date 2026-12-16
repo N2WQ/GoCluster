@@ -1,0 +1,6 @@
+# v1.7.12 predates GitHub's workflow queue setting. CI independently checks
+# the unfiltered diagnostic, location and value in test_release_queue.py.
+paths:
+  .github/workflows/release.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'

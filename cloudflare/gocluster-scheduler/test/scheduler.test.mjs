@@ -35,7 +35,7 @@ test("scheduled only, pinned target and independently verifiable JWT", async t =
   assert.deepEqual(Object.keys(worker), ["scheduled"]);
   const timeout = t.mock.method(AbortSignal, "timeout");
   const { calls, logs } = setup(t, [token, accepted, token, accepted]);
-  // Separate deliveries can produce separate harmless proof runs.
+  // GitHub serializes these separate requests and owns the daily limit.
   for (let i = 0; i < 2; i++) await worker.scheduled(event, env);
   assert.equal(calls.length, 4);
   assert.deepEqual(timeout.mock.calls.map(c => c.arguments[0]), [10000, 10000, 10000, 10000]);
@@ -53,10 +53,10 @@ test("scheduled only, pinned target and independently verifiable JWT", async t =
   assert.deepEqual(decode(header), { alg: "RS256", typ: "JWT" });
   assert.deepEqual(decode(claims), { iss: "12", iat: slot / 1000 - 60, exp: slot / 1000 + 300 });
   assert.ok(verify("RSA-SHA256", Buffer.from(header + "." + claims), publicKey, Buffer.from(sig, "base64url")));
-  assert.equal(target, "https://api.github.com/repos/N2WQ/GoCluster/actions/workflows/scheduler-proof.yml/dispatches");
+  assert.equal(target, "https://api.github.com/repos/N2WQ/GoCluster/actions/workflows/release.yml/dispatches");
   assert.equal(dispatch.headers.Authorization, "Bearer test-secret");
   assert.deepEqual(JSON.parse(dispatch.body), { ref: "main", inputs: { slot: "2026-12-16T08:30:00.000Z" } });
-  assert.deepEqual(logs, Array(2).fill(["Proof accepted", "2026-12-16T08:30:00.000Z", 123]));
+  assert.deepEqual(logs, Array(2).fill(["Release check requested", "2026-12-16T08:30:00.000Z", 123]));
 });
 
 test("Cloudflare schedules within minute 30 but GitHub receives the minute boundary", async t => {

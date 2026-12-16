@@ -41,6 +41,10 @@ jobs:
       - name: Check GitHub Actions workflows
         run: actionlint .github/workflows/*.yml
 
+      - name: Verify release queue and scheduler safeguards
+        working-directory: scripts/qualification
+        run: python3 -B -m unittest test_release_queue test_recovery test_scheduler test_release
+
       - name: Check code maps
         run: go run ./cmd/codemap check -all
 

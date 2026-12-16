@@ -61,6 +61,8 @@ rollback. The new scheduler cannot constrain jobs running an older revision.
 
 ## Links
 
+- [ADR-0424](ADR-0424-dual-release-scheduling.md) extends this decision to production scheduling.
+
 - Revises scheduling in [ADR-0416](ADR-0416-automatic-release.md).
 - [Activation and recovery](../../scripts/README.md#automatic-release)
 - [Workflow](../../.github/workflows/release.yml) and [recovery tests](../../scripts/qualification/test_recovery.py)

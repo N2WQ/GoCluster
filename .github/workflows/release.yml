@@ -3,13 +3,29 @@ name: Automatic release
 on:
   push:
     branches: [qualify-stage4]
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: UTC slot reserved for the scheduler App
+        type: string
+        required: true
   schedule:
     - cron: '30 8-23 * * *'
 
 # Serialize publication and expiration without interrupting a pending draft.
 concurrency:
-  group: gocluster-release-${{ github.event_name }}
+  group: >-
+    gocluster-release-${{
+      (github.run_attempt == '1' && github.ref == 'refs/heads/main' &&
+       (github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_dispatch' && github.actor_id == '369972313' &&
+         github.actor == 'gocluster-release-scheduler[bot]' && github.triggering_actor == github.actor))) &&
+      'schedule' || github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: false
+  queue: max
+
+env:
+  SCHEDULER_BOT_ID: ${{ vars.SCHEDULER_BOT_ID }}
 
 permissions:
   contents: read
@@ -19,7 +35,11 @@ jobs:
     if: >-
       github.repository == 'N2WQ/GoCluster' && github.event.repository.visibility == 'public' &&
       ((github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/qualify-stage4') ||
-       (github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.run_attempt == '1'))
+       (github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+        (github.event_name == 'schedule' ||
+         (github.event_name == 'workflow_dispatch' && github.actor_id == '369972313' &&
+          github.actor_id == vars.SCHEDULER_BOT_ID && github.actor == 'gocluster-release-scheduler[bot]' &&
+          github.triggering_actor == github.actor))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -38,6 +58,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          SCHEDULER_SLOT: ${{ inputs.slot }}
         run: python3 -B scripts/qualification/recovery.py
 
   # The job and comparison step names identify the daily attempt in
@@ -249,8 +270,12 @@ jobs:
   publish:
     needs: [start, ci, race, build, native, report]
     if: >-
-      success() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
-      github.repository == 'N2WQ/GoCluster' && github.run_attempt == '1' &&
+      success() && github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.repository == 'N2WQ/GoCluster' && github.event.repository.visibility == 'public' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && github.actor_id == '369972313' &&
+        github.actor_id == vars.SCHEDULER_BOT_ID && github.actor == 'gocluster-release-scheduler[bot]' &&
+        github.triggering_actor == github.actor)) &&
       needs.start.outputs.changed == 'true' && needs.report.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -279,8 +304,12 @@ jobs:
   retention:
     needs: [start, publish]
     if: >-
-      always() && !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
-      github.repository == 'N2WQ/GoCluster' && github.run_attempt == '1' &&
+      always() && !cancelled() && github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.repository == 'N2WQ/GoCluster' && github.event.repository.visibility == 'public' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && github.actor_id == '369972313' &&
+        github.actor_id == vars.SCHEDULER_BOT_ID && github.actor == 'gocluster-release-scheduler[bot]' &&
+        github.triggering_actor == github.actor)) &&
       needs.start.result == 'success' &&
       ((needs.start.outputs.changed == 'false' && needs.start.outputs.base == github.sha) ||
        (needs.start.outputs.changed == 'true' && needs.publish.result == 'success'))

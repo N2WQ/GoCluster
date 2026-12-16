@@ -192,8 +192,10 @@ class ReleaseTests(unittest.TestCase):
                    GITHUB_REPOSITORY="N2WQ/GoCluster", GITHUB_RUN_ATTEMPT="1")
         for event in ("push", "schedule", "workflow_dispatch"):
             for branch in ("qualify-stage4", "main", "other"):
+                # The producer itself can be running as the authorized App.
+                # Do not leak its identity into this unauthenticated fixture.
                 with patch.dict(os.environ, env | dict(GITHUB_EVENT_NAME=event,
-                                                       GITHUB_REF="refs/heads/" + branch)):
+                                                       GITHUB_REF="refs/heads/" + branch), clear=True):
                     if (event, branch) == ("schedule", "main"):
                         self.assertTrue(repository.production())
                         with patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2"):

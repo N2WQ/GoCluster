@@ -8,6 +8,10 @@ import re
 from urllib.parse import quote
 
 REPO = "N2WQ/GoCluster"
+# The repository variable can disable dispatch. Changing it must never grant
+# a different account permission or erase the original App from run history.
+SCHEDULER_ID = 369972313
+SCHEDULER_LOGIN = "gocluster-release-scheduler[bot]"
 
 
 def production():
@@ -19,9 +23,16 @@ def production():
     pair = os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_REF"]
     if pair == ("push", "refs/heads/qualify-stage4"):
         return False
-    if pair == ("schedule", "refs/heads/main") and os.environ["GITHUB_RUN_ATTEMPT"] == "1":
-        return True
-    raise RuntimeError("unexpected release event or scheduled rerun")
+    if os.environ["GITHUB_RUN_ATTEMPT"] == "1":
+        if pair == ("schedule", "refs/heads/main"):
+            return True
+        if (pair == ("workflow_dispatch", "refs/heads/main")
+                and os.environ.get("SCHEDULER_BOT_ID") == str(SCHEDULER_ID)
+                and os.environ.get("GITHUB_ACTOR_ID") == str(SCHEDULER_ID)
+                and os.environ.get("GITHUB_ACTOR") == SCHEDULER_LOGIN
+                and os.environ.get("GITHUB_TRIGGERING_ACTOR") == SCHEDULER_LOGIN):
+            return True
+    raise RuntimeError("unexpected release event, identity or rerun")
 
 
 class GitHub:
@@ -30,7 +41,7 @@ class GitHub:
 
     def _request(self, method, path, code, data=None, *, missing=False):
         if method != "GET" and (not self.writer or not production()):
-            raise RuntimeError("write denied outside scheduled main publication")
+            raise RuntimeError("write denied outside automatic main publication")
         upload = isinstance(data, Path)
         host = "uploads.github.com" if upload else "api.github.com"
         conn = http.client.HTTPSConnection(host, timeout=90)

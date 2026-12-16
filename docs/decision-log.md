@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0424 | Share daily release admission across both schedulers | Accepted | 2026-12-16 | release tooling | extends ADR-0420 and ADR-0422 | none | [ADR-0424](decisions/ADR-0424-dual-release-scheduling.md) |
 | ADR-0423 | Optional CW observation agreement | Accepted | 2026-12-16 | path reliability, cluster, telnet | none | none | [ADR-0423](decisions/ADR-0423-cw-agreement.md) |
 | ADR-0422 | Isolate the external scheduler rehearsal | Accepted | 2026-12-16 | release tooling | none | none | [ADR-0422](decisions/ADR-0422-scheduler-proof.md) |
 | ADR-0421 | Supervise the Windows cluster package by completed cases | Accepted | 2026-12-16 | Windows package tests | ADR-0265 cluster default timeout only | none | [ADR-0421](decisions/ADR-0421-windows-cluster-test-progress.md) |

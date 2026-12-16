@@ -1,4 +1,4 @@
-"""Select, inspect and (only on the first scheduled main attempt) publish a set."""
+"""Select, inspect and (only on the admitted main attempt) publish a set."""
 
 from datetime import UTC, datetime
 import hashlib
@@ -163,7 +163,7 @@ def main(phase):
         raise RuntimeError("partial reruns cannot authorize release actions")
     if phase == "prune":
         if not live:
-            raise RuntimeError("retention requires the scheduled event")
+            raise RuntimeError("retention requires an authorized automatic release")
         history.prune(GitHub(writer=True), sha, datetime.now(UTC))
         return
     if phase != ("publish" if live else "rehearse"):

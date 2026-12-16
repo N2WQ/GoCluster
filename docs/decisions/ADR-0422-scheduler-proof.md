@@ -39,5 +39,7 @@ evidence can establish actual delivery and GitHub identity.
 
 ## Links
 
+- [ADR-0424](ADR-0424-dual-release-scheduling.md) extends this decision to production scheduling.
+
 - [Rehearsal and rollback](../../cloudflare/gocluster-scheduler/README.md)
 - [GitHub workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)
