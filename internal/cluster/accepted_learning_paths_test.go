@@ -51,9 +51,9 @@ func acceptedLearningPathsFixture(t *testing.T, source string, custom bool, dela
 		}
 		t.Cleanup(srv.Stop)
 		familyAdmissionJoinClients(t, srv)
-		normal := familyAdmissionLogin(t, port, "DL1ABC", "OFF", "SLOW")
-		diag := familyAdmissionLogin(t, port, "DL2ABC", "CONF", "SLOW")
-		self := familyAdmissionLogin(t, port, "N2WQ", "OFF", "SLOW")
+		normal := familyAdmissionLogin(t, srv, port, "DL1ABC", "OFF", "SLOW")
+		diag := familyAdmissionLogin(t, srv, port, "DL2ABC", "CONF", "SLOW")
+		self := familyAdmissionLogin(t, srv, port, "N2WQ", "OFF", "SLOW")
 		for _, client := range []familyAdmissionClient{normal, diag, self} {
 			familyAdmissionCommand(t, client, "SHOW DEDUPE", "Dedupe: SLOW")
 		}

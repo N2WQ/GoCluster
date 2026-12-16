@@ -20,15 +20,17 @@ func awaitTCPConnectionEvent(t *testing.T, events <-chan timedConnectionEvent, a
 	t.Helper()
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
-	for {
-		select {
-		case got := <-events:
-			if got.event.Action == action {
-				return got.at
-			}
-		case <-timer.C:
-			t.Fatalf("outbound loop did not report %s", action)
+	// Never search ahead: an extra failed dial or missing transition
+	// would make the elapsed interval span multiple backoff steps.
+	select {
+	case got := <-events:
+		if got.event.Direction != "outbound" || got.event.Peer != "N1REM" || got.event.Action != action || got.at.IsZero() {
+			t.Fatalf("expected next outbound N1REM event %s, got %+v", action, got)
 		}
+		return got.at
+	case <-timer.C:
+		t.Fatalf("outbound loop did not report %s", action)
+		return time.Time{}
 	}
 }
 
@@ -152,8 +154,16 @@ func TestOutboundTCPBackoffAfterEstablishedDisconnect(t *testing.T) {
 			if dropped.Load() {
 				t.Fatal("connection evidence channel overflowed")
 			}
-			// Cancellation occurs during the next nonzero retry wait. The cleanup
-			// joins the real loop and manager, including all transport workers.
+			// Rejection precedes session retirement. Require the loop to
+			// complete that retirement and account the reconnect before cleanup.
+			want := uint64(tc.initialBad + 1 + 3)
+			deadline := time.Now().Add(time.Second)
+			for m.ReconnectCount() < want && time.Now().Before(deadline) {
+				time.Sleep(time.Millisecond)
+			}
+			if got := m.ReconnectCount(); got != want || m.ActiveSessionCount() != 0 {
+				t.Fatalf("completed disconnects=%d want %d, active sessions=%d", got, want, m.ActiveSessionCount())
+			}
 		})
 	}
 }

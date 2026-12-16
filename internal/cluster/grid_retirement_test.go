@@ -1,16 +1,19 @@
 package cluster
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/config"
@@ -43,13 +46,103 @@ func waitGridCondition(t *testing.T, condition func() bool) {
 	}
 }
 
+// These real store and pipeline fixtures have non-virtual workers and locks.
+// Require a parked join inside the owner itself. A start notification, elapsed
+// quiet time or a waiter in sync.Once cannot prove the disputed join ran.
+// The tests run serially and hold the only matching owner until this returns.
+// Fail closed if the runtime can no longer supply the bounded witness.
+func waitRetirementPark(t *testing.T, done <-chan struct{}, state, frame string, limit time.Duration) {
+	t.Helper()
+	waitRetirementGroup(t, done, state, frame, "", limit)
+}
+
+const gridRetirementCallers = 8
+const gridRetirementFrame = "(*clusterRuntime).retireGridStore("
+
+// For concurrent retirement, require the active join and all other callers
+// parked in the same retirement entry point's sync.Once in one snapshot.
+func waitRetirementGroup(t *testing.T, done <-chan struct{}, state, frame, contender string, limit time.Duration) {
+	t.Helper()
+	wantWaiting := 0
+	if contender != "" {
+		wantWaiting = gridRetirementCallers - 1
+	}
+	waiter := []byte("\ndxcluster/internal/cluster." + contender)
+	deadline := time.Now().Add(limit)
+	buf := make([]byte, 1<<20)
+	reason := []byte("[" + state + "]")
+	owner := []byte("\ndxcluster/internal/cluster." + frame)
+	for {
+		select {
+		case <-done:
+			t.Fatalf("retirement returned before joining held owner at %s", frame)
+		default:
+		}
+		n := runtime.Stack(buf, true)
+		if n == len(buf) {
+			t.Fatal("bounded retirement stack snapshot overflowed")
+		}
+		parked, waiting := 0, 0
+		for stack := range bytes.SplitSeq(buf[:n], []byte("\n\n")) {
+			header, _, _ := bytes.Cut(stack, []byte("\n"))
+			if contender != "" && bytes.Contains(header, []byte("[sync.Mutex.Lock]")) && bytes.Contains(stack, []byte("\nsync.(*Once).Do(")) && bytes.Contains(stack, waiter) {
+				waiting++
+			}
+			if !bytes.Contains(header, reason) {
+				continue
+			}
+			// A receive deeper inside another operation (e.g. the writer stop)
+			// is not evidence of a direct runtime join.
+			if state == "chan receive" && strings.HasPrefix(frame, "(*") && !bytes.HasPrefix(stack[len(header):], owner) {
+				continue
+			}
+			if bytes.Contains(stack, owner) {
+				parked++
+			}
+		}
+		if parked == 1 && waiting == wantWaiting {
+			select {
+			case <-done:
+				t.Fatalf("retirement returned with held owner at %s", frame)
+			default:
+				return
+			}
+		}
+		if !time.Now().Before(deadline) {
+			for stack := range bytes.SplitSeq(buf[:n], []byte("\n\n")) {
+				if bytes.Contains(stack, owner) {
+					t.Logf("retirement contender: %.1200s", stack)
+				}
+			}
+			t.Fatalf("retirement at %s [%s]: parked=%d want 1, contenders=%d want %d", frame, state, parked, waiting, wantWaiting)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// Resolve this closure rather than relying on compiler-assigned function
+// numbers. The lookup workers are deliberately blocked in the same parent.
+func gridStopFrame(stop func()) string {
+	name := runtime.FuncForPC(reflect.ValueOf(stop).Pointer()).Name()
+	return strings.TrimPrefix(name, "dxcluster/internal/cluster.") + "("
+}
+
 func assertGridRetirementBlocked(t *testing.T, done <-chan struct{}) {
 	t.Helper()
-	select {
-	case <-done:
-		t.Fatal("grid retirement abandoned an admitted owner")
-	case <-time.After(15 * time.Millisecond):
+	// Require a direct receive in the retirement body. Its closure suffix is
+	// compiler-dependent and differs in race builds.
+	waitRetirementPark(t, done, "chan receive", "(*clusterRuntime).retireGridStore.", 5*time.Second)
+}
+
+func launchGridRetirements(retire func()) (returned, done <-chan struct{}) {
+	results := make(chan struct{}, gridRetirementCallers)
+	joined := make(chan struct{})
+	var callers sync.WaitGroup
+	for range gridRetirementCallers {
+		callers.Go(func() { retire(); results <- struct{}{} })
 	}
+	go func() { callers.Wait(); close(joined) }()
+	return results, joined
 }
 
 func gridRetirementCTY(t *testing.T) *cty.CTYDatabase {
@@ -84,7 +177,7 @@ func TestGridRetirementAdmittedCacheHook(t *testing.T) {
 	waitGridCondition(t, func() bool { return metrics.cacheLookups.Load() == 1 })
 	done := make(chan struct{})
 	go func() { stop(); close(done) }()
-	assertGridRetirementBlocked(t, done)
+	waitRetirementPark(t, done, "sync.RWMutex.Lock", gridStopFrame(stop), 5*time.Second)
 	unlock()
 	select {
 	case got := <-result:
@@ -157,22 +250,17 @@ func TestGridRetirementDrainsDerivedOwners(t *testing.T) {
 			}
 			update("W1XYZ", "EM12")
 			updateCTY("W1XYZ", &cty.PrefixInfo{ADIF: 291, CQZone: 5, ITUZone: 8, Country: "United States"})
-			done := make(chan struct{})
-			returned := make(chan struct{}, 8)
-			started := make(chan struct{}, 8)
-			go func() {
-				var callers sync.WaitGroup
-				for i := 0; i < 8; i++ {
-					callers.Add(1)
-					go func() { defer callers.Done(); started <- struct{}{}; retire(); returned <- struct{}{} }()
-				}
-				callers.Wait()
-				close(done)
-			}()
-			for i := 0; i < 8; i++ {
-				waitGridRetirement(t, started)
+			returned, done := launchGridRetirements(retire)
+			defer func() { unblock(); waitGridRetirement(t, done) }()
+			state := "chan receive"
+			if mode == "timed_out_sync" {
+				state = "sync.WaitGroup.Wait"
 			}
-			assertGridRetirementBlocked(t, returned)
+			contender := gridRetirementFrame
+			if !runtimeOwnsStore {
+				contender = gridStopFrame(stop)
+			}
+			waitRetirementGroup(t, returned, state, gridStopFrame(stop), contender, 5*time.Second)
 			unblock()
 			waitGridRetirement(t, done)
 			if !runtimeOwnsStore {
@@ -221,7 +309,7 @@ func TestGridRetirementAsyncOverflowDrains(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() { stop(); close(done) }()
-	assertGridRetirementBlocked(t, done)
+	waitRetirementPark(t, done, "chan receive", gridStopFrame(stop), 5*time.Second)
 	unblock()
 	waitGridRetirement(t, done)
 	if got := processed.Load(); got != 4097 {
@@ -285,23 +373,10 @@ func TestRuntimeGridRetirementMaintenance(t *testing.T) {
 				})
 			}
 			waitGridRetirement(t, entered)
-			done := make(chan struct{})
-			returned := make(chan struct{}, 8)
-			started := make(chan struct{}, 8)
-			go func() {
-				var callers sync.WaitGroup
-				for i := 0; i < 8; i++ {
-					callers.Add(1)
-					go func() { defer callers.Done(); started <- struct{}{}; r.retireGridStore(); returned <- struct{}{} }()
-				}
-				callers.Wait()
-				close(done)
-			}()
+			returned, done := launchGridRetirements(r.retireGridStore)
+			defer func() { unblock(); waitGridRetirement(t, done) }()
 			waitGridRetirement(t, ctx.Done())
-			for i := 0; i < 8; i++ {
-				waitGridRetirement(t, started)
-			}
-			assertGridRetirementBlocked(t, returned)
+			waitRetirementGroup(t, returned, "chan receive", "(*clusterRuntime).retireGridStore.", gridRetirementFrame, 5*time.Second)
 			if parent.Err() != nil {
 				t.Fatal("grid retirement canceled global parent")
 			}
@@ -378,29 +453,39 @@ func TestRuntimeGridRetirementRecovery(t *testing.T) {
 }
 
 func TestGridRecoveryCompletionJoinsWarning(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	warningEntered, warningRelease, restoreRelease := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	var warningOnce, restoreOnce sync.Once
-	var done <-chan struct{}
-	defer func() {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		warningEntered, warningRelease, restoreRelease := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		var warningOnce, restoreOnce sync.Once
+		var done <-chan struct{}
+		defer func() {
+			restoreOnce.Do(func() { close(restoreRelease) })
+			warningOnce.Do(func() { close(warningRelease) })
+			if done != nil {
+				waitGridRetirement(t, done)
+			}
+		}()
+		done = startGridStoreRecoveryWithOps(ctx, newGridStoreHandle(nil), t.TempDir(), gridRetirementStoreOptions(), nil,
+			func(context.Context, string, gridstore.Options) (*gridstore.Store, string, error) {
+				<-restoreRelease
+				return nil, "", errors.New("controlled restore failure")
+			}, 0,
+			func() { close(warningEntered); <-warningRelease })
+		waitGridRetirement(t, warningEntered)
 		restoreOnce.Do(func() { close(restoreRelease) })
-		warningOnce.Do(func() { close(warningRelease) })
-		if done != nil {
-			waitGridRetirement(t, done)
+		synctest.Wait()
+		// Preserve the original held-owner interval in virtual time.
+		time.Sleep(15 * time.Millisecond)
+		synctest.Wait()
+		select {
+		case <-done:
+			t.Fatal("recovery returned before warning completed")
+		default:
 		}
-	}()
-	done = startGridStoreRecoveryWithOps(ctx, newGridStoreHandle(nil), t.TempDir(), gridRetirementStoreOptions(), nil,
-		func(context.Context, string, gridstore.Options) (*gridstore.Store, string, error) {
-			<-restoreRelease
-			return nil, "", errors.New("controlled restore failure")
-		}, 0,
-		func() { close(warningEntered); <-warningRelease })
-	waitGridRetirement(t, warningEntered)
-	restoreOnce.Do(func() { close(restoreRelease) })
-	assertGridRetirementBlocked(t, done)
-	warningOnce.Do(func() { close(warningRelease) })
-	waitGridRetirement(t, done)
+		warningOnce.Do(func() { close(warningRelease) })
+		waitGridRetirement(t, done)
+	})
 }
 
 func TestRuntimeGridRetirementStartupAndIdle(t *testing.T) {

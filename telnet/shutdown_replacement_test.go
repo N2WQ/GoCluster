@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -81,6 +82,41 @@ func TestShutdownBeforeReplacementDecisionPreservesOwner(t *testing.T) {
 	retirementSignal(t, old.done, "old owner shutdown")
 }
 
+// Mutex waits do not advance a synctest clock. Both callers isolate one
+// contested lock and require a parked owner in the disputed method.
+func waitServerMutex(t *testing.T, method string, stopped <-chan struct{}) {
+	t.Helper()
+	frame := []byte("\ndxcluster/telnet.(*Server)." + method)
+	buffer := make([]byte, 1<<20)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		n := runtime.Stack(buffer, true)
+		if n == len(buffer) {
+			t.Fatal("bounded shutdown stack snapshot overflowed")
+		}
+		parked := false
+		for stack := range bytes.SplitSeq(buffer[:n], []byte("\n\n")) {
+			header, _, _ := bytes.Cut(stack, []byte("\n"))
+			if bytes.Contains(header, []byte("[sync.Mutex.Lock]")) && bytes.Contains(stack, frame) {
+				parked = true
+				break
+			}
+		}
+		select {
+		case <-stopped:
+			t.Fatalf("%s returned before the registration decision", method)
+		default:
+		}
+		if parked {
+			return
+		}
+		if !time.Now().Before(deadline) {
+			t.Fatalf("%s did not block on the disputed mutex", method)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func TestShutdownWaitsForInFlightRegistrationDecision(t *testing.T) {
 	s := newSessionCeilingServer(t, 1)
 	old := configurationTestClient(s, "K1ABC")
@@ -114,10 +150,16 @@ func TestShutdownWaitsForInFlightRegistrationDecision(t *testing.T) {
 	stopped := make(chan struct{})
 	go func() { s.Stop(); close(stopped) }()
 	retirementSignal(t, stopStarted, "shutdown started")
+	defer func() {
+		unlock()
+		retirementSignal(t, stopped, "shutdown cleanup")
+	}()
+	// Stop has no competing admission activity on this private server.
+	waitServerMutex(t, "Stop.", stopped)
 	select {
 	case <-s.shutdown:
 		t.Fatal("shutdown was signaled between the registration check and publication")
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 	unlock()
 	select {

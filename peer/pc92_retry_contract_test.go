@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unsafe"
 
@@ -271,20 +272,32 @@ func TestPC92V14RetryRetiredGateReportsEligibility(t *testing.T) {
 }
 
 func TestPC92V14RetryHandshakeDeadline(t *testing.T) {
-	p, old, _, _, base := recoveryV12Owner(t)
-	m := p.manager
-	m.retryRefused(old, admissionAuthority, base)
-	next := retryV14Ready(t, p, old, base, true)
-	deadline := time.Now().Add(40 * time.Millisecond)
-	started := time.Now()
-	err := m.waitRetryStartup(next, deadline)
-	if !errors.Is(err, context.DeadlineExceeded) || time.Now().Before(deadline) || time.Since(started) > time.Second {
-		t.Fatalf("original absolute deadline not honored: %v elapsed=%v", err, time.Since(started))
-	}
-	p.serviceAdmissionRecovery(deadline.Add(time.Second))
-	if m.retrySessionAllowed(next) {
-		t.Fatal("expired ready candidate acquired a startup grant")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		p, old, _, _, _ := recoveryV12Owner(t)
+		base := time.Now()
+		m := p.manager
+		m.retryRefused(old, admissionAuthority, base)
+		time.Sleep(time.Second) // Make the retry due on the same clock as the waiter.
+		next := retryV14Ready(t, p, old, time.Now(), true)
+		deadline := time.Now().Add(40 * time.Millisecond)
+		started := time.Now()
+		err := m.waitRetryStartup(next, deadline)
+		if !errors.Is(err, context.DeadlineExceeded) || !time.Now().Equal(deadline) {
+			t.Fatalf("original absolute deadline not honored: %v elapsed=%v", err, time.Since(started))
+		}
+		r := m.retryIdentityLocked(next.remoteCall)
+		if r == nil || !r.ready || r.deadline != deadline || r.due.After(started) || r.invalidating || r.failed || r.owner != next || next.ctx.Err() != nil {
+			t.Fatal("retry was not eligible apart from the expired handshake")
+		}
+		p.serviceAdmissionRecovery(deadline)
+		if m.retrySessionAllowed(next) {
+			t.Fatal("retry granted on exact expiry")
+		}
+		p.serviceAdmissionRecovery(deadline.Add(time.Second))
+		if m.retrySessionAllowed(next) {
+			t.Fatal("expired ready candidate acquired a startup grant")
+		}
+	})
 }
 
 func TestPC92V14RetryFixedAllocationEnvelope(t *testing.T) {

@@ -3,6 +3,7 @@ package cluster
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 	"strings"
@@ -57,9 +58,7 @@ func TestTwoHumanTelnetFeedsDeliverDistinctSourceNodes(t *testing.T) {
 		defer conn.Close()
 		dxCall := fmt.Sprintf("W%dAW", i+1)
 		line := fmt.Sprintf("DX de K%dABC: 14074.0 %s FT8 -10 dB CQ %s\r\n", i+1, dxCall, time.Now().UTC().Format("1504Z"))
-		if _, err := conn.Write([]byte(line)); err != nil {
-			t.Fatalf("write upstream %d spot: %v", i, err)
-		}
+		writeRuntimeUpstream(t, conn, line)
 	}
 
 	seen := make(map[string]string, 2)
@@ -103,9 +102,7 @@ func checkUpstreamModes(t *testing.T, conn net.Conn, ingest <-chan *spot.Spot) {
 		{"14100.0", "RTTY booming", "RTTY", "RTTY", spot.ModeProvenanceCommentExplicit},
 		{"14100.0", "booming", "", "", spot.ModeProvenanceRegionalMixedBlank},
 	} {
-		if _, err := fmt.Fprintf(conn, "DX de K%dABC: %s W2AW %s %s\r\n", i+1, tc.freq, tc.comment, time.Now().UTC().Format("1504Z")); err != nil {
-			t.Fatal(err)
-		}
+		writeRuntimeUpstream(t, conn, fmt.Sprintf("DX de K%dABC: %s W2AW %s %s\r\n", i+1, tc.freq, tc.comment, time.Now().UTC().Format("1504Z")))
 		select {
 		case s := <-ingest:
 			if s == nil || s.SourceType != spot.SourceUpstream || !s.IsHuman || s.SourceNode != "FEED-2" ||
@@ -151,25 +148,30 @@ func TestModeEvidenceOrdinaryDelivery(t *testing.T) {
 
 func acceptRuntimeTestConnection(t *testing.T, listener net.Listener, index int) net.Conn {
 	t.Helper()
-	accepted := make(chan net.Conn, 1)
-	acceptErr := make(chan error, 1)
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			acceptErr <- err
-			return
-		}
-		accepted <- conn
-	}()
-	select {
-	case conn := <-accepted:
-		return conn
-	case err := <-acceptErr:
-		t.Fatalf("accept upstream %d: %v", index, err)
-	case <-time.After(2 * time.Second):
-		t.Fatalf("timed out accepting upstream %d", index)
+	// Keep the socket with its caller even if a connection arrives at expiry.
+	// A racing timeout channel can strand an accepted socket in a goroutine.
+	tcp, ok := listener.(*net.TCPListener)
+	if !ok {
+		t.Fatalf("upstream %d requires a TCP listener, got %T", index, listener)
 	}
-	return nil
+	if err := tcp.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatalf("set upstream %d accept deadline: %v", index, err)
+	}
+	conn, err := tcp.Accept()
+	if err != nil {
+		t.Fatalf("accept upstream %d: %v", index, err)
+	}
+	return conn
+}
+
+func writeRuntimeUpstream(t *testing.T, conn net.Conn, message string) {
+	t.Helper()
+	if err := conn.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := io.WriteString(conn, message); err != nil || n != len(message) {
+		t.Fatalf("write upstream %v: %d/%d bytes: %v", conn.RemoteAddr(), n, len(message), err)
+	}
 }
 
 func TestHumanTelnetFeedsStartIndependentlyAndStopJoined(t *testing.T) {
@@ -203,6 +205,7 @@ func TestHumanTelnetFeedsStartIndependentlyAndStopJoined(t *testing.T) {
 	}
 
 	runtime.connectHumanTelnetFeeds()
+	t.Cleanup(runtime.stopHumanTelnetFeeds)
 	if got := len(runtime.humanTelnetFeeds); got != 2 {
 		t.Fatalf("live human feed count = %d, want 2", got)
 	}
@@ -210,25 +213,8 @@ func TestHumanTelnetFeedsStartIndependentlyAndStopJoined(t *testing.T) {
 		t.Fatalf("human feed order/labels = %q, %q", runtime.humanTelnetFeeds[0].label, runtime.humanTelnetFeeds[1].label)
 	}
 
-	accepted := make(chan net.Conn, 1)
-	acceptErr := make(chan error, 1)
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			acceptErr <- err
-			return
-		}
-		accepted <- conn
-	}()
-	var upstream net.Conn
-	select {
-	case upstream = <-accepted:
-		defer upstream.Close()
-	case err := <-acceptErr:
-		t.Fatalf("accept healthy upstream: %v", err)
-	case <-time.After(2 * time.Second):
-		t.Fatal("healthy human feed did not dial while the first feed was unavailable")
-	}
+	upstream := acceptRuntimeTestConnection(t, listener, 1)
+	defer upstream.Close()
 
 	deadline := time.Now().Add(2 * time.Second)
 	for !runtime.humanTelnetFeeds[1].client.HealthSnapshot().Connected && time.Now().Before(deadline) {

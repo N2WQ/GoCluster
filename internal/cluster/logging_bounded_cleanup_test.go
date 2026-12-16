@@ -13,6 +13,40 @@ import (
 	"dxcluster/internal/asynclog"
 )
 
+// Stop synchronously closes admission. One write must still be owned by
+// the blocked worker, with the later writes untouched in its queue.
+func requireStalledSink(t *testing.T, h asynclog.Handle, queued int, written uint64) {
+	t.Helper()
+	done := h.Done()
+	h.Stop()
+	if s := h.Stats(); !s.Closed || s.Queued != queued || s.Written != written || s.Dropped != 0 || h.EmitString(time.Now(), 0, "after stop") {
+		t.Fatalf("blocked worker did not retain admitted writes across stop: %+v", s)
+	}
+	select {
+	case <-done:
+		t.Fatal("sink retired before blocked callback returned")
+	default:
+	}
+}
+
+func requireSinkDrained(t *testing.T, h asynclog.Handle) {
+	t.Helper()
+	if s := h.Stats(); !s.Closed || s.Queued != 0 || s.Written != 4 || s.Dropped != 0 || s.CleanupFailed {
+		t.Fatalf("sink failed to drain all four admitted writes: %+v", s)
+	}
+}
+
+func finishStalledSink(t *testing.T, h asynclog.Handle, once *sync.Once, release chan struct{}) {
+	t.Helper()
+	h.Stop()
+	once.Do(func() { close(release) })
+	select {
+	case <-h.Done():
+	case <-time.After(2 * time.Second):
+		t.Error("stalled sink still active after test cleanup")
+	}
+}
+
 func TestDailyFileSinkStalledCleanupHasOneWorker(t *testing.T) {
 	sink, err := newDailyFileSink(t.TempDir(), 2)
 	if err != nil {
@@ -21,7 +55,6 @@ func TestDailyFileSinkStalledCleanupHasOneWorker(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var releaseOnce sync.Once
-	defer releaseOnce.Do(func() { close(release) })
 	var calls atomic.Int32
 	sink.cleanupFn = func(string, time.Time, int) error {
 		if calls.Add(1) == 1 {
@@ -35,6 +68,7 @@ func TestDailyFileSinkStalledCleanupHasOneWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer finishStalledSink(t, h, &releaseOnce, release)
 	if !h.EmitString(day, 0, "first") {
 		t.Fatal("first record refused")
 	}
@@ -51,18 +85,14 @@ func TestDailyFileSinkStalledCleanupHasOneWorker(t *testing.T) {
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("started %d cleanup workers, want one", got)
 	}
-	h.Stop()
-	select {
-	case <-h.Done():
-		t.Fatal("sink retired before cleanup completed")
-	case <-time.After(50 * time.Millisecond):
-	}
+	requireStalledSink(t, h, 3, 0)
 	releaseOnce.Do(func() { close(release) })
 	select {
 	case <-h.Done():
 	case <-time.After(2 * time.Second):
 		t.Fatal("sink did not retire after cleanup returned")
 	}
+	requireSinkDrained(t, h)
 }
 
 func TestCleanupOldLogsScansBeyondOneBatch(t *testing.T) {
@@ -124,7 +154,6 @@ func TestDailyFileSinkStalledRotationHookHasOneWorker(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var releaseOnce sync.Once
-	defer releaseOnce.Do(func() { close(release) })
 	var calls atomic.Int32
 	sink.SetRotateHook(func(time.Time, string, string) {
 		if calls.Add(1) == 1 {
@@ -137,6 +166,7 @@ func TestDailyFileSinkStalledRotationHookHasOneWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer finishStalledSink(t, h, &releaseOnce, release)
 	if !h.EmitString(day, 0, "first") || !h.EmitString(day.AddDate(0, 0, 1), 0, "second") {
 		t.Fatal("records refused")
 	}
@@ -151,18 +181,14 @@ func TestDailyFileSinkStalledRotationHookHasOneWorker(t *testing.T) {
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("started %d rotation hooks, want one", got)
 	}
-	h.Stop()
-	select {
-	case <-h.Done():
-		t.Fatal("sink retired before rotation hook completed")
-	case <-time.After(50 * time.Millisecond):
-	}
+	requireStalledSink(t, h, 2, 1)
 	releaseOnce.Do(func() { close(release) })
 	select {
 	case <-h.Done():
 	case <-time.After(2 * time.Second):
 		t.Fatal("sink did not retire after rotation hook returned")
 	}
+	requireSinkDrained(t, h)
 }
 
 func TestParseLogDateFromNewlineHeavyTail(t *testing.T) {

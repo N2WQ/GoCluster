@@ -9,7 +9,6 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"io"
 	"net"
 	"reflect"
 	"strings"
@@ -197,30 +196,6 @@ func correctionEvidenceResolver(t *testing.T, tc correctionEvidenceDeliveryCase,
 	// interval so every seeded membership is in the immutable publication.
 	driver.Sweep(at.Add(2 * time.Millisecond))
 	return resolver, key
-}
-
-func correctionEvidenceLogin(t *testing.T, port int, call, diag string) (net.Conn, *bufio.Reader) {
-	t.Helper()
-	conn, reader := runtimeQualificationLogin(t, fmt.Sprintf("127.0.0.1:%d", port), "", call)
-	if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 16; i++ {
-		line := customSCPDeliveryReadLine(t, reader)
-		if strings.Contains(line, "ACCOUNTING_READY") {
-			if _, err := io.WriteString(conn, "SET DIAG "+diag+"\r\n"); err != nil {
-				t.Fatal(err)
-			}
-			for j := 0; j < 16; j++ {
-				if strings.Contains(customSCPDeliveryReadLine(t, reader), "Diagnostic comments: "+diag) {
-					return conn, reader
-				}
-			}
-			t.Fatal("diagnostic command acknowledgement exceeded fixture bound")
-		}
-	}
-	t.Fatal("login greeting exceeded fixture bound")
-	return nil, nil
 }
 
 const correctionEvidencePeerCall = "N2DST"

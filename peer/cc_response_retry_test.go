@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/config"
@@ -102,22 +103,35 @@ func TestCCResponseRequiresCandidateAndAvailableOutput(t *testing.T) {
 }
 
 func TestCCResponseDeadlineIncludesControllerQueue(t *testing.T) {
-	p, s, _ := ccResponseOwner(t)
-	m := p.manager
-	m.ctx, m.cancel = context.WithCancel(context.Background())
-	t.Cleanup(m.cancel)
-	s.phaseDeadline = time.Now().Add(40 * time.Millisecond)
-	result := make(chan error, 1)
-	go func() { result <- m.protocolCall("cc_response", s) }()
-	req := takeProtocolRequest(t, p)
-	if err := requireProtocolResult(t, result); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("queued response deadline=%v", err)
-	}
-	if err := p.request(req); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("stale response=%v", err)
-	}
-	if len(s.priorityLineCh) != 0 {
-		t.Fatal("expired queued response emitted configuration")
+	for _, publish := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			p, s, _ := ccResponseOwner(t)
+			m := p.manager
+			m.ctx, m.cancel = context.WithCancel(context.Background())
+			t.Cleanup(m.cancel)
+			s.phaseDeadline = time.Now().Add(40 * time.Millisecond)
+			result := make(chan error, 1)
+			go func() {
+				if publish {
+					result <- m.publishCCResponse(s)
+				} else {
+					result <- m.protocolCall("cc_response", s)
+				}
+			}()
+			req := takeProtocolRequest(t, p)
+			if req.kind != "cc_response" || req.source != s || req.deadline != s.phaseDeadline {
+				t.Fatal("CC request lost phase deadline")
+			}
+			if err := expireProtocolCall(t, s.phaseDeadline, result); !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("queued response deadline=%v", err)
+			}
+			if err := p.request(req); !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("stale response=%v", err)
+			}
+			if len(s.priorityLineCh) != 0 {
+				t.Fatal("expired queued response emitted configuration")
+			}
+		})
 	}
 }
 

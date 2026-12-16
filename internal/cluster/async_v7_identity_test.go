@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -214,10 +215,12 @@ func TestV7RecoversWhenInvalidActivePathIsFixed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { l.close(time.Now().Add(3 * time.Second)) }()
+	defer closeRecoveryLog(t, l, 3*time.Second)
 	l.startFiles(config.LoggingConfig{Enabled: true, Dir: dir, RetentionDays: 7}, nil, false)
 	h := l.files.handles[streamSystemFile]
-	h.EmitString(time.Now(), 0, "first")
+	if !h.EmitString(time.Now(), 0, "first") {
+		t.Fatal("failed-path record not admitted")
+	}
 	deadline := time.Now().Add(3 * time.Second)
 	for !h.Stats().Degraded && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
@@ -228,12 +231,15 @@ func TestV7RecoversWhenInvalidActivePathIsFixed(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "system.log")); err != nil {
 		t.Fatal(err)
 	}
-	h.EmitString(time.Now(), 0, "recovered")
+	if !h.EmitString(time.Now(), 0, "recovered") {
+		t.Fatal("recovery record not admitted")
+	}
+	deadline = time.Now().Add(3 * time.Second)
 	for h.Stats().Written == 0 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	if h.Stats().Written == 0 {
-		t.Fatal("logging did not recover after fixing the active path")
+	if got := h.Stats(); got.Written != 1 || got.Dropped != 1 || got.Degraded {
+		t.Fatalf("logging did not recover after fixing the active path: %+v", got)
 	}
 }
 
@@ -259,28 +265,43 @@ func TestV7LateConflictReachesCurrentRuntime(t *testing.T) {
 		old.close(time.Now().Add(time.Second))
 		t.Fatal("old folder check did not start")
 	}
-	oldDone := old.files.handles[streamSystemFile].Done()
+	held := old.files.handles[streamSystemFile]
+	oldDone := held.Done()
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer func() {
+		unblock()
+		select {
+		case <-oldDone:
+			if held.Stats().CleanupFailed {
+				t.Error("old logging generation cleanup failed")
+			}
+		case <-time.After(3 * time.Second):
+			t.Error("old logging generation still active after release")
+		}
+	}()
 	old.close(time.Now().Add(50 * time.Millisecond))
 	next, err := newV6LogRuntime(io.Discard)
 	if err != nil {
-		close(release)
+		unblock()
 		t.Fatal(err)
 	}
-	defer func() { next.close(time.Now().Add(3 * time.Second)) }()
+	defer closeRecoveryLog(t, next, 3*time.Second)
 	cfg := config.LoggingConfig{}
 	cfg.Propagation.Enabled, cfg.Propagation.Dir = true, dir
 	next.startFiles(cfg, nil, false)
 	handle := next.files.handles[streamPropagation]
-	handle.EmitString(time.Now(), 0, "must not write")
+	if !handle.EmitString(time.Now(), 0, "must not write") {
+		t.Fatal("initial conflict record not admitted")
+	}
 	deadline := time.Now().Add(3 * time.Second)
 	for !handle.Stats().Degraded && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
 	if !handle.Stats().Degraded {
-		close(release)
+		unblock()
 		t.Fatal("successor did not finish its folder check")
 	}
-	close(release)
+	unblock()
 	select {
 	case <-next.conflicts:
 	case <-time.After(3 * time.Second):
@@ -292,10 +313,15 @@ func TestV7LateConflictReachesCurrentRuntime(t *testing.T) {
 		t.Fatal("old logging worker did not retire")
 	}
 	before := handle.Stats().Dropped
-	handle.EmitString(time.Now(), 0, "must still not write")
+	if !handle.EmitString(time.Now(), 0, "must still not write") {
+		t.Fatal("post-conflict record not admitted")
+	}
 	deadline = time.Now().Add(3 * time.Second)
 	for handle.Stats().Dropped == before && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
+	}
+	if status := handle.Stats(); status.Dropped != before+1 || !status.Degraded || status.Written != 0 {
+		t.Fatalf("post-conflict record not rejected: %+v", status)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "shared.log")); !os.IsNotExist(err) {
 		t.Fatalf("successor wrote after a late conflict: %v", err)

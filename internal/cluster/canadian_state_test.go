@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/archive"
@@ -384,48 +385,58 @@ func TestCanadianDisabledRuntimeCancelsAndJoinsSources(t *testing.T) {
 // Controlled completion barriers make joining each owner falsifiable even when
 // cancellation would usually let the real HTTP workers finish immediately.
 func TestCanadianRuntimeCloseWaitsForBothSourceOwners(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	fccDone, canadianDone := make(chan struct{}), make(chan struct{})
-	r := &clusterRuntime{ctx: ctx, cancel: cancel, ulsDone: fccDone, canadianDone: canadianDone}
-	closed := make(chan struct{})
-	fccReleased, canadianReleased := false, false
-	t.Cleanup(func() {
-		cancel()
-		if !fccReleased {
-			close(fccDone)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		fccDone, canadianDone := make(chan struct{}), make(chan struct{})
+		r := &clusterRuntime{ctx: ctx, cancel: cancel, ulsDone: fccDone, canadianDone: canadianDone}
+		closed := make(chan struct{})
+		fccReleased, canadianReleased := false, false
+		t.Cleanup(func() {
+			cancel()
+			if !fccReleased {
+				close(fccDone)
+			}
+			if !canadianReleased {
+				close(canadianDone)
+			}
+			select {
+			case <-closed:
+			case <-time.After(2 * time.Second):
+				t.Error("test-owned close goroutine did not finish")
+			}
+		})
+		go func() { r.close(); close(closed) }()
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+			t.Fatal("runtime close did not cancel the source context")
 		}
-		if !canadianReleased {
-			close(canadianDone)
+		// Preserve both original observation windows in virtual time.
+		// Quiescence alone cannot rule out a delayed premature return.
+		synctest.Wait()
+		time.Sleep(25 * time.Millisecond)
+		synctest.Wait()
+		select {
+		case <-closed:
+			t.Fatal("runtime close returned with both source owners still active")
+		default:
 		}
+		close(fccDone)
+		fccReleased = true
+		synctest.Wait()
+		time.Sleep(25 * time.Millisecond)
+		synctest.Wait()
+		select {
+		case <-closed:
+			t.Fatal("runtime close joined FCC but skipped the Canadian owner")
+		default:
+		}
+		close(canadianDone)
+		canadianReleased = true
 		select {
 		case <-closed:
 		case <-time.After(2 * time.Second):
-			t.Error("test-owned close goroutine did not finish")
+			t.Fatal("runtime close remained blocked after both owners completed")
 		}
 	})
-	go func() { r.close(); close(closed) }()
-	select {
-	case <-ctx.Done():
-	case <-time.After(2 * time.Second):
-		t.Fatal("runtime close did not cancel the source context")
-	}
-	select {
-	case <-closed:
-		t.Fatal("runtime close returned with both source owners still active")
-	case <-time.After(25 * time.Millisecond):
-	}
-	close(fccDone)
-	fccReleased = true
-	select {
-	case <-closed:
-		t.Fatal("runtime close joined FCC but skipped the Canadian owner")
-	case <-time.After(25 * time.Millisecond):
-	}
-	close(canadianDone)
-	canadianReleased = true
-	select {
-	case <-closed:
-	case <-time.After(2 * time.Second):
-		t.Fatal("runtime close remained blocked after both owners completed")
-	}
 }

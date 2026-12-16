@@ -9,53 +9,85 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unsafe"
 )
 
 func TestReaderScratchWaitHonorsCancellationAndPhaseDeadline(t *testing.T) {
-	for _, cancelWait := range []bool{false, true} {
-		budget := newFrameParseBudget()
-		full, err := budget.acquireCharge(context.Background(), time.Time{}, peerParseScratchBytes)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		local, remote := net.Pipe()
-		read := make(chan struct{})
-		r := newLineReaderWithTransport(local, 65536, 65536, func(dst []byte) (int, error) {
-			close(read)
-			return copy(dst, "PC51^W1AAA^W2AAA^0^~"), nil
-		}, &telnetParser{}, nil)
-		r.acquireScratch = func(deadline time.Time) (frameParseLease, error) {
-			return budget.acquireCharge(ctx, deadline, readerScratchBytes)
-		}
-		done := make(chan error, 1)
-		go func() { _, err := r.ReadLine(time.Now().Add(30 * time.Millisecond)); done <- err }()
-		<-read
-		if cancelWait {
-			cancel()
-		}
-		select {
-		case err := <-done:
-			want := context.DeadlineExceeded
+	synctest.Test(t, func(t *testing.T) {
+		for _, cancelWait := range []bool{false, true} {
+			budget := newFrameParseBudget()
+			full, err := budget.acquireCharge(context.Background(), time.Time{}, peerParseScratchBytes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			local, remote := net.Pipe()
+			t.Cleanup(func() { cancel(); _ = local.Close(); _ = remote.Close(); full.release() })
+			read := make(chan struct{})
+			entered := make(chan time.Time, 1)
+			r := newLineReaderWithTransport(local, 65536, 65536, func(dst []byte) (int, error) {
+				close(read)
+				return copy(dst, "PC51^W1AAA^W2AAA^0^~"), nil
+			}, &telnetParser{}, nil)
+			r.acquireScratch = func(deadline time.Time) (frameParseLease, error) {
+				entered <- deadline
+				return budget.acquireCharge(ctx, deadline, readerScratchBytes)
+			}
+			done := make(chan error, 1)
+			deadline := time.Now().Add(30 * time.Millisecond)
+			go func() { _, err := r.ReadLine(deadline); done <- err }()
+			synctest.Wait()
+			select {
+			case got := <-entered:
+				if got != deadline {
+					t.Fatalf("scratch deadline = %s, want %s", got, deadline)
+				}
+			default:
+				t.Fatal("reader never reached scratch admission")
+			}
+			select {
+			case <-read:
+			default:
+				t.Fatal("scratch requested before reading input")
+			}
+			// Hold full capacity until the last instant of the original phase.
+			time.Sleep(time.Until(deadline) - time.Nanosecond)
+			synctest.Wait()
+			if len(done) != 0 {
+				t.Fatal("scratch wait ended before cancellation or phase expiry")
+			}
 			if cancelWait {
-				want = context.Canceled
+				cancel()
 			}
-			if !errors.Is(err, want) {
-				t.Errorf("wait returned %v, want %v", err, want)
+			select {
+			case err := <-done:
+				want := context.DeadlineExceeded
+				if cancelWait {
+					want = context.Canceled
+				}
+				wantAt := deadline
+				if cancelWait {
+					wantAt = deadline.Add(-time.Nanosecond)
+				}
+				if !time.Now().Equal(wantAt) {
+					t.Fatalf("unexpected scratch completion at %s (cancel=%v deadline=%s)", time.Now(), cancelWait, deadline)
+				}
+				if !errors.Is(err, want) {
+					t.Errorf("wait returned %v, want %v", err, want)
+				}
+			case <-time.After(time.Second):
+				t.Error("reader scratch wait extended the fixed phase deadline")
 			}
-		case <-time.After(time.Second):
-			t.Error("reader scratch wait extended the fixed phase deadline")
+			cancel()
+			_ = local.Close()
+			_ = remote.Close()
+			if used, _ := budget.usage(); used != peerParseScratchBytes {
+				t.Errorf("reader waiter leaked scratch: %d", used)
+			}
 		}
-		cancel()
-		_ = local.Close()
-		_ = remote.Close()
-		if used, _ := budget.usage(); used != peerParseScratchBytes {
-			t.Errorf("reader waiter leaked scratch: %d", used)
-		}
-		full.release()
-	}
+	})
 }
 
 type scratchCheckingParser struct {

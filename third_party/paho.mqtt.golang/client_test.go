@@ -19,67 +19,96 @@
 package mqtt
 
 import (
+	"bytes"
+	"io"
 	"net"
 	"net/url"
-	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/eclipse/paho.mqtt.golang/packets"
 )
 
-func TestCustomConnectionFunction(t *testing.T) {
-	// Set netpipe to emulate a connection of a different type
-	netClient, netServer := net.Pipe()
-	defer netClient.Close()
-	defer netServer.Close()
+type connackProbe struct {
+	net.Conn
+	entered, returned func()
+}
 
-	outputChan := make(chan struct {
-		msg []byte
-		err error
+func (c connackProbe) Read(p []byte) (int, error) {
+	c.entered()
+	defer c.returned()
+	return c.Conn.Read(p)
+}
+
+func TestCustomConnectionFunction(t *testing.T) {
+	runMQTTClock(t, checkCustomConnection)
+}
+
+func checkCustomConnection(t *testing.T) {
+	netClient, netServer := net.Pipe()
+	entered, returned := make(chan struct{}), make(chan struct{})
+	conn := connackProbe{
+		Conn:     netClient,
+		entered:  sync.OnceFunc(func() { close(entered) }),
+		returned: sync.OnceFunc(func() { close(returned) }),
+	}
+	options := NewClientOptions().SetCustomOpenConnectionFn(func(*url.URL, ClientOptions) (net.Conn, error) {
+		return conn, nil
 	})
-	go func() {
-		// read first message only
-		bytes := make([]byte, 1024)
-		netServer.SetDeadline(time.Now().Add(time.Second)) // Ensure this will always complete
-		n, err := netServer.Read(bytes)
-		if err != nil {
-			outputChan <- struct {
-				msg []byte
-				err error
-			}{err: err}
-		} else {
-			outputChan <- struct {
-				msg []byte
-				err error
-			}{msg: bytes[:n]}
+	options.AddBroker(netServer.LocalAddr().Network())
+	c := NewClient(options).(*client)
+	token := c.Connect()
+
+	// The error token precedes the final connecting -> disconnected transition.
+	c.status.RLock()
+	done := c.status.actionCompleted
+	c.status.RUnlock()
+	defer func() {
+		netServer.Close()
+		netClient.Close()
+		if done == nil {
+			t.Error("connect was already complete before the handshake")
+			return
+		}
+		select {
+		case <-done:
+			if !token.WaitTimeout(2*time.Second) || token.Error() == nil || c.status.ConnectionStatus() != disconnected {
+				t.Error("missing failed connection after closing the pipe without CONNACK")
+			}
+		case <-time.After(2 * time.Second):
+			t.Error("connect did not retire after pipe closure")
 		}
 	}()
-	// Set custom network connection function and client connect
-	var customConnectionFunc OpenConnectionFunc = func(uri *url.URL, options ClientOptions) (net.Conn, error) {
-		return netClient, nil
-	}
-	options := NewClientOptions().SetCustomOpenConnectionFn(customConnectionFunc)
-	brokerAddr := netServer.LocalAddr().Network()
-	options.AddBroker(brokerAddr)
-	client := NewClient(options)
 
-	// Try to connect using custom function, wait for 2 seconds, to pass MQTT first message
-	// Note that the token should NOT complete (because a CONNACK is never sent)
-	token := client.Connect()
-	if token.WaitTimeout(2 * time.Second) {
-		t.Fatal("token should not complete") // should be blocked waiting for CONNACK
+	if err := netServer.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
 	}
-	if token.Error() != nil { // Should never have an error
-		t.Fatalf("%v", token.Error())
+	var wire bytes.Buffer
+	packet, err := packets.ReadPacket(io.TeeReader(io.LimitReader(netServer, 1024), &wire))
+	if err != nil {
+		t.Fatalf("read from simulated connection failed: %v", err)
 	}
-
-	msg := <-outputChan
-	if msg.err != nil {
-		t.Fatalf("read from simulated connection failed: %v", msg.err)
+	if !bytes.Contains(wire.Bytes(), []byte("MQTT")) {
+		t.Fatal("missing MQTT on the wire")
 	}
-
-	// Analyze first message sent by client and received by the server
-	firstMessage := string(msg.msg)
-	if len(firstMessage) <= 0 || !strings.Contains(firstMessage, "MQTT") {
-		t.Error("no message received on connect")
+	if connect, ok := packet.(*packets.ConnectPacket); !ok || connect.ProtocolName != "MQTT" || connect.ProtocolVersion != 4 {
+		t.Fatalf("expected MQTT 3.1.1 CONNECT, got %T", packet)
+	}
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("client did not start reading CONNACK")
+	}
+	// No CONNACK is sent. A client stuck before CONNECT cannot satisfy this.
+	if token.WaitTimeout(2*time.Second) || token.Error() != nil {
+		t.Fatalf("connect completed without CONNACK: %v", token.Error())
+	}
+	select {
+	case <-returned:
+		t.Fatal("CONNACK read unexpectedly returned")
+	case <-token.Done():
+		t.Fatal("connect token completed during the pending read")
+	default:
 	}
 }

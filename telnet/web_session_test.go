@@ -263,17 +263,62 @@ func TestWebSessionUploadBudgetBeforeBody(t *testing.T) {
 }
 
 func TestWebSessionMissingPongRetires(t *testing.T) {
+	// Preserve the silent client and hold an otherwise identical prelogin
+	// client through two expiry windows before withdrawing its replies.
+	for _, replies := range []int{0, 6} {
+		checkMissingPongRetirement(t, replies)
+	}
+}
+
+func checkMissingPongRetirement(t *testing.T, replies int) {
+	t.Helper()
+	const heartbeat = 50 * time.Millisecond
 	s := newHandshakeTranscriptServerWithOptions(t, nil)
+	ticket := preloginTestTicket(t, s)
+	start := make(chan time.Time, 1)
 	ws, done := browserWirePair(t, func(ws *websocket.Conn) {
-		s.serveWebSocketSession(ws, &net.TCPAddr{IP: net.ParseIP("192.0.2.1")}, nil, time.Now(), 50*time.Millisecond)
+		now := time.Now()
+		start <- now
+		s.serveWebSocketSession(ws, &net.TCPAddr{IP: net.ParseIP("192.0.2.1")}, ticket, now, heartbeat)
+	})
+	// Read and validate the peer's real challenge while deliberately
+	// withholding the automatic reply. An unrelated close before the first
+	// challenge, a local read timeout or a prelogin timeout cannot pass.
+	pings := 0
+	var lastReply time.Time
+	ws.SetPingHandler(func(payload string) error {
+		if payload != "GoCluster" {
+			return fmt.Errorf("unexpected ping %q", payload)
+		}
+		pings++
+		if pings <= replies {
+			lastReply = time.Now()
+			return ws.WriteControl(websocket.PongMessage, []byte(payload), lastReply.Add(time.Second))
+		}
+		return nil
 	})
 	if prompt := browserReceive(t, ws); prompt != "login: " {
 		t.Fatal(prompt)
 	}
+	started := <-start
+	deadline := time.Now().Add(2 * time.Second)
+	if err := ws.SetReadDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := ws.ReadMessage()
+	if lastReply.After(started) {
+		started = lastReply
+	}
+	if !websocket.IsCloseError(err, websocket.CloseAbnormalClosure) || pings <= replies || time.Since(started) < 3*heartbeat {
+		t.Fatalf("missing-pong retirement after %s, pings=%d: %v", time.Since(started), pings, err)
+	}
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(time.Until(deadline)):
 		t.Fatal("missing pong failed to release prelogin")
+	}
+	if got := s.PreloginAdmissionMetricSnapshot(); got.Active != 0 || got.Timeouts != 0 || s.GetClientCount() != 0 {
+		t.Fatalf("heartbeat did not retire its prelogin session: %+v", got)
 	}
 }
 
@@ -289,17 +334,23 @@ func TestWebSessionQuietWithPongs(t *testing.T) {
 	for !strings.Contains(browserReceive(t, ws), "READY\r\n") {
 	}
 	pingCount := 0
+	quietSince := time.Now()
+	sent := false
 	ws.SetPingHandler(func(payload string) error {
+		if payload != "GoCluster" {
+			return fmt.Errorf("unexpected ping %q", payload)
+		}
 		if err := ws.WriteControl(websocket.PongMessage, []byte(payload), time.Now().Add(time.Second)); err != nil {
 			return err
 		}
 		pingCount++
-		if pingCount == 5 {
+		if !sent && pingCount >= 5 && time.Since(quietSince) >= 3*100*time.Millisecond {
+			sent = true
 			return ws.WriteMessage(websocket.TextMessage, []byte("SET JSON OFF"))
 		}
 		return nil
 	})
-	if got := browserReceive(t, ws); got != "JSON already off.\r\n" || pingCount < 5 {
+	if got := browserReceive(t, ws); got != "JSON already off.\r\n" || !sent || pingCount < 5 {
 		t.Fatalf("quiet probe after %d pings: %q", pingCount, got)
 	}
 }
@@ -345,6 +396,8 @@ func TestWebSessionHistoryCanOutlastHeartbeat(t *testing.T) {
 	scanned := make(chan struct{})
 	s.processor = commands.NewProcessor(nil, historyReaderFunc(func(archive.HistoryRequest) (archive.HistoryPage, error) {
 		close(scanned)
+		// Hold the actual history callback through twice the three-miss
+		// threshold. No reads can dispatch pongs during this interval.
 		time.Sleep(6 * heartbeat)
 		return archive.HistoryPage{End: archive.HistoryExhausted}, nil
 	}), nil, nil, nil, nil)
@@ -360,8 +413,23 @@ func TestWebSessionHistoryCanOutlastHeartbeat(t *testing.T) {
 		result.WriteString(browserReceive(t, ws))
 	}
 
-	browserSend(t, ws, "SET JSON OFF")
-	if got := browserReceive(t, ws); !strings.Contains(got, "json-off") {
+	// Require a resumed heartbeat before the final command. A disabled
+	// heartbeat must not appear to protect a long-running history request.
+	var resumed bool
+	ws.SetPingHandler(func(payload string) error {
+		if payload != "GoCluster" {
+			return fmt.Errorf("unexpected ping %q", payload)
+		}
+		if err := ws.WriteControl(websocket.PongMessage, []byte(payload), time.Now().Add(time.Second)); err != nil {
+			return err
+		}
+		if !resumed {
+			resumed = true
+			return ws.WriteMessage(websocket.TextMessage, []byte("SET JSON OFF"))
+		}
+		return nil
+	})
+	if got := browserReceive(t, ws); !resumed || !strings.Contains(got, "json-off") {
 		t.Fatalf("connection did not survive history: %s", got)
 	}
 }

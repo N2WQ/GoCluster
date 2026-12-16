@@ -195,9 +195,7 @@ func TestRuntimeOutputCloseAfterListenerFailureWaitsForPipeline(t *testing.T) {
 	}
 	closed := runtimeRetirementCall(t, func() { client.releaseAll(); callback.release() }, r.close)
 	runtimeRetirementWait(t, "partial startup stop request", r.outputPipeline.stopCh)
-	// Give cleanup an execution opportunity while the callback remains owned;
-	// checking one instant immediately after stopCh closes could miss a skipped
-	// join whose dependency teardown has not yet been scheduled.
+	waitRetirementPark(t, closed, "chan receive", "(*outputPipeline).stop(", runtimeRetirementWaitLimit)
 	select {
 	case <-closed:
 		t.Fatal("runtime close returned while transferred processing was blocked")
@@ -207,7 +205,7 @@ func TestRuntimeOutputCloseAfterListenerFailureWaitsForPipeline(t *testing.T) {
 		t.Fatal("telnet stopped while transferred processing was blocked")
 	case <-r.ctx.Done():
 		t.Fatal("parent context canceled while transferred processing was blocked")
-	case <-time.After(25 * time.Millisecond):
+	default:
 	}
 	if gridStopped.Load() {
 		t.Fatal("grid dependency retired while its pipeline callback was blocked")
@@ -292,6 +290,8 @@ func TestRuntimeOutputCloseJoinsStabilizerReleaseConsumer(t *testing.T) {
 	p := r.outputPipeline
 	runtimeRetirementWait(t, "runtime stop for released envelope", p.stopCh)
 	runtimeRetirementWait(t, "scheduler completion while release processing is owned", p.telnetStabilizer.done)
+	waitRetirementPark(t, p.done, "chan receive", "(*outputPipeline).retire(", runtimeRetirementWaitLimit)
+	waitRetirementPark(t, closed, "chan receive", "(*outputPipeline).stop(", runtimeRetirementWaitLimit)
 	select {
 	case <-p.done:
 		t.Fatal("pipeline joined only the scheduler while release processing was blocked")
@@ -305,7 +305,7 @@ func TestRuntimeOutputCloseJoinsStabilizerReleaseConsumer(t *testing.T) {
 		t.Fatal("telnet stopped before release processing completed")
 	case <-r.ctx.Done():
 		t.Fatal("parent context canceled before release processing completed")
-	case <-time.After(25 * time.Millisecond):
+	default:
 	}
 	if gridStopped.Load() {
 		t.Fatal("grid dependency stopped before release processing completed")

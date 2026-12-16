@@ -17,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/internal/propprior"
@@ -48,123 +49,134 @@ func TestPropCaptureInvalidDirDegradesGracefully(t *testing.T) {
 }
 
 func TestPropCaptureSpotAndSpaceWeatherRoundTrip(t *testing.T) {
-	dir := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
 
-	weather := propprior.NewSpaceWeatherStore()
-	baseNow := time.Date(2026, 11, 28, 0, 15, 0, 0, time.UTC)
-	weather.RecordSFI(time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC), 142.5, "noaa_f107")
-	weather.RecordHp30(time.Date(2026, 11, 27, 23, 30, 0, 0, time.UTC), 2.33, "gfz_hp30")
-	weather.RecordBzGSM(time.Date(2026, 11, 27, 23, 0, 0, 0, time.UTC), -3.5, "noaa_rtsw_mag")
-	weather.RecordVsw(time.Date(2026, 11, 27, 23, 0, 0, 0, time.UTC), 460.0, "noaa_rtsw_wind")
-	weather.RecordDst(time.Date(2026, 11, 27, 23, 0, 0, 0, time.UTC), -18.0, "noaa_kyoto_dst")
+		weather := propprior.NewSpaceWeatherStore()
+		baseNow := time.Date(2026, 11, 28, 0, 15, 0, 0, time.UTC)
+		weather.RecordSFI(time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC), 142.5, "noaa_f107")
+		weather.RecordHp30(time.Date(2026, 11, 27, 23, 30, 0, 0, time.UTC), 2.33, "gfz_hp30")
+		weather.RecordBzGSM(time.Date(2026, 11, 27, 23, 0, 0, 0, time.UTC), -3.5, "noaa_rtsw_mag")
+		weather.RecordVsw(time.Date(2026, 11, 27, 23, 0, 0, 0, time.UTC), 460.0, "noaa_rtsw_wind")
+		weather.RecordDst(time.Date(2026, 11, 27, 23, 0, 0, 0, time.UTC), -18.0, "noaa_kyoto_dst")
 
-	var nowUnix atomic.Int64
-	nowUnix.Store(baseNow.Unix())
+		var nowUnix atomic.Int64
+		nowUnix.Store(baseNow.Unix())
 
-	w, err := newPropCaptureWriter(propCaptureConfig{
-		Dir:             dir,
-		QueueCap:        64,
-		FlushInterval:   20 * time.Millisecond,
-		SWCheckInterval: 20 * time.Millisecond,
-		SWHeartbeat:     time.Hour,
-		Weather:         weather,
-		Logger:          log.New(io.Discard, "", 0),
-		NowFn:           func() time.Time { return time.Unix(nowUnix.Load(), 0).UTC() },
+		w, err := newPropCaptureWriter(propCaptureConfig{
+			Dir:             dir,
+			QueueCap:        64,
+			FlushInterval:   20 * time.Millisecond,
+			SWCheckInterval: 20 * time.Millisecond,
+			SWHeartbeat:     time.Hour,
+			Weather:         weather,
+			Logger:          log.New(io.Discard, "", 0),
+			NowFn:           func() time.Time { return time.Unix(nowUnix.Load(), 0).UTC() },
+		})
+		if err != nil {
+			t.Fatalf("newPropCaptureWriter: %v", err)
+		}
+		w.Start()
+		defer w.Stop()
+
+		s1 := &spot.Spot{
+			DECallNorm: "K1TTT",
+			ModeNorm:   "CW",
+			SourceType: spot.SourceRBN,
+			Report:     18,
+			IsBeacon:   false,
+			DEMetadata: spot.CallMetadata{Grid: "FN32", GridDerived: false},
+			DXMetadata: spot.CallMetadata{Grid: "PM95", GridDerived: true},
+		}
+		s2 := &spot.Spot{
+			DECallNorm: "JA1,ABC",
+			ModeNorm:   "WSPR",
+			SourceType: spot.SourcePSKReporter,
+			Report:     -21,
+			IsBeacon:   true,
+			DEMetadata: spot.CallMetadata{Grid: "PM95", GridDerived: true},
+			DXMetadata: spot.CallMetadata{Grid: "FN32", GridDerived: false},
+		}
+		h1 := uint64(0x123456789abcdef0)
+		h2 := uint64(42)
+		obs1 := time.Date(2026, 11, 28, 0, 15, 10, 0, time.UTC)
+		obs2 := time.Date(2026, 11, 28, 1, 5, 20, 0, time.UTC)
+
+		w.EnqueueSpot(s1, obs1, obs1.Add(time.Second), "20m", "CW", 11.0, h1)
+		w.EnqueueSpot(s2, obs2, obs2.Add(2*time.Second), "20m", "WSPR", -21.0, h2)
+
+		// The worker writes startup before consuming either spot. Freeze the
+		// ticker until both rows are complete, then advance exactly one check.
+		synctest.Wait()
+		if w.WrittenCount() != 2 {
+			t.Fatalf("before generation change: wrote %d spots", w.WrittenCount())
+		}
+		initial := weather.Generation()
+		nowUnix.Store(obs2.Unix())
+		weather.RecordHp30(time.Date(2026, 11, 28, 0, 30, 0, 0, time.UTC), 3.67, "gfz_hp30")
+		time.Sleep(20 * time.Millisecond)
+		synctest.Wait()
+		live := readSWJSONL(t, filepath.Join(dir, "spaceweather-2026-11-28.jsonl"))
+		if len(live) != 2 || live[0].Reason != "startup" || live[0].Gen != initial || live[1].Reason != "gen_change" ||
+			live[1].Gen != weather.Generation() || live[1].Gen == initial || live[1].Hp30Lag1 != 3.67 || live[1].SpotsWritten != 2 {
+			t.Fatalf("expected changed generation before shutdown, got %+v", live)
+		}
+
+		// Idempotent Stop.
+		w.Stop()
+		w.Stop()
+
+		if got := w.WrittenCount(); got != 2 {
+			t.Fatalf("WrittenCount = %d, want 2", got)
+		}
+		if got := w.DroppedCount(); got != 0 {
+			t.Fatalf("DroppedCount = %d, want 0", got)
+		}
+
+		// Verify hourly rotation produced two valid gzipped CSV files.
+		rows00 := readGzipCSVRows(t, filepath.Join(dir, "spots-2026-11-28-00.csv.gz"))
+		if len(rows00) != 2 {
+			t.Fatalf("hour 00 rows = %d, want 2 (header + 1 row)", len(rows00))
+		}
+		if strings.Join(rows00[0], ",")+"\n" != propCaptureCSVHeader {
+			t.Fatalf("unexpected header: %q", strings.Join(rows00[0], ","))
+		}
+		if rows00[1][2] != "20m" || rows00[1][3] != "CW" || rows00[1][4] != "RBN" ||
+			rows00[1][5] != "18" || rows00[1][6] != "11.00" ||
+			rows00[1][7] != "FN32" || rows00[1][8] != "PM95" ||
+			rows00[1][9] != "K1TTT" || rows00[1][10] != strconv.FormatUint(h1, 10) ||
+			rows00[1][11] != "0" || rows00[1][12] != "0" || rows00[1][13] != "1" {
+			t.Fatalf("unexpected hour 00 row: %#v", rows00[1])
+		}
+
+		rows01 := readGzipCSVRows(t, filepath.Join(dir, "spots-2026-11-28-01.csv.gz"))
+		if len(rows01) != 2 {
+			t.Fatalf("hour 01 rows = %d, want 2 (header + 1 row)", len(rows01))
+		}
+		// Comma inside DECall must be stripped so CSV columns stay exact.
+		if rows01[1][3] != "WSPR" || rows01[1][4] != "PSK" || rows01[1][9] != "JA1ABC" || rows01[1][11] != "1" {
+			t.Fatalf("unexpected hour 01 row: %#v", rows01[1])
+		}
+
+		// Verify spaceweather JSONL captured startup, gen_change, and shutdown with SSN.
+		swRecords := readSWJSONL(t, filepath.Join(dir, "spaceweather-2026-11-28.jsonl"))
+		if len(swRecords) < 3 {
+			t.Fatalf("expected >= 3 spaceweather records (startup, gen_change, shutdown), got %d", len(swRecords))
+		}
+		if swRecords[0].Reason != "startup" {
+			t.Fatalf("first reason = %q, want startup", swRecords[0].Reason)
+		}
+		last := swRecords[len(swRecords)-1]
+		if last.Reason != "shutdown" {
+			t.Fatalf("last reason = %q, want shutdown", last.Reason)
+		}
+		if last.SFINow != 142.5 || last.Hp30Lag1 != 3.67 || last.DstNow != -18.0 {
+			t.Fatalf("unexpected final spaceweather features: %+v", last)
+		}
+		if last.SpotsWritten != 2 || last.SpotsDropped != 0 {
+			t.Fatalf("unexpected spot counters in shutdown record: written=%d dropped=%d", last.SpotsWritten, last.SpotsDropped)
+		}
 	})
-	if err != nil {
-		t.Fatalf("newPropCaptureWriter: %v", err)
-	}
-	w.Start()
-
-	s1 := &spot.Spot{
-		DECallNorm: "K1TTT",
-		ModeNorm:   "CW",
-		SourceType: spot.SourceRBN,
-		Report:     18,
-		IsBeacon:   false,
-		DEMetadata: spot.CallMetadata{Grid: "FN32", GridDerived: false},
-		DXMetadata: spot.CallMetadata{Grid: "PM95", GridDerived: true},
-	}
-	s2 := &spot.Spot{
-		DECallNorm: "JA1,ABC",
-		ModeNorm:   "WSPR",
-		SourceType: spot.SourcePSKReporter,
-		Report:     -21,
-		IsBeacon:   true,
-		DEMetadata: spot.CallMetadata{Grid: "PM95", GridDerived: true},
-		DXMetadata: spot.CallMetadata{Grid: "FN32", GridDerived: false},
-	}
-	h1 := uint64(0x123456789abcdef0)
-	h2 := uint64(42)
-	obs1 := time.Date(2026, 11, 28, 0, 15, 10, 0, time.UTC)
-	obs2 := time.Date(2026, 11, 28, 1, 5, 20, 0, time.UTC)
-
-	w.EnqueueSpot(s1, obs1, obs1.Add(time.Second), "20m", "CW", 11.0, h1)
-	w.EnqueueSpot(s2, obs2, obs2.Add(2*time.Second), "20m", "WSPR", -21.0, h2)
-
-	// Wait briefly for startup snapshot, then bump space-weather generation.
-	deadline := time.Now().Add(2 * time.Second)
-	for w.WrittenCount() < 2 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	nowUnix.Store(obs2.Unix())
-	weather.RecordHp30(time.Date(2026, 11, 28, 0, 30, 0, 0, time.UTC), 3.67, "gfz_hp30")
-	time.Sleep(60 * time.Millisecond)
-
-	// Idempotent Stop.
-	w.Stop()
-	w.Stop()
-
-	if got := w.WrittenCount(); got != 2 {
-		t.Fatalf("WrittenCount = %d, want 2", got)
-	}
-	if got := w.DroppedCount(); got != 0 {
-		t.Fatalf("DroppedCount = %d, want 0", got)
-	}
-
-	// Verify hourly rotation produced two valid gzipped CSV files.
-	rows00 := readGzipCSVRows(t, filepath.Join(dir, "spots-2026-11-28-00.csv.gz"))
-	if len(rows00) != 2 {
-		t.Fatalf("hour 00 rows = %d, want 2 (header + 1 row)", len(rows00))
-	}
-	if strings.Join(rows00[0], ",")+"\n" != propCaptureCSVHeader {
-		t.Fatalf("unexpected header: %q", strings.Join(rows00[0], ","))
-	}
-	if rows00[1][2] != "20m" || rows00[1][3] != "CW" || rows00[1][4] != "RBN" ||
-		rows00[1][5] != "18" || rows00[1][6] != "11.00" ||
-		rows00[1][7] != "FN32" || rows00[1][8] != "PM95" ||
-		rows00[1][9] != "K1TTT" || rows00[1][10] != strconv.FormatUint(h1, 10) ||
-		rows00[1][11] != "0" || rows00[1][12] != "0" || rows00[1][13] != "1" {
-		t.Fatalf("unexpected hour 00 row: %#v", rows00[1])
-	}
-
-	rows01 := readGzipCSVRows(t, filepath.Join(dir, "spots-2026-11-28-01.csv.gz"))
-	if len(rows01) != 2 {
-		t.Fatalf("hour 01 rows = %d, want 2 (header + 1 row)", len(rows01))
-	}
-	// Comma inside DECall must be stripped so CSV columns stay exact.
-	if rows01[1][3] != "WSPR" || rows01[1][4] != "PSK" || rows01[1][9] != "JA1ABC" || rows01[1][11] != "1" {
-		t.Fatalf("unexpected hour 01 row: %#v", rows01[1])
-	}
-
-	// Verify spaceweather JSONL captured startup, gen_change, and shutdown with SSN.
-	swRecords := readSWJSONL(t, filepath.Join(dir, "spaceweather-2026-11-28.jsonl"))
-	if len(swRecords) < 3 {
-		t.Fatalf("expected >= 3 spaceweather records (startup, gen_change, shutdown), got %d", len(swRecords))
-	}
-	if swRecords[0].Reason != "startup" {
-		t.Fatalf("first reason = %q, want startup", swRecords[0].Reason)
-	}
-	last := swRecords[len(swRecords)-1]
-	if last.Reason != "shutdown" {
-		t.Fatalf("last reason = %q, want shutdown", last.Reason)
-	}
-	if last.SFINow != 142.5 || last.Hp30Lag1 != 3.67 || last.DstNow != -18.0 {
-		t.Fatalf("unexpected final spaceweather features: %+v", last)
-	}
-	if last.SpotsWritten != 2 || last.SpotsDropped != 0 {
-		t.Fatalf("unexpected spot counters in shutdown record: written=%d dropped=%d", last.SpotsWritten, last.SpotsDropped)
-	}
 }
 
 func TestPropCaptureSameHourAppendValidGzip(t *testing.T) {

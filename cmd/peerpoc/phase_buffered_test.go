@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"testing"
+	"testing/synctest"
 )
 
 func releaseProbeBarrier(release chan struct{}) {
@@ -22,7 +23,7 @@ func TestProbeAcquiredPhaseInputExpiresBeforeDispatch(t *testing.T) {
 			if expired {
 				name = marker + "/expired"
 			}
-			t.Run(name, func(t *testing.T) {
+			runPhaseCase(t, name, func(t *testing.T) {
 				payload := marker + "^remote^legacy^\r\n"
 				release := make(chan struct{})
 				defer releaseProbeBarrier(release)
@@ -122,27 +123,29 @@ func requireAcquiredExpiryBeforeDispatch(t *testing.T, f *probeFixture, acquired
 }
 
 func TestProbeActualReadErrorWinsLaterPhaseClockCheck(t *testing.T) {
-	release := make(chan struct{})
-	defer releaseProbeBarrier(release)
-	acquired := make(chan probeReadReturn, 1)
-	f := newProbeFixture(t, phaseProbeConfig(), func(c *fixtureProbeConn) {
-		c.afterRead = func(receipt probeReadReturn) {
-			if errors.Is(receipt.err, io.EOF) {
-				acquired <- receipt
-				<-release
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		defer releaseProbeBarrier(release)
+		acquired := make(chan probeReadReturn, 1)
+		f := newProbeFixture(t, phaseProbeConfig(), func(c *fixtureProbeConn) {
+			c.afterRead = func(receipt probeReadReturn) {
+				if errors.Is(receipt.err, io.EOF) {
+					acquired <- receipt
+					<-release
+				}
 			}
+		}, nil)
+		phase := phaseFirstRead(t, f)
+		// This Close deliberately injects EOF. It is not credited as natural expiry.
+		if err := f.peer.Close(); err != nil {
+			t.Fatal(err)
 		}
-	}, nil)
-	phase := phaseFirstRead(t, f)
-	// This Close deliberately injects EOF. It is not credited as natural expiry.
-	if err := f.peer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	receipt := awaitProbe(f.guard, t, acquired, "underlying EOF acquired before phase deadline")
-	if !receipt.at.Before(phase.when) {
-		t.Fatal("EOF control missed its pre-expiry acquisition")
-	}
-	awaitPhaseTime(t, f, phase.when)
-	close(release)
-	f.finish(t, io.EOF)
+		receipt := awaitProbe(f.guard, t, acquired, "underlying EOF acquired before phase deadline")
+		if !receipt.at.Before(phase.when) {
+			t.Fatal("EOF control missed its pre-expiry acquisition")
+		}
+		awaitPhaseTime(t, f, phase.when)
+		close(release)
+		f.finish(t, io.EOF)
+	})
 }

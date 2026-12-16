@@ -8,7 +8,6 @@ package cluster
 import (
 	"bufio"
 	"fmt"
-	"io"
 	"net"
 	"path/filepath"
 	"strings"
@@ -51,18 +50,9 @@ func TestArchiveImmutableFanoutDelivered(t *testing.T) {
 	// Login helpers close sockets first (cleanup is LIFO). Wait for their
 	// unregister/profile writes on both successful and failing assertion paths
 	// before t.Chdir restores the package cwd; Server.Stop does not join them.
-	t.Cleanup(func() {
-		deadline := time.Now().Add(3 * time.Second)
-		for len(srv.ListClientCallsigns()) != 0 {
-			if time.Now().After(deadline) {
-				t.Error("fanout clients did not retire")
-				return
-			}
-			time.Sleep(time.Millisecond)
-		}
-	})
-	normal, normalReader := archiveFanoutLogin(t, port, "DL1ABC", "OFF")
-	diag, diagReader := archiveFanoutLogin(t, port, "DL2ABC", "CONF")
+	familyAdmissionJoinClients(t, srv)
+	normal, normalReader := deliveryLogin(t, srv, port, "DL1ABC", "FANOUT_READY", "OFF")
+	diag, diagReader := deliveryLogin(t, srv, port, "DL2ABC", "FANOUT_READY", "CONF")
 	manager, recipient := archiveFanoutPeer(t)
 	pipeline := newDeliveryTestPipeline(ring, writer, srv)
 	pipeline.peerManager = manager
@@ -112,28 +102,6 @@ func archiveFanoutFields(t *testing.T, s *spot.Spot) {
 		s.Frequency != 14020 || s.ModeNorm != "CW" || s.Confidence != "V" {
 		t.Fatalf("delivered identity/glyph changed: %+v", s)
 	}
-}
-
-func archiveFanoutLogin(t *testing.T, port int, call, diag string) (net.Conn, *bufio.Reader) {
-	t.Helper()
-	conn, reader := runtimeQualificationLogin(t, fmt.Sprintf("127.0.0.1:%d", port), "", call)
-	if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 16; i++ {
-		if strings.Contains(customSCPDeliveryReadLine(t, reader), "FANOUT_READY") {
-			if _, err := io.WriteString(conn, "SET DIAG "+diag+"\r\n"); err != nil {
-				t.Fatal(err)
-			}
-			for j := 0; j < 16; j++ {
-				if strings.Contains(customSCPDeliveryReadLine(t, reader), "Diagnostic comments: "+diag) {
-					return conn, reader
-				}
-			}
-		}
-	}
-	t.Fatal("fanout login/diagnostic acknowledgement missing")
-	return nil, nil
 }
 
 func archiveFanoutReadDX(t *testing.T, conn net.Conn, reader *bufio.Reader, comment string, at time.Time) {

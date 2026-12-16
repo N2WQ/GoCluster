@@ -250,6 +250,11 @@ func exerciseCustomSCPFixture(t *testing.T, s *CustomSCPStore, now time.Time, re
     try { Invoke-CustomSCPExpectedFailure 'pass' 'Cannot acquire Windows test runner lock' } finally { $heldLock.Dispose() }
     Assert-CustomSCPFixture ($script:commands.Count -eq 1 -and $script:commands[0].Executable -eq 'git') 'Lock rejection built or ran binaries.'
     $passed++
+    [IO.File]::WriteAllText($lockPath, 'unconfirmed')
+    Invoke-CustomSCPExpectedFailure 'pass' 'Unconfirmed Windows test retirement'
+    Assert-CustomSCPFixture ($script:commands.Count -eq 1 -and $script:commands[0].Executable -eq 'git') 'Unconfirmed retirement allowed a build.'
+    Assert-CustomSCPFixture ([IO.File]::ReadAllText($lockPath) -ceq 'unconfirmed') 'Consumer cleared the retirement marker.'
+    $passed++
 
     Write-Host "CustomSCP runner offline fixtures passed: $passed checks (no Go commands executed)."
 } finally {

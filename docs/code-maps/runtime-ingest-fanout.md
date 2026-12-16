@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `73de08ad85ce7b88`
+- Source fingerprint: `fddca907c6efb228`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 236 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 239 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 92 |
 | `dxcluster/telnet` | `telnet` | 96 | 209 |
@@ -284,6 +284,9 @@ Test files:
 - `internal/cluster/cw_decay_retention_test.go`
 - `internal/cluster/cw_retention_delivery_test.go`
 - `internal/cluster/cw_speed_archive_test.go`
+- `internal/cluster/delivery_login_control_test.go`
+- `internal/cluster/delivery_login_test.go`
+- `internal/cluster/delivery_registration_test.go`
 - `internal/cluster/diagnostic_wrapper_child_windows_test.go`
 - `internal/cluster/diagnostic_wrapper_fixture_windows_test.go`
 - `internal/cluster/diagnostic_wrapper_job_windows_test.go`
@@ -1140,6 +1143,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0421](../decisions/ADR-0421-windows-cluster-test-progress.md) | Accepted | 2026-12-16 | Windows package tests | `path:internal/cluster` |
 | [ADR-0418](../decisions/ADR-0418-mode-evidence.md) | Accepted | 2026-12-15 | spot, ingest, output | `area:spot, path:internal/cluster, path:spot` |
 | [ADR-0417](../decisions/ADR-0417-dxspider-login.md) | Accepted | 2026-12-15 | peer | `area:peer, path:peer` |
 | [ADR-0414](../decisions/ADR-0414-console-ipv4.md) | Accepted | 2026-12-14 | console, peering | `path:internal/cluster, path:peer` |

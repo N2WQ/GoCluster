@@ -17,7 +17,9 @@
   Exact Package::Test/subtest identities that must RUN then PASS. Slash-qualified
   filters require explicit identities; preparation only compiles these selections.
 .PARAMETER Timeout
-  Per-package Go test timeout. Defaults to 10m.
+  Explicit per-package Go timeout including zero. Without this option the
+  ordinary unfiltered cluster package has a 10m progress guard and 20m cap.
+  Other packages and selections retain the 10m default.
 .PARAMETER Race
   Compile with the Go race detector; requires its native Windows prerequisites.
 .PARAMETER PrepareOnly
@@ -170,7 +172,8 @@ try {
         throw "Cannot acquire Windows test runner lock (another run may be active): $lockPath. $($_.Exception.Message)"
     }
 
-    $goEnvironment = & go env -json GOOS GOARCH GOHOSTARCH GOROOT
+    if ($lock.Length -ne 0) { throw 'Unconfirmed Windows test retirement. See scripts/README.md before recovery.' }
+    $goEnvironment = & go env -json GOOS GOARCH GOHOSTARCH GOROOT GOFLAGS
     if ($LASTEXITCODE -ne 0) { throw 'go env failed.' }
     $goEnvironment = ($goEnvironment -join "`n") | ConvertFrom-Json
     if ($goEnvironment.GOOS -ne 'windows' -or $goEnvironment.GOARCH -ne $goEnvironment.GOHOSTARCH) {
@@ -179,6 +182,13 @@ try {
     Write-Host "RUNNER PowerShell=$runnerImage; Windows=$hostArchitecture; PowerShell=$runnerArchitecture; Go=$($goEnvironment.GOARCH)/$($goEnvironment.GOHOSTARCH)"
     # Match go test's toolchain selection for tests that spawn the go command.
     $env:PATH = (Join-Path $goEnvironment.GOROOT 'bin') + [IO.Path]::PathSeparator + $originalPath
+    $useProgress = $ModuleRoot -eq '.' -and -not ($PrepareOnly -or $Run -or $Tags) -and
+        -not $PSBoundParameters.ContainsKey('Timeout') -and $goEnvironment.GOFLAGS -cnotmatch '-tags\b'
+    foreach ($gate in 'CCV2_PACED_QUAL', 'GOCLUSTER_CUSTOMSCP_FIXTURE', 'GOCLUSTER_FCC_RUNTIME_PROFILE',
+        'GOCLUSTER_PATH_SHARDING_CAMPAIGN', 'GOCLUSTER_PATH_SHARDING_PROFILE', 'GOCLUSTER_PATH_SHARDING_SOAK',
+        'GOCLUSTER_PC92_Q4_PROFILE', 'GOCLUSTER_PC92_RUNTIME_PROFILE', 'GOCLUSTER_PSKR_ZERO_EXPORT') {
+        if ([Environment]::GetEnvironmentVariable($gate)) { $useProgress = $false }
+    }
     $listArguments = @('list', '-f', '{{.ImportPath}}|{{.Dir}}|{{if or .TestGoFiles .XTestGoFiles}}tests{{end}}|{{if .Module}}{{.Module.Dir}}{{end}}')
     if ($Tags) { $listArguments += @('-tags', $Tags) }
     $rows = @(& go @listArguments @Packages)
@@ -251,13 +261,41 @@ try {
 
         if ($PrepareOnly) { continue }
 
-        # test2json executes this saved binary itself. Its marker mode prevents
-        # child stdout containing ordinary PASS/RUN-looking text from qualifying.
-        $testArguments = @('-test.v=test2json', '-test.count=1', '-test.paniconexit0', "-test.timeout=$Timeout")
+        # test2json executes this saved binary itself. The converter enforces
+        # marker mode after the first marked line. Trust checkout init and
+        # TestMain before then, just as we trust the selected Go toolchain.
+        $monitor = $useProgress -and $package.ImportPath -ceq 'dxcluster/internal/cluster'
+        $packageTimeout = if ($monitor) { '20m' } else { $Timeout }
+        $testArguments = @('-test.v=test2json', '-test.count=1', '-test.paniconexit0', "-test.timeout=$packageTimeout")
         if ($Run) { $testArguments += "-test.run=$Run" }
         Write-Host "RUN $($package.ImportPath)"
         Push-Location -LiteralPath $package.Directory
         try {
+            if ($monitor) {
+                # CI runs the product and a disposable copy in the same shell.
+                # Cache by source, so a different path with identical content
+                # works and a changed monitor cannot silently reuse stale types.
+                $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ClusterJob.cs')) + "`n" +
+                    [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ClusterEvents.cs'))
+                Add-Type -TypeDefinition $source
+                Write-Host 'Cluster progress guard active (10m idle, 20m absolute). Output follows retirement.'
+                $events = [GoCluster.WindowsTests.ClusterEvents]::new(600000, 1200000)
+                $arguments = @('tool', 'test2json', '-t', '-p', $package.ImportPath, $package.Binary) + $testArguments
+                try {
+                    [GoCluster.WindowsTests.ClusterJob]::Run((Join-Path $goEnvironment.GOROOT 'bin/go.exe'), $arguments, $package.Directory, $events, $lock)
+                } finally {
+                    # Never let a blocked PowerShell host delay expiry or retirement.
+                    Write-Host $events.Output -NoNewline
+                }
+                foreach ($name in $events.Passed) {
+                    $identity = "$($package.ImportPath)::$name"
+                    if ($requirements.ContainsKey($identity)) { $requirements[$identity] = $true }
+                    $passedCases++
+                }
+                $skippedCases += $events.Skipped
+                $executed++
+                continue
+            }
             $runs = [Collections.Generic.Dictionary[string,bool]]::new([StringComparer]::Ordinal)
             $passes = [Collections.Generic.Dictionary[string,bool]]::new([StringComparer]::Ordinal); $packageStarted = $false; $packagePassed = $false
             & go tool test2json -t -p $package.ImportPath $package.Binary @testArguments 2>&1 | ForEach-Object {

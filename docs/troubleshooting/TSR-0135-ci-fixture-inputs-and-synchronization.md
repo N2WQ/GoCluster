@@ -4,11 +4,107 @@ Status: Monitoring
 Date Opened: 2026-11-16
 Date Resolved: n/a
 Owner: Repository maintainer / Codex
-Technical Area: geography and synchronization fixtures, Windows CTY permissions, Linux identity widths, command integration
+Technical Area: geography and synchronization fixtures, Windows CTY permissions, Linux identity widths, command integration, package and fixture timing
 Trigger Source: Chat request
-Led To ADR(s): ADR-0419
+Led To ADR(s): ADR-0419, ADR-0421
 
 ## RCA Summary
+
+### 2026-12-16 Distinguishing failed work from elapsed suite time
+
+[Windows CI 48799469705](https://github.com/N2WQ/GoCluster/actions/runs/48799469705/job/150033307541)
+hit the ten-minute **package** alarm. Go reported one second for the active
+test. Check the preceding case completions before investigating the test at
+the top of the stack. [ADR-0421](../decisions/ADR-0421-windows-cluster-test-progress.md)
+gives the default Windows cluster run separate limits for stalled progress and
+total runtime. An explicit `-Timeout 10m` still reproduces the old total limit.
+
+Two disposable native Windows runs, ordinary and race, each completed 11
+successive 56-second cases and their parent in 616 seconds under the default
+guard. These were boundary controls, not measurements of the cluster suite.
+Shortened test clocks caught silence, chatter, held output and continued
+progress at the absolute ceiling. A clean premature exit failed even after
+a named pass. An injected retirement error retained the original test
+failure and blocked preparation. Run the product and runner fixtures in
+the same PowerShell session as CI. Loading identical monitor files by path
+from the disposable checkout caused duplicate type errors. Loading by
+source permits the identical copy and rejects changed definitions.
+
+Two different delivery tests reached the same three-second login wait in
+[46798115477](https://github.com/N2WQ/GoCluster/actions/runs/46798115477/job/143177186661)
+and [49805540619](https://github.com/N2WQ/GoCluster/actions/runs/49805540619/job/153448543539).
+The logs do not identify which registration operation took the time.
+Check socket prompt, admission ticket release and registered identity before
+timing the greeting and individual acknowledgements. The server still owns
+the prelogin deadline. After a partial login, close the socket and verify
+retirement before restoring the working directory. The focused Windows
+ordinary and race selections each passed 88 cases, including a real expired
+admission and a withheld greeting.
+
+The optional FCC workload also exposed two input problems. The old command
+was refused and the default flood rule suppressed the thirteenth report.
+`TestFCCRuntimeStateTCP` checks the refusal and the accepted replacement
+`PASS RULE 0 DXSTATE=CA`. Only its in-memory UPSTREAM sender threshold is
+set to the 500-report workload. Local Windows and Linux checks received 500
+complete TCP lines and 500 decoded archive rows. Check the Git LFS objects
+if startup rejects a priors file. This fixture needs the actual data.
+
+The [native probe failure](https://github.com/N2WQ/GoCluster/actions/runs/46696533163/job/142817971707)
+also needs phase evidence. Look for the selected image, completed compilation,
+live job membership and joined exit in order. In fault tests, establish that
+the intended live process owns the disputed operation before triggering
+cancellation. A cold compiler can otherwise time out before returning the
+injected exit code. The revised Windows runner self-test passed 50 fixture
+groups locally. All three Python process-tree controls passed with checks on
+the actual handles and zero active job members.
+
+Local Linux fault injections exercised the [timing inventory](../runbooks/test-timing-inventory.md).
+Use the failing assertion to identify what each test detects.
+
+| Deliberate fault | Test that failed |
+|---|---|
+| Omit a losing vote or the final neighboring vote | `TestMaybeApplyResolverCorrectionAppliesWinner`, `TestMaybeApplyResolverCorrectionRejectsNeighborhoodConflict` |
+| Substitute a heartbeat for the changed weather generation | `TestPropCaptureSpotAndSpaceWeatherRoundTrip` |
+| Remove the tie-break among three simultaneous releases or stop after one tick | `TestTelnetSpotStabilizerReleasesInEnqueueOrderForSameDeadline`, `TestPeriodicCleanupStopHaltsTicks` |
+| Skip the stabilizer or directory worker join | `TestRuntimeOutputCloseJoinsStabilizerReleaseConsumer`, `TestRBNDirectoryRuntimeCancelsFetch` |
+| Return after 10 ms while a source, warning or cancellation is still held | `TestCanadianRuntimeCloseWaitsForBothSourceOwners`, `TestGridRecoveryCompletionJoinsWarning`, `TestStatsDisplayStopsOnCancellation` |
+| Drop the phase deadline on the real publication path | `TestCCResponseDeadlineIncludesControllerQueue`, `TestPC92HandshakeDeadlineIncludesControllerQueue` |
+| Allow a retry on expiry or return from Stop before replay retirement | `TestPC92V14RetryHandshakeDeadline`, `TestPC92StopJoinsParkedReplayAndReleasesOwnership` |
+| Ignore missed pongs or remove the write-deadline gate | `TestWebSessionMissingPongRetires`, `TestProbeWriteSetAndClearCannotReviveCanceledIO` |
+| Reset MQTT backoff at equality, omit the CONNACK read or serialize two handlers | `TestGetBackoffSleepTime`, `TestCustomConnectionFunction`, `TestMatchAndDispatchWorkerPoolAllowsParallel` |
+
+Two more serial delivery parents now reuse one peer manager each.
+`TestCorrectionSNRDeliveredPresenceAndDomain` retained all 11 cases and
+`TestLegacyHistoryRuntimeDeliveredFloors` all nine. Across three local
+ordinary Windows runs per version, the summed parent durations were 19.80,
+19.52 and 19.56 seconds at `6743cbd0`, then 3.42, 3.54 and 3.28 seconds.
+Both race runs on Windows and Linux retained all 20 cases. Linux blocking
+profiles showed cumulative waiting in `Manager.StartLoopback` falling from
+15.98 to 0.97 seconds. These numbers describe those two parents only.
+When failure was injected after dialing and before the prompt, each parent
+stopped after the first case and reported zero active owners after shutdown.
+
+The local full-run comparison on the timing changes over `6743cbd0` counted
+named results, including parent tests and subtests. Windows ordinary and
+race recorded 16,256 passes with 99 skips and 16,254 with 101 skips.
+Linux ordinary and race recorded 16,109 with 101 skips and 16,107 with 103
+skips. All prior named outcomes were accounted for. Six new login controls
+ran on each OS and one additional native probe ran on Windows. Compare
+race with its own selection. Two allocation checks skip under instrumentation
+and the topology test uses a different build tag. The final one-byte
+prelogin read assertion was rechecked across the Linux Telnet package
+after lint, with the same 3,148 results. Injecting a renewed budget made it
+fail on the first prompt byte.
+
+For the CustomSCP counterexample, first verify the producer builds.
+At this revision the stock `-Baseline` overlay for `4d711a4` fails on
+later eviction and test-helper dependencies. That failure proves nothing
+about delivery. A temporary producer-only overlay also restored historical
+expiry code and isolated the incompatible newer sources. Both refreshed
+keys disappeared on reopen. The current consumer registered successfully
+then failed the preserved-observation case with one pending item, no ring
+entry and no archive row. The missing-observation control still passed.
+This diagnostic did not repair the historical overlay in the runner.
 
 ### Phase 2 command collection and delivery fixtures
 
@@ -474,7 +570,9 @@ are recorded below.
 
 ## Decision Linkage
 
-- No contract changes and no ADR change. Preserve ADR-0344 shared-geography
+- The command supervisor follows [ADR-0419](../decisions/ADR-0419-command-fixture-progress.md).
+  The default Windows cluster package follows [ADR-0421](../decisions/ADR-0421-windows-cluster-test-progress.md).
+- The original fixture repairs required no ADR change. Preserve ADR-0344 shared-geography
   startup and ADR-0340 CTY authority. Preserve exact permission restoration.
 - Existing history remains in TSR-0126, TSR-0127 and TSR-0128; TSR-0130 records
   the older local-priors prerequisite and local/hosted qualification boundary.

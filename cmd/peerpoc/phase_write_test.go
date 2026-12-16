@@ -3,11 +3,13 @@ package main
 import (
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestProbePhaseBudgetsPrecedeAndBoundEveryHandshakeWriter(t *testing.T) {
 	for _, producer := range []string{"login", "password", "PC18", "PC16", "PC17", "PC19", "PC21", "ack", "raw"} {
-		t.Run(producer, func(t *testing.T) {
+		runPhaseCase(t, producer, func(t *testing.T) {
 			cfg := phaseProbeConfig()
 			cfg.autoLogin = producer == "login" || producer == "password"
 			f := newProbeFixture(t, cfg, nil, nil)
@@ -30,6 +32,7 @@ func TestProbePhaseBudgetsPrecedeAndBoundEveryHandshakeWriter(t *testing.T) {
 				prefix = string([]byte{255, 254, 1})
 			default:
 				phaseFirstRead(t, f)
+				time.Sleep(cfg.loginTimeout / 2)
 				f.send(t, producer+"^remote^legacy^\r\n")
 				prefix = "PC19^1^N2WQ-33^0^5401^H99^"
 			}
@@ -63,24 +66,27 @@ func TestProbePhaseBudgetsPrecedeAndBoundEveryHandshakeWriter(t *testing.T) {
 }
 
 func TestProbeRepeatedCompatibilityMarkersDoNotRenewFirstInit(t *testing.T) {
-	f := newProbeFixture(t, phaseProbeConfig(), nil, nil)
-	phaseFirstRead(t, f)
-	f.initialize(t, false)
-	first := phaseEvent(t, f.conn, "phase", 1)
-	// Eleven further small inputs/response pairs stay below all fixture caps.
-	for i := 0; i < 5; i++ {
+	synctest.Test(t, func(t *testing.T) {
+		f := newProbeFixture(t, phaseProbeConfig(), nil, nil)
+		phaseFirstRead(t, f)
 		f.initialize(t, false)
-		f.send(t, []string{"PC16^", "PC17^", "PC19^", "PC21^", "PC16^"}[i]+"repeat^\r\n")
-	}
-	f.syncReader(t)
-	f.readerAfterSync(t)
-	if phaseCount(f.conn, "phase") != 2 || !phaseEvent(t, f.conn, "phase", 1).when.Equal(first.when) {
-		t.Fatalf("repeated marker renewed first init: %+v", f.conn.deadlineTrace())
-	}
-	requireNaturalPhaseTimeout(t, f, "")
-	for _, read := range f.conn.deadlineTrace() {
-		if read.kind == "read" && read.order > first.order && !read.when.Equal(first.when) {
-			t.Fatalf("post-init read renewed fixed budget: %+v", read)
+		first := phaseEvent(t, f.conn, "phase", 1)
+		// Eleven further small inputs/response pairs stay below all fixture caps.
+		for i := 0; i < 5; i++ {
+			time.Sleep(50 * time.Millisecond)
+			f.initialize(t, false)
+			f.send(t, []string{"PC16^", "PC17^", "PC19^", "PC21^", "PC16^"}[i]+"repeat^\r\n")
 		}
-	}
+		f.syncReader(t)
+		f.readerAfterSync(t)
+		if phaseCount(f.conn, "phase") != 2 || !phaseEvent(t, f.conn, "phase", 1).when.Equal(first.when) {
+			t.Fatalf("repeated marker renewed first init: %+v", f.conn.deadlineTrace())
+		}
+		requireNaturalPhaseTimeout(t, f, "")
+		for _, read := range f.conn.deadlineTrace() {
+			if read.kind == "read" && read.order > first.order && !read.when.Equal(first.when) {
+				t.Fatalf("post-init read renewed fixed budget: %+v", read)
+			}
+		}
+	})
 }

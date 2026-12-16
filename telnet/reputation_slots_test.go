@@ -38,7 +38,7 @@ func TestRegisteredReputationSurvivesIdleOnBothTransports(t *testing.T) {
 			}
 			t.Cleanup(gate.Close)
 			gate.Start(t.Context())
-			const control = "VE3EID"
+			const control, witness = "VE3EID", "VE3AUN"
 			call, baseline := "K1ABC/P/P-1", "K1ABC/P"
 			if transport == "browser" {
 				call, baseline = "K1ABC-1", "K1ABC"
@@ -46,7 +46,7 @@ func TestRegisteredReputationSurvivesIdleOnBothTransports(t *testing.T) {
 				t.Fatal(err)
 			}
 			history := reputation.NewStore(cfg.ReputationDir, 5, 5)
-			for _, base := range []string{baseline, control} {
+			for _, base := range []string{baseline, control, witness} {
 				if _, _, err := history.Touch(base, "64500", "US", "NA"); err != nil {
 					t.Fatal(err)
 				}
@@ -120,9 +120,34 @@ func TestRegisteredReputationSurvivesIdleOnBothTransports(t *testing.T) {
 			waitSessionCeiling(t, func() bool {
 				return s.GetClientCount() == 1 && gate.StationSlotStats() == (reputation.StationSlotStats{Stations: 1, Slots: 1})
 			})
-			// The real sweeper runs every half TTL. The control below must
-			// prove eviction independently of the time spent waiting here.
-			time.Sleep(2 * time.Second)
+			// VE3AUN is on the final shard (FNV-1a modulo 32). This fences
+			// both protected stations and the disconnected TCP control.
+			// The sweep holds its lock for the whole shard. Spend a fresh
+			// allowance *after* disconnect, then observe only the witness at
+			// a fixed timestamp so those checks cannot renew its idle TTL.
+			// The original reconnect must still pass independently on TCP.
+			idle := time.Now()
+			gate.RecordLogin(witness, "127.0.0.1", idle)
+			req := reputation.Request{Call: witness, Band: "20m", Now: idle}
+			if got := gate.Check(req); !got.Allow || got.ASN != "64500" || got.Flags != 0 {
+				t.Fatalf("sweep witness not established: %+v", got)
+			}
+			if got := gate.Check(req); !got.Drop || got.Reason != reputation.DropBandCap {
+				t.Fatalf("sweep witness did not spend its allowance: %+v", got)
+			}
+			for {
+				got := gate.Check(req)
+				if got.Drop && got.Reason == reputation.DropProbation && got.Flags == reputation.PenaltyUnknown {
+					if time.Since(idle) <= time.Second {
+						t.Fatal("witness evicted before state TTL")
+					}
+					break
+				}
+				if !got.Drop || got.Reason != reputation.DropBandCap || time.Since(idle) >= 2*time.Second {
+					t.Fatalf("expected the real sweeper to retire the inactive witness: %+v", got)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
 			controlSend, closeControl = connectTelnet(control)
 			assertQueued(controlSend, control, 14025)
 			closeControl()

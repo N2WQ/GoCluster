@@ -6,7 +6,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from unittest.mock import Mock, patch
@@ -118,24 +117,54 @@ class SmokeTests(unittest.TestCase):
                     other.kill()
                     other.wait(timeout=10)
 
-            def respond():
-                for message in (b"wrong", b"login challenge> ", b"login challenge> "):
-                    conn, _ = sock.accept()
-                    with conn:
-                        conn.sendall(message)
-
+            connect = smoke.socket.create_connection
             sock.settimeout(5)
-            responder = threading.Thread(target=respond, daemon=True)
-            responder.start()
-            deadline = time.monotonic() + 5
+
+            def exchange(message, *, late=False):
+                # The listening socket queues the real loopback connection.
+                # Serve it immediately after connect so each case owns its
+                # accept and no responder thread can outlive a failed check.
+                received = bytearray()
+                deadline = time.monotonic() + 5
+
+                @contextlib.contextmanager
+                def respond(address, timeout):
+                    with connect(address, timeout=timeout) as client:
+                        conn, _ = sock.accept()
+                        with conn:
+                            conn.sendall(message)
+
+                        def fragment(size):
+                            part = client.recv(min(size, 3))
+                            received.extend(part)
+                            return part
+
+                        reader = Mock(wraps=client)
+                        reader.recv.side_effect = fragment
+                        yield reader
+
+                # Expire only after the last prompt byte, regardless of how
+                # many recv calls were needed. Keep a real bound on silence.
+                def now():
+                    if late and received == message:
+                        return deadline + 1
+                    return time.monotonic()
+
+                with (patch("smoke.socket.create_connection", respond),
+                      patch("smoke.time", wraps=time) as clock,
+                      patch("smoke.require_owner", wraps=smoke.require_owner) as owner):
+                    clock.monotonic.side_effect = now
+                    try:
+                        smoke.telnet(os.getpid(), port, "challenge> ", deadline, lambda: None)
+                    finally:
+                        self.assertEqual(received, message)
+                        self.assertEqual(owner.call_count, 2 if b"challenge> " in message else 1)
+
             with self.assertRaisesRegex(RuntimeError, "prompt"):
-                smoke.telnet(os.getpid(), port, "challenge> ", deadline, lambda: None)
-            smoke.telnet(os.getpid(), port, "challenge> ", deadline, lambda: None)
-            with patch("smoke.time.monotonic", side_effect=[0, 61]):
-                with self.assertRaisesRegex(TimeoutError, "late Telnet"):
-                    smoke.telnet(os.getpid(), port, "challenge> ", 60, lambda: None)
-            responder.join(1)
-            self.assertFalse(responder.is_alive())
+                exchange(b"wrong")
+            exchange(b"login challenge> ")
+            with self.assertRaisesRegex(TimeoutError, "late Telnet"):
+                exchange(b"login challenge> ", late=True)
 
     def test_guard_deadline(self):
         if os.name != "nt":

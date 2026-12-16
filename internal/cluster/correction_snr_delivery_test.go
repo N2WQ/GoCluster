@@ -28,6 +28,7 @@ type correctionSNRDeliveryCase struct {
 }
 
 func TestCorrectionSNRDeliveredPresenceAndDomain(t *testing.T) {
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, tc := range []correctionSNRDeliveryCase{
 		{name: "missing_zero", wantCall: "K1ABC", wantGlyph: "P", normalComment: "CW"},
 		{name: "missing_nonzero", initialReport: 20, outputReport: 20, wantCall: "K1ABC", wantGlyph: "P", normalComment: "CW"},
@@ -41,13 +42,17 @@ func TestCorrectionSNRDeliveredPresenceAndDomain(t *testing.T) {
 		{name: "equal_time_missing_then_present", update: "equal_present", outputPresent: true, wantCall: "K1ABC", wantGlyph: "P", normalComment: "CW 0 dB"},
 		{name: "older_missing_does_not_supersede_present", initialPresent: true, update: "older_missing", outputPresent: true, wantCall: "K1ABD", wantGlyph: "C", normalComment: "CW 0 dB", corrections: 1},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			correctionSNRCheckDelivery(t, tc)
-		})
+		if !t.Run(tc.name, func(t *testing.T) {
+			correctionSNRCheckDelivery(t, tc, peerFixture)
+		}) {
+			// Before the prompt, zero active sessions cannot exclude a pending login.
+			// Return to the parent's Stop before any other case can use this peer.
+			return
+		}
 	}
 }
 
-func correctionSNRCheckDelivery(t *testing.T, tc correctionSNRDeliveryCase) {
+func correctionSNRCheckDelivery(t *testing.T, tc correctionSNRDeliveryCase, peerFixture correctionEvidencePeerFixture) {
 	t.Helper()
 	temporalDeliveryDirectory(t)
 	at := time.Now().UTC().Truncate(time.Second)
@@ -143,7 +148,7 @@ func correctionSNRCheckDelivery(t *testing.T, tc correctionSNRDeliveryCase) {
 	if measured != wantMeasured || conflicts != wantConflicts {
 		t.Fatalf("receiver-bound presence/conflicts=%d/%d want %d/%d", measured, conflicts, wantMeasured, wantConflicts)
 	}
-	f := newAmbiguityDeliveryFixture(t, r, cfg)
+	f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, peerFixture.connect)
 	f.pipeline.confusionModel = model
 	s := newDeliveryTestSpot("K1ABC", "N0AAA", at)
 	s.SourceType, s.Report, s.HasReport = spot.SourceManual, tc.outputReport, tc.outputPresent

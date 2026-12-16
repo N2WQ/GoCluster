@@ -376,8 +376,8 @@ func newAmbiguityDeliveryFixtureWithPeer(t *testing.T, resolver *spot.SignalReso
 	// Login helpers close sockets first; wait for their final profile writes
 	// before the parent restores its fixture-owned working directory.
 	familyAdmissionJoinClients(t, srv)
-	f.normalConn, f.normalReader = correctionEvidenceLogin(t, port, "DL1ABC", "OFF")
-	f.diagConn, f.diagReader = correctionEvidenceLogin(t, port, "DL2ABC", "CONF")
+	f.normalConn, f.normalReader = correctionEvidenceLogin(t, srv, port, "DL1ABC", "OFF")
+	f.diagConn, f.diagReader = correctionEvidenceLogin(t, srv, port, "DL2ABC", "CONF")
 	manager, recipient := connect(t)
 	f.peer = recipient
 	f.pipeline = newDeliveryTestPipeline(f.ring, f.writer, srv)

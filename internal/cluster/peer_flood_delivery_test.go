@@ -184,7 +184,7 @@ func TestPeerFloodSingleVerdictActualRecipients(t *testing.T) {
 				}
 				t.Cleanup(srv.Stop)
 				familyAdmissionJoinClients(t, srv)
-				conn, reader := correctionEvidenceLogin(t, port, "DL1ABC", "OFF")
+				conn, reader := correctionEvidenceLogin(t, srv, port, "DL1ABC", "OFF")
 				p := newDeliveryTestPipeline(buffer.NewRingBuffer(8), nil, srv)
 				p.peerManager = r.peerManager
 				for _, i := range wantIndices {

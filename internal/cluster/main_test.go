@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/config"
@@ -1328,53 +1329,85 @@ func TestResolverConfidenceGlyphFromSnapshot(t *testing.T) {
 	}
 }
 
-func TestMaybeApplyResolverCorrectionAppliesWinner(t *testing.T) {
+// These fixtures publish equal-time observations. Drain the real owner, then
+// advance its ticker one evaluation interval. Processed alone increments
+// before admission and cannot establish that the final vote was published.
+func publishCorrectionVotes(t *testing.T, distance int, votes []spot.ResolverEvidence) *spot.SignalResolver {
+	t.Helper()
+	const interval = 5 * time.Millisecond
 	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
 		QueueSize:              64,
 		MaxActiveKeys:          16,
 		MaxCandidatesPerKey:    8,
 		MaxReportersPerCand:    16,
 		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
+		EvalMinInterval:        interval,
+		SweepInterval:          interval,
 		HysteresisWindows:      1,
 		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        3,
+		MaxEditDistance:        distance,
 		DistanceModelCW:        "morse",
 		DistanceModelRTTY:      "baudot",
 	})
 	resolver.Start()
 	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	now := time.Now().UTC()
-	evidence := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "K1ABC-2", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC-2", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range evidence {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
+	for _, vote := range votes {
+		if !resolver.Enqueue(vote) {
+			t.Fatalf("resolver refused vote %+v", vote)
 		}
 	}
+	synctest.Wait()
+	time.Sleep(interval)
+	synctest.Wait()
+	return resolver
+}
 
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		snap, ok := resolver.Lookup(key)
-		if ok && spot.NormalizeSpotDXCallsign(snap.Winner) == "K1ABC" && snap.WinnerSupport >= 2 && (snap.State == spot.ResolverStateConfident || snap.State == spot.ResolverStateProbable) {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
+// Check each bucket independently before the single correction decision.
+// A winning prefix must not hide a missing runner or a late neighbor.
+func requireCorrectionVotes(t *testing.T, resolver *spot.SignalResolver, key spot.ResolverSignalKey, votes []spot.ResolverEvidence, winner string, wins int, runner string, others int) {
+	t.Helper()
+	counts := map[string]int{winner: wins}
+	if others != 0 {
+		counts[runner] = others
 	}
+	snap := correctionLossPopulation(t, resolver, key, wins+others, counts)
+	if snap.Winner != winner || snap.WinnerSupport != wins || snap.RunnerUp != runner || snap.RunnerSupport != others ||
+		(snap.State != spot.ResolverStateConfident && snap.State != spot.ResolverStateProbable) || snap.EvidenceLoss {
+		t.Fatalf("want %s=%d runner %q=%d for %v, got %+v", winner, wins, runner, others, key, snap)
+	}
+	pending := make(map[string]spot.ResolverEvidence, len(votes))
+	for _, vote := range votes {
+		pending[vote.Spotter] = vote
+	}
+	snap.ReceiverEvidence().Range(func(call string, row spot.ResolverReceiverObservation) bool {
+		vote, ok := pending[row.Receiver]
+		if !ok || call != spot.NormalizeSpotDXCallsign(vote.DXCall) || row.FrequencyKHz != vote.FrequencyKHz || !row.ObservedAt.Equal(vote.ObservedAt) || row.WeightMilli != 1000 {
+			t.Fatalf("unexpected %s vote %+v for %v, expected %+v", call, row, key, vote)
+		}
+		delete(pending, row.Receiver)
+		return true
+	})
+	if len(pending) != 0 {
+		t.Fatalf("missing votes for %v: %+v", key, pending)
+	}
+}
 
-	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
+func TestMaybeApplyResolverCorrectionAppliesWinner(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		now := time.Now().UTC()
+		evidence := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "K1ABC-2", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC-2", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 3, evidence)
+		requireCorrectionVotes(t, resolver, key, evidence, "K1ABC", 2, "K1ABD", 1)
 
-	suppress := false
-	applyDeadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(applyDeadline) {
-		suppress = maybeApplyResolverCorrection(
+		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+
+		suppress := maybeApplyResolverCorrection(
 			s,
 			resolver,
 			spot.ResolverEvidence{Key: key},
@@ -1400,392 +1433,274 @@ func TestMaybeApplyResolverCorrectionAppliesWinner(t *testing.T) {
 			nil,
 			nil,
 		)
-		if s.DXCallNorm == "K1ABC" {
-			break
+		if suppress {
+			t.Fatalf("did not expect suppress")
 		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != "K1ABC" {
-		t.Fatalf("expected resolver winner K1ABC, got %q", got)
-	}
-	if got := strings.TrimSpace(s.Confidence); got != "C" {
-		t.Fatalf("expected confidence C after resolver correction, got %q", got)
-	}
+		if got := s.DXCallNorm; got != "K1ABC" {
+			t.Fatalf("expected resolver winner K1ABC, got %q", got)
+		}
+		if got := strings.TrimSpace(s.Confidence); got != "C" {
+			t.Fatalf("expected confidence C after resolver correction, got %q", got)
+		}
+	})
 }
 
 func TestMaybeApplyResolverCorrectionNoApplyUsesEmittedCallConfidence(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        3,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		now := time.Now().UTC()
+		evidence := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 3, evidence)
+		requireCorrectionVotes(t, resolver, key, evidence, "K1ABC", 2, "K1ABD", 1)
+
+		tracker := stats.NewTracker()
+		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:              true,
+				MaxEditDistance:      6,
+				MinConsensusReports:  1,
+				MinAdvantage:         5, // force gate rejection on advantage
+				MinConfidencePercent: 0,
+				DistanceModelCW:      "morse",
+				DistanceModelRTTY:    "baudot",
+				InvalidAction:        "broadcast",
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != "K1ABD" {
+			t.Fatalf("expected call to remain K1ABD, got %q", got)
+		}
+		if got := strings.TrimSpace(s.Confidence); got != "P" {
+			t.Fatalf("expected emitted-call confidence P, got %q", got)
+		}
+		if !s.ConfidencePercentOK || s.ConfidencePercent != 33 {
+			t.Fatalf("expected emitted-call confidence percent 33, got percent=%d ok=%v", s.ConfidencePercent, s.ConfidencePercentOK)
+		}
+		if got := tracker.CorrectionDecisionReasons()["resolver_gate_advantage"]; got != 1 {
+			t.Fatalf("expected resolver_gate_advantage=1, got %d", got)
+		}
 	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	now := time.Now().UTC()
-	evidence := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range evidence {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
-		}
-	}
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		snap, ok := resolver.Lookup(key)
-		if ok && snap.Winner == "K1ABC" && snap.WinnerSupport >= 2 && (snap.State == spot.ResolverStateConfident || snap.State == spot.ResolverStateProbable) {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	tracker := stats.NewTracker()
-	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:              true,
-			MaxEditDistance:      6,
-			MinConsensusReports:  1,
-			MinAdvantage:         5, // force gate rejection on advantage
-			MinConfidencePercent: 0,
-			DistanceModelCW:      "morse",
-			DistanceModelRTTY:    "baudot",
-			InvalidAction:        "broadcast",
-		},
-		nil,
-		nil,
-		tracker,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != "K1ABD" {
-		t.Fatalf("expected call to remain K1ABD, got %q", got)
-	}
-	if got := strings.TrimSpace(s.Confidence); got != "P" {
-		t.Fatalf("expected emitted-call confidence P, got %q", got)
-	}
-	if !s.ConfidencePercentOK || s.ConfidencePercent != 33 {
-		t.Fatalf("expected emitted-call confidence percent 33, got percent=%d ok=%v", s.ConfidencePercent, s.ConfidencePercentOK)
-	}
-	if got := tracker.CorrectionDecisionReasons()["resolver_gate_advantage"]; got != 1 {
-		t.Fatalf("expected resolver_gate_advantage=1, got %d", got)
-	}
 }
 
 func TestMaybeApplyResolverCorrectionUsesAdaptiveMinReports(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        3,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
-	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	now := time.Now().UTC()
-	evidence := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range evidence {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		now := time.Now().UTC()
+		evidence := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
 		}
-	}
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		snap, ok := resolver.Lookup(key)
-		if ok && snap.Winner == "K1ABC" && snap.WinnerSupport >= 2 && (snap.State == spot.ResolverStateConfident || snap.State == spot.ResolverStateProbable) {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+		resolver := publishCorrectionVotes(t, 3, evidence)
+		requireCorrectionVotes(t, resolver, key, evidence, "K1ABC", 2, "K1ABD", 1)
 
-	adaptive := spot.NewAdaptiveMinReports(config.CallCorrectionConfig{
-		Enabled:             true,
-		MinConsensusReports: 1,
-		AdaptiveMinReports: config.AdaptiveMinReportsConfig{
-			Enabled:                 true,
-			WindowMinutes:           10,
-			EvaluationPeriodSeconds: 1,
-			HysteresisWindows:       1,
-			Groups: []config.AdaptiveMinReportsGroup{
-				{
-					Name:             "midbands",
-					Bands:            []string{"40m"},
-					QuietBelow:       1000,
-					BusyAbove:        2000,
-					QuietMinReports:  4,
-					NormalMinReports: 4,
-					BusyMinReports:   4,
+		adaptive := spot.NewAdaptiveMinReports(config.CallCorrectionConfig{
+			Enabled:             true,
+			MinConsensusReports: 1,
+			AdaptiveMinReports: config.AdaptiveMinReportsConfig{
+				Enabled:                 true,
+				WindowMinutes:           10,
+				EvaluationPeriodSeconds: 1,
+				HysteresisWindows:       1,
+				Groups: []config.AdaptiveMinReportsGroup{
+					{
+						Name:             "midbands",
+						Bands:            []string{"40m"},
+						QuietBelow:       1000,
+						BusyAbove:        2000,
+						QuietMinReports:  4,
+						NormalMinReports: 4,
+						BusyMinReports:   4,
+					},
 				},
 			},
-		},
-	})
-	if adaptive == nil {
-		t.Fatalf("expected adaptive min-reports controller")
-	}
+		})
+		if adaptive == nil {
+			t.Fatalf("expected adaptive min-reports controller")
+		}
 
-	tracker := stats.NewTracker()
-	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:              true,
-			MaxEditDistance:      6,
-			MinConsensusReports:  1,
-			MinAdvantage:         0,
-			MinConfidencePercent: 0,
-			DistanceModelCW:      "morse",
-			DistanceModelRTTY:    "baudot",
-			InvalidAction:        "broadcast",
-		},
-		nil,
-		nil,
-		tracker,
-		nil,
-		nil,
-		adaptive,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != "K1ABD" {
-		t.Fatalf("expected adaptive min_reports to block correction, got %q", got)
-	}
-	if got := tracker.CorrectionDecisionReasons()["resolver_gate_min_reports"]; got != 1 {
-		t.Fatalf("expected resolver_gate_min_reports=1, got %d", got)
-	}
+		tracker := stats.NewTracker()
+		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:              true,
+				MaxEditDistance:      6,
+				MinConsensusReports:  1,
+				MinAdvantage:         0,
+				MinConfidencePercent: 0,
+				DistanceModelCW:      "morse",
+				DistanceModelRTTY:    "baudot",
+				InvalidAction:        "broadcast",
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			nil,
+			adaptive,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != "K1ABD" {
+			t.Fatalf("expected adaptive min_reports to block correction, got %q", got)
+		}
+		if got := tracker.CorrectionDecisionReasons()["resolver_gate_min_reports"]; got != 1 {
+			t.Fatalf("expected resolver_gate_min_reports=1, got %d", got)
+		}
+	})
 }
 
 func TestMaybeApplyResolverCorrectionUsesNeighborhoodWinner(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        3,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		neighborKey := spot.NewResolverSignalKey(7009.5, "40m", "CW", 500)
+		now := time.Now().UTC()
+		events := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAC", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAD", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 3, events)
+		requireCorrectionVotes(t, resolver, key, events[:1], "K1ABD", 1, "", 0)
+		requireCorrectionVotes(t, resolver, neighborKey, events[1:], "K1ABC", 3, "", 0)
+
+		tracker := stats.NewTracker()
+		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:                          true,
+				MaxEditDistance:                  6,
+				MinConsensusReports:              1,
+				MinAdvantage:                     0,
+				MinConfidencePercent:             0,
+				DistanceModelCW:                  "morse",
+				DistanceModelRTTY:                "baudot",
+				InvalidAction:                    "broadcast",
+				ResolverNeighborhoodEnabled:      true,
+				ResolverNeighborhoodBucketRadius: 1,
+				FreqGuardRunnerUpRatio:           0.6,
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != "K1ABC" {
+			t.Fatalf("expected neighborhood winner K1ABC, got %q", got)
+		}
+		if got := tracker.CorrectionDecisionAppliedReasons()[resolverDecisionAppliedNeighbor]; got != 1 {
+			t.Fatalf("expected %s=1, got %d", resolverDecisionAppliedNeighbor, got)
+		}
 	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	neighborKey := spot.NewResolverSignalKey(7009.5, "40m", "CW", 500)
-	now := time.Now().UTC()
-	events := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAC", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAD", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range events {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
-		}
-	}
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		mainSnap, mainOK := resolver.Lookup(key)
-		neighborSnap, neighborOK := resolver.Lookup(neighborKey)
-		if mainOK &&
-			neighborOK &&
-			mainSnap.Winner == "K1ABD" &&
-			neighborSnap.Winner == "K1ABC" &&
-			mainSnap.WinnerSupport >= 1 &&
-			neighborSnap.WinnerSupport >= 3 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	tracker := stats.NewTracker()
-	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:                          true,
-			MaxEditDistance:                  6,
-			MinConsensusReports:              1,
-			MinAdvantage:                     0,
-			MinConfidencePercent:             0,
-			DistanceModelCW:                  "morse",
-			DistanceModelRTTY:                "baudot",
-			InvalidAction:                    "broadcast",
-			ResolverNeighborhoodEnabled:      true,
-			ResolverNeighborhoodBucketRadius: 1,
-			FreqGuardRunnerUpRatio:           0.6,
-		},
-		nil,
-		nil,
-		tracker,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != "K1ABC" {
-		t.Fatalf("expected neighborhood winner K1ABC, got %q", got)
-	}
-	if got := tracker.CorrectionDecisionAppliedReasons()[resolverDecisionAppliedNeighbor]; got != 1 {
-		t.Fatalf("expected %s=1, got %d", resolverDecisionAppliedNeighbor, got)
-	}
 }
 
 func TestMaybeApplyResolverCorrectionRejectsNeighborhoodConflict(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        3,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		neighborKey := spot.NewResolverSignalKey(7009.5, "40m", "CW", 500)
+		now := time.Now().UTC()
+		events := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAD", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAE", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAF", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAG", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 3, events)
+		requireCorrectionVotes(t, resolver, key, events[:4], "K1ABC", 4, "", 0)
+		requireCorrectionVotes(t, resolver, neighborKey, events[4:], "K1ABD", 3, "", 0)
+
+		tracker := stats.NewTracker()
+		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:                          true,
+				MaxEditDistance:                  6,
+				MinConsensusReports:              1,
+				MinAdvantage:                     0,
+				MinConfidencePercent:             0,
+				DistanceModelCW:                  "morse",
+				DistanceModelRTTY:                "baudot",
+				InvalidAction:                    "broadcast",
+				ResolverNeighborhoodEnabled:      true,
+				ResolverNeighborhoodBucketRadius: 1,
+				FreqGuardRunnerUpRatio:           0.7,
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != "K1ABD" {
+			t.Fatalf("expected neighborhood conflict to block correction, got %q", got)
+		}
+		if got := tracker.CorrectionDecisionReasons()[resolverDecisionNeighborConflict]; got != 1 {
+			t.Fatalf("expected %s=1, got %d", resolverDecisionNeighborConflict, got)
+		}
 	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	neighborKey := spot.NewResolverSignalKey(7009.5, "40m", "CW", 500)
-	now := time.Now().UTC()
-	events := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAD", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAE", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAF", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAG", FrequencyKHz: 7009.5, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range events {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
-		}
-	}
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		mainSnap, mainOK := resolver.Lookup(key)
-		neighborSnap, neighborOK := resolver.Lookup(neighborKey)
-		if mainOK &&
-			neighborOK &&
-			mainSnap.Winner == "K1ABC" &&
-			neighborSnap.Winner == "K1ABD" &&
-			mainSnap.WinnerSupport >= 4 &&
-			neighborSnap.WinnerSupport >= 3 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	tracker := stats.NewTracker()
-	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:                          true,
-			MaxEditDistance:                  6,
-			MinConsensusReports:              1,
-			MinAdvantage:                     0,
-			MinConfidencePercent:             0,
-			DistanceModelCW:                  "morse",
-			DistanceModelRTTY:                "baudot",
-			InvalidAction:                    "broadcast",
-			ResolverNeighborhoodEnabled:      true,
-			ResolverNeighborhoodBucketRadius: 1,
-			FreqGuardRunnerUpRatio:           0.7,
-		},
-		nil,
-		nil,
-		tracker,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != "K1ABD" {
-		t.Fatalf("expected neighborhood conflict to block correction, got %q", got)
-	}
-	if got := tracker.CorrectionDecisionReasons()[resolverDecisionNeighborConflict]; got != 1 {
-		t.Fatalf("expected %s=1, got %d", resolverDecisionNeighborConflict, got)
-	}
 }
 
 func TestMaybeApplyResolverCorrectionRecordsNoSnapshotReason(t *testing.T) {
@@ -1824,155 +1739,109 @@ func TestMaybeApplyResolverCorrectionRecordsNoSnapshotReason(t *testing.T) {
 }
 
 func TestMaybeApplyResolverCorrectionHonorsMaxEditDistance(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        6,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		now := time.Now().UTC()
+		evidence := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "WQ5W", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 6, evidence)
+		requireCorrectionVotes(t, resolver, key, evidence, "WA2CNJ", 2, "WQ5W", 1)
+
+		s := spot.NewSpot("WQ5W", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		original := s.DXCallNorm
+		tracker := stats.NewTracker()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:         true,
+				MaxEditDistance: 1,
+				InvalidAction:   "broadcast",
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != original {
+			t.Fatalf("expected max_edit_distance to block correction, got %q", got)
+		}
+		if got := tracker.CorrectionDecisionReasons()["resolver_gate_max_edit_distance"]; got != 1 {
+			t.Fatalf("expected one max_edit_distance rejection, got %d", got)
+		}
 	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	now := time.Now().UTC()
-	evidence := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "WQ5W", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range evidence {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
-		}
-	}
-
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		snap, ok := resolver.Lookup(key)
-		if ok && snap.Winner == "WA2CNJ" && snap.WinnerSupport >= 2 && (snap.State == spot.ResolverStateConfident || snap.State == spot.ResolverStateProbable) {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	s := spot.NewSpot("WQ5W", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	original := s.DXCallNorm
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:         true,
-			MaxEditDistance: 1,
-			InvalidAction:   "broadcast",
-		},
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != original {
-		t.Fatalf("expected max_edit_distance to block correction, got %q", got)
-	}
 }
 
 func TestMaybeApplyResolverCorrectionHonorsDistance3ExtraRails(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        6,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		now := time.Now().UTC()
+		evidence := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "WQ5W", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 6, evidence)
+		requireCorrectionVotes(t, resolver, key, evidence, "WA2CNJ", 2, "WQ5W", 1)
+
+		s := spot.NewSpot("WQ5W", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		original := s.DXCallNorm
+		tracker := stats.NewTracker()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:                  true,
+				MaxEditDistance:          6,
+				MinConsensusReports:      1,
+				MinAdvantage:             0,
+				MinConfidencePercent:     0,
+				Distance3ExtraReports:    5,
+				Distance3ExtraAdvantage:  0,
+				Distance3ExtraConfidence: 0,
+				DistanceModelCW:          "morse",
+				DistanceModelRTTY:        "baudot",
+				InvalidAction:            "broadcast",
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != original {
+			t.Fatalf("expected distance-3 extra rails to block correction, got %q", got)
+		}
+		if got := tracker.CorrectionDecisionReasons()["resolver_gate_min_reports"]; got != 1 {
+			t.Fatalf("expected one min_reports rejection, got %d", got)
+		}
 	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	now := time.Now().UTC()
-	evidence := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "WQ5W", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0BBB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "WA2CNJ", Spotter: "N0CCC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range evidence {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
-		}
-	}
-
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		snap, ok := resolver.Lookup(key)
-		if ok && snap.Winner == "WA2CNJ" && snap.WinnerSupport >= 2 && (snap.State == spot.ResolverStateConfident || snap.State == spot.ResolverStateProbable) {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	s := spot.NewSpot("WQ5W", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	original := s.DXCallNorm
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:                  true,
-			MaxEditDistance:          6,
-			MinConsensusReports:      1,
-			MinAdvantage:             0,
-			MinConfidencePercent:     0,
-			Distance3ExtraReports:    5,
-			Distance3ExtraAdvantage:  0,
-			Distance3ExtraConfidence: 0,
-			DistanceModelCW:          "morse",
-			DistanceModelRTTY:        "baudot",
-			InvalidAction:            "broadcast",
-		},
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != original {
-		t.Fatalf("expected distance-3 extra rails to block correction, got %q", got)
-	}
 }
 
 func TestMaybeApplyResolverCorrectionAppliesTruncationLengthBonusParity(t *testing.T) {
@@ -2359,183 +2228,133 @@ func TestResolverBayesDecisionReasonAdvantageReject(t *testing.T) {
 }
 
 func TestMaybeApplyResolverCorrectionUsesRecentPlus1AppliedReason(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        3,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		now := time.Now().UTC()
+		events := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 3, events)
+		requireCorrectionVotes(t, resolver, key, events, "K1ABC", 2, "K1ABD", 1)
+
+		recent := newRecentBandStoreForStabilizerAdmissionTests()
+		recent.Record("K1ABC", "40m", "CW", "N1AAA", now.Add(-time.Minute))
+		recent.Record("K1ABC", "40m", "CW", "N1AAB", now.Add(-time.Minute))
+		recent.Record("K1ABC", "40m", "CW", "N1AAC", now.Add(-time.Minute))
+		recent.Record("K1ABD", "40m", "CW", "N1AAD", now.Add(-time.Minute))
+
+		tracker := stats.NewTracker()
+		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:                                 true,
+				MaxEditDistance:                         3,
+				MinConsensusReports:                     3,
+				MinAdvantage:                            1,
+				MinConfidencePercent:                    45,
+				DistanceModelCW:                         "morse",
+				DistanceModelRTTY:                       "baudot",
+				InvalidAction:                           "broadcast",
+				ResolverRecentPlus1Enabled:              true,
+				ResolverRecentPlus1MinUniqueWinner:      3,
+				ResolverRecentPlus1RequireSubjectWeaker: true,
+				ResolverRecentPlus1MaxDistance:          1,
+				ResolverRecentPlus1AllowTruncation:      true,
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			recent,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != "K1ABC" {
+			t.Fatalf("expected recent plus1 correction to K1ABC, got %q", got)
+		}
+		if got := tracker.CorrectionDecisionAppliedReasons()[resolverDecisionAppliedRecentPlus1]; got != 1 {
+			t.Fatalf("expected %s=1, got %d", resolverDecisionAppliedRecentPlus1, got)
+		}
 	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	now := time.Now().UTC()
-	events := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range events {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
-		}
-	}
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if snap, ok := resolver.Lookup(key); ok && snap.Winner == "K1ABC" && snap.WinnerSupport >= 2 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	recent := newRecentBandStoreForStabilizerAdmissionTests()
-	recent.Record("K1ABC", "40m", "CW", "N1AAA", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N1AAB", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N1AAC", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N1AAD", now.Add(-time.Minute))
-
-	tracker := stats.NewTracker()
-	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:                                 true,
-			MaxEditDistance:                         3,
-			MinConsensusReports:                     3,
-			MinAdvantage:                            1,
-			MinConfidencePercent:                    45,
-			DistanceModelCW:                         "morse",
-			DistanceModelRTTY:                       "baudot",
-			InvalidAction:                           "broadcast",
-			ResolverRecentPlus1Enabled:              true,
-			ResolverRecentPlus1MinUniqueWinner:      3,
-			ResolverRecentPlus1RequireSubjectWeaker: true,
-			ResolverRecentPlus1MaxDistance:          1,
-			ResolverRecentPlus1AllowTruncation:      true,
-		},
-		nil,
-		nil,
-		tracker,
-		nil,
-		recent,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != "K1ABC" {
-		t.Fatalf("expected recent plus1 correction to K1ABC, got %q", got)
-	}
-	if got := tracker.CorrectionDecisionAppliedReasons()[resolverDecisionAppliedRecentPlus1]; got != 1 {
-		t.Fatalf("expected %s=1, got %d", resolverDecisionAppliedRecentPlus1, got)
-	}
 }
 
 func TestMaybeApplyResolverCorrectionRejectsRecentPlus1WhenSubjectNotWeaker(t *testing.T) {
-	resolver := spot.NewSignalResolver(spot.SignalResolverConfig{
-		QueueSize:              64,
-		MaxActiveKeys:          16,
-		MaxCandidatesPerKey:    8,
-		MaxReportersPerCand:    16,
-		InactiveTTL:            time.Minute,
-		EvalMinInterval:        5 * time.Millisecond,
-		SweepInterval:          5 * time.Millisecond,
-		HysteresisWindows:      1,
-		FreqGuardRunnerUpRatio: 0.6,
-		MaxEditDistance:        3,
-		DistanceModelCW:        "morse",
-		DistanceModelRTTY:      "baudot",
+	synctest.Test(t, func(t *testing.T) {
+		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+		now := time.Now().UTC()
+		events := []spot.ResolverEvidence{
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		}
+		resolver := publishCorrectionVotes(t, 3, events)
+		requireCorrectionVotes(t, resolver, key, events, "K1ABC", 2, "K1ABD", 1)
+
+		recent := newRecentBandStoreForStabilizerAdmissionTests()
+		recent.Record("K1ABC", "40m", "CW", "N1AAA", now.Add(-time.Minute))
+		recent.Record("K1ABC", "40m", "CW", "N1AAB", now.Add(-time.Minute))
+		recent.Record("K1ABC", "40m", "CW", "N1AAC", now.Add(-time.Minute))
+		recent.Record("K1ABD", "40m", "CW", "N1AAD", now.Add(-time.Minute))
+		recent.Record("K1ABD", "40m", "CW", "N1AAE", now.Add(-time.Minute))
+		recent.Record("K1ABD", "40m", "CW", "N1AAF", now.Add(-time.Minute))
+
+		tracker := stats.NewTracker()
+		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+		s.EnsureNormalized()
+		suppress := maybeApplyResolverCorrection(
+			s,
+			resolver,
+			spot.ResolverEvidence{Key: key},
+			true,
+			config.CallCorrectionConfig{
+				Enabled:                                 true,
+				MaxEditDistance:                         3,
+				MinConsensusReports:                     3,
+				MinAdvantage:                            1,
+				MinConfidencePercent:                    45,
+				DistanceModelCW:                         "morse",
+				DistanceModelRTTY:                       "baudot",
+				InvalidAction:                           "broadcast",
+				ResolverRecentPlus1Enabled:              true,
+				ResolverRecentPlus1MinUniqueWinner:      3,
+				ResolverRecentPlus1RequireSubjectWeaker: true,
+				ResolverRecentPlus1MaxDistance:          1,
+				ResolverRecentPlus1AllowTruncation:      true,
+			},
+			nil,
+			nil,
+			tracker,
+			nil,
+			recent,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+		)
+		if suppress {
+			t.Fatalf("did not expect suppress")
+		}
+		if got := s.DXCallNorm; got != "K1ABD" {
+			t.Fatalf("expected plus1 rejection to keep K1ABD, got %q", got)
+		}
+		if got := tracker.CorrectionDecisionReasons()[resolverDecisionRecentPlus1RejectPrefix+"subject_not_weaker"]; got != 1 {
+			t.Fatalf("expected %ssubject_not_weaker=1, got %d", resolverDecisionRecentPlus1RejectPrefix, got)
+		}
 	})
-	resolver.Start()
-	t.Cleanup(resolver.Stop)
-
-	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-	now := time.Now().UTC()
-	events := []spot.ResolverEvidence{
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-	}
-	for _, ev := range events {
-		if ok := resolver.Enqueue(ev); !ok {
-			t.Fatalf("failed to enqueue resolver evidence")
-		}
-	}
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if snap, ok := resolver.Lookup(key); ok && snap.Winner == "K1ABC" && snap.WinnerSupport >= 2 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	recent := newRecentBandStoreForStabilizerAdmissionTests()
-	recent.Record("K1ABC", "40m", "CW", "N1AAA", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N1AAB", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N1AAC", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N1AAD", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N1AAE", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N1AAF", now.Add(-time.Minute))
-
-	tracker := stats.NewTracker()
-	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-	s.EnsureNormalized()
-	suppress := maybeApplyResolverCorrection(
-		s,
-		resolver,
-		spot.ResolverEvidence{Key: key},
-		true,
-		config.CallCorrectionConfig{
-			Enabled:                                 true,
-			MaxEditDistance:                         3,
-			MinConsensusReports:                     3,
-			MinAdvantage:                            1,
-			MinConfidencePercent:                    45,
-			DistanceModelCW:                         "morse",
-			DistanceModelRTTY:                       "baudot",
-			InvalidAction:                           "broadcast",
-			ResolverRecentPlus1Enabled:              true,
-			ResolverRecentPlus1MinUniqueWinner:      3,
-			ResolverRecentPlus1RequireSubjectWeaker: true,
-			ResolverRecentPlus1MaxDistance:          1,
-			ResolverRecentPlus1AllowTruncation:      true,
-		},
-		nil,
-		nil,
-		tracker,
-		nil,
-		recent,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
-	if suppress {
-		t.Fatalf("did not expect suppress")
-	}
-	if got := s.DXCallNorm; got != "K1ABD" {
-		t.Fatalf("expected plus1 rejection to keep K1ABD, got %q", got)
-	}
-	if got := tracker.CorrectionDecisionReasons()[resolverDecisionRecentPlus1RejectPrefix+"subject_not_weaker"]; got != 1 {
-		t.Fatalf("expected %ssubject_not_weaker=1, got %d", resolverDecisionRecentPlus1RejectPrefix, got)
-	}
 }
 
 func newRecentBandStoreForStabilizerAdmissionTests() *spot.RecentBandStore {

@@ -37,6 +37,128 @@ function Read-Observations {
     @(Get-Content -LiteralPath $env:WINDOWS_TEST_FIXTURE_LOG | ForEach-Object { $_ | ConvertFrom-Json })
 }
 
+# Deterministic receipt and exact boundary controls use the same parser and
+# monotonic checks as the native monitor. Milliseconds here stand for minutes.
+function Test-ClusterReceipts {
+    $prefix = '{"Package":"dxcluster/internal/cluster",'
+    $start = $prefix + '"Action":"start"}'
+    $run = $prefix + '"Action":"run","Test":"TestA"}'
+    $pass = $prefix + '"Action":"pass","Test":"TestA"}'
+    $frame = $prefix + '"Action":"output","OutputType":"frame","Output":"PASS\n"}'
+    $terminal = $prefix + '"Action":"pass"}'
+    function Expect-Rejection([string]$Reason, [scriptblock]$Action) {
+        $errorText = ''
+        try { & $Action } catch { $errorText = $_.Exception.Message }
+        Assert ($errorText.Contains($Reason)) "Expected $Reason, received '$errorText'."
+    }
+    function New-ReceiptStream {
+        $stream = [GoCluster.WindowsTests.ClusterEvents]::new(10, 20)
+        $stream.Line($start, 0)
+        return $stream
+    }
+    $events = New-ReceiptStream
+    $events.Line($run, 1)
+    $events.Line($pass, 9)
+    $events.Line($run.Replace('TestA','TestB'), 11)
+    $events.Line($pass.Replace('TestA','TestB'), 17)
+    $events.Line($frame, 18)
+    $events.Line($terminal, 19)
+    $events.Finish(19)
+    Assert ($events.Passed.Count -eq 2) 'Verified progress across the original cutoff was lost.'
+    foreach ($row in @($start, $pass, $run.Replace('TestA',''), $run.Replace('dxcluster','other'),
+            $run.Replace('"run"','"unknown"'), $run.Replace('"Test":','"Test":"B","Test":'))) {
+        $events = New-ReceiptStream
+        Expect-Rejection 'Invalid cluster test event' { $events.Line($row, 1) }
+    }
+    $events = New-ReceiptStream
+    Expect-Rejection 'JSON' { $events.Line('{', 1) }
+    foreach ($row in $run, $pass) {
+        $events = New-ReceiptStream
+        $events.Line($run, 1)
+        $events.Line($pass, 2)
+        Expect-Rejection 'Invalid cluster test event' { $events.Line($row, 3) }
+    }
+    foreach ($action in 'skip','fail') {
+        $events = New-ReceiptStream
+        $events.Line($run, 1)
+        $events.Line($pass.Replace('pass',$action), 9)
+        Expect-Rejection 'Cluster progress expired' { $events.Check(10) }
+    }
+    $events = New-ReceiptStream
+    $events.Line($run, 1)
+    Expect-Rejection 'Cluster progress expired' { $events.Line($pass, 10) }
+    $events = New-ReceiptStream
+    foreach ($i in 1..19) {
+        $events.Line($run.Replace('TestA',"Test$i"), $i)
+        $events.Line($pass.Replace('TestA',"Test$i"), $i)
+    }
+    Expect-Rejection 'Cluster safety ceiling' { $events.Line($run, 20) }
+    foreach ($fault in 'empty','unmatched','no-package-end','no-frame','output-spoof','sticky-failure','only-skip') {
+        $events = New-ReceiptStream
+        if ($fault -ne 'empty') {
+            $events.Line($run, 1)
+            if ($fault -ne 'unmatched') {
+                $events.Line($(if ($fault -eq 'only-skip') { $pass.Replace('pass','skip') } else { $pass }), 2)
+            }
+        }
+        if ($fault -eq 'sticky-failure') {
+            $events.Line($run.Replace('TestA','TestB'), 3)
+            $events.Line($pass.Replace('TestA','TestB').Replace('pass','fail'), 4)
+        }
+        if ($fault -eq 'output-spoof') { $events.Line($frame.Replace('"OutputType":"frame",',''), 5) }
+        if ($fault -notin 'output-spoof','no-frame','unmatched') { $events.Line($frame, 6) }
+        if ($fault -ne 'no-package-end') { $events.Line($terminal, 7) }
+        Expect-Rejection 'Incomplete cluster test run' { $events.Finish(8) }
+    }
+    Write-Host 'PASS: exact progress and ceiling boundaries, malformed, duplicate, incomplete and spoofed receipts.'
+}
+
+# Only the synthetic compiler calls this hook. Keep the real owner and its
+# readers intact. Charge the short cancellation interval to the proven fault.
+function Start-CompilerFault($Process, $Deadline, $OutputTask, $ErrorTask, $Image, $Fault) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    function Wait-CompilerSignal([string]$Suffix, $Owner) {
+        while (-not [IO.File]::Exists("$Image.$Suffix")) {
+            Assert (-not $Owner.HasExited) "Compiler fixture exited before $Suffix."
+            Assert ($clock.Elapsed.TotalSeconds -lt 30) "Compiler fixture did not reach $Suffix."
+            Start-Sleep -Milliseconds 10
+        }
+    }
+    Wait-CompilerSignal 'ready' $Process
+    $rows = @(Get-Content -LiteralPath $mainLog | Select-Object -Skip $Fault.Before | ForEach-Object { $_ | ConvertFrom-Json })
+    $hold = $Fault.Mode -eq 'hold-output'
+    Assert ($rows.Count -eq (1 + [int]$hold)) 'Missing or extra compiler launch.'
+    foreach ($row in $rows) {
+        Assert ($row.Role -ceq 'child' -and $row.Executable -eq $mainImage -and $row.Directory -eq $mainRoot -and $row.Gate -ceq $Image) 'Wrong compiler fixture identity.'
+        # Retain an independent handle across the owner's process disposal.
+        $live = [Diagnostics.Process]::GetProcessById($row.PID)
+        try {
+            $null = $live.Handle
+            Assert (-not $live.HasExited -and $live.Path -eq $mainImage) 'Compiler fixture was not live at readiness.'
+            if ($row.Mode -ceq $Fault.Mode) {
+                Assert ($row.PID -eq $Process.Id -and $row.Parent -eq $PID -and $null -eq $Fault.Root) 'Wrong compiler root.'
+                $Fault.Root = $live
+            } else {
+                Assert ($hold -and $row.Mode -ceq 'holder' -and $row.Parent -eq $Process.Id -and $null -eq $Fault.Holder) 'Wrong output holder.'
+                $Fault.Holder = $live
+            }
+        } catch { $live.Dispose(); throw }
+    }
+    Assert ($null -ne $Fault.Root -and ($hold -eq ($null -ne $Fault.Holder))) 'Incomplete compiler readiness.'
+    [IO.File]::WriteAllText("$Image.release", '')
+    if ($hold) {
+        Assert ($Fault.Root.WaitForExit(30000) -and $Fault.Root.ExitCode -eq 0) 'Output-holding root did not exit cleanly.'
+        [IO.File]::WriteAllText("$Image.orphan", '')
+        Wait-CompilerSignal 'held' $Fault.Holder
+        Assert (-not $OutputTask.IsCompleted -and -not $ErrorTask.IsCompleted) 'Inherited streams were already closed.'
+    }
+    if ($hold -or $Fault.Mode -eq 'sleep') {
+        Assert (-not $Deadline.IsCancellationRequested) 'Compiler owner expired before fault readiness.'
+        $Deadline.CancelAfter(1500)
+        $Fault.Armed = $true
+    }
+}
+
 # This is a separately built main image, not a relaunch of package.test.exe.
 # It never listens; its own os.Executable report distinguishes child placement
 # from the parent's desired command line and keeps preparation network-free.
@@ -46,6 +168,7 @@ function Invoke-MainExecutableFixtures([string]$Root, [string]$RunnerSource) {
     $null = [IO.Directory]::CreateDirectory((Join-Path $mainRoot 'internal/cluster'))
     $mainRunner = Join-Path $mainRoot 'scripts/test-windows.ps1'
     Copy-Item -LiteralPath $RunnerSource -Destination $mainRunner
+    Copy-Item -LiteralPath "$PSScriptRoot/ClusterJob.cs","$PSScriptRoot/ClusterEvents.cs" -Destination "$mainRoot/scripts"
     Set-Content -LiteralPath (Join-Path $mainRoot 'go.mod') "module dxcluster`n`ngo 1.27.1"
     $mainSource = @'
 package main
@@ -59,20 +182,42 @@ import (
 func main() {
     image, err := os.Executable(); if err != nil { panic(err) }
     directory, err := os.Getwd(); if err != nil { panic(err) }
+    mode, gate := os.Getenv("WINDOWS_MAIN_FIXTURE_MODE"), ""
+    if mode != "" { gate = os.Args[3] } // synthetic build -o <unique gate> .
     race := "false"
     if info, ok := debug.ReadBuildInfo(); ok { for _, setting := range info.Settings { if setting.Key == "-race" { race = setting.Value } } }
     file, err := os.OpenFile(os.Getenv("WINDOWS_MAIN_FIXTURE_LOG"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); if err != nil { panic(err) }
-    err = json.NewEncoder(file).Encode(map[string]any{"Role":"child", "Executable":image, "Directory":directory, "Race":race, "PID":os.Getpid()})
+    err = json.NewEncoder(file).Encode(map[string]any{"Role":"child", "Executable":image, "Directory":directory, "Race":race, "PID":os.Getpid(), "Parent":os.Getppid(), "Mode":mode, "Gate":gate})
     closeErr := file.Close(); if err != nil { panic(err) }; if closeErr != nil { panic(closeErr) }
-    switch os.Getenv("WINDOWS_MAIN_FIXTURE_MODE") {
-    case "sleep": time.Sleep(time.Hour)
-    case "fail": os.Exit(17)
-    case "hold-output":
-        child := exec.Command(image)
+    if mode == "" { return }
+    signal := func(name string) { if err := os.WriteFile(gate+"."+name, nil, 0600); err != nil { panic(err) } }
+    wait := func(name string) {
+        until := time.Now().Add(time.Minute)
+        for time.Now().Before(until) {
+            if _, err := os.Stat(gate+"."+name); err == nil { return } else if !os.IsNotExist(err) { panic(err) }
+            time.Sleep(10*time.Millisecond)
+        }
+        os.Exit(70)
+    }
+    if mode == "hold-output" {
+        child := exec.Command(image, os.Args[1:]...)
         for _, item := range os.Environ() { if len(item) < len("WINDOWS_MAIN_FIXTURE_MODE=") || item[:len("WINDOWS_MAIN_FIXTURE_MODE=")] != "WINDOWS_MAIN_FIXTURE_MODE=" { child.Env = append(child.Env, item) } }
-        child.Env = append(child.Env, "WINDOWS_MAIN_FIXTURE_MODE=sleep")
+        child.Env = append(child.Env, "WINDOWS_MAIN_FIXTURE_MODE=holder")
         child.Stdout, child.Stderr = os.Stdout, os.Stderr
         if err := child.Start(); err != nil { panic(err) }
+    } else {
+        signal("ready") // both log records are closed before the holder signals
+    }
+    wait("release")
+    if mode == "holder" {
+        wait("orphan")
+        if _, err := os.Stdout.WriteString("held stdout"); err != nil { panic(err) }
+        if _, err := os.Stderr.WriteString("held stderr"); err != nil { panic(err) }
+        signal("held")
+    }
+    switch mode {
+    case "fail": os.Exit(17)
+    case "sleep", "holder": time.Sleep(30*time.Second); os.Exit(71)
     }
 }
 '@
@@ -196,44 +341,64 @@ func TestPreparedMain(t *testing.T) {
         $buildDefinition = $buildAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-MainTestBuild' }, $true)
         Assert ($null -ne $buildDefinition) 'Missing bounded main-build owner.'
         Assert ($buildDefinition.Parameters[-1].DefaultValue.Value -eq 120000) 'Main build no longer defaults to two minutes.'
-        . ([scriptblock]::Create($buildDefinition.Extent.Text))
-        foreach ($mode in @('sleep', 'fail', 'success')) {
+        # The readiness hook reschedules the live timer. Check its original
+        # wiring independently so an unarmed production source cannot pass.
+        $timers = @($buildDefinition.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left.Extent.Text -eq '$deadline'
+        }, $true))
+        Assert ($timers.Count -eq 1 -and
+            $timers[0].Right.Extent.Text -eq '[Threading.CancellationTokenSource]::new($TimeoutMilliseconds)') 'Main build must arm the selected timeout at creation.'
+        # Insert a single test-only readiness hook after both pipe readers
+        # start. The original wait, cancellation, exception and cleanup paths
+        # must themselves detect the fault and retire the compiler.
+        $body = $buildDefinition.Extent.Text
+        $anchor = '$stderr = $process.StandardError.ReadToEndAsync($deadline.Token)'
+        Assert ($body.Contains($anchor) -and $body.IndexOf($anchor) -eq $body.LastIndexOf($anchor)) 'Build reader instrumentation point changed.'
+        $hook = 'Start-CompilerFault $process $deadline $stdout $stderr $Image $fault'
+        . ([scriptblock]::Create($body.Replace($anchor, $anchor + "`n" + $hook)))
+        foreach ($mode in @('sleep', 'fail', 'success', 'hold-output')) {
             $env:WINDOWS_MAIN_FIXTURE_MODE = $mode
-            if ($mode -eq 'success') {
-                Invoke-MainTestBuild $mainImage $mainRoot (Join-Path $mainRoot 'unused-image')
-            } else {
-                $expected = if ($mode -eq 'sleep') { 'Main test build timed out' } else { 'Main test build failed (exit 17)' }
-                try { Invoke-MainTestBuild $mainImage $mainRoot (Join-Path $mainRoot 'unused-image') 1500; throw 'Expected build-owner failure was not raised.' } catch {
-                    Assert ($_.Exception.Message.Contains($expected)) "Wrong $mode build-owner failure: $_"
+            $fault = [pscustomobject]@{
+                Mode=$mode; Before=@(Get-Content -LiteralPath $mainLog).Count
+                Root=$null; Holder=$null; Armed=$false
+            }
+            try {
+                $failure = $null
+                try { Invoke-MainTestBuild $mainImage $mainRoot (Join-Path $mainRoot "gate-$mode") }
+                catch { $failure = $_.Exception.Message }
+                if ($mode -eq 'success') {
+                    Assert ($null -eq $failure) "Successful compiler failed: $failure"
+                } elseif ($mode -eq 'fail') {
+                    Assert ($failure -like '*Main test build failed (exit 17)*') "Wrong compiler failure: $failure"
+                } else {
+                    Assert ($fault.Armed -and $failure -like '*Main test build timed out*') "Wrong $mode build-owner failure: $failure"
                 }
-            }
-            $lastChild = Get-Content -LiteralPath $mainLog -Tail 1 | ConvertFrom-Json
-            Assert (-not (Get-Process -Id $lastChild.PID -ErrorAction SilentlyContinue)) 'Owned compiler image remained live after build return.'
-        }
-        $beforeHold = @(Get-Content -LiteralPath $mainLog).Count
-        $env:WINDOWS_MAIN_FIXTURE_MODE = 'hold-output'
-        try {
-            try { Invoke-MainTestBuild $mainImage $mainRoot (Join-Path $mainRoot 'unused-image') 1500; throw 'Inherited output handles bypassed the build deadline.' } catch {
-                Assert ($_.Exception.Message.Contains('Main test build timed out')) "Wrong inherited-output timeout: $_"
-            }
-            $heldRows = @(Get-Content -LiteralPath $mainLog | Select-Object -Skip $beforeHold | ForEach-Object { $_ | ConvertFrom-Json })
-            Assert ($heldRows.Count -eq 2) 'Output-holding counterexample did not actually launch its root and descendant.'
-            Assert (-not (Get-Process -Id $heldRows[0].PID -ErrorAction SilentlyContinue)) 'Output-holding root did not exit.'
-            Assert ($null -ne (Get-Process -Id $heldRows[1].PID -ErrorAction SilentlyContinue)) 'Output-holding descendant was not live across cancellation.'
-        } finally {
-            # The intentionally malformed compiler abandons this process. Its
-            # fault fixture owns it and retires it before deleting any artifacts.
-            foreach ($row in @(Get-Content -LiteralPath $mainLog | Select-Object -Skip $beforeHold | ForEach-Object { $_ | ConvertFrom-Json })) {
-                $ownedProcess = Get-Process -Id $row.PID -ErrorAction SilentlyContinue
-                if ($null -ne $ownedProcess) {
-                    Assert ($ownedProcess.Path -eq $mainImage) 'Refusing to terminate a mismatched fault-fixture process.'
-                    $ownedProcess.Kill($true)
-                    $ownedProcess.WaitForExit()
-                    $ownedProcess.Dispose()
+                Assert ($null -ne $fault.Root -and $fault.Root.HasExited) 'Owned compiler image remained live after build return.'
+                if ($mode -eq 'sleep') {
+                    Assert ($fault.Root.ExitCode -notin @(0, 70, 71)) 'Stall ended without compiler cancellation.'
+                }
+                if ($mode -eq 'hold-output') {
+                    Assert (-not $fault.Holder.HasExited) 'Output-holding descendant was not live across cancellation.'
+                }
+            } finally {
+                # Never reacquire a PID after exit. These handles were pinned
+                # while both unique images were still waiting for release.
+                foreach ($owned in @($fault.Holder, $fault.Root)) {
+                    if ($null -eq $owned) { continue }
+                    try {
+                        if (-not $owned.HasExited) { $owned.Kill() }
+                        Assert ($owned.WaitForExit(10000)) "Compiler fixture process $($owned.Id) failed to retire."
+                    } finally { $owned.Dispose() }
                 }
             }
         }
         Write-Host 'PASS: separately compiled main preparation, repeated images, plain child/race parent, stale build refusal, handoff restoration, lock/reparse refusal and build-owner retirement.'
+        $env:WINDOWS_MAIN_FIXTURE_MODE = ''
+        . "$PSScriptRoot/test-cluster-progress.ps1"
+        Invoke-ClusterProgressFixtures $mainRoot
+        Test-ClusterReceipts
     } finally {
         foreach ($key in $mainKeys) {
             $prior = $mainSaved[$key]
@@ -246,6 +411,7 @@ try {
     $null = [IO.Directory]::CreateDirectory((Join-Path $fixtureRoot 'scripts'))
     $runner = Join-Path $fixtureRoot 'scripts/test-windows.ps1'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'test-windows.ps1') -Destination $runner
+    Copy-Item -LiteralPath "$PSScriptRoot/ClusterJob.cs","$PSScriptRoot/ClusterEvents.cs" -Destination "$fixtureRoot/scripts"
     Set-Content -LiteralPath (Join-Path $fixtureRoot 'go.mod') "module runnerfixture`n`ngo 1.27.1"
     $source = @'
 package fixture

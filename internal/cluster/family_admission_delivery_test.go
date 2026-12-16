@@ -143,18 +143,9 @@ func testTelnetFamilyQueueRefusalDelivered(t *testing.T, release bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		deadline := time.Now().Add(3 * time.Second)
-		for len(srv.ListClientCallsigns()) != 0 {
-			if time.Now().After(deadline) {
-				t.Error("family admission clients did not retire before restoring the fixture directory")
-				return
-			}
-			time.Sleep(time.Millisecond)
-		}
-	})
-	f.normalConn, f.normalReader = correctionEvidenceLogin(t, port, "DL1ABC", "OFF")
-	f.diagConn, f.diagReader = correctionEvidenceLogin(t, port, "DL2ABC", "CONF")
+	familyAdmissionJoinClients(t, srv)
+	f.normalConn, f.normalReader = correctionEvidenceLogin(t, srv, port, "DL1ABC", "OFF")
+	f.diagConn, f.diagReader = correctionEvidenceLogin(t, srv, port, "DL2ABC", "CONF")
 	f.pipeline.processSpot(weak.spot(), nil)
 	f.pipeline.processSpot(barrier.spot(), nil)
 	for _, dst := range []struct {
@@ -438,11 +429,11 @@ func testTelnetFamilyPartialLane(t *testing.T, source, protected string, self bo
 	t.Cleanup(srv.Stop)
 	familyAdmissionJoinClients(t, srv)
 	clients := []familyAdmissionClient{
-		familyAdmissionLogin(t, port, "DL1ABC", "OFF", "FAST"),
-		familyAdmissionLogin(t, port, "DL2ABC", "OFF", "MED"),
-		familyAdmissionLogin(t, port, "DL3ABC", "OFF", "SLOW"),
-		familyAdmissionLogin(t, port, "DL4ABC", "CONF", protected),
-		familyAdmissionLogin(t, port, "N2WQ", "OFF", protected),
+		familyAdmissionLogin(t, srv, port, "DL1ABC", "OFF", "FAST"),
+		familyAdmissionLogin(t, srv, port, "DL2ABC", "OFF", "MED"),
+		familyAdmissionLogin(t, srv, port, "DL3ABC", "OFF", "SLOW"),
+		familyAdmissionLogin(t, srv, port, "DL4ABC", "CONF", protected),
+		familyAdmissionLogin(t, srv, port, "N2WQ", "OFF", protected),
 	}
 	selfCommand, selfAck := "REJECT SELF", "Own-call spots disabled"
 	if self {
@@ -529,9 +520,9 @@ type familyAdmissionClient struct {
 	reader     *bufio.Reader
 }
 
-func familyAdmissionLogin(t *testing.T, port int, call, diag, lane string) familyAdmissionClient {
+func familyAdmissionLogin(t *testing.T, srv *telnet.Server, port int, call, diag, lane string) familyAdmissionClient {
 	t.Helper()
-	conn, reader := correctionEvidenceLogin(t, port, call, diag)
+	conn, reader := correctionEvidenceLogin(t, srv, port, call, diag)
 	client := familyAdmissionClient{call, lane, conn, reader}
 	familyAdmissionCommand(t, client, "SET DEDUPE "+lane, "Dedupe policy set to "+lane)
 	return client
@@ -539,6 +530,9 @@ func familyAdmissionLogin(t *testing.T, port int, call, diag, lane string) famil
 
 func familyAdmissionCommand(t *testing.T, client familyAdmissionClient, command, acknowledgement string) {
 	t.Helper()
+	if err := client.conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := io.WriteString(client.conn, command+"\r\n"); err != nil {
 		t.Fatal(err)
 	}
@@ -575,16 +569,7 @@ func familyAdmissionAssertTCP(t *testing.T, client familyAdmissionClient, inputs
 
 func familyAdmissionJoinClients(t *testing.T, srv *telnet.Server) {
 	t.Helper()
-	t.Cleanup(func() {
-		deadline := time.Now().Add(3 * time.Second)
-		for len(srv.ListClientCallsigns()) != 0 {
-			if time.Now().After(deadline) {
-				t.Error("family admission clients did not retire before restoring the fixture directory")
-				return
-			}
-			time.Sleep(time.Millisecond)
-		}
-	})
+	t.Cleanup(func() { drainDeliveryLogin(srv, "", 3*time.Second) })
 }
 
 func familyAdmissionResolver(t *testing.T, bucketWidthHz float64, at time.Time, strong, weak string) *spot.SignalResolver {

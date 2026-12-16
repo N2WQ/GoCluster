@@ -56,6 +56,33 @@ func TestNetworkStatusIncludesCommandPacingWaits(t *testing.T) {
 	}
 }
 
+// Only submit after observing this socket's prompt. Each private listener here
+// admits one client. Guard partial writes and greeting failures before cleanup
+// can restore the directory used by a still-running profile operation.
+func submitRuntimeLogin(t *testing.T, s *telnet.Server, conn net.Conn, call string, prelogin time.Duration, greeting func()) {
+	t.Helper()
+	complete := false
+	defer func() {
+		if !complete {
+			abortDeliveryLogin(s, conn, call)
+		}
+	}()
+	if err := conn.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := io.WriteString(conn, call+"\r\n"); err != nil || n != len(call)+2 {
+		t.Fatalf("write login %s: %d bytes: %v", call, n, err)
+	}
+	if err := awaitDeliveryRegistrationWithin(s, call, true, prelogin); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	greeting()
+	complete = true
+}
+
 func TestNetworkStatusShowsRealCommandPacingWait(t *testing.T) {
 	t.Chdir(t.TempDir())
 	s := telnet.NewServer(telnet.ServerOptions{
@@ -74,13 +101,9 @@ func TestNetworkStatusShowsRealCommandPacingWait(t *testing.T) {
 			_ = conn.Close()
 		}
 		s.Stop()
-		deadline := time.Now().Add(3 * time.Second)
-		for s.GetClientCount() != 0 {
-			if time.Now().After(deadline) {
-				t.Error("Telnet client did not unregister")
-				return
-			}
-			time.Sleep(time.Millisecond)
+		drainDeliveryLogin(s, "", 3*time.Second)
+		if s.GetClientCount() != 0 {
+			t.Fatal("Telnet client did not unregister")
 		}
 	})
 	conn, err = (&net.Dialer{Timeout: 5 * time.Second}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", port))
@@ -95,13 +118,15 @@ func TestNetworkStatusShowsRealCommandPacingWait(t *testing.T) {
 	if _, err := io.ReadFull(reader, prompt); err != nil || string(prompt) != "login: " {
 		t.Fatalf("login prompt %q: %v", prompt, err)
 	}
-	if _, err := io.WriteString(conn, "DL1ABC\r\n"); err != nil {
+	submitRuntimeLogin(t, s, conn, "DL1ABC", 15*time.Second, func() {
+		if greeting, err := reader.ReadString('\n'); err != nil || greeting != "ready\r\n" {
+			t.Fatalf("greeting %q: %v", greeting, err)
+		}
+	})
+	// Several keepalives ensure a wait even if the test host briefly stalls.
+	if err := conn.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if greeting, err := reader.ReadString('\n'); err != nil || greeting != "ready\r\n" {
-		t.Fatalf("greeting %q: %v", greeting, err)
-	}
-	// Several keepalives ensure a wait even if the test host briefly stalls.
 	if _, err := io.WriteString(conn, strings.Repeat("\r\n", 10)); err != nil {
 		t.Fatal(err)
 	}

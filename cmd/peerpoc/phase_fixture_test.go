@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -18,6 +19,13 @@ func phaseProbeConfig() probeConfig {
 	cfg.loginTimeout = 200 * time.Millisecond
 	cfg.initTimeout = 600 * time.Millisecond
 	return cfg
+}
+
+// Keep each real net.Pipe session, all deadline setters and the interruptor
+// on one clock. Only blocking advances time, including natural pipe expiry.
+func runPhaseCase(t *testing.T, name string, fn func(*testing.T)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) { synctest.Test(t, fn) })
 }
 
 func (c *fixtureProbeConn) deadlineTrace() []probeDeadlineEvent {
@@ -65,14 +73,14 @@ func phaseFirstRead(t *testing.T, f *probeFixture) probeDeadlineEvent {
 func requirePhaseDuration(t *testing.T, event probeDeadlineEvent, duration time.Duration) {
 	t.Helper()
 	remaining := event.when.Sub(event.at)
-	if remaining <= duration-100*time.Millisecond || remaining > duration+10*time.Millisecond {
+	if remaining != duration {
 		t.Fatalf("phase remaining = %v, expected duration %v: %+v", remaining, duration, event)
 	}
 }
 
 func awaitPhaseTime(t *testing.T, f *probeFixture, deadline time.Time) {
 	t.Helper()
-	timer := time.NewTimer(time.Until(deadline) + 10*time.Millisecond)
+	timer := time.NewTimer(time.Until(deadline) + time.Nanosecond)
 	defer timer.Stop()
 	awaitProbe(f.guard, t, timer.C, "observed phase deadline")
 }
@@ -127,8 +135,8 @@ func requireNaturalPhaseTimeout(t *testing.T, f *probeFixture, writerPrefix stri
 			bound = event.when
 		}
 	}
-	if bound.IsZero() || exitAt.Before(bound) {
-		t.Fatalf("timeout preceded installed %s bound: exit %s, deadline %s", boundKind, exitAt, bound)
+	if bound.IsZero() || !exitAt.Equal(bound) {
+		t.Fatalf("timeout was not at installed %s bound: exit %s, deadline %s", boundKind, exitAt, bound)
 	}
 	interrupt := phaseEvent(t, f.conn, "interrupt", 0)
 	if interrupt.order <= exitOrder || interrupt.at.Before(exitAt) {

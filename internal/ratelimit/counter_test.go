@@ -2,6 +2,7 @@ package ratelimit
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -32,28 +33,33 @@ func TestCounterAlwaysLogsWhenIntervalDisabled(t *testing.T) {
 }
 
 func TestCounterThrottlesByInterval(t *testing.T) {
-	counter := NewCounter(10 * time.Millisecond)
-
-	if total, ok := counter.Inc(); !ok || total != 1 {
-		t.Fatalf("expected first increment to log, got (%d,%t)", total, ok)
-	}
-	if total, ok := counter.Inc(); ok || total != 2 {
-		t.Fatalf("expected second increment to be throttled, got (%d,%t)", total, ok)
-	}
-
-	time.Sleep(12 * time.Millisecond)
-	if total, ok := counter.Inc(); !ok || total != 3 {
-		t.Fatalf("expected increment after interval to log, got (%d,%t)", total, ok)
-	}
+	checkCounterInterval(t, NewCounter)
 }
 
 func TestCounterWithRetryMatchesBaseSemantics(t *testing.T) {
-	counter := NewCounterWithRetry(10 * time.Millisecond)
+	checkCounterInterval(t, NewCounterWithRetry)
+}
 
-	if total, ok := counter.Inc(); !ok || total != 1 {
-		t.Fatalf("expected first increment to log, got (%d,%t)", total, ok)
-	}
-	if total, ok := counter.Inc(); ok || total != 2 {
-		t.Fatalf("expected second increment to be throttled, got (%d,%t)", total, ok)
-	}
+func checkCounterInterval(t *testing.T, newCounter func(time.Duration) Counter) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		const interval = 10 * time.Millisecond
+		counter := newCounter(interval)
+		check := func(wantTotal uint64, wantLog bool) {
+			t.Helper()
+			if total, ok := counter.Inc(); total != wantTotal || ok != wantLog {
+				t.Fatalf("Inc() = (%d,%t), want (%d,%t)", total, ok, wantTotal, wantLog)
+			}
+		}
+		check(1, true)
+		check(2, false)
+		time.Sleep(12 * time.Millisecond)
+		check(3, true)
+
+		// A suppressed increment must not move the next interval boundary.
+		time.Sleep(interval - time.Nanosecond)
+		check(4, false)
+		time.Sleep(time.Nanosecond)
+		check(5, true)
+	})
 }

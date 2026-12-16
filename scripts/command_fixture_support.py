@@ -55,6 +55,13 @@ def runner_lock():
         if handle == ctypes.c_void_p(-1).value:
             raise OSError(ctypes.get_last_error(), "cannot acquire Windows test runner lock")
         try:
+            size = ctypes.c_longlong()
+            length = kernel.GetFileSizeEx
+            length.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_longlong)]
+            length.restype = ctypes.c_int
+            if not length(handle, ctypes.byref(size)):
+                raise OSError(ctypes.get_last_error(), "cannot inspect Windows test runner lock")
+            require(size.value == 0, "Unconfirmed Windows test retirement. See scripts/README.md before recovery.")
             yield
         finally:
             require(bool(close(handle)), "cannot release Windows test runner lock")

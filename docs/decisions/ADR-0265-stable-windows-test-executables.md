@@ -5,7 +5,10 @@
 - Decision Origin: Design
 
 [ADR-0346](ADR-0346-stable-real-main-test-image.md) extends preparation to the
-separately compiled real-main child. Remaining decisions below are preserved.
+separately compiled real-main child.
+[ADR-0421](ADR-0421-windows-cluster-test-progress.md) supersedes the ten-minute
+total only for the default unfiltered, untagged Windows cluster package
+outside opt-in campaigns. Remaining decisions below are preserved.
 
 ## Context
 

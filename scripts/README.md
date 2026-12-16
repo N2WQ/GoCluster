@@ -71,11 +71,12 @@ pwsh -NoProfile -File scripts/test-windows.ps1
 Each package is compiled with `go test -c -o`, then its saved binary is run in
 the package's source directory with `-test.count=1`. This avoids Go's temporary
 execution paths and test-result caching. Go's unexpected `os.Exit(0)` safeguard
-is retained. The default timeout is 10 minutes per
-package. Packages without test files are build-checked. A build or test failure
-stops the run and returns a failing exit status; it never runs an old binary
-after a failed build. The runner covers package selection, test name filters,
-timeouts and race builds; other Go test flags need a separately selected command.
+is retained. The default timeout is 10 minutes per package, with one
+[cluster exception](#windows-cluster-package-deadlines). Packages without test
+files are build-checked. A build or test failure stops the run. A failed
+build cannot launch an old binary. The runner covers package selection,
+test name filters, timeouts and race builds. Other Go test flags need a
+separately selected command.
 
 Executables live under `.tmp/windows-tests/<full-import-path>/package.test.exe`.
 For any checkout, the listening test packages include these checkout-relative
@@ -139,10 +140,11 @@ See [ADR-0314](../docs/decisions/ADR-0314-ordinary-fixture-paths-and-native-test
 and [TSR-0103](../docs/troubleshooting/TSR-0103-checkout-paths-and-native-test-containment.md).
 
 One file lock protects all packages and preparation runs in this checkout.
-An overlapping invocation is refused; a crash releases the handle automatically.
-The empty `runner.lock` file remains on disk and should not be removed during a
-run. Manually running these binaries or changing output junctions concurrently
-is outside this lock; keep the output tree private to the runner while it runs.
+An overlapping invocation is refused. The file
+`.tmp/windows-tests/runner.lock` stays on disk. A nonempty lock after an
+interruption requires [verified recovery](#recover-an-interrupted-windows-cluster-run).
+Keep the output tree private to the runner. Manual launches of these binaries
+and concurrent changes to junctions fall outside the lock.
 Generated output is already ignored by `.tmp/`. The caller's location and PATH
 are restored on success and failure; cross-compilation targets are refused.
 
@@ -151,6 +153,85 @@ network-free fixtures proving path reuse, child execution, working directories,
 race execution, preparation, failure propagation, lock exclusion, and refusal
 to replace binaries through junctions. See
 [ADR-0265](../docs/decisions/ADR-0265-stable-windows-test-executables.md).
+
+### Windows cluster package deadlines
+
+In an ordinary or race run of the root module, the unfiltered, untagged
+`dxcluster/internal/cluster` package can run past ten minutes while tests
+pass. This applies whether the package was selected alone or with others.
+Only the first PASS for each distinct named case with a matching RUN resets
+the ten-minute clock. It starts at launch. Logging, starting more tests and
+skipping cases do not reset it. At ten minutes without a qualifying pass,
+or twenty minutes total, the run fails. The Go test alarm also caps the
+package at twenty minutes. The runner buffers this package's output and
+prints it after supervision ends. Look for the `Cluster progress guard active`
+message before interpreting a quiet console.
+
+An explicit `-Timeout` always selects the supplied Go timeout. For example,
+`-Timeout 10m` requests the original ten-minute total and `-Timeout 0`
+disables the Go alarm. Neither enables progress monitoring. Other packages,
+nested modules, nonempty `-Run` filters, tagged builds (including `-tags` in
+`GOFLAGS`) and opt-in campaigns retain the ten-minute default. Any nonempty
+value of the following variables selects that original behavior.
+
+- `CCV2_PACED_QUAL`, `GOCLUSTER_CUSTOMSCP_FIXTURE`, `GOCLUSTER_FCC_RUNTIME_PROFILE`
+- `GOCLUSTER_PATH_SHARDING_CAMPAIGN`, `GOCLUSTER_PATH_SHARDING_PROFILE`,
+  `GOCLUSTER_PATH_SHARDING_SOAK`
+- `GOCLUSTER_PC92_Q4_PROFILE`, `GOCLUSTER_PC92_RUNTIME_PROFILE`,
+  `GOCLUSTER_PSKR_ZERO_EXPORT`
+
+Preparation executes no tests. Linux runs, the separate command fixture,
+individual operation deadlines and external CI job limits remain unchanged.
+See [ADR-0421](../docs/decisions/ADR-0421-windows-cluster-test-progress.md).
+
+### Recover an interrupted Windows cluster run
+
+If another run holds the lock, let it finish. If the runner reports
+`Unconfirmed Windows test retirement`, the lock contains a launch marker.
+The supervisor flushes that marker before launch and clears it only after
+verifying that the process tree has retired. A crash can release the file
+handle before Windows finishes terminating the job. Package tests,
+preparation, the Python command fixture and the CustomSCP regression all
+refuse a surviving marker.
+
+Keep all runners stopped. Preserve the logs and the original lock. Do not
+delete, replace or bypass it. On the same host, confirm a **Windows restart**
+after the interrupted launch. From the affected checkout root in PowerShell 7,
+use the following procedure only for an unchanged private output tree with
+reliable timestamps. If the file, boot history or ownership is uncertain,
+leave the marker in place and investigate.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $root = (Get-Location).ProviderPath
+    if (-not (Test-Path -LiteralPath (Join-Path $root 'scripts/test-windows.ps1') -PathType Leaf)) {
+        throw 'Run from the affected checkout root.'
+    }
+    $path = $root
+    foreach ($part in '.tmp', 'windows-tests', 'runner.lock') {
+        $path = Join-Path $path $part
+        $item = Get-Item -LiteralPath $path -Force
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Redirected path: $path" }
+    }
+    if ($item -isnot [IO.FileInfo]) { throw 'Expected the original runner.lock file.' }
+    $lock = [IO.File]::Open($path, 'Open', 'ReadWrite', 'None')
+    try {
+        if ($lock.Length -eq 0) { throw 'No unresolved launch marker.' }
+        $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime()
+        $written = [IO.File]::GetLastWriteTimeUtc($lock.SafeFileHandle)
+        if ($written -le [DateTime]::FromFileTimeUtc(0) -or $boot -le $written) {
+            throw 'Cannot verify a restart after the marker was written.'
+        }
+        $lock.SetLength(0)
+        $lock.Flush($true)
+    } finally {
+        $lock.Dispose()
+    }
+}
+```
+
+Recovery restores access to the runner. The interrupted run still failed.
 
 ## Custom SCP Storage Regression
 

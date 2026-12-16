@@ -3,7 +3,7 @@ package mqtt
 import (
 	"bytes"
 	"io"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 
@@ -84,18 +84,22 @@ func TestInboundPublishReceipt(t *testing.T) {
 }
 
 func TestMatchAndDispatchWorkerPoolAllowsParallel(t *testing.T) {
+	runMQTTClock(t, checkParallelDispatch)
+}
+
+func checkParallelDispatch(t *testing.T) {
 	router := newRouter()
-	var first int32
 	started := make(chan struct{})
 	block := make(chan struct{})
-	processed := make(chan struct{}, 2)
+	processed := make(chan byte, 2)
 
-	router.addRoute("a", func(c Client, m Message) {
-		if atomic.CompareAndSwapInt32(&first, 0, 1) {
+	router.addRoute("a", func(_ Client, m Message) {
+		id := m.Payload()[0]
+		if id == 1 {
 			close(started)
 			<-block
 		}
-		processed <- struct{}{}
+		processed <- id
 	})
 
 	msgs := make(chan *packets.PublishPacket, 2)
@@ -106,38 +110,50 @@ func TestMatchAndDispatchWorkerPoolAllowsParallel(t *testing.T) {
 		}
 		close(done)
 	}()
+	finish := sync.OnceFunc(func() { close(msgs) })
+	release := sync.OnceFunc(func() { close(block) })
+	defer func() {
+		finish()
+		release()
+		select {
+		case <-done:
+		case <-time.After(200 * time.Millisecond):
+			t.Error("matchAndDispatch did not exit")
+		}
+	}()
 
-	pub := packets.NewControlPacket(packets.Publish).(*packets.PublishPacket)
-	pub.Qos = 0
-	pub.TopicName = "a"
-	msgs <- pub
-	msgs <- pub
-	close(msgs)
-
+	publish := func(id byte) {
+		pub := packets.NewControlPacket(packets.Publish).(*packets.PublishPacket)
+		pub.Qos, pub.TopicName, pub.Payload = 0, "a", []byte{id}
+		msgs <- pub
+	}
+	publish(1)
 	select {
 	case <-started:
 	case <-time.After(200 * time.Millisecond):
-		t.Fatalf("first handler did not start")
+		t.Fatal("first handler did not start")
 	}
 
+	// Submit the second packet only after the first owns a worker. Neither
+	// an inverted start order nor duplicate delivery proves parallelism.
+	publish(2)
+	finish()
 	select {
-	case <-processed:
-		// second message should process while first is blocked.
+	case id := <-processed:
+		if id != 2 {
+			t.Fatalf("packet %d finished while packet 1 was held", id)
+		}
 	case <-time.After(200 * time.Millisecond):
-		t.Fatalf("expected parallel handler execution with worker pool")
+		t.Fatal("expected parallel handler execution with worker pool")
 	}
 
-	close(block)
-
+	release()
 	select {
-	case <-processed:
+	case id := <-processed:
+		if id != 1 {
+			t.Fatalf("expected blocked packet 1 after release, got %d", id)
+		}
 	case <-time.After(200 * time.Millisecond):
-		t.Fatalf("expected blocked handler to complete")
-	}
-
-	select {
-	case <-done:
-	case <-time.After(200 * time.Millisecond):
-		t.Fatalf("matchAndDispatch did not exit")
+		t.Fatal("expected blocked handler to complete")
 	}
 }

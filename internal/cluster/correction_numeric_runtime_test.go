@@ -301,11 +301,7 @@ func correctionNumericCheckPartialClose(t *testing.T, first int) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("released source completion tail did not finish")
 	}
-	select {
-	case <-closed:
-		t.Errorf("partial close returned while source owner %d remained held", 1-first)
-	case <-time.After(20 * time.Millisecond):
-	}
+	waitRetirementPark(t, closed, "chan receive", "(*clusterRuntime).close(", 3*time.Second)
 	if _, err := logHandle.WriteString("owners still held\n"); err != nil {
 		t.Errorf("log handle closed before both source owners completed: %v", err)
 	}

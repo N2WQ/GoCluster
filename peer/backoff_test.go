@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -37,16 +38,22 @@ func TestPeerBackoffResetAndSaturation(t *testing.T) {
 }
 
 func TestPeerBackoffShutdown(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan bool, 1)
-	go func() { done <- waitPeerRetry(ctx, 300*time.Second) }()
-	cancel()
-	select {
-	case elapsed := <-done:
-		if elapsed {
-			t.Fatal("cancellation reported elapsed retry")
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan bool, 1)
+		go func() { done <- waitPeerRetry(ctx, 300*time.Second) }()
+		synctest.Wait()
+		if len(done) != 0 {
+			t.Fatal("retry wait returned before cancellation")
 		}
-	case <-time.After(time.Second):
-		t.Fatal("retry wait did not join")
-	}
+		cancel()
+		select {
+		case elapsed := <-done:
+			if elapsed {
+				t.Fatal("cancellation reported elapsed retry")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("retry wait did not join")
+		}
+	})
 }

@@ -8,10 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -183,8 +181,7 @@ func customSCPDeliveryCheck(t *testing.T, store *spot.CustomSCPStore, at time.Ti
 	}
 	t.Cleanup(srv.Stop)
 	familyAdmissionJoinClients(t, srv)
-	conn, reader := runtimeQualificationLogin(t, net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), "", "DL1ABC")
-	customSCPDeliveryAwaitLogin(t, srv, conn, reader)
+	conn, reader := deliveryLogin(t, srv, port, "DL1ABC", "CUSTOMSCP_READY", "")
 	pipeline := newDeliveryTestPipeline(ring, writer, srv)
 	pipeline.recentBandStore, pipeline.customSCPStore = store, store
 	pipeline.correctionCfg.CustomSCP.Enabled = true
@@ -255,29 +252,6 @@ func customSCPDeliveryCheck(t *testing.T, store *spot.CustomSCPStore, at time.Ti
 		}
 		time.Sleep(time.Millisecond)
 	}
-}
-
-func customSCPDeliveryAwaitLogin(t *testing.T, srv *telnet.Server, conn net.Conn, reader *bufio.Reader) {
-	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for len(srv.ListClientCallsigns()) != 1 {
-		if time.Now().After(deadline) {
-			t.Fatal("CustomSCP recipient did not register")
-		}
-		time.Sleep(time.Millisecond)
-	}
-	if calls := srv.ListClientCallsigns(); calls[0] != "DL1ABC" {
-		t.Fatalf("unexpected registered recipient: %v", calls)
-	}
-	if err := conn.SetReadDeadline(deadline); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 16; i++ {
-		if strings.TrimSpace(customSCPDeliveryReadLine(t, reader)) == "CUSTOMSCP_READY" {
-			return
-		}
-	}
-	t.Fatal("CustomSCP login greeting exceeded 16 lines")
 }
 
 func customSCPDeliveryReadLine(t *testing.T, reader *bufio.Reader) string {

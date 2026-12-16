@@ -234,6 +234,7 @@ func TestLegacyHistoryRuntimeRecordingClocks(t *testing.T) {
 }
 
 func TestLegacyHistoryRuntimeDeliveredFloors(t *testing.T) {
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, mode := range []string{"CW", "RTTY", "FT8"} {
 		for _, tc := range []struct {
 			name        string
@@ -245,11 +246,11 @@ func TestLegacyHistoryRuntimeDeliveredFloors(t *testing.T) {
 			{"impossible_minimum_is_not_lowered", 3, false, "?"},
 			{"later_observations_excluded_from_present_floor", 2, true, "?"},
 		} {
-			t.Run(mode+"/"+tc.name, func(t *testing.T) {
+			if !t.Run(mode+"/"+tc.name, func(t *testing.T) {
 				temporalDeliveryDirectory(t)
 				at := time.Now().UTC().Truncate(time.Second).Add(-time.Second)
 				cfg := config.CallCorrectionConfig{RecentBandBonusEnabled: true, RecentBandWindowSeconds: 12 * 60 * 60, RecentBandRecordMinUniqueSpotters: tc.minimum}
-				f := newAmbiguityDeliveryFixture(t, nil, cfg)
+				f := newAmbiguityDeliveryFixtureWithPeer(t, nil, cfg, peerFixture.connect)
 				if modeSupportsFTConfidenceGlyph(mode) {
 					// FT is excluded from these clients' default mode selection.
 					// Actual PASS/RESUME acknowledgements establish the recipient
@@ -315,7 +316,10 @@ func TestLegacyHistoryRuntimeDeliveredFloors(t *testing.T) {
 					t.Error("historical floor introduced identity mutation or current numerical confidence")
 				}
 				legacyRuntimeAssertStored(t, f, mode, tc.wantGlyph, at)
-			})
+			}) {
+				// A failed handshake or cleanup disqualifies this manager for reuse.
+				return
+			}
 		}
 	}
 }

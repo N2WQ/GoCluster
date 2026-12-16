@@ -204,7 +204,7 @@ func ccQualStart(t *testing.T, opts ccQualOptions, a *ccQualAssets) *ccQualRunti
 		t.Fatal(err)
 	}
 	for _, client := range []struct{ call, diag string }{{"DL1QUAL", "OFF"}, {"DL2QUAL", "CONF"}} {
-		conn, reader := correctionEvidenceLogin(t, port, client.call, client.diag)
+		conn, reader := correctionEvidenceLogin(t, f.server, port, client.call, client.diag)
 		if err := conn.SetDeadline(time.Time{}); err != nil {
 			t.Fatal(err)
 		}

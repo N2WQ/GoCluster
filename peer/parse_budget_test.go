@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -48,36 +49,43 @@ func TestFrameParseBudgetConcurrentFloodAndRelease(t *testing.T) {
 }
 
 func TestFrameParseBudgetCancellationAndFixedDeadline(t *testing.T) {
-	budget := newFrameParseBudget()
-	line := "PC99^" + strings.Repeat("^", MaxPeerFrameBytes-5)
-	lease, err := budget.acquire(context.Background(), time.Time{}, line)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer lease.release()
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { _, err := budget.acquire(ctx, time.Time{}, line); done <- err }()
-	cancel()
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.Canceled) {
+	synctest.Test(t, func(t *testing.T) {
+		budget := newFrameParseBudget()
+		line := "PC99^" + strings.Repeat("^", MaxPeerFrameBytes-5)
+		lease, err := budget.acquire(context.Background(), time.Time{}, line)
+		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("cancel did not release waiter")
-	}
-	deadline := time.Now().Add(20 * time.Millisecond)
-	if _, err := budget.acquire(context.Background(), deadline, line); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("deadline not honored: %v", err)
-	}
-	if time.Since(deadline) > time.Second {
-		t.Fatal("phase deadline extended")
-	}
-	used, _ := budget.usage()
-	if used != lease.bytes {
-		t.Fatalf("canceled waiters retained charge: %d", used)
-	}
+		defer lease.release()
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { _, err := budget.acquire(ctx, time.Time{}, line); done <- err }()
+		synctest.Wait()
+		if len(done) != 0 {
+			cancel()
+			t.Fatal("second parser did not wait behind occupied capacity")
+		}
+		cancel()
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("cancel did not release waiter")
+		}
+		deadline := time.Now().Add(20 * time.Millisecond)
+		if _, err := budget.acquire(context.Background(), deadline, line); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("deadline not honored: %v", err)
+		}
+		if !time.Now().Equal(deadline) {
+			t.Fatal("parse wait ended outside its phase deadline")
+		}
+		used, _ := budget.usage()
+		if used != lease.bytes {
+			t.Fatalf("canceled waiters retained charge: %d", used)
+		}
+	})
 }
 
 func TestSessionParseLeaseEveryExit(t *testing.T) {

@@ -52,9 +52,7 @@ func TestHumanWireTimeDiagnosticsThroughLogAdmission(t *testing.T) {
 			conn := acceptRuntimeTestConnection(t, listener, 0)
 			defer conn.Close()
 			line := "DX de W1AW: 14074 K1ABC FT8 " + strings.Repeat("\x01", 800) + " 1200Z FN20\r\n"
-			if _, err := conn.Write([]byte(line + line)); err != nil {
-				t.Fatal(err)
-			}
+			writeRuntimeUpstream(t, conn, line+line)
 			deadline := time.Now().Add(4 * time.Second)
 			for client.HealthSnapshot().HumanWireTimeRejects != 2 && time.Now().Before(deadline) {
 				time.Sleep(time.Millisecond)

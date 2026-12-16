@@ -55,16 +55,24 @@ remains outside ordinary CI.
   manager per group. Each case logs in on a fresh socket, acknowledges registration,
   verifies exclusive ownership and waits for session and context retirement.
   The five groups added in [Phase 2](../troubleshooting/TSR-0135-ci-fixture-inputs-and-synchronization.md#phase-2-command-collection-and-delivery-fixtures)
-  stop after a failed child completes cleanup. Resolvers, pipelines, clients,
-  archives and license fixtures remain case-local. Cases that need simultaneous
-  sessions retain separate managers.
+  and the SNR and historical-floor delivery groups stop after a failed child
+  completes cleanup. A zero session count before the prompt cannot exclude a
+  pending login. The parent stops the manager and joins its remaining owners.
+  Resolvers, pipelines, clients, archives and license fixtures remain case-local.
+  Cases that need simultaneous sessions retain separate managers.
 - Selected ordinary peer session tests give the startup gate a previous-second
   first reading. Subsequent reads use real time. The gate itself has explicit
   advance, cancellation and stalled-clock checks. Qualification builds always
   use the original peer clock.
 
+Use the [timing inventory](test-timing-inventory.md) to trace waits through
+shared helpers. Separate admission, greeting and command acknowledgements.
+Hold asynchronous owners at the actual operation and observe completion
+before asserting absence or reusing a fixture. In virtual time, advance
+through the disputed boundary and let the worker run. For an actual
+deadline, retain the live transport and check which operation timed out.
 See [TSR-0135](../troubleshooting/TSR-0135-ci-fixture-inputs-and-synchronization.md)
-for the measurement method and limits.
+for measurement limits and examples of injected faults.
 
 ## Required Windows execution
 
@@ -78,6 +86,32 @@ Required identities are `package::Test/subtest`, with actual RUN then PASS from
 the same retained binary. Parent PASS and SKIP cannot qualify a leaf.
 Slash-qualified filters require explicit identities. Unfiltered package lanes
 may retain documented optional skips.
+
+The [Windows cluster package exception](../../scripts/README.md#windows-cluster-package-deadlines)
+uses a ten-minute gap since launch or the last unique matched case pass
+and an independent twenty-minute ceiling. The Go alarm is also twenty
+minutes. Explicit timeouts bypass this policy. The supervisor creates the
+Go tool inside a private Windows job, validates the marker-mode event stream
+and requires zero exit, both streams drained and every job member retired.
+A recorded failure remains a failure even if subsequent cases pass.
+
+Collect each full identity and status when changing a suite. The monitor
+can detect an unmatched RUN, but a case absent from the stream entirely
+needs an external comparison or an exact `-RequireCases` entry. Even a
+zero exit and a converter package pass can follow premature termination.
+The supervised run must also contain the Go harness package PASS frame,
+at least one passing case and a terminal result for every started case.
+
+After the Go tool exits, the monitor allows five seconds for both streams
+to close and the job to empty. The progress and total deadlines still apply.
+It rejects an event line over 1 MiB, more than 1,000,000 records,
+more than 65,536 distinct cases or a name longer than 4,096 characters.
+It bounds decoded event text at 128 × 1,048,576 characters and buffered
+test output at 32 × 1,048,576 characters. Inspect the first failed check,
+last pass, active count and elapsed time if a guard expires. The
+[runner recovery procedure](../../scripts/README.md#recover-an-interrupted-windows-cluster-run)
+applies if job retirement is uncertain. See
+[ADR-0421](../decisions/ADR-0421-windows-cluster-test-progress.md).
 
 ```powershell
 ./scripts/test-windows.ps1 -Packages ./telnet `

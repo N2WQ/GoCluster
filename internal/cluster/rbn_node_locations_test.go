@@ -293,6 +293,13 @@ func TestRBNDirectoryRuntimeCancelsFetch(t *testing.T) {
 	go func() { r.retireGridStore(); close(retired) }()
 	waitGridRetirement(t, ended)
 	waitGridRetirement(t, fetchCanceled)
+	// Retirement uses the same receive for each grid owner. Rule out earlier
+	// joins before attributing a parked receive to the held directory fetch.
+	waitGridRetirement(t, r.gridCheckpointDone)
+	waitGridRetirement(t, r.gridIntegrityDone)
+	if r.gridRecoveryDone != nil {
+		waitGridRetirement(t, r.gridRecoveryDone)
+	}
 	assertGridRetirementBlocked(t, retired)
 	if _, err := r.gridStoreHandle.Store().ReadRBNDirectory(); err != nil {
 		t.Fatalf("grid store unreadable while fetch owner still active: %v", err)

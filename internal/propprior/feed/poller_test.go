@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/internal/propprior"
@@ -109,24 +110,51 @@ func TestPollerDisabledSpawnsZeroGoroutinesAndMakesZeroHTTPRequests(t *testing.T
 	}))
 	defer srv.Close()
 
-	cfg := testPollerConfig(srv.URL)
-	cfg.Enabled = false
-	store := propprior.NewSpaceWeatherStore()
-	p, err := NewPoller(cfg, store, nil)
-	if err != nil {
-		t.Fatalf("NewPoller: %v", err)
-	}
-	p.Start(context.Background())
-	time.Sleep(30 * time.Millisecond)
-	p.Stop()
+	synctest.Test(t, func(t *testing.T) {
+		cfg := testPollerConfig(srv.URL)
+		cfg.Enabled = false
+		store := propprior.NewSpaceWeatherStore()
+		p, err := NewPoller(cfg, store, nil)
+		if err != nil {
+			t.Fatalf("NewPoller: %v", err)
+		}
+		// Each of the four workers samples nowFn before its first request.
+		// This also catches a worker that starts but never reaches the server.
+		var samples atomic.Uint64
+		p.nowFn = func() time.Time {
+			samples.Add(1)
+			return time.Now().UTC()
+		}
+		initial := p.Health()
+		gen := store.Generation()
+		p.Start(context.Background())
+		// Start publishes ownership synchronously. Stop an unexpected live
+		// transport before waiting, since network I/O can prevent quiescence.
+		p.lifeMu.Lock()
+		started := p.started || p.cancel != nil
+		p.lifeMu.Unlock()
+		if !started {
+			synctest.Wait()
+			time.Sleep(2 * max(cfg.Hp30PollInterval, cfg.SFIPollInterval, cfg.RTSWPollInterval, cfg.DstPollInterval))
+			synctest.Wait()
+		}
+		p.Stop()
 
-	if got := hits.Load(); got != 0 {
-		t.Fatalf("disabled poller made %d HTTP requests, want 0", got)
-	}
-	h := p.Health()
-	if h.Hp30.State != StateCold || h.Dst.State != StateCold {
-		t.Fatalf("disabled poller should stay cold: %+v", h)
-	}
+		if started || samples.Load() != 0 {
+			t.Errorf("disabled poller started work: started=%t clock samples=%d", started, samples.Load())
+		}
+		if got := hits.Load(); got != 0 {
+			t.Errorf("disabled poller made %d HTTP requests, want 0", got)
+		}
+		h := p.Health()
+		if h != initial || h.Hp30.State != StateCold || h.Dst.State != StateCold ||
+			h.SFI.State != StateCold || h.RTSWMag.State != StateCold || h.RTSWWind.State != StateCold {
+			t.Errorf("disabled poller should stay cold: %+v", h)
+		}
+		if got := store.Generation(); got != gen {
+			t.Errorf("disabled poller changed store generation from %d to %d", gen, got)
+		}
+	})
 }
 
 func TestPollerCompletedBinGatingNoRingEviction(t *testing.T) {

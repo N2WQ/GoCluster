@@ -68,9 +68,7 @@ func TestBulletinRuntimeIngressWithoutClients(t *testing.T) {
 	upstream := acceptRuntimeTestConnection(t, listener, 0)
 	t.Cleanup(func() { _ = upstream.Close() })
 	beforeHuman := time.Now().UTC()
-	if _, err := upstream.Write([]byte("WWV de HUMAN <1200> : SFI=123 A=4 K=2\r\n")); err != nil {
-		t.Fatal(err)
-	}
+	writeRuntimeUpstream(t, upstream, "WWV de HUMAN <1200> : SFI=123 A=4 K=2\r\n")
 	deadline := time.Now().Add(5 * time.Second)
 	for r.bulletinHistory.Stats().WWVRecords != 1 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
@@ -103,28 +101,27 @@ func TestBulletinRuntimeIngressWithoutClients(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_ = client.Close()
-		deadline := time.Now().Add(5 * time.Second)
-		for len(r.telnetServer.ListClientCallsigns()) != 0 && time.Now().Before(deadline) {
-			time.Sleep(time.Millisecond)
-		}
-		if clients := r.telnetServer.ListClientCallsigns(); len(clients) != 0 {
-			t.Errorf("telnet client did not retire: %v", clients)
-		}
+		drainDeliveryLogin(r.telnetServer, "", 5*time.Second)
 	})
 	if err := client.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	reader := bufio.NewReader(client)
-	if _, err := fmt.Fprint(client, "DL1TEST\r\n"); err != nil {
-		t.Fatal(err)
+	if prompt, err := reader.ReadString('\n'); err != nil || strings.TrimSpace(prompt) != "login:" {
+		t.Fatalf("bulletin login prompt %q: %v", prompt, err)
 	}
-	readRuntimeBulletinLines(t, reader, "WWV de HUMAN <1200>", "WCY de W1AW <1200Z>")
+	submitRuntimeLogin(t, r.telnetServer, client, "DL1TEST", 15*time.Second, func() {
+		readRuntimeBulletinLines(t, reader, "WWV de HUMAN <1200>", "WCY de W1AW <1200Z>", "ready\r\n")
+	})
 	for _, item := range []struct{ command, want string }{
 		{"SHOW WWV", "WWV de HUMAN <1200>"},
 		{"SHOW WCY", "WCY de W1AW <1200Z>"},
 		{"SHOW WWV FULL", "WWV de HUMAN <1200>"},
 		{"SHOW WCY FULL", "WCY de W1AW <1200Z>"},
 	} {
+		if err := client.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := fmt.Fprintf(client, "%s\r\n", item.command); err != nil {
 			t.Fatal(err)
 		}

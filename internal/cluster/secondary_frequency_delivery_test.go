@@ -99,11 +99,11 @@ func secondaryConsumerTrace(t *testing.T, state string, at time.Time) secondaryD
 	t.Cleanup(srv.Stop)
 	familyAdmissionJoinClients(t, srv)
 	clients := []familyAdmissionClient{
-		familyAdmissionLogin(t, port, "DL1ABC", "OFF", "FAST"),
-		familyAdmissionLogin(t, port, "DL2ABC", "OFF", "MED"),
-		familyAdmissionLogin(t, port, "DL3ABC", "OFF", "SLOW"),
+		familyAdmissionLogin(t, srv, port, "DL1ABC", "OFF", "FAST"),
+		familyAdmissionLogin(t, srv, port, "DL2ABC", "OFF", "MED"),
+		familyAdmissionLogin(t, srv, port, "DL3ABC", "OFF", "SLOW"),
 	}
-	self := familyAdmissionLogin(t, port, "K1ABC", "DEDUPE", "FAST")
+	self := familyAdmissionLogin(t, srv, port, "K1ABC", "DEDUPE", "FAST")
 	familyAdmissionCommand(t, self, "PASS SELF", "Own-call spots enabled")
 	manager, recipient := archiveFanoutPeer(t)
 	pipeline := newDeliveryTestPipeline(ring, writer, srv)

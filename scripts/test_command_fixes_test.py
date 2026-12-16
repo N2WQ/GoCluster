@@ -1,7 +1,9 @@
 """Offline failure controls for the checkout runner; these do not qualify telnet."""
 
 import ast
+import contextlib
 import copy
+import ctypes
 import importlib.util
 import io
 import json
@@ -17,6 +19,7 @@ from unittest import mock
 
 import command_fixture_support as support
 import command_fixture_process as process_support
+from command_fixture_watch import ProcessWitness
 
 spec = importlib.util.spec_from_file_location("command_fix_driver", Path(__file__).with_name("test-command-fixes.py"))
 driver = importlib.util.module_from_spec(spec)
@@ -2575,31 +2578,11 @@ class DriverControls(unittest.TestCase):
                         self.assertEqual(support.command(args), "a"*out + "b"*err)
 
     def test_discovery_counts_late_descendant_output(self):
-        join = process_support.ToolJob.join
         with support.runner_lock(), tempfile.TemporaryDirectory(dir=support.ROOT / ".tmp") as directory:
-            gate = Path(directory) / "release"
-            written = Path(directory) / "written"
-            child = ("import os,pathlib,time\n"
-                     f"while not pathlib.Path({str(gate)!r}).exists(): time.sleep(.01)\n"
-                     f"pathlib.Path({str(written)!r}).write_text(str(os.write(2,b'x'*17)))")
-            parent = ("import subprocess,sys,os; os.write(1,b'x'*16); "
-                      f"subprocess.Popen([sys.executable,'-c',{child!r}], stdin=subprocess.DEVNULL, "
-                      "stdout=sys.stdout, stderr=sys.stderr)")
-
-            def release(job, terminate=False):
-                if not terminate:
-                    gate.touch()
-                join(job, terminate)
-                if not terminate:
-                    self.assertEqual(written.read_text(), "17")
-
-            # A Windows venv redirector can retire its own descendants on exit.
-            # Use the underlying interpreter so only the tool job owns this tree.
-            with mock.patch.object(sys, "executable", sys._base_executable), \
-                    mock.patch.object(process_support.ToolJob, "join", release), \
-                    mock.patch.object(support, "MAX_LOG", 32), self.assertRaisesRegex(ValueError, "output exceeds"):
-                support.command([sys.executable, "-c", parent], stdout_only=True, timeout=5)
-            self.assertTrue(gate.exists())
+            root = Path(directory)
+            self.exercise_tool_tree(root, late_output=True)
+            self.assertTrue((root / "release").exists())
+            self.assertEqual((root / "written").read_text(), "17")
 
     def test_cross_compilation_refused_before_build(self):
         value = dict(GOOS="other", GOHOSTOS="windows", GOARCH="amd64", GOHOSTARCH="amd64", GOROOT="unused")
@@ -2720,23 +2703,132 @@ class DriverControls(unittest.TestCase):
     def retire_descendant(self, overflow):
         with tempfile.TemporaryDirectory(dir=support.ROOT / ".tmp") as directory:
             root = Path(directory)
-            started, delayed = root / "started", root / "delayed"
-            child = ("import pathlib,time; " +
-                     f"pathlib.Path({str(started)!r}).write_text('ready'); time.sleep(4); " +
-                     f"pathlib.Path({str(delayed)!r}).write_text('orphan survived')")
-            parent = ("import pathlib,subprocess,sys,time; " +
-                      f"subprocess.Popen([sys.executable,'-c',{child!r}]); " +
-                      f"\nwhile not pathlib.Path({str(started)!r}).exists(): time.sleep(.01)\n")
-            parent += ("for i in range(1000):\n print('x'*4096,flush=True); time.sleep(.02)\n" if overflow
-                       else "time.sleep(30)\n")
-            with support.runner_lock(), mock.patch.object(support, "MAX_LOG", 8192):
-                with self.assertRaisesRegex(ValueError, "output exceeds" if overflow else "timed out"):
-                    support.command([sys.executable, "-c", parent], timeout=2)
-            self.assertTrue(started.exists(), "cancellation control never started descendant")
-            # The entire process tree must already be retired when this succeeds.
             with support.runner_lock():
-                time.sleep(4.1)
-                self.assertFalse(delayed.exists(), "descendant survived cancellation and lock release")
+                self.exercise_tool_tree(root, overflow=overflow)
+            with support.runner_lock():
+                (root / "release").touch()
+                self.assertFalse((root / "delayed").exists(), "descendant survived cancellation and lock release")
+
+    def exercise_tool_tree(self, root, *, overflow=False, late_output=False):
+        # Hold both tools until we own live handles to the real job members.
+        # The command's original timeout starts when Popen returns. A cold
+        # interpreter cannot consume the fault window or fake a timeout.
+        setup = textwrap.dedent(f"""\
+            import json, os, subprocess, sys, time
+            from pathlib import Path
+            root = Path({str(root)!r})
+
+            def await_gate(name):
+                # Bound even a broken job assignment or lost test controller.
+                deadline = time.monotonic() + 10
+                while not (root / name).exists():
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(name)
+                    time.sleep(.01)
+            """)
+        child = setup + (
+            "(root/'pending').write_text(json.dumps([os.getppid(), os.getpid()]))\n"
+            "(root/'pending').replace(root/'ready')\n"
+            "await_gate('release')\n")
+        child += ("(root/'written').write_text(str(os.write(2,b'x'*17)))" if late_output else
+                  "(root/'delayed').write_text('orphan survived')")
+        parent = setup + (
+            f"subprocess.Popen([sys.executable, '-c', {child!r}], stdin=subprocess.DEVNULL, "
+            "stdout=sys.stdout, stderr=sys.stderr)\n"
+            "await_gate('begin')\n")
+        if late_output:
+            parent += "os.write(1,b'x'*16)"
+        elif overflow:
+            parent += "for i in range(1000):\n print('x'*4096,flush=True); time.sleep(.02)\n"
+        else:
+            parent += "time.sleep(30)"
+
+        popen = subprocess.Popen
+        witnesses = []
+        joined = []
+        job = None
+
+        class ObservedJob(process_support.ToolJob):
+            def __init__(owner):
+                nonlocal job
+                super().__init__()
+                job = owner
+
+            def join(owner, terminate=False):
+                if late_output and not terminate:
+                    # Only the descendant can contribute the 17 late bytes.
+                    witnesses[0].require_success()
+                    witnesses[1].require_success()
+                    witnesses[2].require_running()
+                    (root / "release").touch()
+                try:
+                    if terminate and not late_output and len(witnesses) == 3:
+                        # The launcher has exited. Both tools must still need
+                        # cancellation, even after slow startup or scheduling.
+                        witnesses[0].wait_retired()
+                        witnesses[1].require_running()
+                        witnesses[2].require_running()
+                finally:
+                    super().join(terminate)
+                # Check accounting before kill-on-close can mask a missing
+                # termination. Windows may signal member handles slightly later.
+                counts = process_support.Accounting()
+                process_support.checked(owner.kernel.QueryInformationJobObject(
+                    owner.handle, 1, ctypes.byref(counts), ctypes.sizeof(counts), None))
+                self.assertEqual(counts.active, 0)
+                for member in witnesses:
+                    member.wait_retired()
+                    if late_output and not terminate:
+                        member.require_success()
+                joined.append(terminate)
+
+        def launch(argv, **kwargs):
+            process = popen(argv, **kwargs)
+            try:
+                deadline = time.monotonic() + 10
+                while not (root / "ready").exists():
+                    self.assertIsNone(process.poll(), "tool exited before descendant readiness")
+                    self.assertLess(time.monotonic(), deadline, "descendant readiness stalled")
+                    time.sleep(.01)
+                parent_pid, child_pid = json.loads((root / "ready").read_text())
+                pids = process.pid, parent_pid, child_pid
+                self.assertEqual(len(set(pids)), 3)
+                for pid in pids:
+                    member = ProcessWitness(job, pid)
+                    handles.callback(member.close)
+                    witnesses.append(member)
+                (root / "begin").touch()
+                return process
+            except BaseException:
+                # command() cannot join a wrapper Popen has not returned yet.
+                try:
+                    process.kill()
+                finally:
+                    process.wait(timeout=10)
+                raise
+
+        # A Windows venv redirector can retire its own descendants on exit.
+        # Only the real tool job should own the tree under test.
+        with contextlib.ExitStack() as handles, \
+                mock.patch.object(sys, "executable", sys._base_executable), \
+                mock.patch.object(subprocess, "Popen", launch), \
+                mock.patch.object(process_support, "ToolJob", ObservedJob), \
+                mock.patch.object(support, "MAX_LOG", 32 if late_output else 8192):
+            with self.assertRaisesRegex(ValueError, "output exceeds" if overflow or late_output else "timed out"):
+                support.command([sys.executable, "-c", parent], stdout_only=late_output, timeout=5 if late_output else 2)
+            self.assertEqual(len(witnesses), 3)
+            self.assertEqual(joined, [False, True] if late_output else [True])
+
+    @unittest.skipUnless(os.name == "nt", "native Windows lock interoperability")
+    def test_unconfirmed_cluster_retirement_blocks_command_runner(self):
+        with tempfile.TemporaryDirectory(dir=support.ROOT / ".tmp") as directory, \
+                mock.patch.object(support, "OUTPUT", Path(directory)):
+            lock = support.OUTPUT / "runner.lock"
+            lock.write_bytes(b"unconfirmed")
+            with self.assertRaisesRegex(ValueError, "Unconfirmed Windows test retirement"):
+                with support.runner_lock():
+                    self.fail("unconfirmed retirement allowed execution")
+            self.assertEqual(lock.read_bytes(), b"unconfirmed")
 
     @unittest.skipUnless(os.name == "nt", "native Windows lock interoperability")
     def test_python_lock_excludes_powershell_runner_before_build(self):

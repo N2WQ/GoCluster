@@ -437,6 +437,15 @@ func runtimeQualificationPort(t *testing.T) int {
 
 func runtimeQualificationLogin(t *testing.T, address, localIP, call string) (net.Conn, *bufio.Reader) {
 	t.Helper()
+	conn, reader := runtimeQualificationPrompt(t, address, localIP, call)
+	if _, err := io.WriteString(conn, call+"\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	return conn, reader
+}
+
+func runtimeQualificationPrompt(t *testing.T, address, localIP, call string) (net.Conn, *bufio.Reader) {
+	t.Helper()
 	dialer := net.Dialer{Timeout: 10 * time.Second}
 	if localIP != "" {
 		dialer.LocalAddr = &net.TCPAddr{IP: net.ParseIP(localIP)}
@@ -446,7 +455,9 @@ func runtimeQualificationLogin(t *testing.T, address, localIP, call string) (net
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	if err := conn.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	reader := bufio.NewReaderSize(conn, 65538)
 	var prompt strings.Builder
 	for prompt.Len() < 8192 {
@@ -456,9 +467,6 @@ func runtimeQualificationLogin(t *testing.T, address, localIP, call string) (net
 		}
 		prompt.WriteByte(b)
 		if strings.Contains(strings.ToLower(prompt.String()), "login:") {
-			if _, err := io.WriteString(conn, call+"\r\n"); err != nil {
-				t.Fatal(err)
-			}
 			return conn, reader
 		}
 	}

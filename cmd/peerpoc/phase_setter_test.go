@@ -17,7 +17,7 @@ func TestProbeWriteSetAndClearCannotReviveCanceledIO(t *testing.T) {
 			if clear {
 				name = "clear/" + first
 			}
-			t.Run(name, func(t *testing.T) {
+			runPhaseCase(t, name, func(t *testing.T) {
 				guard, endGuard := context.WithTimeout(context.Background(), probeFixtureBound)
 				defer endGuard()
 				ctx, cancel := context.WithCancelCause(guard)
@@ -40,6 +40,13 @@ func TestProbeWriteSetAndClearCannotReviveCanceledIO(t *testing.T) {
 					}
 				} else {
 					conn.interrupt = park
+				}
+				requireGate := func() {
+					t.Helper()
+					if transport.gate.TryLock() {
+						transport.gate.Unlock()
+						t.Fatal("parked deadline setter did not own the transport gate")
+					}
 				}
 				var workers sync.WaitGroup
 				t.Cleanup(func() {
@@ -67,6 +74,7 @@ func TestProbeWriteSetAndClearCannotReviveCanceledIO(t *testing.T) {
 					workers.Add(1)
 					go set()
 					awaitProbe(guard, t, entered, "ordinary write setter entry")
+					requireGate()
 					cancel(context.Canceled)
 					workers.Add(1)
 					go interrupt()
@@ -75,6 +83,7 @@ func TestProbeWriteSetAndClearCannotReviveCanceledIO(t *testing.T) {
 					workers.Add(1)
 					go interrupt()
 					awaitProbe(guard, t, entered, "interrupt before ordinary write setter")
+					requireGate()
 					workers.Add(1)
 					go set()
 				}
@@ -108,7 +117,7 @@ func TestProbeWriteSetAndClearCannotReviveCanceledIO(t *testing.T) {
 
 func TestProbePhaseSetterFailurePreventsLaterEffects(t *testing.T) {
 	for _, faultAt := range []string{"initial", "init", "read", "clear-PC22", "clear-PC11", "clear-PC61"} {
-		t.Run(faultAt, func(t *testing.T) {
+		runPhaseCase(t, faultAt, func(t *testing.T) {
 			fault := probeWireError(faultAt + " setter")
 			var phaseCalls atomic.Int32
 			cfg := phaseProbeConfig()

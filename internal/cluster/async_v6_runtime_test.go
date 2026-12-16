@@ -227,6 +227,23 @@ func TestV6QuietFileStillCleansExpiredArchivesAtStartup(t *testing.T) {
 	l.close(time.Now().Add(2 * time.Second))
 }
 
+// Runtime close can return at its deadline. Require actual file generation
+// completion and successful cleanup before a recovery fixture returns.
+func closeRecoveryLog(t *testing.T, l *v6LogRuntime, limit time.Duration) {
+	t.Helper()
+	l.close(time.Now().Add(limit))
+	for i, h := range append(l.files.handles[:], l.early, l.stdout) {
+		select {
+		case <-h.Done():
+			if h.Stats().CleanupFailed {
+				t.Errorf("log generation %d cleanup failed", i)
+			}
+		default:
+			t.Errorf("log generation %d still active after close", i)
+		}
+	}
+}
+
 func TestV6PeerStatusTracksRealFileFailureAndRecovery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "peers")
 	if err := os.WriteFile(path, []byte("not a directory"), 0600); err != nil {
@@ -239,7 +256,9 @@ func TestV6PeerStatusTracksRealFileFailureAndRecovery(t *testing.T) {
 	cfg := config.LoggingConfig{RetentionDays: 7}
 	cfg.PeerConnections = config.EventFileLoggingConfig{Enabled: true, Dir: path, RetentionDays: 7}
 	l.startFiles(cfg, nil, true)
+	defer closeRecoveryLog(t, l, 2*time.Second)
 	service := peerdiag.New(true, &l.files, streamPeerConnections, streamPeerOverlong)
+	defer service.Retire()
 	if !service.Emit(peerdiag.Connection, peerdiag.Fields{Action: "connected"}) {
 		t.Fatal("record not admitted")
 	}
@@ -248,7 +267,6 @@ func TestV6PeerStatusTracksRealFileFailureAndRecovery(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	if status := service.Snapshot(); status.Dropped == 0 || status.CurrentWritten != 0 || !status.Degraded {
-		l.close(time.Now().Add(time.Second))
 		t.Fatalf("failed write status = %+v", status)
 	}
 	if err := os.Remove(path); err != nil {
@@ -257,13 +275,11 @@ func TestV6PeerStatusTracksRealFileFailureAndRecovery(t *testing.T) {
 	if !service.Emit(peerdiag.Connection, peerdiag.Fields{Action: "connected"}) {
 		t.Fatal("recovery record not admitted")
 	}
+	deadline = time.Now().Add(3 * time.Second)
 	for service.Snapshot().CurrentWritten == 0 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	if status := service.Snapshot(); status.CurrentWritten == 0 || status.Degraded {
-		l.close(time.Now().Add(time.Second))
+	if status := service.Snapshot(); status.CurrentWritten != 1 || status.Dropped != 1 || status.Degraded {
 		t.Fatalf("recovered write status = %+v", status)
 	}
-	service.Retire()
-	l.close(time.Now().Add(2 * time.Second))
 }

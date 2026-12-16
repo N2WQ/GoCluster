@@ -332,12 +332,15 @@ func (f *familyDeliveryFixture) startTelnet(t *testing.T, self bool) *telnet.Ser
 	}
 	t.Cleanup(srv.Stop)
 	familyAdmissionJoinClients(t, srv)
-	f.normalConn, f.normalReader = correctionEvidenceLogin(t, port, "DL1ABC", "OFF")
-	f.diagConn, f.diagReader = correctionEvidenceLogin(t, port, "DL2ABC", "CONF")
-	f.selfConn, f.selfReader = correctionEvidenceLogin(t, port, "N2WQ", "OFF")
+	f.normalConn, f.normalReader = correctionEvidenceLogin(t, srv, port, "DL1ABC", "OFF")
+	f.diagConn, f.diagReader = correctionEvidenceLogin(t, srv, port, "DL2ABC", "CONF")
+	f.selfConn, f.selfReader = correctionEvidenceLogin(t, srv, port, "N2WQ", "OFF")
 	command, acknowledgement := "REJECT SELF\r\n", "Own-call spots disabled"
 	if self {
 		command, acknowledgement = "PASS SELF\r\n", "Own-call spots enabled"
+	}
+	if err := f.selfConn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := io.WriteString(f.selfConn, command); err != nil {
 		t.Fatal(err)

@@ -8,10 +8,12 @@ import (
 
 func TestProbeEveryIngressCategoryRetainsAbsolutePhaseBudget(t *testing.T) {
 	for _, traffic := range []string{"silent", "partial", "blank", "wwv", "prompt", "negotiation"} {
-		t.Run(traffic, func(t *testing.T) {
+		runPhaseCase(t, traffic, func(t *testing.T) {
 			f := newProbeFixture(t, phaseProbeConfig(), nil, nil)
 			initial := phaseFirstRead(t, f)
 			for i := 0; i < 6; i++ {
+				// Separate ingress events so a refreshed deadline cannot equal the first.
+				time.Sleep(50 * time.Millisecond)
 				switch traffic {
 				case "silent":
 				case "partial":
@@ -61,7 +63,7 @@ func TestProbeReadsUseEarlierIdleOrAbsolutePhaseBound(t *testing.T) {
 			} else {
 				name += "/silent"
 			}
-			t.Run(name, func(t *testing.T) {
+			runPhaseCase(t, name, func(t *testing.T) {
 				cfg := phaseProbeConfig()
 				if idleFirst {
 					cfg.idleTimeout = 150 * time.Millisecond
@@ -69,6 +71,7 @@ func TestProbeReadsUseEarlierIdleOrAbsolutePhaseBound(t *testing.T) {
 				f := newProbeFixture(t, cfg, nil, nil)
 				phase := phaseFirstRead(t, f)
 				if partial {
+					time.Sleep(50 * time.Millisecond)
 					f.send(t, "unfinished")
 				}
 				requireNaturalPhaseTimeout(t, f, "")

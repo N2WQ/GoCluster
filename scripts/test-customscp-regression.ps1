@@ -173,6 +173,7 @@ function Invoke-CustomSCPRegression([string]$RepositoryRoot, [bool]$UseBaseline,
         try { $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) } catch [IO.IOException] {
             throw "Cannot acquire Windows test runner lock: $lockPath. $($_.Exception.Message)"
         }
+        if ($lock.Length -ne 0) { throw 'Unconfirmed Windows test retirement. See scripts/README.md before recovery.' }
         $runID = [guid]::NewGuid().ToString('N')
         $fixtureRoot = Join-Path $root ".tmp/customscp-regression/$runID"
         Assert-CustomSCPOutputPath $root $fixtureRoot

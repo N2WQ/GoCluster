@@ -3,13 +3,15 @@ package cluster
 import (
 	"context"
 	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unicode/utf16"
-
-	"golang.org/x/sys/windows"
 )
 
 // This is the existing private supervisor role, hosted by the selected native
@@ -513,15 +515,152 @@ if ($result.Error) { [Console]::Error.WriteLine($result.Error) }
 exit ([int]$result.Status)
 `
 
-func TestDiagnosticWrapperNativeImageAccess(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, os.Getenv(diagPowerShellIdentity), "-NoProfile", "-NonInteractive", "-Command", "exit 0")
-	command.WaitDelay = 250 * time.Millisecond
-	output, err := command.CombinedOutput()
-	if err != nil {
-		t.Fatalf("plain selected-image launch before containment attributes: %v; %s", err, output)
+// Only these private probes write receipts to stdout. Diagnostics stay on
+// stderr. The selected image must run the script before compilation can spend
+// its own budget. Neither probe measures PowerShell cold-start latency.
+const diagProbeStartup = `
+$ErrorActionPreference='Stop'
+if (-not [string]::Equals([Environment]::ProcessPath,$env:GOCLUSTER_TEST_POWERSHELL,[StringComparison]::OrdinalIgnoreCase)) {
+    throw 'unexpected native probe executable'
+}
+[Console]::Out.Write('S')
+[Console]::Out.Flush()
+`
+
+type diagProbePhase struct {
+	name    string
+	receipt byte // zero means joined process and drained readers, never a stdout byte
+	limit   time.Duration
+}
+
+// os/exec serializes stdout writes and joins the copier before Run returns.
+// The timer only cancels the command. It never touches the phase cursor.
+type diagProbeGuard struct {
+	cancel    context.CancelCauseFunc
+	remaining []diagProbePhase
+	expires   time.Time
+	timer     *time.Timer
+}
+
+func startDiagProbe(cancel context.CancelCauseFunc, admission bool) *diagProbeGuard {
+	phases := []diagProbePhase{{"selected image startup", 'S', 30 * time.Second}}
+	if admission {
+		phases = append(phases,
+			diagProbePhase{"Add-Type compilation", 'C', 30 * time.Second},
+			diagProbePhase{"live job membership", 'J', 5 * time.Second})
 	}
+	phases = append(phases, diagProbePhase{"process exit and output drain", 0, 5 * time.Second})
+	g := &diagProbeGuard{cancel: cancel, remaining: phases}
+	g.arm()
+	return g
+}
+
+func (g *diagProbeGuard) arm() {
+	phase := g.remaining[0]
+	g.expires = time.Now().Add(phase.limit)
+	g.timer = time.AfterFunc(phase.limit, func() { g.cancel(fmt.Errorf("%s: %w", phase.name, context.DeadlineExceeded)) })
+}
+
+func (g *diagProbeGuard) complete() error {
+	// A delayed timer callback cannot let a late receipt reset the guard.
+	if !g.timer.Stop() || !time.Now().Before(g.expires) {
+		return fmt.Errorf("%s: %w", g.remaining[0].name, context.DeadlineExceeded)
+	}
+	return nil
+}
+
+func (g *diagProbeGuard) Write(data []byte) (int, error) {
+	for i, receipt := range data {
+		phase := g.remaining[0]
+		if phase.receipt == 0 || receipt != phase.receipt {
+			err := fmt.Errorf("%s: unexpected native probe receipt %q", phase.name, receipt)
+			g.cancel(err)
+			return i, err
+		}
+		if err := g.complete(); err != nil {
+			g.cancel(err)
+			return i, err
+		}
+		g.remaining = g.remaining[1:]
+		g.arm()
+	}
+	return len(data), nil
+}
+
+func (g *diagProbeGuard) finish() error {
+	phase := g.remaining[0]
+	if err := g.complete(); err != nil {
+		return err
+	}
+	if phase.receipt != 0 {
+		return fmt.Errorf("%s: process exited before receipt %q", phase.name, phase.receipt)
+	}
+	return nil
+}
+
+func TestDiagnosticWrapperNativeProbeGuards(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const receipts = "SCJ"
+		limits := [...]time.Duration{30 * time.Second, 30 * time.Second, 5 * time.Second, 5 * time.Second}
+		// A healthy cold run can outlast the former aggregate 30s guard.
+		// A single stuck step still cancels the command at its own boundary.
+		for stall := 0; stall <= len(limits); stall++ {
+			ctx, cancel := context.WithCancelCause(t.Context())
+			g := startDiagProbe(cancel, true)
+			for i, limit := range limits {
+				time.Sleep(limit - time.Nanosecond)
+				synctest.Wait()
+				if ctx.Err() != nil {
+					t.Fatalf("early cancellation in phase %d: %v", i, context.Cause(ctx))
+				}
+				if i == stall {
+					time.Sleep(time.Nanosecond)
+					synctest.Wait()
+					if !errors.Is(context.Cause(ctx), context.DeadlineExceeded) || !errors.Is(g.finish(), context.DeadlineExceeded) {
+						t.Fatalf("phase %d failed to enforce deadline", i)
+					}
+					break
+				}
+				if i < len(receipts) {
+					if _, err := g.Write([]byte{receipts[i]}); err != nil {
+						t.Fatal(err)
+					}
+				} else if err := g.finish(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cancel(nil)
+		}
+		for _, invalid := range []string{"", "S", "SC", "C", "SS", "SJ", "SCJJ", "SCJ\x00"} {
+			ctx, cancel := context.WithCancelCause(t.Context())
+			g := startDiagProbe(cancel, true)
+			_, writeErr := g.Write([]byte(invalid))
+			if finishErr := g.finish(); (writeErr == nil && finishErr == nil) || (writeErr != nil && ctx.Err() == nil) {
+				t.Fatalf("probe accepted missing or invalid receipt sequence %q", invalid)
+			}
+			cancel(nil)
+		}
+	})
+}
+
+func runDiagProbe(t *testing.T, admission bool, args ...string) {
+	t.Helper()
+	ctx, cancel := context.WithCancelCause(t.Context())
+	defer cancel(nil)
+	command := exec.CommandContext(ctx, os.Getenv(diagPowerShellIdentity), append([]string{"-NoProfile", "-NonInteractive"}, args...)...)
+	command.WaitDelay = 250 * time.Millisecond
+	var output diagOutput
+	command.Stderr = struct{ io.Writer }{&output} // use the bounded Write, not bytes.Buffer.ReadFrom
+	guard := startDiagProbe(cancel, admission)
+	command.Stdout = guard
+	runErr := command.Run()
+	if err := errors.Join(context.Cause(ctx), guard.finish(), runErr); err != nil {
+		t.Fatalf("native probe during %s: %v; stderr: %s", guard.remaining[0].name, err, output.String())
+	}
+}
+
+func TestDiagnosticWrapperNativeImageAccess(t *testing.T) {
+	runDiagProbe(t, false, "-Command", diagProbeStartup+"exit 0")
 }
 
 func TestDiagnosticWrapperNativeSupervisorAdmission(t *testing.T) {
@@ -530,13 +669,16 @@ func TestDiagnosticWrapperNativeSupervisorAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	owner := &diagInvocation{job: job}
 	defer func() {
-		if err := windows.CloseHandle(job); err != nil {
-			t.Error(err)
+		// Keep the same accounting and retirement fence on every failure path.
+		owner.retireJob(t)
+		if !owner.jobJoined || !owner.jobClosed || owner.forcedCleanup ||
+			owner.accounting.TotalProcesses < 1 || owner.accounting.ActiveProcesses != 0 {
+			t.Errorf("native supervisor admission or retirement unconfirmed: %+v", owner.accounting)
 		}
 	}()
-	script := `
-$ErrorActionPreference='Stop'
+	script := diagProbeStartup + `
 [Console]::Error.WriteLine('admission: compiling native probe')
 Add-Type -TypeDefinition @'
 using System;using System.Runtime.InteropServices;using System.ComponentModel;
@@ -549,9 +691,13 @@ public static class AdmissionProbe {
  public static void Join(string n) {var j=OpenJobObject(5,false,n);if(j==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastWin32Error(),"open");try{if(!AssignProcessToJobObject(j,GetCurrentProcess()))throw new Win32Exception(Marshal.GetLastWin32Error(),"assign");bool m;if(!IsProcessInJob(GetCurrentProcess(),j,out m)||!m)throw new Exception("not member");}finally{if(!CloseHandle(j))throw new Win32Exception(Marshal.GetLastWin32Error(),"close");}}
 }
 '@
+[Console]::Out.Write('C')
+[Console]::Out.Flush()
 [Console]::Error.WriteLine('admission: joining parent job')
 [AdmissionProbe]::Join('Local\GoClusterDiagWrapper-` + fixture.nonce + `')
 [Console]::Error.WriteLine('admission: joined parent job')
+[Console]::Out.Write('J')
+[Console]::Out.Flush()
 exit 0
 `
 	units := utf16.Encode([]rune(script))
@@ -559,19 +705,5 @@ exit 0
 	for i, unit := range units {
 		encoded[2*i], encoded[2*i+1] = byte(unit), byte(unit>>8)
 	}
-	// Allow extra time for cold startup and compilation on shared CI hosts while
-	// retaining a finite deadline and distinguishing it from admission errors.
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, os.Getenv(diagPowerShellIdentity), "-NoProfile", "-NonInteractive",
-		"-EncodedCommand", base64.StdEncoding.EncodeToString(encoded))
-	command.WaitDelay = 250 * time.Millisecond
-	output, err := command.CombinedOutput()
-	if err != nil {
-		t.Fatalf("native supervisor admission probe failed: %v; context: %v; output: %s", err, ctx.Err(), output)
-	}
-	accounting, err := diagAwaitJob(job)
-	if err != nil || accounting.TotalProcesses < 1 || accounting.ActiveProcesses != 0 {
-		t.Fatalf("native supervisor did not retire: %+v / %v", accounting, err)
-	}
+	runDiagProbe(t, true, "-EncodedCommand", base64.StdEncoding.EncodeToString(encoded))
 }

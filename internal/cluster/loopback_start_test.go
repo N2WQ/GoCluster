@@ -54,7 +54,7 @@ func TestLoopbackFixtureOwnership(t *testing.T) {
 		t.Fatal("configured peer start after loopback")
 	}
 
-	correctionEvidenceLogin(t, telnetPort, "DL1ABC", "OFF")
+	correctionEvidenceLogin(t, server, telnetPort, "DL1ABC", "OFF")
 	f := correctionEvidencePeerFixture{owner: t.Context(), manager: manager, address: fmt.Sprintf("127.0.0.1:%d", peerPort)}
 	f.login(t)
 	if calls := server.ListClientCallsigns(); len(calls) != 1 || calls[0] != "DL1ABC" {

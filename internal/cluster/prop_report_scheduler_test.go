@@ -6,6 +6,7 @@ import (
 	"log"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -139,34 +140,36 @@ func (s *stubReportRunner) Run(ctx context.Context, job propReportJob) error {
 }
 
 func TestPropReportSchedulerSkipsDuplicate(t *testing.T) {
-	runner := &stubReportRunner{
-		started: make(chan propReportJob, 1),
-		block:   make(chan struct{}),
-	}
-	logger := log.New(io.Discard, "", 0)
-	scheduler := newPropReportScheduler(runner, logger, 250*time.Millisecond)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	scheduler.Start(ctx)
+	synctest.Test(t, func(t *testing.T) {
+		runner := &stubReportRunner{
+			started: make(chan propReportJob, 1),
+			block:   make(chan struct{}),
+		}
+		logger := log.New(io.Discard, "", 0)
+		scheduler := newPropReportScheduler(runner, logger, 250*time.Millisecond)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer func() { cancel(); scheduler.Wait() }()
+		if !scheduler.Start(ctx) {
+			t.Fatal("scheduler did not start")
+		}
 
-	jobDate := time.Date(2026, time.January, 23, 0, 0, 0, 0, time.UTC)
-	if !scheduler.Enqueue(propReportJob{Date: jobDate, LogPath: "data/logs/23-Jan-2026.log"}) {
-		t.Fatalf("expected initial enqueue to succeed")
-	}
+		jobDate := time.Date(2026, time.January, 23, 0, 0, 0, 0, time.UTC)
+		if !scheduler.Enqueue(propReportJob{Date: jobDate, LogPath: "data/logs/23-Jan-2026.log"}) {
+			t.Fatalf("expected initial enqueue to succeed")
+		}
 
-	select {
-	case <-runner.started:
-	case <-time.After(200 * time.Millisecond):
-		t.Fatalf("runner did not start")
-	}
+		select {
+		case <-runner.started:
+		case <-time.After(200 * time.Millisecond):
+			t.Fatalf("runner did not start")
+		}
 
-	if scheduler.Enqueue(propReportJob{Date: jobDate, LogPath: "data/logs/23-Jan-2026.log"}) {
-		t.Fatalf("expected duplicate enqueue to be skipped")
-	}
+		if scheduler.Enqueue(propReportJob{Date: jobDate, LogPath: "data/logs/23-Jan-2026.log"}) {
+			t.Fatalf("expected duplicate enqueue to be skipped")
+		}
 
-	close(runner.block)
-	cancel()
-	scheduler.Wait()
+		close(runner.block)
+	})
 }
 
 func TestPropReportSchedulerDropsWhenQueueFull(t *testing.T) {

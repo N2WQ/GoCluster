@@ -23,6 +23,10 @@ import (
 )
 
 func TestGetBackoffSleepTime(t *testing.T) {
+	runMQTTClock(t, checkBackoffSleepTime)
+}
+
+func checkBackoffSleepTime(t *testing.T) {
 	// Test for adding new situation
 	controller := newBackoffController()
 	if s, c := controller.getBackoffSleepTime("not-exist", 1 * time.Second, 5 * time.Second, 1 * time.Second, false); !((s == 1 * time.Second) && !c) {
@@ -38,12 +42,38 @@ func TestGetBackoffSleepTime(t *testing.T) {
 		t.Errorf("A same situation is called three times. 10 * 2 * 2 = 40 but maxSleepPeriod is 30. So the next period should be 30. s:%d c%t", s, c)
 	}
 
-	// Test for initialization by elapsed time.
-	controller.getBackoffSleepTime("elapsed", 1 * time.Second, 128 * time.Second, 1 * time.Second, false)
-	controller.getBackoffSleepTime("elapsed", 1 * time.Second, 128 * time.Second, 1 * time.Second, false)
-	time.Sleep((1 * 2 + 1 * 2 + 1) * time.Second)
-	if s, c := controller.getBackoffSleepTime("elapsed", 1 * time.Second, 128 * time.Second, 1 * time.Second, false); !((s == 1 * time.Second) && !c) {
-		t.Errorf("Initialization should be triggered by elapsed time. s:%d c%t", s, c)
+	// After two failures the previous period is 2s. With 1s of process
+	// time the window closes strictly after 2s + 2*1s. Keep the original
+	// five-second observation and check both sides of the cutoff.
+	for _, tc := range []struct {
+		situation string
+		elapsed   time.Duration
+		want      time.Duration
+		continual bool
+	}{
+		{"elapsed", 5 * time.Second, time.Second, false},
+		{"inside", backoffInsideWindow, 4 * time.Second, true},
+		{"after", 4*time.Second + time.Nanosecond, time.Second, false},
+	} {
+		step := func() (time.Duration, bool) {
+			return controller.getBackoffSleepTime(tc.situation, time.Second, 128*time.Second, time.Second, false)
+		}
+		if s, c := step(); s != time.Second || c {
+			t.Fatalf("first failure: period=%s continual=%t", s, c)
+		}
+		status := controller.statusMap[tc.situation]
+		ageBackoff(status, time.Second)
+		first := status.lastErrorTime
+		if s, c := step(); s != 2*time.Second || !c {
+			t.Fatalf("second failure: period=%s continual=%t", s, c)
+		}
+		if status.lastErrorTime.Sub(first) < time.Second {
+			t.Fatal("second failure did not advance the last error timestamp")
+		}
+		ageBackoff(status, tc.elapsed)
+		if s, c := step(); s != tc.want || c != tc.continual {
+			t.Errorf("after %s: period=%s continual=%t, want %s/%t", tc.elapsed, s, c, tc.want, tc.continual)
+		}
 	}
 
 	// Test when initial and max period is same.

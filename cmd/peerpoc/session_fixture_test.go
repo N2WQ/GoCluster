@@ -199,12 +199,13 @@ func (c *fixtureProbeConn) writes() []string {
 }
 
 type fixtureProbeTicker struct {
-	createdAt   time.Time
-	ticks       chan time.Time
-	stopEntered chan struct{}
-	stopRelease <-chan struct{}
-	stopped     chan struct{}
-	stops       atomic.Int32
+	createdAt    time.Time
+	createdOrder int64
+	ticks        chan time.Time
+	stopEntered  chan struct{}
+	stopRelease  <-chan struct{}
+	stopped      chan struct{}
+	stops        atomic.Int32
 }
 
 func (t *fixtureProbeTicker) Ticks() <-chan time.Time { return t.ticks }
@@ -220,6 +221,7 @@ func (t *fixtureProbeTicker) Stop() {
 }
 
 type fixtureProbeTickers struct {
+	events      *atomic.Int64
 	created     chan *fixtureProbeTicker
 	count       atomic.Int32
 	stopRelease <-chan struct{}
@@ -233,6 +235,9 @@ func newFixtureProbeTickers() *fixtureProbeTickers {
 func (f *fixtureProbeTickers) newTicker(time.Duration) probeTicker {
 	t := &fixtureProbeTicker{ticks: make(chan time.Time, 1), stopEntered: make(chan struct{}),
 		stopped: make(chan struct{}), stopRelease: f.stopRelease, createdAt: time.Now()}
+	if f.events != nil {
+		t.createdOrder = f.events.Add(1)
+	}
 	if f.unbuffered {
 		t.ticks = make(chan time.Time)
 	}
@@ -270,6 +275,7 @@ func newProbeFixtureWithTimestamp(t *testing.T, cfg probeConfig, decorate func(*
 	if tickers == nil {
 		tickers = newFixtureProbeTickers()
 	}
+	tickers.events = &conn.events
 	f := &probeFixture{guard: guard, cancel: cancel, conn: conn, peer: remote,
 		wire: bufio.NewReader(remote), tickers: tickers, result: make(chan error, 1), done: make(chan struct{})}
 	f.session = newProbeSession(ctx, cfg, conn, timestamps, now, tickers.newTicker)

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/filter"
@@ -105,40 +106,53 @@ func (c *baseQuotaObservedConn) Close() error {
 }
 
 func TestBaseSessionQuotaNonreadingRejectedPeer(t *testing.T) {
-	s := newBaseQuotaServer(t, 0, 1)
-	s.maxPreloginSessions = 1
-	s.rejectWriteDeadline = 150 * time.Millisecond
-	owner := configurationTestClient(s, "K1ABC-1")
-	s.registerClient(owner)
-	t.Cleanup(func() { s.unregisterClient(owner) })
-	ticket, reason := s.tryAcquirePrelogin(tcpAddr("203.0.113.5", 1000))
-	if ticket == nil || reason != "" {
-		t.Fatalf("prelogin ticket: %v, %q", ticket, reason)
-	}
-	serverEnd, peer := net.Pipe()
-	t.Cleanup(func() { _ = peer.Close(); _ = serverEnd.Close() })
-	observed := &baseQuotaObservedConn{Conn: serverEnd, writeStarted: make(chan struct{}), closed: make(chan struct{})}
-	handlerDone := make(chan struct{})
-	go func() { defer close(handlerDone); s.handleClient(observed, ticket) }()
-	ceilingReadThrough(t, peer, "login: ")
-	if _, err := io.WriteString(peer, "K1ABC-2\r\n"); err != nil {
-		t.Fatal(err)
-	}
-	waitConfigurationTest(t, observed.writeStarted)
-	if got := s.PreloginAdmissionMetricSnapshot().Active; got != 1 {
-		t.Fatalf("blocked rejection retained %d prelogin tickets, want 1", got)
-	}
-	select {
-	case <-observed.closed:
-		t.Fatal("connection closed before blocked write was checked")
-	case <-handlerDone:
-		t.Fatal("handler released ownership before rejection finished")
-	default:
-	}
-	waitConfigurationTest(t, observed.closed)
-	waitConfigurationTest(t, handlerDone)
-	if got := s.PreloginAdmissionMetricSnapshot(); got.Active != 0 || got.BaseSessionRejects != 1 || s.GetClientCount() != 1 {
-		t.Fatalf("after blocked rejection: %+v registered=%d", got, s.GetClientCount())
-	}
-	recheckNoProfile(t, "K1ABC-2")
+	synctest.Test(t, func(t *testing.T) {
+		s := newBaseQuotaServer(t, 0, 1)
+		s.maxPreloginSessions = 1
+		s.rejectWriteDeadline = 150 * time.Millisecond
+		owner := configurationTestClient(s, "K1ABC-1")
+		s.registerClient(owner)
+		t.Cleanup(func() { s.unregisterClient(owner) })
+		ticket, reason := s.tryAcquirePrelogin(tcpAddr("203.0.113.5", 1000))
+		if ticket == nil || reason != "" {
+			t.Fatalf("prelogin ticket: %v, %q", ticket, reason)
+		}
+		serverEnd, peer := net.Pipe()
+		t.Cleanup(func() { _ = peer.Close(); _ = serverEnd.Close() })
+		observed := &baseQuotaObservedConn{Conn: serverEnd, writeStarted: make(chan struct{}), closed: make(chan struct{})}
+		handlerDone := make(chan struct{})
+		go func() { defer close(handlerDone); s.handleClient(observed, ticket) }()
+		ceilingReadThrough(t, peer, "login: ")
+		if _, err := io.WriteString(peer, "K1ABC-2\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		waitConfigurationTest(t, observed.writeStarted)
+		// The handler and writer must both block before the rejection deadline.
+		// The unbuffered peer never receives the banner.
+		synctest.Wait()
+		time.Sleep(s.rejectWriteDeadline - time.Nanosecond)
+		synctest.Wait()
+		if got := s.PreloginAdmissionMetricSnapshot().Active; got != 1 {
+			t.Fatalf("blocked rejection retained %d prelogin tickets, want 1", got)
+		}
+		select {
+		case <-observed.closed:
+			t.Fatal("connection closed before blocked write was checked")
+		case <-handlerDone:
+			t.Fatal("handler released ownership before rejection finished")
+		default:
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		select {
+		case <-observed.closed:
+		default:
+			t.Fatal("stalled rejection not closed at rejection deadline")
+		}
+		waitConfigurationTest(t, handlerDone)
+		if got := s.PreloginAdmissionMetricSnapshot(); got.Active != 0 || got.BaseSessionRejects != 1 || s.GetClientCount() != 1 {
+			t.Fatalf("after blocked rejection: %+v registered=%d", got, s.GetClientCount())
+		}
+		recheckNoProfile(t, "K1ABC-2")
+	})
 }
