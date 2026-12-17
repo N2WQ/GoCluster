@@ -13,7 +13,7 @@ import (
 	"dxcluster/stats"
 )
 
-func shippedFloodPolicy(t *testing.T) config.FloodControlConfig {
+func shippedFloodPolicy(t testing.TB) config.FloodControlConfig {
 	t.Helper()
 	cfg, err := config.Load(filepath.Join("..", "data", "config"))
 	if err != nil {

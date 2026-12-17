@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0425 | Bounded flood event summaries | Accepted | 2026-12-16 | shared ingest, logging | none | none | [ADR-0425](decisions/ADR-0425-flood-event-log.md) |
 | ADR-0424 | Share daily release admission across both schedulers | Accepted | 2026-12-16 | release tooling | extends ADR-0420 and ADR-0422 | none | [ADR-0424](decisions/ADR-0424-dual-release-scheduling.md) |
 | ADR-0423 | Optional CW observation agreement | Accepted | 2026-12-16 | path reliability, cluster, telnet | none | none | [ADR-0423](decisions/ADR-0423-cw-agreement.md) |
 | ADR-0422 | Isolate the external scheduler rehearsal | Accepted | 2026-12-16 | release tooling | none | none | [ADR-0422](decisions/ADR-0422-scheduler-proof.md) |

@@ -1,3 +1,4 @@
+// File role: Own the logging generation and isolate each file behind its bounded worker.
 package cluster
 
 import (
@@ -18,6 +19,12 @@ import (
 // worker owns its sink and keeps its slot until a blocked operation returns.
 type v6FileEmitter struct {
 	handles [asynclog.MaxStreams]asynclog.Handle
+}
+
+// Flood summaries are submitted in batches by one producer. The file worker
+// can only free capacity between this observation and the next submission.
+func (e *v6FileEmitter) floodQueueFull() bool {
+	return e.handles[streamFloodEvents].Stats().Queued >= asynclog.SingleQueueSize
 }
 
 func (e *v6FileEmitter) Emit(stream uint8, at time.Time, payload []byte) bool {

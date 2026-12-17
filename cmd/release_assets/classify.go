@@ -69,7 +69,7 @@ var publicTextSettings = map[string]string{
 // These node-local stores, downloaded snapshots, credentials and external
 // installations may be named in public YAML but never authorize copying them.
 var localSettings = map[string]string{
-	"app.yaml": `logging.dir logging.dropped_calls.dir logging.ingest_connections.dir logging.login_attempts.dir
+	"app.yaml": `logging.dir logging.dropped_calls.dir logging.flood_events.dir logging.ingest_connections.dir logging.login_attempts.dir
 		logging.peer_connections.dir logging.propagation.dir logging.reputation_drops.dir logging.telnet_connections.dir`,
 	"archive.yaml": `archive.db_path bulletin_archive.path`,
 	"data.yaml": `fcc_uls.archive_path fcc_uls.db_path fcc_uls.temp_dir grid_db

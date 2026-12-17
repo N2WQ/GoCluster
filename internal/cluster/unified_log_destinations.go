@@ -20,7 +20,7 @@ const (
 // fileDestinationConfigs supplies the complete generation at once, before
 // starting the workers. cfg is already normalized by the config loader.
 func fileDestinationConfigs(cfg config.LoggingConfig, rotate logRotateHook) []logfiles.DestinationConfig {
-	result := make([]logfiles.DestinationConfig, 0, 11)
+	result := make([]logfiles.DestinationConfig, 0, 12)
 	retention := func(days int) int {
 		if days > 0 {
 			return days
@@ -90,6 +90,11 @@ func fileDestinationConfigs(cfg config.LoggingConfig, rotate logRotateHook) []lo
 	addEvent(streamReputationDrops, cfg.ReputationDrops)
 	addEvent(streamTelnetConnections, cfg.TelnetConnections)
 	addEvent(streamIngestConnections, cfg.IngestConnections)
+	if flood := cfg.FloodEvents; flood.Enabled {
+		// Each summary covers its own interval. Identical counts in successive
+		// intervals must survive, so this stream has no dedupe processor.
+		add(streamFloodEvents, flood.Dir, flood.RetentionDays, nil)
+	}
 	peer := cfg.PeerConnections
 	if peer.Enabled {
 		window := time.Duration(peer.DedupeWindowSeconds) * time.Second

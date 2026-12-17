@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0160 | Flood suppressions missing from the system log | Monitoring | 2026-12-16 | flood diagnostics | ADR-0425 | `docs/troubleshooting/TSR-0160-flood-log.md` |
 | TSR-0159 | Unexpected RTTY and inherited spot modes | Monitoring | 2026-12-15 | human telnet, mode inference | ADR-0418 | `docs/troubleshooting/TSR-0159-mode-evidence.md` |
 | TSR-0158 | DXSpider link falls back to traditional startup | Monitoring | 2026-12-15 | peer | ADR-0417 | `docs/troubleshooting/TSR-0158-dxspider-login.md` |
 | TSR-0157 | Stale published code maps | Monitoring | 2026-12-14 | workflow, Git hooks | ADR-0413 | `docs/troubleshooting/TSR-0157-stale-published-code-maps.md` |

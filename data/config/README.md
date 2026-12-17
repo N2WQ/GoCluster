@@ -342,6 +342,50 @@ match runtime traffic. Its normalized threshold can enforce after restart with
 the repaired loader. The earlier loader repair preserved policy.
 Adopting the current shipped file separately activates suppression. See [TSR-0133](../../docs/troubleshooting/TSR-0133-flood-configuration-contract.md).
 
+### Flood event log
+
+The shipped `app.yaml` enables `logging.flood_events` with a dedicated directory
+`data/logs/flood_events` and seven days of retention. The active file is
+`flood_events.log`. Rotation follows the shared UTC daily writer. Give it a
+unique directory. Older configurations without the block keep this log off.
+When supplying the block, set `enabled`, `dir` and `retention_days`. Zero days
+inherits the main retention setting. Restart after changes. Restrict access
+because records can contain callsigns and reported IP addresses.
+
+One example, with timestamps omitted for readability, is
+
+```text
+event=flood source=PEER rule=decall actor=W1ABC threshold=12 window=1m0s observed=107 peak=87 breaches=83 suppressed=83 incomplete=false
+```
+
+- The controller closes intervals every `flood_control.log_interval_seconds`
+  (300 seconds shipped) from startup, even after traffic stops. UTC `start`
+  is inclusive and `end` exclusive. Graceful shutdown submits the last partial
+  interval. File timestamps reflect submission. Check records inside the file
+  even if the folder date looks old.
+- Only actors that breached a rule get detailed rows. Actors use URL query
+  escaping. `observed` includes all tracked arrivals during that interval for
+  this source, rule and actor. `peak` is the largest rolling count at an
+  arrival, including prior-interval history and the exact window cutoff.
+  Diagnostics use elapsed time in processing order. Enforcement keeps the
+  original arrival clock. Concurrent arrivals can therefore produce a real
+  breach even when the diagnostic peak is at or below the threshold.
+- `breaches` counts each rule exceeded. Only the winning rule increments
+  `suppressed`, `dropped` or `observe_only`. Sum that field across completed
+  records including summaries, never sum breaches to infer blocked spots.
+  Downstream queue drops are separate. A burst can reflect legitimate use.
+- `peak>=` and `incomplete=true` flag a lower bound. A missing sample can
+  affect later windows. The flag clears for a fresh interval with complete
+  evidence. `event=flood_summary` reports unattributed counts when actor
+  detail cannot fit, including keys over 64 bytes and full capture batches.
+  A lost batch suffix has its own time span. `tracking_overflow` means a
+  policy table skipped an unseen key. Other rules can still apply.
+- The writer has a bounded queue. A stalled disk, abrupt exit or very large
+  burst can lose records. Check system warnings for rejected submissions.
+  A file is best-effort evidence and may differ from the live dashboard.
+
+See [ADR-0425](../../docs/decisions/ADR-0425-flood-event-log.md).
+
 ### Secondary frequency-change policy
 
 `dedupe.yaml` requires this complete startup-owned subtree, including when off:

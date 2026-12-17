@@ -28,6 +28,7 @@ func validateLogFolderNames(cfg *Config) error {
 	add(l.TelnetConnections.Enabled, "logging.telnet_connections", l.TelnetConnections.Dir)
 	add(l.IngestConnections.Enabled, "logging.ingest_connections", l.IngestConnections.Dir)
 	add(l.PeerConnections.Enabled, "logging.peer_connections", l.PeerConnections.Dir)
+	add(l.FloodEvents.Enabled, "logging.flood_events", l.FloodEvents.Dir)
 	if l.DroppedCalls.Enabled {
 		add(l.DroppedCalls.BadDEDX, "logging.dropped_calls.bad_de_dx", filepath.Join(l.DroppedCalls.Dir, "bad_de_dx"))
 		add(l.DroppedCalls.NoLicense, "logging.dropped_calls.no_license", filepath.Join(l.DroppedCalls.Dir, "no_license"))

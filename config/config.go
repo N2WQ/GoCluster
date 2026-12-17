@@ -441,6 +441,7 @@ type LoggingConfig struct {
 	TelnetConnections       EventFileLoggingConfig   `yaml:"telnet_connections"`
 	IngestConnections       EventFileLoggingConfig   `yaml:"ingest_connections"`
 	PeerConnections         EventFileLoggingConfig   `yaml:"peer_connections"`
+	FloodEvents             FloodEventLoggingConfig  `yaml:"flood_events" json:"-"` // File-only diagnostics do not affect replay fingerprints.
 	Propagation             PropagationLoggingConfig `yaml:"propagation"`
 }
 
@@ -461,6 +462,14 @@ type EventFileLoggingConfig struct {
 	Dir                 string `yaml:"dir"`
 	RetentionDays       int    `yaml:"retention_days"`
 	DedupeWindowSeconds int    `yaml:"dedupe_window_seconds"`
+}
+
+// FloodEventLoggingConfig controls flood summaries. Each interval carries
+// independent counts, so repeated lines must never be deduplicated.
+type FloodEventLoggingConfig struct {
+	Enabled       bool   `yaml:"enabled"`
+	Dir           string `yaml:"dir"`
+	RetentionDays int    `yaml:"retention_days"`
 }
 
 // PropagationLoggingConfig controls file-only path/propagation aggregate logs.
@@ -1710,6 +1719,11 @@ func LoadWithDiagnostics(path string) (*Config, LoadDiagnostics, error) {
 		cfg.Server.DiscoverPublicIPv4 = cfg.Peering.AdvertiseExternalIP
 	}
 	cfg.LoadedFrom = filepath.Clean(path)
+	// Older configurations omit the entire section. Keep it disabled while
+	// still validating a supplied directory even when logging is switched off.
+	if !yamlKeyPresent(raw, "logging", "flood_events") {
+		cfg.Logging.FloodEvents.Dir = filepath.Join(strings.TrimSpace(cfg.Logging.Dir), "flood_events")
+	}
 	if err := validateConfiguredRuntimeValues(cfg); err != nil {
 		return nil, diagnostics, err
 	}
@@ -1814,6 +1828,11 @@ func normalizeLoggingAndPropReportConfig(cfg *Config, presence loadRawPresence) 
 	}
 	if err := normalizeEventFileLoggingConfigs(cfg, presence); err != nil {
 		return err
+	}
+	flood := &cfg.Logging.FloodEvents
+	flood.Dir = strings.TrimSpace(flood.Dir)
+	if flood.RetentionDays == 0 {
+		flood.RetentionDays = cfg.Logging.RetentionDays
 	}
 	if err := normalizePropagationLoggingConfig(cfg, presence); err != nil {
 		return err
@@ -3869,6 +3888,10 @@ func (c *Config) PrintTo(w io.Writer) {
 		c.Logging.TelnetConnections.Enabled,
 		c.Logging.IngestConnections.Enabled,
 		c.Logging.PeerConnections.Enabled)
+	fmt.Fprintf(w, "Flood event log: enabled=%t dir=%s retention_days=%d\n",
+		c.Logging.FloodEvents.Enabled,
+		c.Logging.FloodEvents.Dir,
+		c.Logging.FloodEvents.RetentionDays)
 	fmt.Fprintf(w, "Propagation log: enabled=%t dir=%s retention_days=%d\n",
 		c.Logging.Propagation.Enabled,
 		c.Logging.Propagation.Dir,

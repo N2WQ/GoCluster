@@ -267,6 +267,7 @@ var runtimeAllowZeroSettings = map[string]struct{}{
 	"telnet.bulletin_dedupe_window_seconds":                                    {},
 	"logging.drop_dedupe_window_seconds":                                       {},
 	"logging.propagation.retention_days":                                       {},
+	"logging.flood_events.retention_days":                                      {},
 	"logging.dropped_calls.dedupe_window_seconds":                              {},
 	"logging.login_attempts.retention_days":                                    {},
 	"logging.login_attempts.dedupe_window_seconds":                             {},
@@ -453,7 +454,8 @@ func collectStructPresenceDiagnostics(raw map[string]any, t reflect.Type, prefix
 		value, present := yamlValueAt(raw, path...)
 		// These settings can be absent on older deployments. Supplied
 		// sections still require their complete operator contract.
-		if !present && (joined == "web" || joined == "rbn_node_locations" || joined == "peering.advertise_external_ip" || joined == "server.discover_public_ipv4") {
+		if !present && (joined == "web" || joined == "rbn_node_locations" || joined == "logging.flood_events" ||
+			joined == "peering.advertise_external_ip" || joined == "server.discover_public_ipv4") {
 			continue
 		}
 		if !present {

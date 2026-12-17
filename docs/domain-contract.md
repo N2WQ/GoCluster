@@ -196,6 +196,10 @@ The [native output guide](../telnet/README.md#ve7cc-native-spot-output) and
   suppresses excess arrivals across all four rules. Suppressed arrivals still
   count against each applicable allowance. The limits have not been calibrated
   against representative production contest traffic.
+- The optional [flood event log](../data/config/README.md#flood-event-log)
+  counts every breached rule and credits one winning action per decision.
+  Its bounded diagnostic history has no authority over enforcement. Incomplete
+  peaks are lower bounds. Tracking overflow remains a separate fail-open count.
 - Native DECALL values remain required/validated but inactive. See
   [ADR-0353](decisions/ADR-0353-native-reporter-quota-exemption.md).
 

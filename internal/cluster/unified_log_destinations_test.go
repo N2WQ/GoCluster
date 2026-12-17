@@ -78,10 +78,11 @@ func TestFileDestinationConfigsCompleteNormalizedSet(t *testing.T) {
 		DroppedCalls:  config.DroppedCallLoggingConfig{Enabled: true, Dir: "logs/drops", RetentionDays: 0, DedupeWindowSeconds: 7, BadDEDX: true, NoLicense: true, Harmonics: true},
 		LoginAttempts: event("logs/login", 2), ReputationDrops: event("logs/reputation", 4), TelnetConnections: event("logs/telnet", 5), IngestConnections: event("logs/ingest", 6), PeerConnections: event("logs/peer", 8),
 	}
+	cfg.FloodEvents.Enabled, cfg.FloodEvents.Dir = true, "logs/flood_events"
 	called := false
 	hook := func(time.Time, string, string) { called = true }
 	got := fileDestinationConfigs(cfg, hook)
-	if len(got) != 11 {
+	if len(got) != 12 {
 		t.Fatalf("got %d destinations", len(got))
 	}
 	expected := map[uint8]struct {
@@ -90,6 +91,7 @@ func TestFileDestinationConfigsCompleteNormalizedSet(t *testing.T) {
 		processor bool
 	}{
 		streamSystemFile: {"logs/system", 9, false}, streamPropagation: {"logs/propagation", 3, false},
+		streamFloodEvents:    {"logs/flood_events", 9, false},
 		streamDroppedBadCall: {filepath.Join("logs/drops", "bad_de_dx"), 9, true}, streamDroppedUnlicensed: {filepath.Join("logs/drops", "no_license"), 9, true}, streamDroppedHarmonic: {filepath.Join("logs/drops", "harmonics"), 9, true},
 		streamLoginAttempts: {"logs/login", 2, true}, streamReputationDrops: {"logs/reputation", 4, true}, streamTelnetConnections: {"logs/telnet", 5, true}, streamIngestConnections: {"logs/ingest", 6, true}, streamPeerConnections: {"logs/peer", 8, true}, streamPeerOverlong: {peerOverlongPath, 0, false},
 	}
@@ -153,8 +155,9 @@ func TestFileDestinationConfigsDetachAcceptedPathBacking(t *testing.T) {
 		DroppedCalls:  config.DroppedCallLoggingConfig{Enabled: true, Dir: borrowed, BadDEDX: true, NoLicense: true, Harmonics: true},
 		LoginAttempts: event, ReputationDrops: event, TelnetConnections: event, IngestConnections: event, PeerConnections: event,
 	}
+	cfg.FloodEvents.Enabled, cfg.FloodEvents.Dir = true, borrowed
 	got := fileDestinationConfigs(cfg, nil)
-	if len(got) != 11 {
+	if len(got) != 12 {
 		t.Fatalf("destinations=%d", len(got))
 	}
 	for _, item := range got {
@@ -191,7 +194,7 @@ func TestFileDestinationConfigsDetachAcceptedPathBacking(t *testing.T) {
 func TestFileDestinationConfigsAllMaximumPathsHaveIndependentBacking(t *testing.T) {
 	// Use a near-maximum path that requires separator conversion on Windows and
 	// still leaves room for each dropped-call leaf. The live mapping can contain
-	// all ten daily paths at once, even when they came from the same input.
+	// all eleven daily paths at once, even when they came from the same input.
 	path := strings.Repeat("a/", (maxConfiguredLogPathBytes-64)/2) + "leaf"
 	event := config.EventFileLoggingConfig{Enabled: true, Dir: path, DedupeWindowSeconds: 1}
 	cfg := config.LoggingConfig{
@@ -200,9 +203,10 @@ func TestFileDestinationConfigsAllMaximumPathsHaveIndependentBacking(t *testing.
 		DroppedCalls:  config.DroppedCallLoggingConfig{Enabled: true, Dir: path, BadDEDX: true, NoLicense: true, Harmonics: true, DedupeWindowSeconds: 1},
 		LoginAttempts: event, ReputationDrops: event, TelnetConnections: event, IngestConnections: event, PeerConnections: event,
 	}
+	cfg.FloodEvents.Enabled, cfg.FloodEvents.Dir = true, path
 	got := fileDestinationConfigs(cfg, nil)
-	if len(got) != 11 {
-		t.Fatalf("got %d destinations, want 11", len(got))
+	if len(got) != 12 {
+		t.Fatalf("got %d destinations, want 12", len(got))
 	}
 	seen := make(map[*byte]bool)
 	var retained int
@@ -220,7 +224,7 @@ func TestFileDestinationConfigsAllMaximumPathsHaveIndependentBacking(t *testing.
 		seen[ptr] = true
 		retained += len(item.Path)
 	}
-	if len(seen) != 10 || retained > 10*maxConfiguredLogPathBytes {
+	if len(seen) != 11 || retained > 11*maxConfiguredLogPathBytes {
 		t.Fatalf("daily paths=%d, retained bytes=%d", len(seen), retained)
 	}
 }

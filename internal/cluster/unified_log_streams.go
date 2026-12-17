@@ -1,3 +1,4 @@
+// File role: Keep stream identities stable across logging restarts and map conflicts to operator names.
 package cluster
 
 // Stream identities are process-wide and stable across destination recovery.
@@ -22,6 +23,7 @@ const (
 	streamSurfaceReputation
 	streamSurfaceSystem
 	streamSystemEarly
+	streamFloodEvents
 )
 
 func logStreamName(stream uint8) string {
@@ -48,6 +50,8 @@ func logStreamName(stream uint8) string {
 		return "peer connections"
 	case streamPeerOverlong:
 		return "peer overlong"
+	case streamFloodEvents:
+		return "flood events"
 	default:
 		return "unknown"
 	}

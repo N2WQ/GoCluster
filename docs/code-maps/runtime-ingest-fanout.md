@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `7ff9bdb8581c4e83`
+- Source fingerprint: `c8aadd2fe8ae302e`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 15 | 26 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 240 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 241 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 92 |
 | `dxcluster/telnet` | `telnet` | 96 | 210 |
@@ -306,6 +306,7 @@ Test files:
 - `internal/cluster/fcc_resolver_state_test.go`
 - `internal/cluster/fcc_runtime_state_test.go`
 - `internal/cluster/fcc_state_test.go`
+- `internal/cluster/flood_event_log_test.go`
 - `internal/cluster/ft_confidence_runtime_test.go`
 - `internal/cluster/ft_expiry_bench_test.go`
 - `internal/cluster/ft_expiry_delivery_test.go`
@@ -1145,6 +1146,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0425](../decisions/ADR-0425-flood-event-log.md) | Accepted | 2026-12-16 | shared ingest, logging | `path:internal/cluster` |
 | [ADR-0423](../decisions/ADR-0423-cw-agreement.md) | Accepted | 2026-12-16 | path reliability, cluster, telnet | `area:internal/cluster, area:telnet` |
 | [ADR-0421](../decisions/ADR-0421-windows-cluster-test-progress.md) | Accepted | 2026-12-16 | Windows package tests | `path:internal/cluster` |
 | [ADR-0418](../decisions/ADR-0418-mode-evidence.md) | Accepted | 2026-12-15 | spot, ingest, output | `area:spot, path:internal/cluster, path:spot` |

@@ -1007,6 +1007,14 @@ func (r *clusterRuntime) initializePipelineCore() bool {
 	if r.cfg.FloodControl.Enabled {
 		r.floodController = floodcontrol.New(r.cfg.FloodControl, dedupInput, r.statsTracker, r.dropReporter)
 		r.floodController.SetAdmissionSink(admitPrimary)
+		if r.cfg.Logging.FloodEvents.Enabled && r.v6Logging != nil {
+			// Install before either ingress path starts. The controller flushes
+			// before file retirement and counts refused asynchronous admissions.
+			emitter := &r.v6Logging.files
+			r.floodController.SetEventLog(emitter.floodQueueFull, func(at time.Time, line []byte) bool {
+				return emitter.Emit(streamFloodEvents, at, line)
+			})
+		}
 		r.floodController.Start()
 		dedupInput = r.floodController.Input()
 		log.Printf("Flood control active with partition=%s log_interval=%ds", r.cfg.FloodControl.PartitionMode, r.cfg.FloodControl.LogIntervalSeconds)

@@ -42,6 +42,9 @@ type railState struct {
 type Controller struct {
 	mu              sync.Mutex
 	stopOnce        sync.Once
+	started         sync.Once
+	loops           sync.WaitGroup
+	events          *eventLog
 	enabled         bool
 	input           chan *spot.Spot
 	downstream      chan<- *spot.Spot
@@ -108,16 +111,24 @@ func (c *Controller) Start() {
 	if c == nil {
 		return
 	}
-	go c.run()
+	c.started.Do(func() {
+		if c.events != nil {
+			c.events.start = time.Now()
+			c.loops.Go(c.runEvents)
+		}
+		c.loops.Go(c.run)
+	})
 }
 
-// Stop terminates the run loop.
+// Stop joins the input loop and submits the final partial report. Call after
+// retiring direct producers and before shutting down the logging generation.
 func (c *Controller) Stop() {
 	if c == nil {
 		return
 	}
 	c.stopOnce.Do(func() {
 		close(c.shutdown)
+		c.loops.Wait()
 	})
 }
 
@@ -143,6 +154,9 @@ func (c *Controller) GetStats() (processed, observed, suppressed, dropped, overf
 }
 
 func (c *Controller) run() {
+	if c.events != nil {
+		defer close(c.events.done)
+	}
 	ticker := time.NewTicker(c.cleanupInterval)
 	defer ticker.Stop()
 
@@ -188,23 +202,32 @@ func (c *Controller) process(now time.Time, s *spot.Spot) bool {
 	overflowReasons := make([]string, 0, 1)
 
 	c.mu.Lock()
-	for _, rail := range c.rails {
+	var sample arrival
+	for i, rail := range c.rails {
 		// Native receiver reports do not consume a human reporting-station
 		// allowance. Other actor/resource rails retain their configured policy;
 		// PEER remains human even when its mode or comment describes a skimmer.
 		if rail.name == "decall" && spot.IsSkimmerSource(spot.SourceType(sourceType)) {
 			continue
 		}
-		action, reason, overflow := rail.observe(sourceType, actorKey(rail.name, s), now)
+		actor := actorKey(rail.name, s)
+		action, reason, overflow := rail.observe(sourceType, actor, now)
+		if c.events != nil && rail.window > 0 && actor != "" && rail.threshold(sourceType) > 0 {
+			sample.capture(i, actor, action != "", overflow)
+		}
 		if overflow {
 			overflowReasons = append(overflowReasons, reason)
 		}
 		rank := actionRank(action)
 		if rank > bestRank {
+			sample.winner = 1 << i
 			bestRank = rank
 			bestAction = action
 			bestReason = reason
 		}
+	}
+	if c.events != nil && sample.active != 0 {
+		c.events.record(sourceType, &sample)
 	}
 	c.mu.Unlock()
 

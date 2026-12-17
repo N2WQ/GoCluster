@@ -1,8 +1,11 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -271,6 +274,72 @@ func TestFileOnlyEventLogsRejectNegativeBounds(t *testing.T) {
 	}
 }
 
+func TestFloodEventLogging(t *testing.T) {
+	dir := testConfigDir(t)
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Logging.FloodEvents; !got.Enabled || got.Dir != "data/logs/flood_events" || got.RetentionDays != 7 {
+		t.Fatalf("unexpected shipped flood log: %+v", got)
+	}
+	var status strings.Builder
+	cfg.PrintTo(&status)
+	if !strings.Contains(status.String(), "Flood event log: enabled=true dir=data/logs/flood_events retention_days=7") {
+		t.Fatal("missing flood log settings in status")
+	}
+
+	removeTestConfigKey(t, dir, "app.yaml", "logging", "flood_events")
+	cfg, err = Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Logging.FloodEvents; got.Enabled || got.Dir != filepath.Join(cfg.Logging.Dir, "flood_events") {
+		t.Fatalf("unexpected legacy flood log: %+v", got)
+	}
+
+	writeTestConfigOverlay(t, dir, "app.yaml", `logging:
+  retention_days: 13
+  flood_events:
+    enabled: false
+    dir: "  custom/flood  "
+    retention_days: 0
+    dedupe_window_seconds: 120
+`)
+	cfg, diag, err := LoadWithDiagnostics(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Logging.FloodEvents; got.Enabled || got.Dir != "custom/flood" || got.RetentionDays != 13 {
+		t.Fatalf("unexpected disabled flood log: %+v", got)
+	}
+	if !strings.Contains(strings.Join(diag.Warnings, "\n"), "logging.flood_events.dedupe_window_seconds") {
+		t.Fatalf("expected unsupported dedupe setting warning, got %v", diag.Warnings)
+	}
+}
+
+func TestFloodEventLoggingRejectsInvalidSettings(t *testing.T) {
+	for _, tc := range []struct{ name, setting, want string }{
+		{"negative retention", "retention_days: -1", "logging.flood_events.retention_days"},
+		{"null switch", "enabled: null", "logging.flood_events.enabled"},
+		{"blank directory", `dir: "  "`, "logging.flood_events.dir"},
+		{"shared directory", "dir: data/logs/other/../system", "separate log folders"},
+		{"incomplete section", "", "logging.flood_events.retention_days"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := testConfigDir(t)
+			if tc.setting == "" {
+				removeTestConfigKey(t, dir, "app.yaml", "logging", "flood_events", "retention_days")
+			} else {
+				writeTestConfigOverlay(t, dir, "app.yaml", "logging:\n  flood_events:\n    "+tc.setting+"\n")
+			}
+			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected error containing %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
 func TestPropagationLoggingUsesShippedYAMLDefaults(t *testing.T) {
 	dir := testConfigDir(t)
 	writeRequiredFloodControlFile(t, dir)
@@ -320,5 +389,18 @@ func TestPropagationLoggingHonorsExplicitDisableAndRejectsNegativeRetention(t *t
 `)
 	if _, err := Load(dir); err == nil {
 		t.Fatalf("expected Load() to reject negative propagation retention")
+	}
+}
+
+func TestFloodLoggingDoesNotChangeReplayInputs(t *testing.T) {
+	var cfg Config
+	before, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Logging.FloodEvents = FloodEventLoggingConfig{Enabled: true, Dir: "private/flood", RetentionDays: 17}
+	after, err := json.Marshal(cfg)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("live flood logging changed serialized replay settings: %v", err)
 	}
 }
