@@ -150,11 +150,16 @@ inspect user-visible diagnostics:
   effective SNR, closed forecast versus p50 class, and SNR-delta buckets.
   A miss only records the counter.
 
-- `SHOW PROP` defaults omitted mode to CW. `EFF`, `RX`, and `TX` are
-  mode-specific glyphs for the merged bidirectional path, target-to-user leg
-  after `SET NOISE`, and user-to-target leg. `REL` is the configured class for
-  the merged path. It only shows rows whose `REL` prediction is `HIGH`,
-  `MEDIUM`, or `LOW`; it does not show p50.
+- `SHOW PROP` defaults omitted mode to CW. It prints a band x hour grid: each
+  cell is the merged path class glyph and `.` is a closed hour. With one band,
+  `Both` is the merged path, `Hear` the target-to-user leg after `SET NOISE`,
+  and `Heard` the user-to-target leg. Every hour is shown; p50 is not. The web
+  console shows the same outlook as a 24-hour strip on a spot's card when the
+  node advertises it (ADR-0427).
+- `SHOW PROP` rows assume current space weather relaxes toward typical levels
+  at historically measured rates. It does not forecast new storms. When
+  weather feeds are late, its current-hour row can differ from live spot
+  ratings, by several dB during storms or when a feed is hours stale.
 
 ## Must Avoid
 

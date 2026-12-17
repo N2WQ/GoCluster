@@ -59,8 +59,11 @@ current source/tests.
   `pp*` provenance tags and `Prop prior` Overview lines are described in
   [ADR-0383](ADR-0383-propprior-fallback-voacap-cutover.md).
 - Both grid centers identify a live SondaML cache entry. `SHOW PROP` computes
-  its outlook independently with weather available at request time. See
+  its outlook independently of that cache. See
   [ADR-0393](ADR-0393-sondaml-live-cache-isolation.md).
+- `SHOW PROP` rows use projected per-hour space weather: each input relaxes
+  from its last observation toward its long-term mean at its measured rate. See
+  [ADR-0426](ADR-0426-show-prop-projected-space-weather.md).
 - Per-mode SondaML SNR translation offsets (`mode_snr_offsets_db`), separate
   beacon offset (`beacon_snr_offset_db`), and Option R3 mode-floor `REL`
   evaluation are in

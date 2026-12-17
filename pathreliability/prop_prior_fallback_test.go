@@ -566,77 +566,218 @@ func TestPropPriorFallbackShowPropWindowInstant24h(t *testing.T) {
 	}
 }
 
-func TestPropPriorFallbackOutlookHoldsRequestWeather(t *testing.T) {
-	model := loadTestPropPriorModel(t)
-	weather := propprior.NewSpaceWeatherStore()
-	origin := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
-	for i := range 24 {
-		at := origin.Add(-time.Duration(24-i) * time.Hour)
-		weather.RecordHp30(at, 7.5, "gfz_hp30")
-		weather.RecordHp30(at.Add(30*time.Minute), 7.5, "gfz_hp30")
-		weather.RecordDst(at, -130, "kyoto")
-		weather.RecordBzGSM(at, -16, "rtsw")
-		weather.RecordVsw(at, 750, "rtsw")
+// Outlook rows use projected per-hour space weather (ADR-0426). Expected
+// features are closed forms written here from the documented relaxation
+// constants, not values computed by the code under test.
+const (
+	testHpMean, testHpTauBins   = 1.8, 32.0
+	testBzMean, testBzTauBins   = -0.1, 4.75
+	testVswMean, testVswTauBins = 423.0, 75.0
+	testDstMean, testDstTauBins = -11.0, 28.0
+)
+
+func testRelax(last, mean, tau float64, k int) float64 {
+	return mean + (last-mean)*math.Exp(-float64(k)/tau)
+}
+
+// testWindow returns bins k = kEnd-n+1 .. kEnd: observed constant c for k <= 0
+// and relaxed values afterwards.
+func testWindow(c, mean, tau float64, kEnd, n int) []float64 {
+	out := make([]float64, 0, n)
+	for k := kEnd - n + 1; k <= kEnd; k++ {
+		if k <= 0 {
+			out = append(out, c)
+		} else {
+			out = append(out, testRelax(c, mean, tau, k))
+		}
 	}
-	cfg := testPropPriorConfig()
+	return out
+}
+
+func testMean(v []float64) float64 {
+	sum := 0.0
+	for _, x := range v {
+		sum += x
+	}
+	return sum / float64(len(v))
+}
+
+type outlookFixture struct {
+	t       *testing.T
+	cfg     Config
+	model   *propprior.Model
+	req     VOACAPClosedRequest
+	weather *propprior.SpaceWeatherStore
+	fb      *PropPriorFallback
+}
+
+func newOutlookFixture(t *testing.T) *outlookFixture {
+	t.Helper()
+	cfg, model := testPropPriorConfig(), loadTestPropPriorModel(t)
+	weather := propprior.NewSpaceWeatherStore()
 	fb, err := NewPropPriorFallback(cfg, model, weather)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := origin.Add(10 * time.Hour)
-	originWeather, targetWeather := weather.Evaluate(origin), weather.Evaluate(target)
-	if originWeather.Generation == 0 || originWeather.Generation != targetWeather.Generation ||
-		originWeather.Features == targetWeather.Features {
-		t.Fatal("fixture needs evolving weather inputs at a constant publication generation")
-	}
-	req := VOACAPClosedRequest{
+	return &outlookFixture{t: t, cfg: cfg, model: model, weather: weather, fb: fb, req: VOACAPClosedRequest{
 		UserGrid: "FN20", DXGrid: "JO22", UserCell: testCellForGrid("FN20"), DXCell: testCellForGrid("JO22"),
 		Band: "40m", Mode: "CW", ReceiveNoisePenaltyDB: 4,
+	}}
+}
+
+// predict uses fixed grid-center coordinates independently of the provider's
+// grid parser.
+func (o *outlookFixture) predict(at time.Time, sw propprior.SpaceWeatherFeatures) propprior.Prediction {
+	o.t.Helper()
+	p, err := o.model.Predict(propprior.PathRequest{
+		TXLat: 52.5, TXLon: 5, RXLat: 40.5, RXLon: -75,
+		FreqMHz: 7.15, Time: at, SpaceWeatherFeatures: sw,
+	})
+	if err != nil {
+		o.t.Fatal(err)
 	}
-	// Use fixed center coordinates independently of the provider's grid parser.
-	predict := func(sw propprior.SpaceWeatherFeatures) propprior.Prediction {
-		t.Helper()
-		prediction, err := model.Predict(propprior.PathRequest{
-			TXLat: 52.5, TXLon: 5, RXLat: 40.5, RXLon: -75,
-			FreqMHz: 7.15, Time: target, SpaceWeatherFeatures: sw,
-		})
-		if err != nil {
-			t.Fatal(err)
+	return p
+}
+
+func (o *outlookFixture) effective(p propprior.Prediction) float64 {
+	return p.SnrTotal + o.cfg.PropPriorFallback.EffectiveSNROffsetDB(o.req.Mode, o.req.IsBeacon) -
+		o.cfg.MergeReceiveWeight*o.req.ReceiveNoisePenaltyDB
+}
+
+func (o *outlookFixture) checkRow(i int, row VOACAPCachedForecast, at time.Time, expected propprior.Prediction) {
+	o.t.Helper()
+	expected.SnrTotal += o.cfg.PropPriorFallback.EffectiveSNROffsetDB(o.req.Mode, o.req.IsBeacon)
+	effective := expected.SnrTotal - o.cfg.MergeReceiveWeight*o.req.ReceiveNoisePenaltyDB
+	wantRel := expected.Rel(o.cfg.PropPriorReqSNRDB(o.req.Mode))
+	rel, ok := row.ReqSNRReliability()
+	if !ok || row.Record.HourUTC != at.Hour() || math.Abs(rel-wantRel) > 1e-12 ||
+		math.Abs(row.EffectiveDB()-effective) > 1e-9 {
+		o.t.Fatalf("row %d=%+v, want hour=%d effective=%f REL=%g", i, row, at.Hour(), effective, wantRel)
+	}
+}
+
+func TestPropPriorFallbackOutlookProjectsWeatherEveryRow(t *testing.T) {
+	o := newOutlookFixture(t)
+	hourStart := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	request := hourStart.Add(50 * time.Minute)
+	lastHpEnd := hourStart.Add(30 * time.Minute) // fresh: newest Hp30 bin ends 06:30
+	for i := range 48 {
+		o.weather.RecordHp30(lastHpEnd.Add(-time.Duration(48-i)*30*time.Minute), 7.5, "gfz_hp30")
+	}
+	for i := range 24 {
+		at := hourStart.Add(-time.Duration(24-i) * time.Hour) // newest OMNI bin ends 06:00
+		o.weather.RecordDst(at, -130, "kyoto")
+		o.weather.RecordBzGSM(at, -16, "rtsw")
+		o.weather.RecordVsw(at, 750, "rtsw")
+	}
+	expected := func(at time.Time) propprior.SpaceWeatherFeatures {
+		e := at
+		if e.Before(request) {
+			e = request
 		}
-		return prediction
-	}
-	projected, current := predict(originWeather.Features), predict(targetWeather.Features)
-	if math.Abs(projected.SnrTotal-current.SnrTotal) < 0.5 {
-		t.Fatal("fixture cannot distinguish request-time weather from target-hour weather")
-	}
-	checkRow := func(row VOACAPCachedForecast, expected propprior.Prediction) {
-		t.Helper()
-		expected.SnrTotal += cfg.PropPriorFallback.EffectiveSNROffsetDB(req.Mode, req.IsBeacon)
-		effective := expected.SnrTotal - cfg.MergeReceiveWeight*req.ReceiveNoisePenaltyDB
-		wantRel := expected.Rel(cfg.PropPriorReqSNRDB(req.Mode))
-		rel, ok := row.ReqSNRReliability()
-		if !ok || row.Record.HourUTC != target.Hour() ||
-			math.Abs(rel-wantRel) > 1e-12 ||
-			math.Abs(row.EffectiveDB()-effective) > 1e-12 {
-			t.Fatalf("outlook row=%+v, want hour=%d effective=%f REL=%g", row, target.Hour(), effective, wantRel)
+		kHp := int(e.Truncate(30*time.Minute).Sub(lastHpEnd) / (30 * time.Minute))
+		kOM := int(e.Truncate(time.Hour).Sub(hourStart) / time.Hour)
+		hp24 := testWindow(7.5, testHpMean, testHpTauBins, kHp, 48)
+		hp12 := hp24[24:]
+		max12 := hp12[0]
+		for _, v := range hp12 {
+			max12 = math.Max(max12, v)
+		}
+		south := 0.0
+		for _, v := range testWindow(-16, testBzMean, testBzTauBins, kOM, 3) {
+			south += math.Max(0, -v) / 3
+		}
+		dst := testWindow(-130, testDstMean, testDstTauBins, kOM, 24)
+		dstMin := dst[0]
+		for _, v := range dst {
+			dstMin = math.Min(dstMin, v)
+		}
+		return propprior.SpaceWeatherFeatures{
+			SFINow: 120, SFI72hMean: 120,
+			Hp30Lag1: hp24[47], Hp3012hMax: max12, Hp3024hMean: testMean(hp24),
+			BzSouth3h: south, Vsw3h: testMean(testWindow(750, testVswMean, testVswTauBins, kOM, 3)),
+			DstNow: dst[23], Dst24hMin: dstMin,
 		}
 	}
-	first, ok := fb.CheckForecastWindow(req, origin)
-	if !ok || first.WindowStartUTC != origin || len(first.Records) != 24 {
-		t.Fatalf("first outlook start=%v rows=%d ok=%v", first.WindowStartUTC, len(first.Records), ok)
+
+	win, ok := o.fb.CheckForecastWindow(o.req, request)
+	if !ok || win.WindowStartUTC != hourStart || len(win.Records) != 24 {
+		t.Fatalf("outlook start=%v rows=%d ok=%v", win.WindowStartUTC, len(win.Records), ok)
 	}
-	checkRow(first.Records[10], projected)
-	if _, ok := fb.CheckCachedForecast(req, target); ok {
+	held := o.weather.Evaluate(request).Features
+	distinguished := false
+	for i, row := range win.Records {
+		at := hourStart.Add(time.Duration(i) * time.Hour)
+		projected := o.predict(at, expected(at))
+		o.checkRow(i, row, at, projected)
+		hold := o.effective(o.predict(at, held))
+		gap := o.effective(o.predict(at, o.weather.Evaluate(at).Features))
+		if d := o.effective(projected); math.Abs(d-hold) >= 0.5 && math.Abs(d-gap) >= 0.5 {
+			distinguished = true
+		}
+	}
+	if !distinguished {
+		t.Fatal("fixture cannot distinguish projected weather from held or gap-policy weather")
+	}
+	if _, ok := o.fb.CheckCachedForecast(o.req, hourStart.Add(10*time.Hour)); ok {
 		t.Fatal("outlook populated the live cache")
 	}
-	second, ok := fb.CheckForecastWindow(req, target)
-	if !ok || second.WindowStartUTC != target || len(second.Records) != 24 {
-		t.Fatalf("second outlook start=%v rows=%d ok=%v", second.WindowStartUTC, len(second.Records), ok)
-	}
-	checkRow(second.Records[0], current)
-	snap := fb.Snapshot(target)
+	snap := o.fb.Snapshot(request)
 	if snap.CacheEntries != 0 || snap.CacheHits != 0 || snap.CacheMisses != 0 || snap.CacheEvictions != 0 {
-		t.Fatalf("outlooks changed live cache telemetry: %+v", snap)
+		t.Fatalf("outlook changed live cache telemetry: %+v", snap)
+	}
+}
+
+func TestPropPriorFallbackOutlookRowZeroUsesRequestTimeWeather(t *testing.T) {
+	o := newOutlookFixture(t)
+	hourStart := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	request := hourStart.Add(50 * time.Minute)
+	for i := range 48 {
+		o.weather.RecordHp30(hourStart.Add(-time.Duration(48-i)*30*time.Minute), 7.5, "gfz_hp30")
+	}
+	o.weather.RecordHp30(hourStart, 2, "gfz_hp30") // completed after the hour start
+	for i := range 24 {
+		at := hourStart.Add(-time.Duration(24-i) * time.Hour)
+		o.weather.RecordDst(at, -130, "kyoto")
+		o.weather.RecordBzGSM(at, -16, "rtsw")
+		o.weather.RecordVsw(at, 750, "rtsw")
+	}
+	win, ok := o.fb.CheckForecastWindow(o.req, request)
+	if !ok || len(win.Records) != 24 {
+		t.Fatalf("outlook rows=%d ok=%v", len(win.Records), ok)
+	}
+	want := o.predict(hourStart, o.weather.Evaluate(request).Features)
+	o.checkRow(0, win.Records[0], hourStart, want)
+	early := o.effective(o.predict(hourStart, o.weather.Evaluate(hourStart).Features))
+	if math.Abs(early-o.effective(want)) < 0.01 {
+		t.Fatal("fixture cannot distinguish request-time from hour-start weather")
+	}
+}
+
+func TestPropPriorFallbackOutlookRowZeroProjectsStaleFeeds(t *testing.T) {
+	o := newOutlookFixture(t)
+	hourStart := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	request := hourStart.Add(50 * time.Minute)
+	for i := range 48 {
+		o.weather.RecordHp30(hourStart.Add(30*time.Minute).Add(-time.Duration(48-i)*30*time.Minute), 7, "gfz_hp30")
+	}
+	for i := range 24 { // OMNI 2 h stale: newest bin ends 04:00
+		o.weather.RecordBzGSM(hourStart.Add(-2*time.Hour).Add(-time.Duration(24-i)*time.Hour), -10, "rtsw")
+	}
+	win, ok := o.fb.CheckForecastWindow(o.req, request)
+	if !ok || len(win.Records) != 24 {
+		t.Fatalf("outlook rows=%d ok=%v", len(win.Records), ok)
+	}
+	south := (10 - testRelax(-10, testBzMean, testBzTauBins, 1) - testRelax(-10, testBzMean, testBzTauBins, 2)) / 3
+	sw := propprior.SpaceWeatherFeatures{
+		SFINow: 120, SFI72hMean: 120, Hp30Lag1: 7, Hp3012hMax: 7, Hp3024hMean: 7,
+		BzSouth3h: south, Vsw3h: 400, DstNow: 0, Dst24hMin: 0,
+	}
+	want := o.predict(hourStart, sw)
+	o.checkRow(0, win.Records[0], hourStart, want)
+	live := o.effective(o.predict(hourStart, o.weather.Evaluate(request).Features))
+	if math.Abs(live-o.effective(want)) < 0.01 {
+		t.Fatal("fixture cannot distinguish projected row 0 from the live rating weather")
 	}
 }
 

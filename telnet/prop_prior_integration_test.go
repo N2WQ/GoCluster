@@ -93,8 +93,8 @@ func TestSondaMLShowPropCannotAffectLaterSpotRating(t *testing.T) {
 	commandServer, liveCache := newSondaMLTestServer(t, func() time.Time { return now }, weather)
 	control, _ := newSondaMLTestServer(t, func() time.Time { return now }, weather)
 	client := testShowPropClient("FN20", "QUIET")
-	resp, handled := commandServer.handleShowPropCommand(client, "SHOW PROP JO22 40m CW")
-	if !handled || !strings.Contains(resp, "engine=propprior") || !strings.Contains(resp, "hours=24") {
+	resp, _, handled := commandServer.handleShowPropCommand(client, "SHOW PROP JO22 40m CW")
+	if !handled || !strings.Contains(resp, "\nUTC   06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 00 01 02 03 04 05\n") {
 		t.Fatalf("expected a SondaML outlook: %s", resp)
 	}
 	now = origin.Add(10 * time.Hour)
@@ -146,12 +146,9 @@ func TestShowPropWithPropPriorFallbackInstant24hAndHeader(t *testing.T) {
 	}
 	client := testShowPropClient("FN20", "QUIET")
 
-	resp, handled := server.handleShowPropCommand(client, "SHOW PROP JO22 15m CW")
+	resp, _, handled := server.handleShowPropCommand(client, "SHOW PROP JO22 15m CW")
 	if !handled {
 		t.Fatalf("SHOW PROP not handled")
-	}
-	if !strings.Contains(resp, "engine=propprior") {
-		t.Fatalf("expected engine=propprior in header:\n%s", resp)
 	}
 	if strings.Contains(resp, "ssn=") {
 		t.Fatalf("propprior SHOW PROP header must omit ssn=:\n%s", resp)
@@ -159,20 +156,27 @@ func TestShowPropWithPropPriorFallbackInstant24hAndHeader(t *testing.T) {
 	if strings.Contains(resp, "Still computing") {
 		t.Fatalf("propprior SHOW PROP must not delay:\n%s", resp)
 	}
-	if !strings.Contains(resp, "hours=24") {
-		t.Fatalf("expected hours=24 in header:\n%s", resp)
+	lines := strings.Split(resp, "\n")
+	if len(lines) < 6 || len(strings.Fields(lines[2])) != 25 || !strings.HasPrefix(lines[3], "Both ") || len(lines[3]) != 77 {
+		t.Fatalf("expected a full 24-hour Both/Hear/Heard grid:\n%s", resp)
+	}
+	jsonClient := testShowPropClient("FN20", "QUIET")
+	jsonClient.jsonRequested.Store(true)
+	_, record, _ := server.handleShowPropCommand(jsonClient, "SHOW PROP JO22 15M CW ID P1")
+	if !strings.Contains(string(record), `"engine":"propprior"`) || strings.Count(string(record), `{"h":`) != 24 {
+		t.Fatalf("expected a 24-hour propprior record: %s", record)
 	}
 
 	// All-band outlook returns immediately across all configured HF bands.
-	respAll, handled := server.handleShowPropCommand(client, "SHOW PROP JO22 CW")
+	respAll, _, handled := server.handleShowPropCommand(client, "SHOW PROP JO22 CW")
 	if !handled {
 		t.Fatalf("SHOW PROP all-band not handled")
 	}
-	if !strings.Contains(respAll, "engine=propprior") || strings.Contains(respAll, "Still computing") {
+	if !strings.Contains(respAll, "\n10m  ") || strings.Contains(respAll, "Still computing") {
 		t.Fatalf("unexpected all-band propprior SHOW PROP response:\n%s", respAll)
 	}
 	// Unsupported 160m band reports SHOW PROP supported HF bands cleanly.
-	resp160, handled := server.handleShowPropCommand(client, "SHOW PROP JO22 160m CW")
+	resp160, _, handled := server.handleShowPropCommand(client, "SHOW PROP JO22 160m CW")
 	if !handled || !strings.Contains(resp160, "Unsupported SHOW PROP band: 160m") {
 		t.Fatalf("unexpected 160m SHOW PROP response:\n%s", resp160)
 	}

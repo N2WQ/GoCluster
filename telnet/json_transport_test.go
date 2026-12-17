@@ -69,6 +69,7 @@ func TestJSONSwitchTCP(t *testing.T) {
 				Login, Node, Server string
 				GoRuleMaxSlot       *int
 				ClubLog             *bool
+				Prop                *bool
 				Limits              struct{ SpotBytes, NodeBytes, DXCountryBytes, DECountryBytes int64 }
 			}
 			if len(hello) != 3 || string(hello[1]) != "1" || json.Unmarshal(hello[2], &identity) != nil || identity.Login != call || identity.Node != "N2WQ-2" || identity.Server != "GoCluster" || identity.Limits.SpotBytes <= 0 || identity.Limits.NodeBytes != 256 || identity.Limits.DXCountryBytes != 256 || identity.Limits.DECountryBytes != 256 {
@@ -76,6 +77,9 @@ func TestJSONSwitchTCP(t *testing.T) {
 			}
 			if identity.GoRuleMaxSlot != nil || identity.ClubLog != nil {
 				t.Fatalf("TCP hello acquired the WebSocket-only capability: %s", hello)
+			}
+			if identity.Prop != nil {
+				t.Fatalf("hello advertised SHOW PROP records without an outlook provider: %s", hello)
 			}
 			for _, layout := range []string{"s", "station"} {
 				f := jsonWireRecord(t, r, "schema")

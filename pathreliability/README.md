@@ -341,8 +341,12 @@ VOACAP decisions and measurements remain in the decision records.
 `SHOW PROP <call|prefix|grid> [band] [mode]` uses the enabled SondaML prior
 for the configured HF outlook horizon (24 hours in the shipped config),
 with CW as the default mode. It computes on demand
-and reports `engine=propprior`; its reciprocal live-spot cache is separate.
+(the JSON record reports `"engine":"propprior"`); its reciprocal live-spot
+cache is separate.
 See [ADR-0393](../docs/decisions/ADR-0393-sondaml-live-cache-isolation.md).
+Outlook rows use `SpaceWeatherStore.EvaluateOutlook`: each input relaxes from
+its last observation toward its long-term mean at its measured rate. See
+[ADR-0426](../docs/decisions/ADR-0426-show-prop-projected-space-weather.md).
 Configured mode and beacon SNR offsets and the request-SNR reliability gate
 apply outside that cache. `SHOW PROP` reports the receive, transmit and merged
 classes for the requested mode; it does not display the live bucket p50.
@@ -350,10 +354,11 @@ See [ADR-0402](../docs/decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel
 The native 160m fallback remains a solar-darkness opportunity proxy and does
 not predict SNR or emit HIGH or MEDIUM.
 
-The outlook's `RX` is the DX-to-user receive leg after the user's noise
-penalty; `TX` is user-to-DX, `EFF` is the configured receive/transmit merge,
-and `REL` is the requested mode's reliability class. It shows HIGH, MEDIUM
-and LOW REL rows, not the live p50. Mode and beacon offsets and REL gates are
+The outlook prints a band x hour grid of merged classes with `.` for closed
+hours. With one band, `Hear` is the DX-to-user receive leg after the user's
+noise penalty, `Heard` is user-to-DX and `Both` is the configured
+receive/transmit merge. Every hour is shown; the live p50 is not. See
+[ADR-0427](../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md). Mode and beacon offsets and REL gates are
 separate from the reciprocal live cache; SHOW PROP does not populate that cache.
 See [ADR-0402](../docs/decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md).
 

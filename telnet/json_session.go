@@ -139,6 +139,12 @@ func (c *Client) writeJSONHello(out *jsonWriterOutput, quote *jsonQuoteScratch) 
 			return err
 		}
 	}
+	// The ID-tagged SHOW PROP form is available to every JSON client.
+	if c.server.showPropOutlookAvailable() {
+		if err := out.literal(`,"prop":true`); err != nil {
+			return err
+		}
+	}
 	return out.literal("}]\n" + jsonSpotSchemaLine + jsonStationSchemaLine)
 }
 

@@ -1,9 +1,13 @@
 // File role: Pure causal space-weather ring/decay state and lock-free snapshot
-// store evaluated at query time now.
+// store evaluated at query time now, plus the per-input outlook projection used
+// for SHOW PROP forecast hours.
 // Crawler notes: Owns fixed-capacity completed-bin ring buffers for Hp30 (30m),
 // OMNI2/RTSW hourly Bz_gsm/Vsw/Dst (1h), and daily observed SFI (24h). Writers
 // serialize under sync.Mutex with copy-on-write publication into atomic.Pointer;
-// readers perform zero locks and zero allocations.
+// readers perform zero locks and zero allocations. Evaluate applies the gap
+// policy (forward-fill then decay to quiet) after the last observation;
+// EvaluateOutlook instead relaxes each input toward its long-term mean at its
+// measured rate (ADR-0426) and rebuilds the windowed features.
 package propprior
 
 import (
@@ -35,6 +39,46 @@ const (
 	DefaultSFIQuiet           = 120.0
 	DefaultSFIForwardFillDays = 3
 	DefaultSFIDecayHalfLifeD  = 7.0
+)
+
+// Outlook projection constants (ADR-0426). Each projected bin after a series'
+// last observation is mean + (last - mean) * exp(-k / tauBins), where k counts
+// bins since that observation. Means and e-folding times were fitted on
+// GFZ Hp30, OMNI2 Bz_gsm/Vsw and Kyoto Dst for 2013-2019 and tested on
+// 2020-2026; daily observed SFI is held at its last observed day.
+const (
+	hp30ProjMean    = 1.8
+	hp30ProjTauBins = 32.0 // 16 h of 30-minute bins.
+	bzProjMeanNT    = -0.1
+	bzProjTauBins   = 4.75 // hours
+	vswProjMeanKMS  = 423.0
+	vswProjTauBins  = 75.0 // hours
+	dstProjMeanNT   = -11.0
+	dstProjTauBins  = 28.0 // hours
+)
+
+// projection selects how evalWindow fills bins after the newest ring bin. The
+// zero value keeps the gap policy used by Evaluate.
+type projection struct {
+	enabled bool
+	hold    bool
+	mean    float64
+	tauBins float64
+}
+
+func (p projection) at(last float64, k int64) float64 {
+	if p.hold {
+		return last
+	}
+	return p.mean + (last-p.mean)*math.Exp(-float64(k)/p.tauBins)
+}
+
+var (
+	hp30Projection = projection{enabled: true, mean: hp30ProjMean, tauBins: hp30ProjTauBins}
+	bzProjection   = projection{enabled: true, mean: bzProjMeanNT, tauBins: bzProjTauBins}
+	vswProjection  = projection{enabled: true, mean: vswProjMeanKMS, tauBins: vswProjTauBins}
+	dstProjection  = projection{enabled: true, mean: dstProjMeanNT, tauBins: dstProjTauBins}
+	sfiProjection  = projection{enabled: true, hold: true}
 )
 
 var (
@@ -442,21 +486,57 @@ func (s *SpaceWeatherStore) Generation() uint64 {
 // completed bins (< floor(now / step)). Lock-free, O(1) bounded work regardless
 // of outage duration, and zero heap allocations.
 func (s *SpaceWeatherStore) Evaluate(now time.Time) SpaceWeatherSnapshot {
-	utc := now.UTC()
 	var st *weatherState
 	if s != nil {
 		st = s.state.Load()
 	}
+	return evaluateState(st, now.UTC(), false)
+}
+
+// EvaluateOutlook fills out[i] with outlook features for targets[i], all from
+// one published state, and returns min(len(targets), len(out)). Each target is
+// evaluated at max(target, origin); targets are independent and may be in any
+// order. Bins after each series' last observation are projected with the
+// per-input relaxation (ADR-0426) instead of Evaluate's gap policy, so with
+// complete data up to origin a target at or before origin equals
+// Evaluate(origin).Features. Lock-free and zero-allocation.
+func (s *SpaceWeatherStore) EvaluateOutlook(origin time.Time, targets []time.Time, out []SpaceWeatherFeatures) int {
+	var st *weatherState
+	if s != nil {
+		st = s.state.Load()
+	}
+	return evaluateOutlookState(st, origin, targets, out)
+}
+
+func evaluateOutlookState(st *weatherState, origin time.Time, targets []time.Time, out []SpaceWeatherFeatures) int {
+	n := min(len(targets), len(out))
+	for i := range n {
+		at := targets[i]
+		if at.Before(origin) {
+			at = origin
+		}
+		out[i] = evaluateState(st, at.UTC(), true).Features
+	}
+	return n
+}
+
+// evaluateState is the shared evaluation for Evaluate (project=false) and
+// EvaluateOutlook (project=true) over one loaded state.
+func evaluateState(st *weatherState, utc time.Time, project bool) SpaceWeatherSnapshot {
 	if st == nil {
 		return quietSnapshot(utc, DefaultSFIPolicy())
 	}
+	var hpProj, bzProj, vswProj, dstProj, sfiProj projection
+	if project {
+		hpProj, bzProj, vswProj, dstProj, sfiProj = hp30Projection, bzProjection, vswProjection, dstProjection, sfiProjection
+	}
 
 	unixSec := utc.Unix()
-	hpLag1, hp12Max, hp24Mean, hpDiag := evalHp30(&st.hp30, floorDiv(unixSec, hp30StepSec)-1)
-	bzSouth3h, bzDiag := evalBzSouth3h(&st.bz, floorDiv(unixSec, omniStepSec)-1)
-	vsw3h, vswDiag := evalVsw3h(&st.vsw, floorDiv(unixSec, omniStepSec)-1)
-	dstNow, dst24Min, dstDiag := evalDst(&st.dst, floorDiv(unixSec, omniStepSec)-1)
-	sfiNow, sfi72Mean, sfiDiag := evalSFI(&st.sfi, floorDiv(unixSec, sfiStepSec)-1, st.sfiPolicy, st.sfiDecay)
+	hpLag1, hp12Max, hp24Mean, hpDiag := evalHp30(&st.hp30, floorDiv(unixSec, hp30StepSec)-1, hpProj)
+	bzSouth3h, bzDiag := evalBzSouth3h(&st.bz, floorDiv(unixSec, omniStepSec)-1, bzProj)
+	vsw3h, vswDiag := evalVsw3h(&st.vsw, floorDiv(unixSec, omniStepSec)-1, vswProj)
+	dstNow, dst24Min, dstDiag := evalDst(&st.dst, floorDiv(unixSec, omniStepSec)-1, dstProj)
+	sfiNow, sfi72Mean, sfiDiag := evalSFI(&st.sfi, floorDiv(unixSec, sfiStepSec)-1, st.sfiPolicy, st.sfiDecay, sfiProj)
 
 	dstRecovery := dstNow - dst24Min
 	if dstRecovery < 0 {
@@ -528,12 +608,12 @@ func quietSnapshot(utc time.Time, policy SFIPolicy) SpaceWeatherSnapshot {
 	}
 }
 
-func evalHp30(r *ring48, targetEnd int64) (lag1, max12h, mean24h float64, diag FeedDiagnostics) {
+func evalHp30(r *ring48, targetEnd int64, proj projection) (lag1, max12h, mean24h float64, diag FeedDiagnostics) {
 	var vals [hp30RingSize]float64
 	var obs [hp30RingSize]bool
 	evalWindow(
 		r.initialized, r.headBin, r.lastValidBin, r.anchorHasObs, r.anchorVal, r.anchorGap, r.source,
-		r.raw[:], r.valid[:], targetEnd, hp30StepSec, QuietHp30, hp30FFillBins, hp30StepDecay,
+		r.raw[:], r.valid[:], targetEnd, hp30StepSec, QuietHp30, hp30FFillBins, hp30StepDecay, proj,
 		vals[:], obs[:], &diag,
 	)
 	lag1 = vals[hp30RingSize-1]
@@ -549,13 +629,13 @@ func evalHp30(r *ring48, targetEnd int64) (lag1, max12h, mean24h float64, diag F
 	return lag1, max12h, mean24h, diag
 }
 
-func evalBzSouth3h(r *ring24, targetEnd int64) (float64, FeedDiagnostics) {
+func evalBzSouth3h(r *ring24, targetEnd int64, proj projection) (float64, FeedDiagnostics) {
 	var vals [3]float64
 	var obs [3]bool
 	var diag FeedDiagnostics
 	evalWindow(
 		r.initialized, r.headBin, r.lastValidBin, r.anchorHasObs, r.anchorVal, r.anchorGap, r.source,
-		r.raw[:], r.valid[:], targetEnd, omniStepSec, QuietBzGSMNT, omniFFillBins, omniStepDecay,
+		r.raw[:], r.valid[:], targetEnd, omniStepSec, QuietBzGSMNT, omniFFillBins, omniStepDecay, proj,
 		vals[:], obs[:], &diag,
 	)
 	sum := 0.0
@@ -568,24 +648,24 @@ func evalBzSouth3h(r *ring24, targetEnd int64) (float64, FeedDiagnostics) {
 	return sum / 3.0, diag
 }
 
-func evalVsw3h(r *ring24, targetEnd int64) (float64, FeedDiagnostics) {
+func evalVsw3h(r *ring24, targetEnd int64, proj projection) (float64, FeedDiagnostics) {
 	var vals [3]float64
 	var obs [3]bool
 	var diag FeedDiagnostics
 	evalWindow(
 		r.initialized, r.headBin, r.lastValidBin, r.anchorHasObs, r.anchorVal, r.anchorGap, r.source,
-		r.raw[:], r.valid[:], targetEnd, omniStepSec, QuietVswKMS, omniFFillBins, omniStepDecay,
+		r.raw[:], r.valid[:], targetEnd, omniStepSec, QuietVswKMS, omniFFillBins, omniStepDecay, proj,
 		vals[:], obs[:], &diag,
 	)
 	return (vals[0] + vals[1] + vals[2]) / 3.0, diag
 }
 
-func evalDst(r *ring24, targetEnd int64) (dstNow, dst24Min float64, diag FeedDiagnostics) {
+func evalDst(r *ring24, targetEnd int64, proj projection) (dstNow, dst24Min float64, diag FeedDiagnostics) {
 	var vals [omniRingSize]float64
 	var obs [omniRingSize]bool
 	evalWindow(
 		r.initialized, r.headBin, r.lastValidBin, r.anchorHasObs, r.anchorVal, r.anchorGap, r.source,
-		r.raw[:], r.valid[:], targetEnd, omniStepSec, QuietDstNT, omniFFillBins, omniStepDecay,
+		r.raw[:], r.valid[:], targetEnd, omniStepSec, QuietDstNT, omniFFillBins, omniStepDecay, proj,
 		vals[:], obs[:], &diag,
 	)
 	dstNow = vals[omniRingSize-1]
@@ -598,12 +678,12 @@ func evalDst(r *ring24, targetEnd int64) (dstNow, dst24Min float64, diag FeedDia
 	return dstNow, dst24Min, diag
 }
 
-func evalSFI(r *ring4, targetEnd int64, policy SFIPolicy, stepDecay float64) (sfiNow, sfi72Mean float64, diag FeedDiagnostics) {
+func evalSFI(r *ring4, targetEnd int64, policy SFIPolicy, stepDecay float64, proj projection) (sfiNow, sfi72Mean float64, diag FeedDiagnostics) {
 	var vals [3]float64
 	var obs [3]bool
 	evalWindow(
 		r.initialized, r.headBin, r.lastValidBin, r.anchorHasObs, r.anchorVal, r.anchorGap, r.source,
-		r.raw[:], r.valid[:], targetEnd, sfiStepSec, policy.QuietDefault, int64(policy.ForwardFillDays), stepDecay,
+		r.raw[:], r.valid[:], targetEnd, sfiStepSec, policy.QuietDefault, int64(policy.ForwardFillDays), stepDecay, proj,
 		vals[:], obs[:], &diag,
 	)
 	// Match 01_fetch_data.py cold-start rolling_mean(window=3, min_samples=1):
@@ -635,6 +715,7 @@ func evalWindow(
 	quietDefault float64,
 	ffillBins int64,
 	stepDecay float64,
+	proj projection,
 	outVals []float64,
 	outObs []bool,
 	diag *FeedDiagnostics,
@@ -671,6 +752,10 @@ func evalWindow(
 		lastSeenValid = baseBin - 1 - anchorGap
 		hasSeenValid = true
 	}
+	// Newest raw observation inside the ring; the projection relaxes from it.
+	ringValidSeen := false
+	lastRaw := 0.0
+	lastRawBin := int64(0)
 
 	for b := baseBin; b <= ringLimit; b++ {
 		slot := ringSlot(b, w)
@@ -680,6 +765,9 @@ func evalWindow(
 			hasObs = true
 			lastSeenValid = b
 			hasSeenValid = true
+			ringValidSeen = true
+			lastRaw = raw[slot]
+			lastRawBin = b
 		} else if hasObs {
 			val, gap = advanceGap(val, gap, 1, quietDefault, ffillBins, stepDecay)
 		}
@@ -690,7 +778,17 @@ func evalWindow(
 		}
 	}
 
-	if targetEnd > headBin {
+	if targetEnd > headBin && proj.enabled && ringValidSeen {
+		start := headBin + 1
+		if start < winStart {
+			start = winStart
+		}
+		for b := start; b <= targetEnd; b++ {
+			idx := int(b - winStart)
+			outVals[idx] = proj.at(lastRaw, b-lastRawBin)
+			outObs[idx] = true
+		}
+	} else if targetEnd > headBin {
 		extra := targetEnd - headBin
 		stepStart := headBin + 1
 		if extra > k {

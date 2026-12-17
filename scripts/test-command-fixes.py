@@ -2678,7 +2678,7 @@ def help_route_contract(key, dialect):
                       "  Returns other prefixes for the same country when available.", ("SH DXCC",)),
         "SHOW PROP": ("SHOW PROP - Show point-to-point propagation outlook.",
                       ("SHOW PROP <call|prefix|grid> [band] [mode]",),
-                      "  Only rows with REL HIGH, MEDIUM, or LOW are shown.", ("SH PROP", "SHOW/PROP", "SH/PROP")),
+                      "  With a band, Hear is you hearing them and Heard is them hearing you.", ("SH PROP", "SHOW/PROP", "SH/PROP")),
         "SHOW HOLD": ("SHOW HOLD - Show read-pause status.", ("SHOW HOLD",),
                       "  Shows how many spots were held back during the current or last pause.", ()),
         "SHOW SETTINGS": ("SHOW SETTINGS - Display preferences and session behavior.", ("SHOW SETTINGS",),

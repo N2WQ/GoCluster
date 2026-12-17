@@ -427,8 +427,8 @@ func buildHelpCatalog(dialect string, dedupeHelp DedupeHelpConfig, whoSpotsMeHel
 			"The server needs path reliability and a propagation forecast enabled.",
 			"Outlooks are computed on demand by SondaML.",
 			"The outlook uses your SET NOISE setting. The default mode is CW.",
-			"EFF, RX, and TX show mode-specific glyphs; REL shows the merged class.",
-			"Only rows with REL HIGH, MEDIUM, or LOW are shown.",
+			"Rows are bands and columns are UTC hours; . marks a closed hour.",
+			"With a band, Hear is you hearing them and Heard is them hearing you.",
 		},
 	)
 	add("SHOW PROP", "SHOW PROP - Show propagation outlook.", showPropLines, "SH PROP", "SHOW/PROP", "SH/PROP")

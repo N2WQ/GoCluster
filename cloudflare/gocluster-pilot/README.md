@@ -184,6 +184,18 @@ In Spots, **Group repeats** combines human and automated reports of the same DX 
 
 Click **×3** to expand reports from three distinct spotter callsigns. **×1** means one spotter reported more than once. Expanded reports show their original times and individual frequencies. Human comments remain visible even when the Comment column is hidden. An expanded group stays open as it moves while at least two reports remain. Turn grouping off for individual spots with their original times in newest-first order. This browser remembers your choice.
 
+## Read the spot card outlook
+
+Click a DX callsign to open its spot card. On a live connection to a node that
+advertises outlooks, the path section shows the next 24 hours on that spot's
+band and mode, with an hour label every three hours. Each cell uses the path
+colors for favorable, workable, weak, poor and closed. Hover a cell to see both
+directions, for example `14Z Workable · you hear them Weak · they hear you
+Workable`. The console asks the node once per selection, using the spot's grid
+or else its callsign, and reuses the answer until the next :00 or :30 UTC
+weather update. Replay, older nodes and unsupported modes show no strip. See
+[ADR-0427](../../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md).
+
 ## Connect the production node
 
 1. In the correct Cloudflare account, attach `ui.n2wq.com` to the `gocluster-pilot` Worker as a Custom Domain. Serve the public hostname without an Access sign-in. Keep Worker preview URLs disabled. [Cloudflare Workers Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)

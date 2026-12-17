@@ -4,6 +4,10 @@
 - Date: 2026-06-10
 - Decision Origin: Scope Ledger v4
 
+Current-contract note: [ADR-0427](ADR-0427-show-prop-grid-and-machine-record.md)
+supersedes only the `EFF`/`RX`/`TX` glyph-column and `REL` clauses below. The
+refresh decisions remain accepted.
+
 ## Context
 
 ADR-0171 added `SHOW PROP <call|prefix|grid> [band] [mode]` as a cache-first
