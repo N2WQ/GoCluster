@@ -132,7 +132,70 @@ def verify_shutdown(data, code):
             raise RuntimeError(f"missing or unordered shutdown evidence {marker!r}")
 
 
-def telnet(pid, port, prompt, deadline, guard):
+def operator_session(client, guard, tag, go):
+    # The shipped greeting ends with the logged-in callsign and UTC prompt.
+    # Keep one budget across all phases, including fragmented or silent peers.
+    deadline = time.monotonic() + 15
+    remaining = 65536
+    pending = bytearray()
+
+    def check(phase):
+        guard()
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"late Telnet {phase}")
+
+    def line(phase):
+        nonlocal remaining
+        while b"\n" not in pending:
+            check(phase)
+            try:
+                part = client.recv(min(4096, remaining + 1))
+            except TimeoutError:
+                continue
+            check(phase)
+            if not part:
+                if pending:
+                    raise RuntimeError(f"incomplete Telnet {phase}")
+                return None
+            remaining -= len(part)
+            if remaining < 0:
+                raise RuntimeError("excessive Telnet output")
+            pending.extend(part)
+        end = pending.index(b"\n") + 1
+        record = bytes(pending[:end])
+        del pending[:end]
+        if not record.endswith(b"\r\n"):
+            raise RuntimeError(f"invalid Telnet {phase} line ending")
+        return record[:-2]
+
+    def send(command):
+        check("command")
+        if pending:
+            raise RuntimeError("unexpected data before Telnet command")
+        # LF alone completes an input record without leaving a CR companion
+        # unread on BYE. The shipped server echoes each command as a line.
+        client.sendall(command + b"\n")
+
+    send(b"W6TEST-1")
+    while True:
+        greeting = line("login")
+        if greeting is None:
+            raise RuntimeError("Telnet login failed")
+        if greeting.startswith(b"W6TEST-1 de ") and greeting.endswith(b" UTC>"):
+            break
+
+    send(b"SHOW BUILD")
+    for expected in (b"SHOW BUILD", b"Build version: " + tag[:6].encode("ascii"),
+                     b"Release tag: " + tag.encode("ascii"), b"Go: " + go.encode("ascii")):
+        if line("SHOW BUILD") != expected:
+            raise RuntimeError(f"Telnet SHOW BUILD expected {expected!r}")
+
+    send(b"BYE")
+    if line("BYE") != b"BYE" or line("BYE") != b"73!" or line("disconnect") is not None:
+        raise RuntimeError("Telnet BYE did not end the session cleanly")
+
+
+def telnet(pid, port, prompt, deadline, guard, tag, go):
     require_owner(pid, port)
     with socket.create_connection(("127.0.0.1", port), timeout=1) as client:
         client.settimeout(0.2)
@@ -150,6 +213,9 @@ def telnet(pid, port, prompt, deadline, guard):
                 require_owner(pid, port)
                 if time.monotonic() >= deadline:
                     raise TimeoutError("late Telnet prompt")
+                if not greeting.endswith(prompt.encode()):
+                    raise RuntimeError("unexpected data after Telnet prompt")
+                operator_session(client, guard, tag, go)
                 return
     raise RuntimeError("unique Telnet prompt not received")
 
@@ -202,7 +268,7 @@ def verify_version(exe, env, guard, tag, short, built, go):
                 child.wait(timeout=10)
 
 
-def exercise(exe, env, port, prompt, guard, passed):
+def exercise(exe, env, port, prompt, guard, passed, tag, go):
     log = exe.parent / "data/release-smoke/system/system.log"
     if log.exists():
         raise RuntimeError("stale smoke log")
@@ -223,7 +289,7 @@ def exercise(exe, env, port, prompt, guard, passed):
                 break
             time.sleep(0.1)
         passed("models")
-        telnet(child.pid, port, prompt, deadline, guard)
+        telnet(child.pid, port, prompt, deadline, guard, tag, go)
         passed("telnet")
         shutdown(child, guard, log)
         remaining = windows_guard.listeners(port) if os.name == "nt" else linux_sockets(port)
@@ -266,7 +332,7 @@ def smoke(pkg, config_tool, assets_tool, tag, short, built, go, original=None):
             verify_version(exe, env, guard, tag, short, built, go)
             passed("version")
             probe.close()
-            exercise(exe, env, port, prompt, guard, passed)
+            exercise(exe, env, port, prompt, guard, passed, tag, go)
 
 
 if __name__ == "__main__":

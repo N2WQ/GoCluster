@@ -454,7 +454,11 @@ by signed-in readers. Existing CI retains its own command receipts separately.
 passing report and a successful workflow for the same commit and attempt.
 Each native job verifies the downloaded contents and runs the packaged
 executable under outbound network isolation. Version, data loading, listener
-ownership, Telnet response, shutdown and cleanup must pass. The H3 and
+ownership, Telnet, shutdown and cleanup must pass. After the unique login
+prompt, the probe signs in as `W6TEST-1`, waits for its callsign prompt and
+checks `SHOW BUILD` against the expected product version, release tag and
+Go version. It requires `BYE` to return `73!` and close the connection before
+recording Telnet success. The H3 and
 SQLite checks run separately on each native host.
 
 For branch infrastructure failures, rerun **all jobs**. A partial rerun cannot

@@ -11,7 +11,8 @@ REQUIRED = {
     ),
     "test_smoke.SmokeTests": (
         "downloaded_installation", "version", "startup",
-        "owner_and_telnet", "guard_loss", "shutdown_requires_order_and_success",
+        "owner_and_telnet", "operator_session", "telnet_failure",
+        "guard_loss", "shutdown_requires_order_and_success",
         "late_clean_exit", "stalled_shutdown_forces_cleanup_and_fails", "guard_deadline",
     ),
     "test_report.EvidenceTests": (
