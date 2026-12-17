@@ -174,10 +174,25 @@ class SmokeTests(unittest.TestCase):
             return
         helper = Mock()
         helper.poll.return_value = None
-        with (patch("windows_guard.kernel.WaitForSingleObject", return_value=0),
-              patch("windows_guard.time.monotonic", side_effect=[0, 45.01])):
-            with self.assertRaisesRegex(RuntimeError, "readiness"):
+        start = 1000
+        ready, timeout, failed = 0, 258, 0xFFFFFFFF
+        with (patch("windows_guard.kernel.WaitForSingleObject", side_effect=[timeout, ready]) as wait,
+              patch("windows_guard.time.monotonic", side_effect=[start, start + 46, start + 89.99])):
+            smoke.windows_guard.wait_ready(helper, 1)
+            self.assertEqual(wait.call_count, 2)
+
+        for result, elapsed in ((ready, 90), (ready, 90.01), (timeout, 90), (failed, 1)):
+            with (self.subTest(result=result, elapsed=elapsed),
+                  patch("windows_guard.kernel.WaitForSingleObject", side_effect=[result]),
+                  patch("windows_guard.time.monotonic", side_effect=[start, start + elapsed]),
+                  self.assertRaisesRegex(RuntimeError, "readiness")):
                 smoke.windows_guard.wait_ready(helper, 1)
+
+        helper.poll.side_effect = [None, 1]
+        with (patch("windows_guard.kernel.WaitForSingleObject", side_effect=[timeout]),
+              patch("windows_guard.time.monotonic", side_effect=[start, start + 1]),
+              self.assertRaisesRegex(RuntimeError, "guard exited")):
+            smoke.windows_guard.wait_ready(helper, 1)
 
     def test_guard_loss(self):
         with tempfile.TemporaryDirectory() as root, patch("smoke.subprocess.Popen") as launch:

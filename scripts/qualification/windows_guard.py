@@ -54,7 +54,7 @@ def listeners(port):
 
 
 def wait_ready(helper, ready):
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + 90
     while True:
         check_alive(helper)
         result = kernel.WaitForSingleObject(ready, 100)
