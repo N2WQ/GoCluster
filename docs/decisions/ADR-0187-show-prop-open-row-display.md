@@ -1,8 +1,11 @@
 # ADR-0187: SHOW PROP Open Row Display
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-06-16
 - Decision Origin: Scope Ledger v1
+
+Current-contract note: [ADR-0427](ADR-0427-show-prop-grid-and-machine-record.md)
+supersedes this record. SHOW PROP now shows every hour in a band x hour grid.
 
 ## Context
 

@@ -233,12 +233,19 @@ Current releases have removed runtime VOACAP. A legacy enabled
 ignored with a warning. `SHOW PROP <call|prefix|grid> [band] [mode]` uses
 SondaML when enabled, starts at the current UTC hour, and defaults to CW.
 Forecasts and path glyphs are estimates, not QSO guarantees.
-The outlook uses the configured horizon (24 hours in the shipped config);
-`RX` represents the DX-to-user receive leg after the noise penalty, `TX` the
-user-to-DX leg, and `EFF` their configured merge. `REL` is the requested mode's
-reliability class. Rows below the LOW REL class are hidden; live p50 is not
-shown. The on-demand outlook uses current weather independently of the live
-spot-rating cache and does not populate that cache.
+The outlook uses the configured horizon (24 hours in the shipped config)
+and prints a band x hour grid of merged classes, with `.` for closed hours.
+With one band, `Hear` is the DX-to-user receive leg after the noise penalty,
+`Heard` the user-to-DX leg, and `Both` their configured merge. Every hour is
+shown; live p50 is not shown. See
+[ADR-0427](../../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md). The on-demand outlook is independent of the live spot-rating cache and
+does not populate it. Later rows assume current space weather relaxes toward typical levels at
+historically measured rates; the outlook does not forecast new storms or
+solar-wind arrivals, and its uncertainty grows with hours ahead. When weather
+feeds are late, the current-hour row can differ from live spot ratings:
+slightly when a feed is minutes to an hour late, by several dB during storms
+or when a feed is hours stale. See
+[ADR-0426](../../docs/decisions/ADR-0426-show-prop-projected-space-weather.md).
 
 For insufficient 160m evidence, native fallback uses a civil-darkness proxy:
 endpoint daylight produces CLOSED, civil twilight produces UNLIKELY, and a

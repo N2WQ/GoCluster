@@ -2,7 +2,8 @@
 // and strictly bounded fixed-capacity reciprocal cache for live predictions.
 // Crawler notes: Start here for zero-allocation reciprocal cache lookups,
 // SpaceWeatherStore generation invalidation, SET NOISE receive-leg alignment,
-// and on-demand 24-hour SHOW PROP outlooks that bypass the live cache.
+// and on-demand 24-hour SHOW PROP outlooks that bypass the live cache and use
+// projected per-hour space weather (SpaceWeatherStore.EvaluateOutlook).
 package pathreliability
 
 import (
@@ -410,15 +411,20 @@ func (f *PropPriorFallback) CheckForecastWindowWait(req VOACAPClosedRequest, now
 	if hours <= 0 || hours > 24 {
 		hours = 24
 	}
-	// Evaluate current causal space-weather state once for the forecast outlook
-	// (future hours project current solar/geomagnetic conditions across diurnal
-	// geometry, matching how VOACAP holds current SSN across the 24h horizon).
-	// A later live request for the same hour can see different weather without
-	// a generation change, so the two paths cannot share cached results.
-	sw := f.weather.Evaluate(utc)
+	// Project space weather for every row from one published state (ADR-0426):
+	// each input relaxes from its last observation toward its long-term mean at
+	// its measured rate. Row 0 starts at the hour, before the request, so it is
+	// evaluated at the request time. Outlook weather differs from the live
+	// rating path, so the two paths cannot share cached results.
+	var targets [24]time.Time
+	var weather [24]propprior.SpaceWeatherFeatures
+	for h := range hours {
+		targets[h] = windowStart.Add(time.Duration(h) * time.Hour)
+	}
+	f.weather.EvaluateOutlook(utc, targets[:hours], weather[:hours])
 	records := make([]VOACAPCachedForecast, 0, hours)
 	for h := range hours {
-		at := windowStart.Add(time.Duration(h) * time.Hour)
+		at := targets[h]
 		pred, err := f.model.Predict(propprior.PathRequest{
 			TXLat:                tx.lat,
 			TXLon:                tx.lon,
@@ -426,7 +432,7 @@ func (f *PropPriorFallback) CheckForecastWindowWait(req VOACAPClosedRequest, now
 			RXLon:                rx.lon,
 			FreqMHz:              freqMHz,
 			Time:                 at,
-			SpaceWeatherFeatures: sw.Features,
+			SpaceWeatherFeatures: weather[h],
 		})
 		if err != nil {
 			f.totalNonFinite.Add(1)

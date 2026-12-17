@@ -4,6 +4,11 @@
 - Date: 2026-12-01
 - Decision Origin: Troubleshooting chat
 
+Current-contract note: [ADR-0426](ADR-0426-show-prop-projected-space-weather.md)
+supersedes only the `SHOW PROP` request-time weather clause below. Outlook
+rows now use projected per-hour weather. The live cache decisions remain
+accepted.
+
 ## Context
 
 The SondaML model uses exact Maidenhead grid centers. Reusing a prediction

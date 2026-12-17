@@ -1,18 +1,21 @@
-// File role: Owns the telnet SHOW PROP command parser, target resolution, and
-// response formatter for on-demand VOACAP propagation outlooks.
+// File role: Owns the telnet SHOW PROP command parser, target resolution,
+// band x hour grid formatter, and the ID-tagged machine outlook record.
 // Crawler notes: Start here for CW defaulting, per-band mode normalization,
-// command-triggered fallback refreshes, and EFF/RX/TX glyph-table output.
+// command-triggered fallback refreshes, the closed-'.' glyph grid, and the
+// JSON-only `SHOW PROP ... ID <id>` form that returns one ["prop"] record.
 // Related docs: telnet/README.md, docs/OPERATOR_GUIDE.md,
-// pathreliability/README.md, docs/decisions/ADR-0172-show-prop-worker-refresh-and-glyph-columns.md.
+// pathreliability/README.md, docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md.
 // Related tests: telnet/show_prop_test.go.
 package telnet
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"dxcluster/cty"
 	"dxcluster/pathreliability"
@@ -20,13 +23,26 @@ import (
 	"dxcluster/strutil"
 )
 
-const showPropUsage = "Usage: SHOW PROP <call|prefix|grid> [band] [mode]\n"
-const showPropNoOpenRowsMessage = "No HIGH/MEDIUM/LOW rows in current forecast window."
+const (
+	showPropUsage        = "Usage: SHOW PROP <call|prefix|grid> [band] [mode]\n"
+	showPropMachineUsage = "Usage: SHOW PROP <call|prefix|grid> <band> [mode] ID <id>"
+	showPropIDTextOnly   = "ID form requires JSON output.\n"
+	showPropClosedGlyph  = "."
+	showPropHeaderWidth  = 80
+	showPropMaxIDLen     = 32
+	// maxShowPropRecordBytes bounds one pre-rendered machine record. Inputs are
+	// bounded by the command line, configured noise classes and 24 hours.
+	maxShowPropRecordBytes = 4096
+)
 
+// showPropCommand is one parsed request. id is set only for the machine form,
+// which requires one band and a JSON session.
 type showPropCommand struct {
-	target string
-	band   string
-	mode   string
+	target  string
+	band    string
+	mode    string
+	id      string
+	machine bool
 }
 
 type showPropTarget struct {
@@ -37,30 +53,80 @@ type showPropTarget struct {
 }
 
 type showPropBandRows struct {
-	band    string
-	mode    string
-	records []pathreliability.VOACAPCachedForecast
-	status  pathreliability.VOACAPForecastWindowStatus
+	band        string
+	mode        string
+	windowStart time.Time
+	records     []pathreliability.VOACAPCachedForecast
+	status      pathreliability.VOACAPForecastWindowStatus
 }
 
-func (s *Server) handleShowPropCommand(client *Client, line string) (string, bool) {
-	cmd, handled, err := parseShowPropCommand(line)
+// showPropOutlook is everything both output forms render.
+type showPropOutlook struct {
+	userGrid   string
+	target     showPropTarget
+	modeRaw    string
+	noiseClass string
+	hours      int
+	hourStart  time.Time
+	rows       []showPropBandRows
+}
+
+// showPropError carries the human text and the machine record code.
+type showPropError struct {
+	code    string
+	message string
+}
+
+// handleShowPropCommand returns either human text or, for the machine form in
+// a JSON session, one pre-rendered ["prop"] record for the control queue.
+func (s *Server) handleShowPropCommand(client *Client, line string) (string, []byte, bool) {
+	cmd, handled, parseErr := parseShowPropCommand(line)
 	if !handled {
-		return "", false
+		return "", nil, false
 	}
-	if err != "" {
-		return err, true
+	if cmd.machine {
+		if client == nil || !client.jsonRequested.Load() {
+			return showPropIDTextOnly, nil, true
+		}
+		if parseErr.code != "" {
+			return "", renderShowPropError(cmd.id, parseErr), true
+		}
+		outlook, err := s.buildShowPropOutlook(client, cmd)
+		if err.code != "" {
+			return "", renderShowPropError(cmd.id, err), true
+		}
+		return "", renderShowPropRecord(cmd.id, outlook, s.pathPredictor.Config()), true
 	}
+	if parseErr.message != "" {
+		return parseErr.message, nil, true
+	}
+	outlook, err := s.buildShowPropOutlook(client, cmd)
+	if err.code != "" {
+		return err.message, nil, true
+	}
+	return formatShowPropResponse(outlook, cmd.band != "", s.pathPredictor.Config()), nil, true
+}
+
+func (s *Server) showPropOutlookAvailable() bool {
+	if s == nil || s.pathPredictor == nil || !s.pathPredictor.Config().Enabled || s.pathClosedFallback == nil {
+		return false
+	}
+	_, window := s.pathClosedFallback.(pathreliability.VOACAPForecastWindowProvider)
+	_, wait := s.pathClosedFallback.(pathreliability.VOACAPForecastWindowWaitProvider)
+	return window || wait
+}
+
+func (s *Server) buildShowPropOutlook(client *Client, cmd showPropCommand) (showPropOutlook, showPropError) {
 	if s == nil || s.pathPredictor == nil || !s.pathPredictor.Config().Enabled {
-		return "Path reliability is disabled.\n", true
+		return showPropOutlook{}, showPropError{"unavailable", "Path reliability is disabled.\n"}
 	}
 	if s.pathClosedFallback == nil {
-		return "Propagation fallback is disabled.\n", true
+		return showPropOutlook{}, showPropError{"unavailable", "Propagation fallback is disabled.\n"}
 	}
 	provider, providerOK := s.pathClosedFallback.(pathreliability.VOACAPForecastWindowProvider)
 	waitProvider, waitProviderOK := s.pathClosedFallback.(pathreliability.VOACAPForecastWindowWaitProvider)
 	if !providerOK && !waitProviderOK {
-		return "Propagation outlook is unavailable.\n", true
+		return showPropOutlook{}, showPropError{"unavailable", "Propagation outlook is unavailable.\n"}
 	}
 
 	cfg := s.pathPredictor.Config()
@@ -71,16 +137,16 @@ func (s *Server) handleShowPropCommand(client *Client, line string) (string, boo
 		userCell = pathreliability.EncodeCell(userGrid)
 	}
 	if userGrid == "" || userCell == pathreliability.InvalidCell {
-		return "Grid not set. Use SET GRID <4 or 6 character Maidenhead locator>.\n", true
+		return showPropOutlook{}, showPropError{"no_grid", "Grid not set. Use SET GRID <4 or 6 character Maidenhead locator>.\n"}
 	}
 
 	target, ok := s.resolveShowPropTarget(cmd.target)
 	if !ok {
-		return fmt.Sprintf("Could not resolve target grid for %s.\n", strings.TrimSpace(cmd.target)), true
+		return showPropOutlook{}, showPropError{"bad_target", fmt.Sprintf("Could not resolve target grid for %s.\n", strings.TrimSpace(cmd.target))}
 	}
 	bands, errMsg := showPropBands(cmd.band, cfg)
 	if errMsg != "" {
-		return errMsg, true
+		return showPropOutlook{}, showPropError{"bad_band", errMsg}
 	}
 	modeRaw := strutil.NormalizeUpper(cmd.mode)
 	if modeRaw == "" {
@@ -92,12 +158,19 @@ func (s *Server) handleShowPropCommand(client *Client, line string) (string, boo
 		noiseClass = "QUIET"
 	}
 	noisePenalty := s.noisePenaltyForClass(noiseClass)
-	hours := cfg.FallbackForecastHours()
-	rows := make([]showPropBandRows, 0, len(bands))
+	out := showPropOutlook{
+		userGrid:   userGrid,
+		target:     target,
+		modeRaw:    modeRaw,
+		noiseClass: noiseClass,
+		hours:      cfg.FallbackForecastHours(),
+		hourStart:  now.UTC().Truncate(time.Hour),
+		rows:       make([]showPropBandRows, 0, len(bands)),
+	}
 	for _, band := range bands {
 		mode, ok := normalizeShowPropModeForBand(modeRaw, band, cfg)
 		if !ok {
-			return fmt.Sprintf("Unsupported mode for SHOW PROP: %s\nSupported: %s\n", modeRaw, showPropSupportedModes(cfg)), true
+			return showPropOutlook{}, showPropError{"bad_mode", fmt.Sprintf("Unsupported mode for SHOW PROP: %s\nSupported: %s\n", modeRaw, showPropSupportedModes(cfg))}
 		}
 		req := pathreliability.VOACAPClosedRequest{
 			UserCell:              userCell,
@@ -110,7 +183,7 @@ func (s *Server) handleShowPropCommand(client *Client, line string) (string, boo
 		}
 		if waitProviderOK {
 			window, status := waitProvider.CheckForecastWindowWait(req, now, 0)
-			rows = append(rows, showPropBandRows{band: band, mode: mode, records: window.Records, status: status})
+			out.rows = append(out.rows, showPropBandRows{band: band, mode: mode, windowStart: window.WindowStartUTC, records: window.Records, status: status})
 			continue
 		}
 		window, ok := provider.CheckForecastWindow(req, now)
@@ -118,15 +191,15 @@ func (s *Server) handleShowPropCommand(client *Client, line string) (string, boo
 		if !ok {
 			status = pathreliability.VOACAPForecastWindowRefreshing
 		}
-		rows = append(rows, showPropBandRows{band: band, mode: mode, records: window.Records, status: status})
+		out.rows = append(out.rows, showPropBandRows{band: band, mode: mode, windowStart: window.WindowStartUTC, records: window.Records, status: status})
 	}
-	return formatShowPropResponse(userGrid, target, cmd, modeRaw, noiseClass, hours, rows, cfg), true
+	return out, showPropError{}
 }
 
-func parseShowPropCommand(line string) (showPropCommand, bool, string) {
+func parseShowPropCommand(line string) (showPropCommand, bool, showPropError) {
 	fields := strings.Fields(line)
 	if len(fields) == 0 {
-		return showPropCommand{}, false, ""
+		return showPropCommand{}, false, showPropError{}
 	}
 	first := strutil.NormalizeUpper(fields[0])
 	var args []string
@@ -135,33 +208,72 @@ func parseShowPropCommand(line string) (showPropCommand, bool, string) {
 		args = fields[1:]
 	case "SHOW", "SH":
 		if len(fields) < 2 || strutil.NormalizeUpper(fields[1]) != "PROP" {
-			return showPropCommand{}, false, ""
+			return showPropCommand{}, false, showPropError{}
 		}
 		args = fields[2:]
 	default:
-		return showPropCommand{}, false, ""
+		return showPropCommand{}, false, showPropError{}
 	}
-	if len(args) < 1 {
-		return showPropCommand{}, true, showPropUsage
+	// The machine form needs the ID pair plus a target and band before it, so
+	// a target named ID and ordinary two-argument requests keep their meaning.
+	if len(args) >= 4 && strutil.NormalizeUpper(args[len(args)-2]) == "ID" {
+		return parseShowPropMachineArgs(args[:len(args)-2], args[len(args)-1])
 	}
-	if len(args) > 3 {
-		return showPropCommand{}, true, showPropUsage
+	usage := showPropError{code: "usage", message: showPropUsage}
+	if len(args) < 1 || len(args) > 3 {
+		return showPropCommand{}, true, usage
 	}
 	cmd := showPropCommand{target: args[0]}
 	for _, arg := range args[1:] {
 		if spot.IsValidBand(arg) {
 			if cmd.band != "" {
-				return showPropCommand{}, true, showPropUsage
+				return showPropCommand{}, true, usage
 			}
 			cmd.band = spot.NormalizeBand(arg)
 			continue
 		}
 		if cmd.mode != "" {
-			return showPropCommand{}, true, showPropUsage
+			return showPropCommand{}, true, usage
 		}
 		cmd.mode = arg
 	}
-	return cmd, true, ""
+	return cmd, true, showPropError{}
+}
+
+// parseShowPropMachineArgs parses `<target> <band> [mode]` with fixed
+// positions. A malformed ID is reported before any other error.
+func parseShowPropMachineArgs(args []string, id string) (showPropCommand, bool, showPropError) {
+	if !validShowPropID(id) {
+		return showPropCommand{machine: true}, true, showPropError{"bad_id", "ID must be 1-32 letters, digits or hyphens."}
+	}
+	cmd := showPropCommand{machine: true, id: id, target: args[0]}
+	if len(args) > 3 {
+		return cmd, true, showPropError{"bad_mode", showPropMachineUsage}
+	}
+	if !spot.IsValidBand(args[1]) {
+		return cmd, true, showPropError{"bad_band", "Unsupported SHOW PROP band: " + args[1]}
+	}
+	cmd.band = spot.NormalizeBand(args[1])
+	if len(args) == 3 {
+		if spot.IsValidBand(args[2]) {
+			return cmd, true, showPropError{"bad_mode", showPropMachineUsage}
+		}
+		cmd.mode = args[2]
+	}
+	return cmd, true, showPropError{}
+}
+
+func validShowPropID(id string) bool {
+	if len(id) == 0 || len(id) > showPropMaxIDLen {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) resolveShowPropTarget(raw string) (showPropTarget, bool) {
@@ -260,107 +372,43 @@ func showPropSupportedModes(cfg pathreliability.Config) string {
 	return strings.Join(modes, ", ")
 }
 
-func formatShowPropResponse(userGrid string, target showPropTarget, cmd showPropCommand, mode string, noiseClass string, hours int, rows []showPropBandRows, cfg pathreliability.Config) string {
+func formatShowPropResponse(o showPropOutlook, singleBand bool, cfg pathreliability.Config) string {
 	var b strings.Builder
-	b.WriteString("PROP ")
-	b.WriteString(userGrid)
-	b.WriteString(" -> ")
-	b.WriteString(target.grid)
-	b.WriteString(" target=")
-	b.WriteString(target.input)
-	b.WriteString(" source=")
-	b.WriteString(target.source)
-	b.WriteString(" mode=")
-	b.WriteString(mode)
-	if strings.TrimSpace(cmd.band) != "" {
-		b.WriteString(" band=")
-		b.WriteString(spot.NormalizeBand(cmd.band))
+	writeShowPropHeaderLine(&b, "PROP "+o.userGrid+" -> "+o.target.grid+"  "+o.target.input+" ("+o.target.source+")")
+	line2 := o.modeRaw
+	if singleBand && len(o.rows) > 0 {
+		line2 += "  " + o.rows[0].band
 	}
-	b.WriteString(" noise=")
-	b.WriteString(noiseClass)
-	if showPropIsPropPrior(rows) {
-		b.WriteString(" engine=propprior")
+	writeShowPropHeaderLine(&b, line2+"  noise "+strings.ToLower(o.noiseClass))
+	if singleBand && (len(o.rows) == 0 || len(o.rows[0].records) == 0) {
+		status := pathreliability.VOACAPForecastWindowRefreshing
+		if len(o.rows) > 0 {
+			status = o.rows[0].status
+		}
+		b.WriteString(showPropStatusMessage(status, false))
+		b.WriteByte('\n')
+		return b.String()
 	}
-	if hours > 0 {
-		b.WriteString(" hours=")
-		b.WriteString(strconv.Itoa(hours))
+	hours := min(max(o.hours, 0), 24)
+	startHour := o.hourStart.Hour()
+	b.WriteString("UTC  ")
+	for i := range hours {
+		fmt.Fprintf(&b, " %02d", (startHour+i)%24)
 	}
 	b.WriteByte('\n')
-	singleBand := strings.TrimSpace(cmd.band) != ""
-	anyRecords := false
-	anyOpenRecords := false
-	for _, row := range rows {
-		if len(row.records) > 0 {
-			anyRecords = true
+	for _, row := range o.rows {
+		label := row.band
+		if singleBand {
+			label = "Both"
 		}
-		for i := range row.records {
-			if showPropOpenReliability(showPropReliability(row.records[i], row.mode, cfg)) {
-				anyOpenRecords = true
-				break
-			}
-		}
-		if anyRecords && anyOpenRecords {
-			break
-		}
-	}
-	if !anyRecords && singleBand {
-		if len(rows) > 0 {
-			b.WriteString(showPropStatusMessage(rows[0].status, false))
-		} else {
-			b.WriteString("Still computing; ask again shortly.")
-		}
-		b.WriteByte('\n')
-		return b.String()
-	}
-	if anyRecords && !anyOpenRecords && singleBand {
-		b.WriteString(showPropNoOpenRowsMessage)
-		b.WriteByte('\n')
-		if len(rows) > 0 && rows[0].status != pathreliability.VOACAPForecastWindowReady {
-			b.WriteString(showPropStatusMessage(rows[0].status, true))
-			b.WriteByte('\n')
-		}
-		return b.String()
-	}
-	if singleBand {
-		b.WriteString("UTC  EFF  RX  TX  REL\n")
-	} else {
-		b.WriteString("BAND  UTC  EFF  RX  TX  REL\n")
-	}
-	for _, row := range rows {
 		if len(row.records) == 0 {
-			message := showPropStatusMessage(row.status, false)
-			if singleBand {
-				b.WriteString(message)
-				b.WriteByte('\n')
-			} else {
-				fmt.Fprintf(&b, "%-5s %s\n", row.band, message)
-			}
+			fmt.Fprintf(&b, "%-5s %s\n", label, showPropStatusMessage(row.status, false))
 			continue
 		}
-		openRecords := 0
-		for i := range row.records {
-			forecast := row.records[i]
-			rel := showPropReliability(forecast, row.mode, cfg)
-			if !showPropOpenReliability(rel) {
-				continue
-			}
-			openRecords++
-			eff := showPropGlyph(forecast.EffectiveDB(), row.mode, cfg)
-			rx := showPropGlyph(forecast.ReceiveDB(), row.mode, cfg)
-			tx := showPropGlyph(forecast.TransmitDB(), row.mode, cfg)
-			if singleBand {
-				fmt.Fprintf(&b, "%02dZ  %-3s  %-2s  %-2s  %s\n", forecast.Record.HourUTC, eff, rx, tx, rel)
-			} else {
-				fmt.Fprintf(&b, "%-5s %02dZ  %-3s  %-2s  %-2s  %s\n", row.band, forecast.Record.HourUTC, eff, rx, tx, rel)
-			}
-		}
-		if openRecords == 0 {
-			if singleBand {
-				b.WriteString(showPropNoOpenRowsMessage)
-				b.WriteByte('\n')
-			} else {
-				fmt.Fprintf(&b, "%-5s %s\n", row.band, showPropNoOpenRowsMessage)
-			}
+		writeShowPropGridRow(&b, label, row, startHour, hours, cfg, func(f pathreliability.VOACAPCachedForecast) float64 { return f.EffectiveDB() })
+		if singleBand {
+			writeShowPropGridRow(&b, "Hear", row, startHour, hours, cfg, func(f pathreliability.VOACAPCachedForecast) float64 { return f.ReceiveDB() })
+			writeShowPropGridRow(&b, "Heard", row, startHour, hours, cfg, func(f pathreliability.VOACAPCachedForecast) float64 { return f.TransmitDB() })
 		}
 		if row.status != pathreliability.VOACAPForecastWindowReady {
 			message := showPropStatusMessage(row.status, true)
@@ -372,32 +420,164 @@ func formatShowPropResponse(userGrid string, target showPropTarget, cmd showProp
 			}
 		}
 	}
+	g := cfg.GlyphSymbols
+	fmt.Fprintf(&b, "Key: %s favorable  %s workable  %s weak  %s poor  %s closed\n", g.High, g.Medium, g.Low, g.Unlikely, showPropClosedGlyph)
+	if singleBand {
+		b.WriteString("Hear = you hear them, Heard = they hear you\n")
+	}
 	return b.String()
 }
 
-func showPropOpenReliability(rel string) bool {
-	switch rel {
-	case "HIGH", "MEDIUM", "LOW":
-		return true
-	default:
-		return false
+// writeShowPropHeaderLine keeps operator-supplied header text within 80
+// columns on terminals that wrap.
+func writeShowPropHeaderLine(b *strings.Builder, line string) {
+	if len(line) > showPropHeaderWidth {
+		line = line[:showPropHeaderWidth-3] + "..."
 	}
+	b.WriteString(line)
+	b.WriteByte('\n')
 }
 
-func showPropGlyph(db float64, mode string, cfg pathreliability.Config) string {
+// writeShowPropGridRow places each record by its own UTC hour, so a window
+// that starts later or ends early cannot shift columns. Missing cells are blank.
+func writeShowPropGridRow(b *strings.Builder, label string, row showPropBandRows, startHour int, hours int, cfg pathreliability.Config, db func(pathreliability.VOACAPCachedForecast) float64) {
+	var cells [24]string
+	for i := range row.records {
+		col := (row.records[i].Record.HourUTC - startHour + 24) % 24
+		if col >= 0 && col < hours {
+			cells[col] = showPropClassGlyph(showPropClass(db(row.records[i]), row.mode, cfg), cfg)
+		}
+	}
+	line := make([]byte, 0, 5+3*24+1)
+	line = append(line, label...)
+	for len(line) < 5 {
+		line = append(line, ' ')
+	}
+	for i := range hours {
+		for pad := len(cells[i]); pad < 3; pad++ {
+			line = append(line, ' ')
+		}
+		line = append(line, cells[i]...)
+	}
+	line = append(bytes.TrimRight(line, " "), '\n')
+	b.Write(line)
+}
+
+// showPropClass rounds like live glyphs, then maps to the mode's class.
+func showPropClass(db float64, mode string, cfg pathreliability.Config) string {
 	rounded := float64(int(math.Round(db)))
 	if pathreliability.ClosedForDB(rounded, mode, cfg) {
-		return cfg.GlyphSymbols.Closed
-	}
-	return pathreliability.GlyphForDB(rounded, mode, cfg)
-}
-
-func showPropReliability(forecast pathreliability.VOACAPCachedForecast, mode string, cfg pathreliability.Config) string {
-	effective := float64(int(math.Round(forecast.EffectiveDB())))
-	if pathreliability.ClosedForDB(effective, mode, cfg) {
 		return "CLOSED"
 	}
-	return pathreliability.ClassForDB(effective, mode, cfg)
+	return pathreliability.ClassForDB(rounded, mode, cfg)
+}
+
+func showPropClassGlyph(class string, cfg pathreliability.Config) string {
+	switch class {
+	case "HIGH":
+		return cfg.GlyphSymbols.High
+	case "MEDIUM":
+		return cfg.GlyphSymbols.Medium
+	case "LOW":
+		return cfg.GlyphSymbols.Low
+	case "CLOSED":
+		return showPropClosedGlyph
+	default:
+		return cfg.GlyphSymbols.Unlikely
+	}
+}
+
+func showPropStatusToken(status pathreliability.VOACAPForecastWindowStatus) string {
+	switch status {
+	case pathreliability.VOACAPForecastWindowReady:
+		return "ready"
+	case pathreliability.VOACAPForecastWindowBusy:
+		return "busy"
+	case pathreliability.VOACAPForecastWindowFailed:
+		return "failed"
+	case pathreliability.VOACAPForecastWindowUnavailable:
+		return "unavailable"
+	default:
+		return "computing"
+	}
+}
+
+// renderShowPropRecord renders ["prop",id,{...}] for the single requested band.
+func renderShowPropRecord(id string, o showPropOutlook, cfg pathreliability.Config) []byte {
+	row := o.rows[0]
+	buf := make([]byte, 0, 1536)
+	buf = append(buf, `["prop",`...)
+	buf, _ = appendJSONString(buf, id)
+	buf = appendShowPropField(buf, `,{"target":`, o.target.input)
+	buf = appendShowPropField(buf, `,"grid":`, o.target.grid)
+	buf = appendShowPropField(buf, `,"source":`, o.target.source)
+	buf = appendShowPropField(buf, `,"userGrid":`, o.userGrid)
+	buf = appendShowPropField(buf, `,"noise":`, o.noiseClass)
+	buf = appendShowPropField(buf, `,"band":`, row.band)
+	buf = appendShowPropField(buf, `,"mode":`, row.mode)
+	buf = append(buf, `,"engine":`...)
+	switch {
+	case len(row.records) == 0:
+		buf = append(buf, "null"...)
+	case showPropIsPropPrior(o.rows):
+		buf = append(buf, `"propprior"`...)
+	default:
+		buf = append(buf, `"voacap"`...)
+	}
+	buf = append(buf, `,"start":`...)
+	if len(row.records) == 0 {
+		buf = append(buf, "null"...)
+	} else {
+		buf = append(buf, jsonTimeToken(row.windowStart)...)
+	}
+	buf = append(buf, `,"status":"`...)
+	buf = append(buf, showPropStatusToken(row.status)...)
+	buf = append(buf, `","hours":[`...)
+	for i := range row.records {
+		if i == 24 {
+			break
+		}
+		f := row.records[i]
+		if i > 0 {
+			buf = append(buf, ',')
+		}
+		buf = append(buf, `{"h":`...)
+		buf = strconv.AppendInt(buf, int64(f.Record.HourUTC), 10)
+		buf = append(buf, `,"eff":"`...)
+		buf = append(buf, showPropClass(f.EffectiveDB(), row.mode, cfg)...)
+		buf = append(buf, `","rx":"`...)
+		buf = append(buf, showPropClass(f.ReceiveDB(), row.mode, cfg)...)
+		buf = append(buf, `","tx":"`...)
+		buf = append(buf, showPropClass(f.TransmitDB(), row.mode, cfg)...)
+		buf = append(buf, `"}`...)
+	}
+	buf = append(buf, "]}]\n"...)
+	if len(buf) > maxShowPropRecordBytes {
+		return renderShowPropError(id, showPropError{"unavailable", "Propagation outlook record too large."})
+	}
+	return buf
+}
+
+func appendShowPropField(buf []byte, key string, value string) []byte {
+	buf = append(buf, key...)
+	buf, _ = appendJSONString(buf, value)
+	return buf
+}
+
+// renderShowPropError renders ["prop",id|null,null,{"code":...,"message":...}].
+func renderShowPropError(id string, err showPropError) []byte {
+	buf := make([]byte, 0, 256)
+	buf = append(buf, `["prop",`...)
+	if err.code == "bad_id" {
+		buf = append(buf, "null"...)
+	} else {
+		buf, _ = appendJSONString(buf, id)
+	}
+	buf = append(buf, `,null,{"code":"`...)
+	buf = append(buf, err.code...)
+	buf = appendShowPropField(buf, `","message":`, strings.TrimRight(err.message, "\n"))
+	buf = append(buf, "}]\n"...)
+	return buf
 }
 
 func showPropStatusMessage(status pathreliability.VOACAPForecastWindowStatus, hasRecords bool) string {

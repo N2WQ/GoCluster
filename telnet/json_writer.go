@@ -151,6 +151,9 @@ func (w *jsonSessionWriter) writeControl(msg controlMessage) error {
 	switch msg.kind {
 	case controlKeepalive:
 		return w.out.literal("[\"keepalive\"]\n")
+	case controlProp:
+		_, err := w.out.Write(msg.raw)
+		return err
 	case controlYAML, controlYAMLTerminal:
 		return w.out.quoted(writeJSONYAML(&w.out, &w.spots.buf, msg.raw))
 	case controlRefused, controlSessionReplaced:

@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `0e0c5b91e23e9f40`
+- Source fingerprint: `c74a02c52fbbd8ce`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -11,7 +11,7 @@
 
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
-| `dxcluster/internal/propprior` | `internal/propprior` | 4 | 5 |
+| `dxcluster/internal/propprior` | `internal/propprior` | 4 | 6 |
 | `dxcluster/internal/propprior/feed` | `internal/propprior/feed` | 5 | 4 |
 | `dxcluster/internal/solarpath` | `internal/solarpath` | 3 | 1 |
 | `dxcluster/pathreliability` | `pathreliability` | 32 | 63 |
@@ -55,6 +55,7 @@ Test files:
 - `internal/propprior/loader_test.go`
 - `internal/propprior/race_disabled_test.go`
 - `internal/propprior/race_enabled_test.go`
+- `internal/propprior/spaceweather_outlook_test.go`
 - `internal/propprior/spaceweather_test.go`
 
 ### `dxcluster/internal/propprior/feed`
@@ -210,6 +211,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0426](../decisions/ADR-0426-show-prop-projected-space-weather.md) | Accepted | 2026-12-17 | path reliability, SHOW PROP, SondaML | `path:internal/propprior, path:pathreliability` |
 | [ADR-0423](../decisions/ADR-0423-cw-agreement.md) | Accepted | 2026-12-16 | path reliability, cluster, telnet | `path:pathreliability` |
 | [ADR-0408](../decisions/ADR-0408-bayesian-sparse-path-fusion.md) | Accepted | 2026-12-10 | path reliability, SondaML, telnet, config | `path:pathreliability` |
 | [ADR-0403](../decisions/ADR-0403-sondaml-v44-weights-cutover.md) | Accepted | 2026-12-02 | internal/propprior, SondaML, LORO | `area:internal/propprior, path:internal/propprior, path:pathreliability` |
@@ -238,7 +240,7 @@ Test files:
 | [ADR-0192](../decisions/ADR-0192-adr-reader-guide-and-current-contract-map.md) | Accepted | 2026-06-17 | docs, ADR, supportability, pathreliability, voacap | `area:pathreliability` |
 | [ADR-0191](../decisions/ADR-0191-voacap-cache-overview-counters.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `area:pathreliability, path:pathreliability` |
 | [ADR-0190](../decisions/ADR-0190-voacap-ssn-overview-visibility.md) | Accepted | 2026-06-17 | ui/tview-v2, stats, voacap, pathreliability, operations | `area:pathreliability, path:pathreliability` |
-| [ADR-0187](../decisions/ADR-0187-show-prop-open-row-display.md) | Accepted | 2026-06-16 | telnet, pathreliability, voacap, commands, supportability | `area:pathreliability, path:pathreliability` |
+| [ADR-0187](../decisions/ADR-0187-show-prop-open-row-display.md) | Superseded | 2026-06-16 | telnet, pathreliability, voacap, commands, supportability | `area:pathreliability, path:pathreliability` |
 | [ADR-0185](../decisions/ADR-0185-shared-pebble-directory-open-helper.md) | Accepted | 2026-06-16 | pebble, archive, voacap, pathreliability, retained state | `area:pathreliability, path:pathreliability` |
 | [ADR-0184](../decisions/ADR-0184-voacap-forecast-cache-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `area:pathreliability, path:pathreliability` |
 | [ADR-0182](../decisions/ADR-0182-voacap-runtime-ssn-state-persistence.md) | Accepted | 2026-06-16 | voacap, pathreliability, config, retained state, operations | `area:pathreliability, path:pathreliability` |

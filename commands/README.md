@@ -419,7 +419,8 @@ state. Its status and usage replies bypass automatic pausing. `SH HOLD` and
 slash forms are unsupported; TAB remains invalid on human telnet input.
 
 `SHOW PROP` HELP should stay aligned with the telnet formatter: the command
-shows only rows whose `REL` prediction is `HIGH`, `MEDIUM`, or `LOW`.
+prints a band x hour grid with `.` for closed hours and, for one band, `Hear`
+and `Heard` rows.
 
 ## Notes For Documentation
 

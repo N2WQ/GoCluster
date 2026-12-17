@@ -19,4 +19,5 @@ const (
 	controlRefused
 	controlAdvisory
 	controlJSONOff
+	controlProp // Pre-rendered SHOW PROP machine record; JSON sessions only.
 )

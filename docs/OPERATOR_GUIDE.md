@@ -363,7 +363,7 @@ Log in with your callsign. Useful first commands:
 
 - `SHOW MYDX` or `SHOW DX`: show filtered spot history.
 - `SHOW DXCC <call>`: look up DXCC/ADIF and zones.
-- `SHOW PROP <call|prefix|grid> [band] [mode]`: show hourly
+- `SHOW PROP <call|prefix|grid> [band] [mode]`: show a band x hour
   propagation outlook from your grid to a target.
 - `SHOW OWN`: show your login call and baseline own call.
 - `WHOSPOTSME [band]`: show recent spotter countries for your baseline call.
@@ -683,8 +683,8 @@ For example, an FT8 report of -10 dB can leave only `n21/u10.5|lo`, or
 
 SondaML diagnostics use `ppcap`, `ppaln`, `ppup`, and `ppop` (or `bpp` for
 beacon receive-only variants). They indicate closed, aligned, upgraded, and
-open fallback results respectively. `engine=propprior` identifies SondaML in
-`SHOW PROP`. Bayesian fusion uses `ppbay` or `ppbayc` for a closed result,
+open fallback results respectively. In the JSON `prop` record,
+`"engine":"propprior"` identifies a SondaML `SHOW PROP` outlook. Bayesian fusion uses `ppbay` or `ppbayc` for a closed result,
 with `b`-prefixed beacon variants.
 The local Overview shows `Prop prior cache` and `Prop prior weather` when active.
 
@@ -795,7 +795,7 @@ Example readings:
 `SHOW PROP <call|prefix|grid> [band] [mode]` uses the enabled SondaML prior.
 The shipped configuration enables it; older private YAML does not switch
 automatically. Disabled prior reports an unavailable outlook. Omitted mode
-defaults to CW. Forecasts compute on demand with `engine=propprior`.
+defaults to CW. Forecasts compute on demand.
 
 The target can be an explicit Maidenhead grid, a callsign found in the grid
 store, or a CTY-derived prefix/callsign center. With no band, the command
@@ -805,25 +805,39 @@ New estimates remain persisted with derived provenance; reported locators take
 precedence. See the [CTY/grid rebuild procedure](runbooks/cty-grid-rebuild.md)
 for coordinates, active-file classification and the separately authorized
 backup/empty-store cutover.
-Rows run from the current UTC hour through the active provider's configured
-`forecast_hours` horizon, but only rows whose `REL`
-prediction is `HIGH`, `MEDIUM`, or `LOW` are displayed.
+Columns run from the current UTC hour through the active provider's
+configured `forecast_hours` horizon. Every hour is shown.
+Later rows assume current space weather relaxes toward typical levels at
+historically measured rates; the outlook does not forecast new storms or
+solar-wind arrivals, and its uncertainty grows with hours ahead. When weather
+feeds are late, the current-hour row can differ from live spot ratings:
+slightly when a feed is minutes to an hour late, by several dB during storms
+or when a feed is hours stale. See
+[ADR-0426](decisions/ADR-0426-show-prop-projected-space-weather.md).
 
 ```text
-PROP FN31 -> JM77 target=IT9 source=cty-derived mode=FT8 band=20m noise=SUBURBAN engine=propprior hours=24
-UTC  EFF  RX  TX  REL
-18Z  <    -   <   LOW
+PROP FN31 -> JM77  IT9 (cty-derived)
+CW  20m  noise suburban
+UTC   14 15 16 17 18 19 20 21 22 23 00 01 02 03 04 05 06 07 08 09 10 11 12 13
+Both   =  >  >  >  >  =  =  <  <  -  .  .  .  .  .  .  .  .  .  -  <  =  =  =
+Hear   =  =  =  >  =  =  <  <  -  -  .  .  .  .  .  .  .  .  .  -  <  <  =  =
+Heard  >  >  >  >  >  =  =  <  <  -  .  .  .  .  .  .  .  .  .  -  <  =  =  =
+Key: > favorable  = workable  < weak  - poor  . closed
+Hear = you hear them, Heard = they hear you
 ```
 
-- `EFF` is the merged bidirectional effective-path glyph.
-- `RX` is the target-to-user receive-leg glyph after the user's `SET NOISE` penalty.
-- `TX` is the user-to-target transmit-leg glyph.
-- `REL` is the configured path class for the requested mode and merged path.
-- Rows whose `REL` prediction is `UNLIKELY` or `CLOSED` are hidden. If every
-  cached row is hidden, the command reports that there are no
-  `HIGH`/`MEDIUM`/`LOW` rows in the current forecast window.
+- With no band, each row is a band and each cell is the merged
+  bidirectional class for that hour.
+- With one band, `Both` is the merged path, `Hear` the target-to-user receive
+  leg after your `SET NOISE` penalty, and `Heard` the user-to-target leg.
+- Cells use the configured `glyph_symbols` for favorable, workable, weak and
+  poor; `.` always marks a closed hour, and a blank cell has no forecast yet.
+  Configuring `.` or a space for an open class makes the grid ambiguous.
+- A band still computing shows its status message on its row.
 - Bucket p50 is intentionally not shown; sufficient bucket p50 remains
   authoritative for live spot glyphs.
+- The web console shows the same outlook as a 24-hour strip on a spot's card.
+  See [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md).
 ## Logs And Health
 
 System logs, propagation logs, optional dropped-call logs, and file-only event

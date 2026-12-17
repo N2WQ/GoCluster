@@ -59,14 +59,15 @@ to text and the configured echo behavior. Wait for that notice before sending
 the next command. `SHOW SETTINGS` lists JSON under **Session only**.
 
 The opening `hello` gives the protocol version, node, full login, server,
-current time and limits. The two schema records name every position,
+current time and limits, plus `"prop":true` when the node can answer the
+`SHOW PROP` ID form below. The two schema records name every position,
 including position zero. Clients can ignore unknown record kinds and
 trailing fields. Layouts can gain trailing positions in later schema
 versions. The following opening illustrates a node using the shipped
 taxonomy with DXSummit disabled and the ordinary command limit.
 
 ```jsonl
-["hello",1,{"node":"W1ABC-2","login":"K1ABC-1","server":"GoCluster","time":"1700000000000000000","limits":{"spotBytes":4726766,"nodeBytes":256,"dxCountryBytes":256,"deCountryBytes":256}}]
+["hello",1,{"node":"W1ABC-2","login":"K1ABC-1","server":"GoCluster","time":"1700000000000000000","limits":{"spotBytes":4726766,"nodeBytes":256,"dxCountryBytes":256,"deCountryBytes":256},"prop":true}]
 ["schema","s",2,["type","id","time","freq","obsFreq","band","mode","modeProv","report","comment","cwSpeeds","events","source","node","human","beacon","conf","confPct","dx","de","toxic","path","glyph","clubRank","clubScope"]]
 ["schema","station",1,["call","adif","country","cont","cq","itu","state","grid","gridDerived","grid2","iaru"]]
 ```
@@ -154,6 +155,25 @@ manual `PAUSE` and `RESUME` pause spots in JSON. Switching on cancels any
 automatic hold and preserves the original manual deadline. Use
 `UNSET/VE7CC` before opting into JSON if CC11 is active. Compression and
 unsupported versions receive a refusal in the currently active format.
+
+A JSON client can ask for one band's outlook as a record with
+`SHOW PROP <call|prefix|grid> <band> [mode] ID <id>`, when `hello` carries
+`"prop":true`. The form applies only when the second-to-last word is `ID` and
+at least two arguments precede it. The ID is 1-32 letters, digits or hyphens,
+echoed after command uppercasing. The reply keeps FIFO order with other
+replies. Its object gives the target as typed, its grid and how it was found,
+the user grid and noise class used, band, mode, `engine` and `start` (the
+window start in Unix nanoseconds); `engine` and `start` are `null` when no
+hours are available yet. `hours` lists up to 24 entries: `h` is the UTC hour
+and `eff`, `rx` and `tx` are the merged, receive and transmit classes. Hour classes are `HIGH`, `MEDIUM`, `LOW`, `UNLIKELY` or `CLOSED`;
+status is `ready`, `busy`, `failed`, `unavailable` or `computing`. Errors use
+`no_grid`, `bad_target`, `bad_band`, `bad_mode` (also for extra words after
+the band), `unavailable` or `bad_id` and never end the session. A text session gets `ID form requires JSON output.`
+
+```jsonl
+["prop","P-1",{"target":"JA1AAA","grid":"PM95","source":"gridstore","userGrid":"FN31","noise":"QUIET","band":"20m","mode":"CW","engine":"propprior","start":"1700000000000000000","status":"ready","hours":[{"h":14,"eff":"MEDIUM","rx":"LOW","tx":"HIGH"}]}]
+["prop","P-2",null,{"code":"bad_mode","message":"Unsupported mode for SHOW PROP: ZZZ"}]
+```
 
 Live bulletins carry kind, local receipt or generation time, sender when
 available, and the original display line. The examples show the record
@@ -1687,11 +1707,13 @@ its forecast horizon. The shipped SondaML configuration computes outlooks on
 Windows and Linux. With Windows VOACAP, empty or partial single-band lookups
 may wait for a refresh; all-band lookups refresh missing bands in the background.
 If forecasting is disabled, the command reports that it is unavailable.
-Forecast rows show mode-specific glyphs for `EFF`, `RX`, and
-`TX`, plus text `REL` for the merged path class. `RX` and `TX` are per-leg
-projections on the same glyph scale, not independent live spot glyph decisions.
-Rows whose `REL` prediction is `UNLIKELY` or `CLOSED` are hidden. Bucket p50 is
-not shown.
+The reply is a band x hour grid: a `UTC` row from the current hour, then one
+row per band whose cells are the merged class glyph from `glyph_symbols`, with
+`.` for closed. With one band the rows are `Both`, `Hear` (you hear them, after
+your noise) and `Heard` (they hear you). Every hour is shown, and a key line
+follows. Configuring `.` or a space for an open class makes the grid
+ambiguous. Bucket p50 is not shown. See
+[ADR-0427](../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md).
 
 For command HELP and dialect details, see [`../commands/README.md`](../commands/README.md).
 

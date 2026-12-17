@@ -1727,6 +1727,7 @@ const GCP = (() => {
       this.sIdx = null; this.stIdx = null;
       this.timers = {};
       this.pendingYaml = new Map();
+      this.pendingProp = new Map();
       this.hist = { open: null, pending: null, token: null, lastCompleted: null };
       this.presetCollect = null;
       this.counters = { malformed: 0, unknownType: 0, droppedRows: 0, keepalive: 0, lastRecordAt: 0 };
@@ -1824,6 +1825,7 @@ const GCP = (() => {
           return;
         }
         case "yaml": return this.onYaml(rec[1]);
+        case "prop": return this.onProp(rec);
         case "bulletin": return this.emit("bulletin", { kind: str(rec[1]) || "MESSAGE", t: nsToMs(rec[2]), timeNs: str(rec[2]), from: str(rec[3]), text: cleanText(rec[4]) });
         case "notice": return this.onNotice(rec);
         case "keepalive": this.counters.keepalive++; return;
@@ -1834,7 +1836,7 @@ const GCP = (() => {
       const version = rec[1], info = rec[2] && typeof rec[2] === "object" ? rec[2] : {};
       if (version !== 1) { this.fail("version", `Unsupported JSON version ${version}.`); return; }
       this.hello = { node: str(info.node), login: str(info.login), server: str(info.server), timeNs: str(info.time), limits: info.limits || {},
-        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null, clubLog: info.clubLog === true };
+        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null, clubLog: info.clubLog === true, prop: info.prop === true };
       this.emit("hello", this.hello);
       this.checkReady();
     }
@@ -1987,6 +1989,31 @@ const GCP = (() => {
       const requestId = newRequestId("set");
       return this.requestYaml(patchSettingsText({ ...args, requestId }), { requestId, verb: "PATCH", resource: "SETTINGS" });
     }
+    // ------------------------------------------------------------ SHOW PROP outlook record (ADR-0427)
+    // The node uppercases command lines, so the id is sent uppercase and the
+    // reply is matched exactly. Late, unknown and id-less replies are ignored.
+    requestProp({ target, band, mode, id }) {
+      if (this.state !== "live" || this.mode !== "json" || !this.hello || !this.hello.prop) return Promise.reject(Object.assign(new Error("Outlook unavailable"), { code: "unavailable" }));
+      return new Promise((resolve, reject) => {
+        this.pendingProp.set(id, { resolve, reject });
+        this.timer("prop:" + id, this.t.yaml, () => {
+          if (!this.pendingProp.delete(id)) return;
+          reject(Object.assign(new Error(`No outlook reply within ${Math.round(this.t.yaml / 1000)} s.`), { code: "timeout" }));
+        });
+        try { this.send(`SHOW PROP ${target} ${band}${mode ? " " + mode : ""} ID ${id}`); }
+        catch (e) { this.pendingProp.delete(id); this.clear("prop:" + id); reject(e); }
+      });
+    }
+    onProp(rec) {
+      const id = typeof rec[1] === "string" ? rec[1] : "";
+      const entry = id ? this.pendingProp.get(id) : null;
+      if (!entry) return;
+      this.pendingProp.delete(id);
+      this.clear("prop:" + id);
+      const body = rec[2], err = rec[3] && typeof rec[3] === "object" ? rec[3] : {};
+      if (body && typeof body === "object" && Array.isArray(body.hours)) entry.resolve(body);
+      else entry.reject(Object.assign(new Error(err.message ? String(err.message) : "The node returned no outlook."), { code: err.code ? String(err.code) : "error" }));
+    }
     requestBuildVersion() {
       if (this.buildRequested) return;
       this.buildRequested = true;
@@ -2071,6 +2098,11 @@ const GCP = (() => {
         e.reject(Object.assign(new Error(`Connection lost before the node answered ${e.verb} ${e.resource}.`), { code: "disconnected", verb: e.verb, requestId: id }));
       }
       this.pendingYaml.clear();
+      for (const [id, e] of this.pendingProp) {
+        this.clear("prop:" + id);
+        e.reject(Object.assign(new Error("Connection lost before the outlook arrived."), { code: "disconnected" }));
+      }
+      this.pendingProp.clear();
       for (const k of Object.keys(this.timers)) this.clear(k);
       this.hist.token = null; // continuations belong to the connection
       this.closed = true;
@@ -2177,6 +2209,7 @@ const CONN = (() => {
       this.refreshTimer = null; this.refreshPending = false; this.refreshRetries = 0; this.profileRead = null; this.profileHello = null;
       this.nearby = () => false; this.operating = { cont: "", dxcc: 0 };
       this.errorLines = 0;
+      this.propCache = new Map(); this.propSettings = ""; this.propGen = 0; this.propBusy = false; this.propQueued = null;
     }
     on(ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); return () => { this.handlers[ev] = this.handlers[ev].filter(f => f !== fn); }; }
     emit(ev, data) { for (const fn of this.handlers[ev] || []) fn(data); }
@@ -2368,6 +2401,9 @@ const CONN = (() => {
       this.buildVersion = "";
       this.visitorRequest?.abort(); this.visitorRequest = null; this.visitorIP = "";
       this.loggerConnected = false;
+      // Outlooks belong to the connection: drop them and any queued request.
+      if (this.propQueued) this.propQueued.reject(Object.assign(new Error("Disconnected."), { code: "disconnected" }));
+      this.propQueued = null; this.propBusy = false; this.propCache.clear(); this.propSettings = ""; this.propGen++;
     }
 
     // ------------------------------------------------------------ session events
@@ -2504,7 +2540,55 @@ const CONN = (() => {
     // How far back the buffer is complete: Infinity until it evicts a report.
     coveredMs(now) { return now - this.evictedT; }
     sampleFor(call) { return this.sample.filter(s => s.dxCall === call).slice(-30); }
-    prop() { return null; }        // SHOW PROP has no structured form in JSON v1
+    // A 24-hour SHOW PROP outlook for one spot, or null when this connection
+    // cannot ask for one (replay, offline, or a node without hello prop:true).
+    // One request is in flight; while it waits only the newest selection is
+    // kept. Ready replies are cached until the next :00 or :30 UTC weather update,
+    // under the profile grid and noise; a change to either empties the cache and
+    // keeps replies already in flight out of it.
+    prop(s) {
+      if (!this.live || !this.hello?.prop || !s || !s.band) return null;
+      const target = String(s.dxGrid || s.dxCall || "").toUpperCase();
+      if (!target) return null;
+      const req = { key: `${target}|${s.band}|${String(s.mode || "").toUpperCase()}`, target, band: s.band, mode: String(s.mode || "").toUpperCase() };
+      const hit = this.propCached(req.key);
+      if (hit) return Promise.resolve(hit);
+      return new Promise((resolve, reject) => {
+        Object.assign(req, { resolve, reject });
+        if (!this.propBusy) return this.sendProp(req);
+        if (this.propQueued) this.propQueued.reject(Object.assign(new Error("A newer selection replaced this request."), { code: "superseded" }));
+        this.propQueued = req;
+      });
+    }
+    propCached(key) {
+      const hit = this.propCache.get(key + "|" + this.propSettings);
+      if (!hit) return null;
+      if (hit.expires > Date.now()) return hit.rec;
+      this.propCache.delete(key + "|" + this.propSettings);
+      return null;
+    }
+    sendProp(req) {
+      const session = this.session, gen = this.propGen;
+      this.propBusy = true;
+      session.requestProp({ ...req, id: GCP.newRequestId("P").toUpperCase() }).then(rec => {
+        if (session === this.session && gen === this.propGen && rec.status === "ready") {
+          const key = req.key + "|" + this.propSettings;
+          this.propCache.delete(key);
+          this.propCache.set(key, { rec, expires: (Math.floor(Date.now() / 1800000) + 1) * 1800000 });
+          if (this.propCache.size > 64) this.propCache.delete(this.propCache.keys().next().value);
+        }
+        req.resolve(rec);
+      }, e => req.reject(e)).finally(() => {
+        if (session !== this.session) return;
+        this.propBusy = false;
+        const next = this.propQueued; this.propQueued = null;
+        if (!next) return;
+        const hit = this.propCached(next.key);
+        if (hit) next.resolve(hit);
+        else if (this.live) this.sendProp(next);
+        else next.reject(Object.assign(new Error("Disconnected."), { code: "disconnected" }));
+      });
+    }
     whoSpotsMe() { return null; }  // WHOSPOTSME replies are text; run it in the console
 
     // ------------------------------------------------------------ configuration
@@ -2542,6 +2626,8 @@ const CONN = (() => {
         this.cfg = cfg; this.cfgDoc = text; this.cfgAt = Date.now(); this.cfgError = "";
         this.profileHello = hello;
         this.nearby = nearbyFor(cfg.settings.grid || (cfg.effective && cfg.effective.grid) || "");
+        const propSettings = `${cfg.settings.grid || cfg.effective?.grid || ""}|${cfg.settings.noise || ""}`;
+        if (propSettings !== this.propSettings) { this.propSettings = propSettings; this.propCache.clear(); this.propGen++; }
         const ent = entityFor(this.loginCall);
         this.operating = { cont: ent ? ent[3] : "", dxcc: ent ? ent[1] : 0 };
         return cfg;
@@ -5542,12 +5628,22 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
 }
 
 // ---------------------------------------------------------------- spot drawer
+const propWord = cls => (DATA.PATH[cls] || DATA.PATH.INSUFFICIENT)[1];
+const propHourTitle = h => `${pad2(h.h)}Z ${propWord(h.eff)} · you hear them ${propWord(h.rx)} · they hear you ${propWord(h.tx)}`;
 function SpotDrawer() {
   const s = S.selSpot;
   if (!s) return null;
   const conf = DATA.CONF[s.conf];
   const pth = DATA.PATH[s.path] || DATA.PATH.INSUFFICIENT;
-  const prop = useMemo(() => cluster.prop(s.dxCont, s.band, s.mode), [s.id, S.snap.settings.grid, S.snap.settings.noise]);
+  // undefined: loading; null: no strip; otherwise the node's outlook record.
+  const [prop, setProp] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const request = cluster.prop(s);
+    setProp(request ? undefined : null);
+    request?.then(rec => { if (alive) setProp(rec.hours.length ? rec : null); }, () => { if (alive) setProp(null); });
+    return () => { alive = false; };
+  }, [s.id, S.snap.settings.grid, S.snap.settings.noise, S.snap.conn.phase]);
   const hist = cluster.sampleFor(s.dxCall).filter(h => h.id !== s.id).slice().reverse().slice(0, 8);
   const live = S.snap.conn.phase === "live";
   const showHistory = () => { try { cluster.historySearch({ selector: s.dxCall, count: 10 }); location.hash = "history"; showView("history", { drawer: null }); } catch (e) { toast(e.message, "error"); } };
@@ -5585,8 +5681,10 @@ function SpotDrawer() {
       </section>
       <section class="sd-card">
         <div class="sd-row"><${PathGlyph} cls=${s.path} size="lg" /><div><b>${s.path ? `Path ${pth[1].toLowerCase()}` : "Path not shown"}</b><span class="muted">${!s.path ? (s.kind === "history" ? "History rows carry no path rating." : "No path rating is shown; display or prediction may be unavailable.") : s.path === "INSUFFICIENT" ? "Not enough recent evidence to rate this path. Blank does not mean closed." : `From ${S.snap.settings.grid || "your grid"}${S.snap.settings.noise ? ` with ${S.snap.settings.noise.toLowerCase()} noise` : ""}. A hint, not a promise.`}</span></div></div>
-        ${prop ? html`<div class="prop" aria-label="Next 12 hours"><div class="muted small">Next 12 hours on ${s.band} ${s.mode === "FT8" ? "FT8" : "CW"}</div>
-          <div class="prop-row">${prop.slice(0, 12).map(p => html`<div class=${"ph p-" + p.cls.toLowerCase()} title=${`${pad2(p.hour)}Z ${p.cls}`}><i></i><span class="mono">${pad2(p.hour)}</span></div>`)}</div></div>` : null}
+        ${prop === undefined ? html`<div class="prop" aria-label="Next 24 hours" aria-busy="true"><div class="muted small">Next 24 hours on ${s.band} ${s.mode}</div>
+          <div class="prop-row">${Array.from({ length: 24 }, () => html`<div class="ph"><i></i><span class="mono">\u00a0</span></div>`)}</div></div>`
+        : prop ? html`<div class="prop" aria-label="Next 24 hours"><div class="muted small">Next 24 hours on ${prop.band} ${prop.mode}</div>
+          <div class="prop-row">${prop.hours.slice(0, 24).map((h, i) => html`<div class=${"ph p-" + String(h.eff).toLowerCase()} title=${propHourTitle(h)}><i></i><span class="mono">${i % 3 === 0 ? pad2(h.h) : "\u00a0"}</span></div>`)}</div></div>` : null}
       </section>
 
       <section class=${cls("sd-why", d.pass ? "pass" : "hide")}>

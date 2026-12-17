@@ -629,22 +629,25 @@ WHOSPOTSME 20M (last 10m):
 
 Ask for a point-to-point propagation outlook. The shipped configuration uses
 the built-in SondaML model. A node can also disable forecasts. Omitted mode
-defaults to CW. Rows whose `REL` prediction is `UNLIKELY` or
-`CLOSED` are hidden:
+defaults to CW. The reply is a band x hour grid; every hour is shown:
 
 ```text
-> SHOW PROP IT9 20m FT8
-PROP FN31 -> JM77 target=IT9 source=cty-derived mode=FT8 band=20m noise=SUBURBAN engine=propprior hours=24
-UTC  EFF  RX  TX  REL
-18Z  <    -   <   LOW
+> SHOW PROP IT9 20m
+PROP FN31 -> JM77  IT9 (cty-derived)
+CW  20m  noise suburban
+UTC   14 15 16 17 18 19 20 21 22 23 00 01 02 03 04 05 06 07 08 09 10 11 12 13
+Both   =  >  >  >  >  =  =  <  <  -  .  .  .  .  .  .  .  .  .  -  <  =  =  =
+Hear   =  =  =  >  =  =  <  <  -  -  .  .  .  .  .  .  .  .  .  -  <  <  =  =
+Heard  >  >  >  >  >  =  =  <  <  -  .  .  .  .  .  .  .  .  .  -  <  =  =  =
+Key: > favorable  = workable  < weak  - poor  . closed
+Hear = you hear them, Heard = they hear you
 ```
 
-`EFF`, `RX`, and `TX` are mode-specific path glyphs. `EFF` is the merged
-effective path, `RX` is the target-to-you receive leg after your `SET NOISE`
-penalty, `TX` is the you-to-target transmit leg, and `REL` is the configured
-class for the merged path. If all forecast rows are `UNLIKELY` or `CLOSED`, the
-command reports that there are no `HIGH`/`MEDIUM`/`LOW` rows in the current
-forecast window.
+Each cell is a mode-specific path class glyph; `.` marks a closed hour. With no
+band, each row is a band showing the merged path. With one band, `Both` is the
+merged path, `Hear` the target-to-you receive leg after your `SET NOISE`
+penalty, and `Heard` the you-to-target transmit leg. Later hours assume current
+space weather relaxes toward typical levels; new storms are not forecast.
 
 SondaML forecasts cover up to 24 hours from the current UTC hour.
 

@@ -4471,8 +4471,17 @@ func (s *Server) handleAcceptedClient(conn net.Conn, ticket *preloginTicket, acc
 			continue
 		}
 
-		if resp, handled := s.handleShowPropCommand(client, line); handled {
-			if resp != "" {
+		if resp, record, handled := s.handleShowPropCommand(client, line); handled {
+			// The reader handles one line at a time and a JSON switch completes
+			// before the next line, so a record is only queued for a JSON writer.
+			if record != nil {
+				if err := client.enqueueControl(controlMessage{kind: controlProp, raw: record}); err != nil {
+					if !isExpectedClientSendErr(err) {
+						log.Printf("Failed to enqueue show prop record for %s: %v", client.identity(), err)
+					}
+					return
+				}
+			} else if resp != "" {
 				if !s.sendCommandResponse(client, resp, "show prop command response") {
 					return
 				}
