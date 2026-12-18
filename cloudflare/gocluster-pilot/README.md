@@ -30,10 +30,19 @@ needed for a draft notice or a continent selection you can clear.
 
 In **Settings → Readability → Spots header spacing**, choose **Tight** for a
 shorter toolbar and one-line band buttons in the desktop Spots view. Counts,
-the live rate and the pause indicator fit on the same line. **Standard** shows
+the live rate and the pause indicator fit on the same line. When every band
+button fits, they share one width with counts at the right edge; otherwise each
+keeps its own width. After counts change, equal widths return only once they
+have fitted for 30 seconds, so the strip does not flip back and forth. **Standard** shows
 the band activity charts. Touch and narrow layouts use the standard band strip.
 The browser remembers this preference alongside the separate **Row density**
 setting for the spot list.
+
+In **Settings → Readability → Band buttons**, choose **Only with spots** to
+remove bands that have no matching reports in the counted window (normally the
+last 15 minutes). The band you
+are viewing and bands showing the heard-you ear stay. **All bands**, the
+default, keeps every band your rules allow.
 
 Choose **Small** under **Row density** for 28 px desktop Spots rows at Normal
 text size, including in Replay. **Text size** controls text and interface scale.
@@ -57,7 +66,7 @@ continent, it hides those spots instead (see [Read the Openings grid](#read-the-
 
 The band strip hides a band when the Show/Hide rules rule out the entire band.
 Quiet bands and bands whose eligibility depends on an actual spot stay in the
-strip. A count represents matching reports in the browser's buffer with
+strip unless **Band buttons** is set to **Only with spots**. A count represents matching reports in the browser's buffer with
 timestamps in the last 15 minutes. The buffer keeps the newest 30,000 received
 reports, enough for 15 minutes at about 1,400 spots per minute with headroom.
 **All** adds the displayed band counts and, while connected live, shows the
@@ -69,7 +78,8 @@ within about 10 seconds.
 Counts of 10,000 or more show in whole thousands rounded down, such as `21k`;
 the tooltip has the exact number. When the buffer has had to drop reports from
 the last 15 minutes, **All** shows how many minutes it still covers, such as
-`9m` instead of `15m`, and the tooltips say the buffer is full. While you edit
+`9 min`, and the tooltips say the buffer is full. Otherwise **All** shows no
+window; the tooltips say "in 15 minutes". While you edit
 a draft, the counts follow it once you pause typing for 0.3 seconds; Apply,
 Discard, presets and profile changes update them at once.
 A spot that gets through solely because of **SELF** can still appear in Spots.
@@ -111,7 +121,8 @@ the current view in place.
 
 ## Read the Openings grid
 
-Openings shows the same bands as the band strip, including quiet bands. Each
+Openings shows the bands your rules allow, including quiet bands, even when the
+band strip shows only bands with spots. Each
 cell covers one band and DX continent. The main number counts distinct spotted
 callsigns in the last 15 minutes that pass your filters, counting each callsign
 once at its latest passing spot on that band regardless of mode.

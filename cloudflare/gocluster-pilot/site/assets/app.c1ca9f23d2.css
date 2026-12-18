@@ -198,6 +198,8 @@ body { background: var(--canvas); background-attachment: fixed; }
 .bt:hover { transform: translateY(-1px); border-color: var(--line-2); box-shadow: var(--shadow); }
 /* Keep the larger count inside its tile, including on a busy band. */
 .bt:not(.all) { min-width: max-content; }
+/* Band buttons stay direct flex items of the strip; the group only carries the equal-width state. */
+.bt-group { display: contents; }
 .bt-top, .bt-bot { line-height: 1.1; }
 .bt-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .bt .bl { font-weight: 700; font-size: var(--data-size); letter-spacing: -.01em; }
@@ -207,7 +209,7 @@ body { background: var(--canvas); background-attachment: fixed; }
 .bt-bars i.z { opacity: .28; }
 .bt-bot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
 .bt-sub { font-size: var(--data-size); color: var(--soft); font-weight: 500; white-space: nowrap; }
-.bt-rate { font-size: var(--data-size); font-weight: 700; color: var(--pass); white-space: nowrap; }
+.bt-rate { font-size: var(--data-size); font-weight: 700; color: var(--pass); white-space: nowrap; margin-left: auto; }
 .bt-rate.paused { color: var(--warn); }
 .bt.quiet .bl { color: var(--soft); }
 .bt.on { border-color: var(--bc, var(--accent)); background: color-mix(in srgb, var(--bc, var(--accent)) 10%, var(--surface)); box-shadow: 0 0 0 1px var(--bc, var(--accent)), 0 8px 20px -10px var(--bc, var(--accent)); }
@@ -773,6 +775,9 @@ select.txt { appearance: auto; }
     align-items: center; gap: 6px; padding-block: 0; white-space: nowrap;
   }
   .tight-spots-header .bt-bars { display: none; }
+  /* Equal band widths when all fit (ADR-0432); counts move to the right edge. */
+  .tight-spots-header .bt-group[data-eq] > .bt { flex: 0 0 var(--bt-w); width: var(--bt-w); min-width: var(--bt-w); }
+  .tight-spots-header .bt-group[data-eq] > .bt .bt-top { flex: 1 1 auto; }
   /* An inset outline stays visible inside the horizontally scrolling strip. */
   .tight-spots-header .bt:focus-visible { outline-offset: -4px; }
   .tight-spots-header .bt.all.on:focus-visible { outline-color: var(--surface); }

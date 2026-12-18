@@ -45,3 +45,4 @@ requires no network requests or change to the node's delivery contract.
 - [Browser console guide](../../cloudflare/gocluster-pilot/README.md#toolbar-and-band-counts)
 - [Browser filter regressions](../../cloudflare/gocluster-pilot/test/filters.cjs)
 - [ADR-0376](ADR-0376-shared-browser-telnet-profile.md)
+- [ADR-0432](ADR-0432-band-button-width-and-quiet-bands.md) adds opt-in hiding of quiet band buttons

@@ -775,7 +775,7 @@ test("Tight fits an extra spot row and keeps the desktop header controls usable"
   assert.equal((await heading.boundingBox()).height, standardHeading);
   assert.equal(await page.locator(".tool-btn").first().evaluate(el => el.offsetHeight), 38);
   assert.equal(await all.locator(".bc").textContent(), count);
-  assert.equal(await all.locator(".bt-sub").textContent(), "15m");
+  assert.equal(await all.locator(".bt-sub").count(), 0);
   assert.match(await all.locator(".bt-rate").textContent(), /^\d+\/m$/);
 
   await band.click();
@@ -854,6 +854,8 @@ test("Tight keeps the standard band strip on a wide touch screen", async t => {
   assert.equal(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), true);
   assert.equal((await all.boundingBox()).height, standardHeight);
   assert.equal(await band.locator(".bt-bars").isVisible(), true);
+  // Equal band widths belong to the desktop Tight header only (ADR-0432).
+  assert.deepEqual(await page.locator(".bt-group").evaluate(g => [g.hasAttribute("data-eq"), g.style.getPropertyValue("--bt-w")]), [false, ""]);
 });
 
 for (const [density, height] of [["Comfortable", 44], ["Compact", 32]]) {

@@ -3025,7 +3025,7 @@ const LS = {
 };
 const DEFAULT_PREFS = {
   theme: "system", contrast: "system", textSize: "normal", density: "comfortable", timeMode: "utc", rowCap: 250, watch: ["VP8", "ZD7", "T32"],
-  groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false,
+  groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false, bandsWithSpotsOnly: false,
   distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {}, openingsTags: "country",
   bandmapClubLog: true, clubLogStyle: "A", clubLogDisplay: "symbols", opCollapsed: false,
   heardMeHidden: false, openingsRailHidden: false,
@@ -4482,6 +4482,53 @@ function changeSpotBand(focusBand) {
   set({ focusBand, openingFocus: S.focusCont ? S.openingFocus : null });
 }
 
+// Tight band buttons share one width when all of them fit (ADR-0432). The
+// width is the widest natural content, measured from the label and count so it
+// never depends on the width already applied. Leaving is immediate on overflow;
+// a content change (counts, ears, the All rate) re-enters only after 30 s of
+// fitting with room to spare, so the strip cannot flip every second. Mount,
+// a strip resize, the Tight gate opening, the band-buttons setting and the
+// eligible bands are user-driven: they re-enter at once when the strip fits
+// with that room.
+const TIGHT_STRIP_MQ = window.matchMedia("(width > 760px) and (pointer: fine)");
+const EQUAL_BAND_ROOM = 24, EQUAL_BAND_REENTER_MS = 30e3;
+function equalBandWidths(group, st, tight, key) {
+  const clear = () => {
+    st.on = false;
+    if (st.applied) { st.applied = 0; group.removeAttribute("data-eq"); group.style.removeProperty("--bt-w"); }
+  };
+  const strip = group.parentElement, all = strip && strip.querySelector(".bt.all");
+  const tiles = [...group.children];
+  if (!tight || !TIGHT_STRIP_MQ.matches || !all || !tiles.length) { st.gate = false; st.fitSince = 0; clear(); return; }
+  const px = v => parseFloat(v) || 0;
+  const sCs = getComputedStyle(strip), gap = px(sCs.columnGap);
+  const avail = strip.clientWidth - px(sCs.paddingLeft) - px(sCs.paddingRight) - all.offsetWidth - gap;
+  let w = 0;
+  for (const tile of tiles) {
+    const cs = getComputedStyle(tile), top = tile.querySelector(".bt-top");
+    const content = tile.querySelector(".bl").offsetWidth + px(getComputedStyle(top).columnGap) + tile.querySelector(".bc").offsetWidth;
+    // Computed borders, not offsetWidth - clientWidth: at Large and Extra
+    // large text a 1 px border is a fraction of a layout pixel.
+    w = Math.max(w, content + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + 1);
+  }
+  const need = tiles.length * w + (tiles.length - 1) * gap;
+  const reset = !st.gate || strip.clientWidth !== st.width || key !== st.key;
+  st.gate = true; st.width = strip.clientWidth; st.key = key;
+  if (need > avail) { st.on = false; st.fitSince = 0; }
+  else if (!st.on) {
+    if (need > avail - EQUAL_BAND_ROOM) st.fitSince = 0;
+    else if (reset) st.on = true;
+    else if (!st.fitSince) st.fitSince = Date.now();
+    else if (Date.now() - st.fitSince >= EQUAL_BAND_REENTER_MS) st.on = true;
+  }
+  if (!st.on) { clear(); return; }
+  st.fitSince = 0;
+  if (st.applied === w) return;
+  st.applied = w;
+  group.setAttribute("data-eq", "");
+  group.style.setProperty("--bt-w", `${w}px`);
+}
+
 function SubBar({ profile, preview, bands, focusBand }) {
   const now = Date.now();
   const activity = stripActivity(profile, bands, now);
@@ -4490,6 +4537,35 @@ function SubBar({ profile, preview, bands, focusBand }) {
   const live = S.snap.conn.phase === "live";
   const paused = live && S.snap.session.pausedUntil > Date.now();
   const who = cluster.whoView(S.now);
+  // "Only with spots" hides quiet bands, but never the selected band or one
+  // that shows the heard-you ear; without counts every eligible band stays.
+  const onlyWithSpots = S.prefs.bandsWithSpotsOnly === true;
+  const shown = onlyWithSpots && activity
+    ? bands.filter(b => (activity.byBand.get(b)?.count || 0) > 0 || b === focusBand || (who && who.bands.get(b)))
+    : bands;
+  const tight = S.view === "stream" && S.prefs.tightSpotsHeader === true;
+  const eqKey = `${onlyWithSpots}|${bands.join(",")}`;
+  // A band button that disappears while focused hands focus to All. Read
+  // before the commit removes it; focus elsewhere is never moved.
+  const focused = document.activeElement;
+  const focusedBand = focused && focused.matches && focused.matches(".bt-group > .bt") ? focused.dataset.band : "";
+  const groupRef = useRef(null), allRef = useRef(null), eqState = useRef({ on: false, gate: false, width: -1, key: "", fitSince: 0, applied: 0 });
+  const eqArgs = useRef(null);
+  eqArgs.current = [tight, eqKey];
+  useLayoutEffect(() => {
+    if (groupRef.current) equalBandWidths(groupRef.current, eqState.current, tight, eqKey);
+    if (focusedBand && !shown.includes(focusedBand) && allRef.current
+      && (!document.activeElement || document.activeElement === document.body)) allRef.current.focus();
+  });
+  useEffect(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const again = () => equalBandWidths(group, eqState.current, ...eqArgs.current);
+    const ro = new ResizeObserver(again);
+    ro.observe(group.parentElement);
+    TIGHT_STRIP_MQ.addEventListener("change", again);
+    return () => { ro.disconnect(); TIGHT_STRIP_MQ.removeEventListener("change", again); };
+  }, []);
   const allTitle = [
     activity ? `All bands: ${activity.total} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : "All bands: band count unavailable",
     live ? (paused ? "live delivery paused" : `${rate} spots/min arriving`) : null,
@@ -4505,17 +4581,19 @@ function SubBar({ profile, preview, bands, focusBand }) {
   return html`<div class="subbar">
     <${FilterStatusLine} profile=${profile} preview=${preview} />
     <div class="bandstrip" role="tablist" aria-label="Focus on a band (display only)">
-      <button type="button" role="tab" aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => pickBand("ALL")}>
+      <button type="button" role="tab" ref=${allRef} aria-selected=${focusBand === "ALL" ? "true" : "false"} title=${allTitle} class=${cls("bt", "all", focusBand === "ALL" && "on")} onClick=${() => pickBand("ALL")}>
         <span class="bt-top"><span class="bl">All</span><span class="bc mono">${activity ? fmtCount(activity.total) : ""}</span></span>
-        <span class="bt-bot"><span class="bt-sub">${cov || 15}m</span>${live ? html`<span class=${cls("bt-rate", "mono", paused && "paused")}>${paused ? "paused" : `${rate}/m`}</span>` : null}</span></button>
-      ${bands.map(b => {
+        ${cov || live ? html`<span class="bt-bot">${cov ? html`<span class="bt-sub">${cov} min</span>` : null}${live ? html`<span class=${cls("bt-rate", "mono", paused && "paused")}>${paused ? "paused" : `${rate}/m`}</span>` : null}</span>` : null}</button>
+      <div class="bt-group" role="none" ref=${groupRef}>
+      ${shown.map(b => {
         const stat = activity?.byBand.get(b);
         const heard = who && who.bands.get(b);
-        return html`<button type="button" role="tab" key=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${stat ? `${b}: ${stat.count} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : `${b}: band count unavailable`}
+        return html`<button type="button" role="tab" key=${b} data-band=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${stat ? `${b}: ${stat.count} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : `${b}: band count unavailable`}
             class=${cls("bt", focusBand === b && "on", !stat?.count && "quiet")} style=${`--bc:${BAND_COLOR[b]}`} onClick=${() => pickBand(b)}>
           <span class="bt-top"><span class="bl">${b}${heard ? html`<${EarMark} size=${11} heard=${{ text: `Heard you on ${b}: ${plural(heard.total, "report")} in the last ${plural(who.windowMin, "minute")}` }} />` : null}</span><span class="bc mono">${stat?.count ? fmtCount(stat.count) : ""}</span></span>
           ${stat ? html`<span class="bt-bars" aria-hidden="true">${stat.hist.map(v => html`<i style=${`height:${v ? 12 + (v / activity.peak) * 88 : 6}%`} class=${v ? "" : "z"}></i>`)}</span>` : null}</button>`;
       })}
+      </div>
     </div>
   </div>`;
 }
@@ -5910,6 +5988,11 @@ function SettingsDrawer() {
         <div class="field">
           <span class="flabel">Spots header spacing</span>
           <${Seg} label="Spots header spacing" value=${S.prefs.tightSpotsHeader === true} onChange=${v => setPrefs({ tightSpotsHeader: v })} options=${[[false, "Standard"], [true, "Tight"]]} />
+        </div>
+        <div class="field">
+          <span class="flabel">Band buttons</span>
+          <${Seg} label="Band buttons" value=${S.prefs.bandsWithSpotsOnly === true} onChange=${v => setPrefs({ bandsWithSpotsOnly: v })} options=${[[false, "All bands"], [true, "Only with spots"]]} />
+          <p class="hint">The band you're viewing and bands showing the heard-you ear stay visible.</p>
         </div>
       </section>
       <section class="sgroup">

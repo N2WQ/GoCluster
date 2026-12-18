@@ -3151,7 +3151,7 @@ test("operational text stays uniform across densities, map labels and Openings",
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(d => setPrefs({ density: d === "small" ? "comfortable" : d, smallSpotRows: d === "small" }), density);
     if (height) await page.waitForFunction(h => document.querySelector(".stream .row").offsetHeight === h, height);
-    await checkSizes(".bt .bc, .bt-rate, .bt-sub, .c-dx b, .c-time, .c-freq, .freq-dec, .row .mode, .c-where .ent, .op-card .n, .op-tag, .bm-vcall, .bm-vtick, .bm-vmode, .bm-vsplit");
+    await checkSizes(".bt .bc, .bt-rate, .c-dx b, .c-time, .c-freq, .freq-dec, .row .mode, .c-where .ent, .op-card .n, .op-tag, .bm-vcall, .bm-vtick, .bm-vmode, .bm-vsplit");
     if (height) await checkSizes(".c-rep .mono, .split-tag");
     const bounds = await page.locator(".bm-vspot").evaluateAll(items => items.map(el => {
       const rect = el.getBoundingClientRect();
@@ -3262,7 +3262,8 @@ test("coverage follows the latest evicted report time, not the oldest retained o
   await feedReports(page, [usaCW("K1EVICT", 300_000)]);
   await feedReports(page, [usaCW("K1LATE", 720_000), ...fill(29_999)]);
   assert.equal(await page.evaluate(() => cluster.sample.some(s => s.dxCall === "K1EVICT")), false);
-  await allSub(page).getByText("5m", { exact: true }).waitFor();
+  await allSub(page).getByText("5 min", { exact: true }).waitFor();
+  assert.equal(await allSub(page).evaluate(el => getComputedStyle(el).fontSize), "14px");
   assert.match(await bandTile(page, "All").getAttribute("title"), /spots in the last 5 minutes \(browser buffer full\)/);
   assert.match(await bandTile(page, "20m").getAttribute("title"), /^20m: \d+ spots in the last 5 minutes \(browser buffer full\)$/);
   await openOpenings(page);
@@ -3273,7 +3274,7 @@ test("coverage follows the latest evicted report time, not the oldest retained o
   assert.match(await spotsFooter(page).textContent(), / in the last 5 minutes \(buffer full\) on 20m to North America/);
   // A reset starts a complete window again.
   await page.evaluate(() => cluster.resetData());
-  await allSub(page).getByText("15m", { exact: true }).waitFor();
+  await allSub(page).waitFor({ state: "detached" });
 });
 
 test("coverage ignores evictions older than 15 minutes", async t => {
@@ -3283,7 +3284,7 @@ test("coverage ignores evictions older than 15 minutes", async t => {
   await button(page, "Close filters").click();
   await feedReports(page, [usaCW("K1STALE", 1_000_000), ...fill(30_000)]);
   await waitForAllCount(page, "30k");
-  assert.equal(await allSub(page).textContent(), "15m");
+  assert.equal(await allSub(page).count(), 0);
   assert.doesNotMatch(await bandTile(page, "All").getAttribute("title"), /buffer full/);
 });
 
@@ -3295,9 +3296,9 @@ test("an evicted future-dated report does not pin the coverage note", async t =>
   // Dated an hour ahead, it counts as evicted at the time it is dropped.
   await feedReports(page, [usaCW("K1FUTURE", -3_600_000), ...fill(30_000)]);
   assert.equal(await page.evaluate(() => cluster.sample.some(s => s.dxCall === "K1FUTURE")), false);
-  await allSub(page).getByText("1m", { exact: true }).waitFor();
+  await allSub(page).getByText("1 min", { exact: true }).waitFor();
   await page.clock.setFixedTime(new Date(Number(now) + 16 * 60e3));
-  await allSub(page).getByText("15m", { exact: true }).waitFor();
+  await allSub(page).waitFor({ state: "detached" });
 });
 
 test("the band strip and Openings decide each retained report once, and search does not re-decide", async t => {
@@ -3480,4 +3481,361 @@ test("five-digit band counts show whole thousands, fit desktop tiles and are no 
     return { compact, four };
   });
   assert(widths.compact <= widths.four, JSON.stringify(widths));
+});
+
+// ---------------------------------------------------------------- band buttons: equal width and "Only with spots" (ADR-0432)
+const BAND_FREQ = { "160m": 1825, "80m": 3525, "60m": 5357, "40m": 7025, "30m": 10120, "20m": 14025, "17m": 18080, "15m": 21025, "12m": 24900, "10m": 28025, "6m": 50100, "2m": 144100 };
+const bandReports = (counts, age = 1000, mode = "CW") => Object.entries(counts).flatMap(([band, n]) =>
+  Array.from({ length: n }, (_, i) => [`K${i % 500}B${band.slice(0, -1)}`, band, mode, age, false, usaDX, { freq: BAND_FREQ[band], path: "MEDIUM" }]));
+const frames = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+// Feeds while the page clock is paused: the arrival flush runs on a timer.
+async function feedPaused(page, reports) {
+  let finished = false;
+  const done = feedReports(page, reports).then(() => { finished = true; });
+  while (!finished) await page.clock.runFor(100);
+  await done;
+}
+// The 1 s refresh was scheduled before the clock was paused and still runs on
+// real time, so a paused test renders explicitly after advancing.
+async function advance(page, ms) {
+  await page.clock.runFor(ms);
+  await page.evaluate(() => notify(true));
+  await page.clock.runFor(400);
+}
+async function tightPage(t, filters, width = 1440) {
+  const page = await editor(t, filters);
+  await page.setViewportSize({ width, height: 900 });
+  await page.evaluate(() => setPrefs({ tightSpotsHeader: true }));
+  await button(page, "Close filters").click();
+  await page.locator(".app.tight-spots-header").waitFor();
+  return page;
+}
+// A heard-you snapshot for the given bands, without the polling exchange.
+const stubEars = (page, bands) => page.evaluate(list => {
+  const view = list && { windowMin: 10, labels: {}, bands: new Map(list.map(b => [b, { total: 3, byAdif: new Map(), conts: new Map() }])) };
+  cluster.whoView = () => view;
+  notify(true);
+}, bands);
+// Measured here rather than with the console's own helper: the natural width is
+// label + 6 px gap + count + padding + border, and the requirement uses the
+// same +1 px rounding allowance as ADR-0432.
+const stripGeometry = page => page.evaluate(() => {
+  const strip = document.querySelector(".bandstrip"), all = strip.querySelector(".bt.all");
+  const px = v => parseFloat(v) || 0, sc = getComputedStyle(strip), gap = px(sc.columnGap);
+  const tiles = [...strip.querySelectorAll(".bt-group > .bt")];
+  const natural = tiles.map(tile => {
+    const c = getComputedStyle(tile);
+    return tile.querySelector(".bl").offsetWidth + 6 + tile.querySelector(".bc").offsetWidth
+      + px(c.paddingLeft) + px(c.paddingRight) + px(c.borderLeftWidth) + px(c.borderRightWidth);
+  });
+  const w = Math.max(...natural) + 1;
+  return {
+    eq: strip.querySelector(".bt-group").hasAttribute("data-eq"),
+    bands: tiles.map(tile => tile.dataset.band),
+    widths: tiles.map(tile => tile.offsetWidth), natural,
+    need: tiles.length * w + (tiles.length - 1) * gap,
+    avail: strip.clientWidth - px(sc.paddingLeft) - px(sc.paddingRight) - all.offsetWidth - gap,
+    overflow: strip.scrollWidth - strip.clientWidth,
+    clipped: tiles.filter(tile => tile.scrollWidth > tile.clientWidth + 1).map(tile => tile.dataset.band),
+    overlap: tiles.filter(tile => {
+      const count = tile.querySelector(".bc");
+      return count.textContent && tile.querySelector(".bl").getBoundingClientRect().right > count.getBoundingClientRect().left + 0.5;
+    }).map(tile => tile.dataset.band),
+    // Distance from each count to its tile's content edge, in layout px.
+    rightGap: tiles.filter(tile => tile.querySelector(".bc").textContent).map(tile => {
+      const r = tile.getBoundingClientRect(), c = getComputedStyle(tile), z = r.width / tile.offsetWidth;
+      return (r.right - (px(c.paddingRight) + px(c.borderRightWidth)) * z - tile.querySelector(".bc").getBoundingClientRect().right) / z;
+    }),
+  };
+});
+const sum = counts => Object.values(counts).reduce((a, b) => a + b, 0);
+
+test("Tight band buttons share one width with right-aligned counts when all fit", async t => {
+  const page = await tightPage(t, { rules: [rule(1, "BAND=HFCONTEST")] });
+  const counts = { "80m": 5, "40m": 42, "20m": 345, "10m": 1 };
+  await feedReports(page, bandReports(counts));
+  await waitForAllCount(page, sum(counts));
+  const check = async label => {
+    await frames(page);
+    const g = await stripGeometry(page);
+    assert.equal(g.eq, true, label);
+    assert.deepEqual(g.bands, ["160m", "80m", "40m", "20m", "15m", "10m"], label);
+    assert(Math.max(...g.widths) - Math.min(...g.widths) <= 1, `${label}: ${g.widths}`);
+    assert(new Set(g.natural).size > 1, `${label}: natural widths differ`);
+    assert.deepEqual(g.clipped, [], label);
+    assert.deepEqual(g.overlap, [], label);
+    assert(g.rightGap.length && g.rightGap.every(d => Math.abs(d) <= 1), `${label}: ${g.rightGap}`);
+    assert(g.overflow <= 1, `${label}: overflow ${g.overflow}`);
+  };
+  await check("normal text");
+  await page.evaluate(() => setPrefs({ textSize: "xl" }));
+  await page.waitForFunction(() => document.querySelector("[data-text]")?.getAttribute("data-text") === "xl");
+  await check("extra large text");
+  await page.evaluate(() => setPrefs({ textSize: "normal", contrast: "high" }));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".bt-group > .bt")).borderLeftWidth === "2px");
+  await check("maximum contrast");
+  await page.evaluate(() => setPrefs({ contrast: "standard" }));
+  await stubEars(page, ["20m"]);
+  await feedReports(page, bandReports({ "20m": 900 }));
+  await waitForAllCount(page, sum(counts) + 900);
+  await page.locator('.bt-group > .bt[data-band="20m"] .ear-mark').waitFor();
+  await check("ear and four-digit count");
+});
+
+test("Tight band buttons keep their own widths when equal widths would not fit", async t => {
+  const page = await tightPage(t, undefined, 1024);
+  const counts = { "160m": 1234, "80m": 12, "60m": 3, "40m": 45, "30m": 6, "20m": 78, "17m": 9, "15m": 10, "12m": 11, "10m": 12, "6m": 13, "2m": 14 };
+  await feedReports(page, bandReports(counts));
+  await waitForAllCount(page, sum(counts));
+  await frames(page);
+  const g = await stripGeometry(page);
+  assert.equal(g.bands.length, 12);
+  assert(g.need > g.avail, JSON.stringify(g));
+  assert.equal(g.eq, false);
+  g.widths.forEach((w, i) => assert(Math.abs(w - g.natural[i]) <= 1, `${g.bands[i]}: ${w} vs ${g.natural[i]}`));
+});
+
+test("equal band widths stay off outside the desktop Tight Spots header", async t => {
+  const page = await tightPage(t, { rules: [rule(1, "BAND=HFCONTEST")] });
+  await feedReports(page, bandReports({ "20m": 5, "40m": 50 }));
+  await waitForAllCount(page, 55);
+  const state = async () => { await frames(page); return page.locator(".bt-group").evaluate(g => [g.hasAttribute("data-eq"), g.style.getPropertyValue("--bt-w"), getComputedStyle(g).display]); };
+  assert.equal((await state())[0], true, "on in the desktop Tight header");
+  for (const width of [760, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.deepEqual(await state(), [false, "", "contents"], `${width}px`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  assert.equal((await state())[0], true, "back on at 1440px");
+  for (const view of ["history", "openings"]) {
+    await page.evaluate(v => { location.hash = v; }, view);
+    await page.waitForFunction(v => S.view === v, view);
+    assert.deepEqual(await state(), [false, "", "contents"], view);
+  }
+  // Returning to Spots reopens the gate and applies equal widths at once.
+  await page.evaluate(() => { location.hash = "stream"; });
+  await page.waitForFunction(() => S.view === "stream");
+  assert.equal((await state())[0], true, "back in Spots");
+  await page.evaluate(() => setPrefs({ tightSpotsHeader: false }));
+  await page.locator(".app.tight-spots-header").waitFor({ state: "detached" });
+  assert.deepEqual(await state(), [false, "", "contents"], "Standard");
+});
+
+test("equal band widths shrink with their content and return 30 s after a fallback", async t => {
+  // All twelve bands, so the threshold sits at a desktop width.
+  const page = await tightPage(t, undefined, 1800);
+  await pauseClock(page);
+  // 20m: 999 fresh reports and one that ages out about 2 s from now.
+  await feedPaused(page, [...bandReports({ "20m": 999, "40m": 5 }), ...bandReports({ "20m": 1 }, 15 * 60e3 - 2000)]);
+  await stubEars(page, ["40m"]);
+  await advance(page, 400);
+  await bandTile(page, "20m").locator(".bc").getByText("1000", { exact: true }).waitFor();
+  const wide = await stripGeometry(page);
+  assert.equal(wide.eq, true);
+  // The count drops to three digits and the ear goes: still equal, all narrower.
+  await advance(page, 3000);
+  await stubEars(page, null);
+  await advance(page, 400);
+  await bandTile(page, "20m").locator(".bc").getByText("999", { exact: true }).waitFor();
+  await page.locator(".bandstrip .ear-mark").waitFor({ state: "detached" });
+  const narrow = await stripGeometry(page);
+  assert.equal(narrow.eq, true);
+  assert(Math.max(...narrow.widths) - Math.min(...narrow.widths) <= 1, String(narrow.widths));
+  assert(narrow.widths[0] < wide.widths[0] - 4, `${narrow.widths[0]} vs ${wide.widths[0]}`);
+
+  // Size the strip so three digits fit with room but a fourth does not.
+  await page.setViewportSize({ width: 1800 + Math.round(narrow.need + 24 + 12 - narrow.avail), height: 900 });
+  await advance(page, 400);
+  assert.equal((await stripGeometry(page)).eq, true, "a resize that fits applies at once");
+  await feedPaused(page, bandReports({ "20m": 1 }, 15 * 60e3 - 5000));
+  await advance(page, 400);
+  await bandTile(page, "20m").locator(".bc").getByText("1000", { exact: true }).waitFor();
+  const over = await stripGeometry(page);
+  assert(over.need > over.avail, `need ${over.need} avail ${over.avail}`);
+  assert.equal(over.eq, false);
+  assert(over.overflow <= 1, `overflow ${over.overflow}`);
+  // The report ages out: the strip fits again but waits 30 s before switching.
+  await advance(page, 5000);
+  await bandTile(page, "20m").locator(".bc").getByText("999", { exact: true }).waitFor();
+  const fits = await stripGeometry(page);
+  assert(fits.need <= fits.avail - 24, `need ${fits.need} avail ${fits.avail}`);
+  assert.equal(fits.eq, false, "not at once");
+  await advance(page, 25_000);
+  assert.equal((await stripGeometry(page)).eq, false, "still waiting");
+  await advance(page, 7000);
+  assert.equal((await stripGeometry(page)).eq, true, "back after 30 s");
+});
+
+test("equal band widths switch at most once per 30 s while a count flips between 999 and 1,000", async t => {
+  const page = await tightPage(t);
+  await pauseClock(page);
+  // Everything is fed up front so the schedule follows the page clock alone:
+  // 969 fresh 20m reports, 30 that age out at T0 + 5.7, 7.7 ... s and 30
+  // future-dated ones that start counting at T0 + 4.7, 6.7 ... s. The count is
+  // 999 until 4.7 s, then 1,000 and 999 in alternate seconds for a minute.
+  const t0 = await page.evaluate(() => Date.now());
+  const one = age => bandReports({ "20m": 1 }, age)[0];
+  await feedPaused(page, [
+    ...bandReports({ "20m": 969, "40m": 5 }),
+    ...Array.from({ length: 30 }, (_, i) => one(15 * 60e3 - 5700 - 2000 * i)),
+    ...Array.from({ length: 30 }, (_, i) => one(-(4700 + 2000 * i))),
+  ]);
+  await advance(page, 100);
+  const base = await stripGeometry(page);
+  await page.setViewportSize({ width: 1440 + Math.round(base.need + 24 + 12 - base.avail), height: 900 });
+  await advance(page, 100);
+  assert.equal(await bandTile(page, "20m").locator(".bc").textContent(), "999");
+  assert.equal((await stripGeometry(page)).eq, true, "fits with room before the flipping starts");
+  const modes = [], texts = [];
+  for (let k = 0; k < 60; k++) {
+    // Sample mid-way through each one-second phase.
+    await page.clock.runFor(Math.max(0, t0 + 4800 + 1000 * k - await page.evaluate(() => Date.now())));
+    await page.evaluate(() => notify(true));
+    await page.clock.runFor(400);
+    modes.push((await stripGeometry(page)).eq);
+    texts.push(await bandTile(page, "20m").locator(".bc").textContent());
+  }
+  assert.deepEqual(texts, Array.from({ length: 60 }, (_, k) => k % 2 ? "999" : "1000"));
+  const changes = modes.map((m, k) => (k ? modes[k - 1] : true) !== m ? k : -1).filter(k => k >= 0);
+  assert.deepEqual(changes, [0], `modes ${modes.map(Number).join("")}`);
+});
+
+test("the equal-width rule matches the measured fit across a resize sweep", async t => {
+  const page = await tightPage(t, undefined, 900);
+  const counts = { "160m": 3, "80m": 12, "40m": 45, "30m": 6, "20m": 78, "17m": 9, "15m": 10, "10m": 12, "6m": 1 };
+  await feedReports(page, bandReports(counts));
+  await waitForAllCount(page, sum(counts));
+  for (const size of ["normal", "xl"]) {
+    await page.evaluate(s => setPrefs({ textSize: s }), size);
+    await page.waitForFunction(s => document.querySelector("[data-text]")?.getAttribute("data-text") === s, size);
+    const widths = [];
+    for (let w = 900; w <= 1800; w += 15) widths.push(w);
+    let prev = null, on = 0, off = 0;
+    for (const w of [...widths, ...widths.slice().reverse()]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await frames(page);
+      const g = await stripGeometry(page);
+      const label = `${size} ${w}px: need ${g.need} avail ${g.avail} eq ${g.eq}`;
+      if (g.eq) assert(g.overflow <= 1, label);
+      if (g.need > g.avail + 1) assert.equal(g.eq, false, label);
+      else if (g.need <= g.avail - 25) assert.equal(g.eq, true, label);
+      else if (g.need <= g.avail - 1 && g.need > g.avail - 23 && prev !== null) assert.equal(g.eq, prev, label);
+      prev = g.eq;
+      g.eq ? on++ : off++;
+    }
+    assert(on > 0 && off > 0, `${size}: the sweep crosses the threshold (${on} on, ${off} off)`);
+  }
+});
+
+test("Only with spots hides quiet band buttons, keeps the selected and heard-you bands, and leaves Openings alone", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=HFCONTEST")] });
+  await feedReports(page, bandReports({ "20m": 3, "40m": 2 }));
+  await button(page, "Close filters").click();
+  await waitForAllCount(page, 5);
+  assert.deepEqual(await bandNames(page), ["All", "160m", "80m", "40m", "20m", "15m", "10m"]);
+
+  await button(page, "Settings").click();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  const choice = settings.getByRole("radiogroup", { name: "Band buttons", exact: true });
+  assert.equal(await choice.getByRole("radio", { name: "All bands", exact: true }).getAttribute("aria-checked"), "true");
+  await settings.getByText("The band you're viewing and bands showing the heard-you ear stay visible.", { exact: true }).waitFor();
+  await choice.getByRole("radio", { name: "Only with spots", exact: true }).click();
+  await button(settings, "Close settings").click();
+  await page.waitForFunction(() => document.querySelectorAll(".bandstrip .bt").length === 3);
+  assert.deepEqual(await bandNames(page), ["All", "40m", "20m"]);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gcui.prefs")).bandsWithSpotsOnly), true);
+  assert.equal(await bandTile(page, "All").locator(".bc").textContent(), "5");
+
+  await page.evaluate(() => set({ focusBand: "15m" }));
+  await bandTile(page, "15m").waitFor();
+  await stubEars(page, ["10m"]);
+  await page.waitForFunction(() => document.querySelectorAll(".bandstrip .bt").length === 5);
+  assert.deepEqual(await bandNames(page), ["All", "40m", "20m", "15m", "10m"]);
+  await page.evaluate(() => { cluster.whoView = () => null; set({ focusBand: "ALL" }); });
+  await page.waitForFunction(() => document.querySelectorAll(".bandstrip .bt").length === 3);
+
+  // Without counts, every eligible band stays.
+  await page.evaluate(() => { window.realActivity = stripActivity; stripActivity = () => null; notify(true); });
+  await page.waitForFunction(() => document.querySelectorAll(".bandstrip .bt").length === 7);
+  await page.evaluate(() => { stripActivity = window.realActivity; notify(true); });
+  await page.waitForFunction(() => document.querySelectorAll(".bandstrip .bt").length === 3);
+
+  // Openings still lists every eligible band.
+  await openOpenings(page);
+  await page.waitForFunction(() => [...document.querySelectorAll(".op-table tbody th")].map(el => el.textContent).join() === "160m,80m,40m,20m,15m,10m");
+});
+
+test("Only with spots follows a valid draft preview and the age of reports", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=HFCONTEST")] });
+  await page.evaluate(() => setPrefs({ bandsWithSpotsOnly: true }));
+  await feedReports(page, [...bandReports({ "20m": 3 }), ...bandReports({ "40m": 2 }, 1000, "USB")]);
+  await waitForAllCount(page, 5);
+  assert.deepEqual(await bandNames(page), ["All", "40m", "20m"]);
+  await editRule(page, 1, "BAND=HFCONTEST AND MODE=USB");
+  await page.getByText("Previewing unapplied rules", { exact: true }).waitFor();
+  await waitForAllCount(page, 2);
+  assert.deepEqual(await bandNames(page), ["All", "40m"]);
+  await page.evaluate(() => discardDraft());
+  await waitForAllCount(page, 5);
+  await button(page, "Close filters").click();
+
+  // A band leaves when its last report ages out and returns with a new one.
+  await pauseClock(page);
+  await feedPaused(page, bandReports({ "15m": 1 }, 15 * 60e3 - 2000));
+  await bandTile(page, "15m").waitFor();
+  await advance(page, 3000);
+  await bandTile(page, "15m").waitFor({ state: "detached" });
+  await feedPaused(page, bandReports({ "15m": 1 }));
+  await bandTile(page, "15m").waitFor();
+});
+
+test("the band-buttons choice is remembered, defaults to all bands and is forgotten with display settings", async t => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(7000);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("gcui.prefs", JSON.stringify({ theme: "dark" }));
+  });
+  await page.goto(site);
+  assert.equal(await page.evaluate(() => S.prefs.bandsWithSpotsOnly), false);
+  await page.evaluate(() => setPrefs({ bandsWithSpotsOnly: true }));
+  await page.reload();
+  assert.equal(await page.evaluate(() => S.prefs.bandsWithSpotsOnly), true);
+  await page.evaluate(() => set({ connectOpen: false, drawer: "settings" }));
+  await Promise.all([page.waitForEvent("load"), button(page, "Forget this browser's display settings").click()]);
+  assert.equal(await page.evaluate(() => S.prefs.bandsWithSpotsOnly), false);
+});
+
+test("a band button that disappears while focused hands focus to All; focus elsewhere stays", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=HFCONTEST")] });
+  await button(page, "Close filters").click();
+  await page.evaluate(() => setPrefs({ bandsWithSpotsOnly: true }));
+  await pauseClock(page);
+  await feedPaused(page, [...bandReports({ "40m": 2 }), ...bandReports({ "20m": 1 }, 15 * 60e3 - 6000), ...bandReports({ "15m": 1 }, 15 * 60e3 - 12000)]);
+  await advance(page, 400);
+  const active = () => page.evaluate(() => document.activeElement.matches(".bt.all") ? "All" : document.activeElement.id || document.activeElement.dataset.band || document.activeElement.tagName);
+
+  // Enter on the selected quiet band selects All and the band leaves.
+  await page.evaluate(() => set({ focusBand: "160m" }));
+  await advance(page, 400);
+  await bandTile(page, "160m").focus();
+  await bandTile(page, "160m").press("Enter");
+  await advance(page, 400);
+  await bandTile(page, "160m").waitFor({ state: "detached" });
+  assert.equal(await active(), "All");
+  assert.equal(await bandTile(page, "All").getAttribute("aria-selected"), "true");
+
+  // A focused band whose last report ages out.
+  await bandTile(page, "20m").focus();
+  await advance(page, 4000);
+  await bandTile(page, "20m").waitFor({ state: "detached" });
+  assert.equal(await active(), "All");
+
+  // Focus in the search box is never moved.
+  await page.locator("#q").focus();
+  await advance(page, 6000);
+  await bandTile(page, "15m").waitFor({ state: "detached" });
+  assert.equal(await active(), "q");
 });
