@@ -19,9 +19,14 @@ import (
 // establishment directly through an internal frame handler.
 func ccOutboundHarness(t *testing.T, family string, modern bool) (*session, *Manager, net.Conn, chan error, context.CancelFunc, <-chan *spot.Spot) {
 	t.Helper()
+	return outboundLoginHarness(t, family, modern, "")
+}
+
+func outboundLoginHarness(t *testing.T, family string, modern bool, password string) (*session, *Manager, net.Conn, chan error, context.CancelFunc, <-chan *spot.Spot) {
+	t.Helper()
 	m, ingest := newInboundHarnessManager(t, inboundScenario{name: t.Name()})
 	local, remote := net.Pipe()
-	ep := PeerEndpoint{host: "pipe", remoteCall: "N1REM", family: family, preferPC9x: modern}
+	ep := PeerEndpoint{host: "pipe", remoteCall: "N1REM", family: family, preferPC9x: modern, password: password}
 	settings := m.sessionSettings(ep)
 	settings.loginTimeout, settings.initTimeout = 100*time.Millisecond, 250*time.Millisecond
 	settings.idleTimeout = 0

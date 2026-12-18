@@ -273,11 +273,17 @@ Configured peer family drives startup:
   establishment. PC9x configuration is `PC92 A` then `K`; legacy configuration
   is `PC19`. An early `PC20` cannot complete startup before initialization.
 
-Before sending local initialization, an outbound `dxspider` session accepts
-the exact unterminated prompt `login: ` immediately followed by
-`PC18^DXSpider Version: `. The prompt counts toward the line limit. The
-remaining banner uses the ordinary parser and capability checks. No other
-path strips this prompt. See [TSR-0158](../docs/troubleshooting/TSR-0158-dxspider-login.md).
+Before local initialization, outbound `dxspider` accepts `login: ` immediately
+before `PC18^DXSpider Version: `. It also accepts `login: password: ` there
+when a configured password was queued with the callsign or GoCluster answered
+that same prompt with a blank line. Both prompts count toward the line limit.
+
+Without a configured password, GoCluster sends one CRLF only if the pending
+input is exactly `login: password: ` without a line ending. This supports
+DXSpider sites requiring a reply even for an empty account password. If the
+account needs a real password, each reconnect can cause one rejected login.
+Check the peer's private password setting. There is no second attempt on the
+same connection. See [TSR-0158](../docs/troubleshooting/TSR-0158-dxspider-login.md).
 
 The outbound initial exchange remains configuration followed by `PC20`. Existing
 bannerless startup eligibility is preserved; the local initialization flag is

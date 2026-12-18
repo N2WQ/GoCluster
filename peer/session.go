@@ -443,12 +443,31 @@ func (s *session) runOutboundHandshake() error {
 	if err := s.sendOutboundStartup(); err != nil {
 		return err
 	}
-	initSent := false
+	const login = "login: "
+	const challenge = login + "password: "
+	const banner = "PC18^DXSpider Version: "
+	dx := s.peer.family == config.PeeringPeerFamilyDXSpider
+	initSent, blankSent := false, false
 	for {
 		if time.Now().After(deadline) {
 			return errors.New("handshake timeout")
 		}
-		line, err := s.reader.ReadLine(deadline)
+		prompt := ""
+		if dx && !initSent && s.password == "" && !blankSent {
+			prompt = challenge
+		}
+		line, err := s.reader.readUntilPrompt(deadline, prompt)
+		// DXSpider can require a password even for an empty account.
+		// Only this pending sentence may use the blank reply. A delimiter
+		// or overflow ends that permission, but never permits a second try.
+		answered := errors.Is(err, errPromptPending)
+		if answered {
+			if err := s.sendBlankPassword(); err != nil {
+				return err
+			}
+			blankSent = true
+			line, err = s.reader.ReadLine(deadline)
+		}
 		if err != nil {
 			var tooLong ErrLineTooLong
 			if errors.As(err, &tooLong) {
@@ -457,19 +476,31 @@ func (s *session) runOutboundHandshake() error {
 			}
 			return err
 		}
-		// DXSpider writes an unterminated login prompt. The reader has
-		// already bounded the entire line. Strip only that exact prompt
-		// before initialization, never search arbitrary text for frames.
-		const prompt = "login: "
-		if !initSent && s.peer.family == config.PeeringPeerFamilyDXSpider &&
-			strings.HasPrefix(line, prompt+"PC18^DXSpider Version: ") {
-			line = line[len(prompt):]
+		// Count both prompts against the wire limit before stripping them.
+		if dx && !initSent {
+			switch {
+			case strings.HasPrefix(line, login+banner):
+				line = line[len(login):]
+			case (s.password != "" || answered) && strings.HasPrefix(line, challenge+banner):
+				line = line[len(challenge):]
+			}
 		}
 		done, err := s.withParsedFrame(line, deadline, func(frame *Frame) (bool, error) { return s.handleOutboundFrame(frame, &initSent) })
 		if err != nil || done {
 			return err
 		}
 	}
+}
+
+// The prompt may arrive after the original startup grant was revoked.
+// Recheck under the same gate and queue a single CRLF behind the callsign.
+func (s *session) sendBlankPassword() error {
+	s.manager.mu.RLock()
+	defer s.manager.mu.RUnlock()
+	if s.manager.stopping || (s.preferPC9x && !s.manager.retrySessionAllowedLocked(s)) {
+		return errors.New("PC9x startup gated")
+	}
+	return s.enqueueStartupLineLocked("", false)
 }
 
 // The final grant/gate check and bounded startup queue admission share mu with

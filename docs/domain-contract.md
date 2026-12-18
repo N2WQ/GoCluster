@@ -501,7 +501,12 @@ These rules must be explicit, deterministic, and testable.
   initialization. It replies with fresh negotiated configuration (PC9x A/K,
   legacy PC19), then PC22, and completes establishment. Outbound `dxspider`
   accepts an exact `login: ` before `PC18^DXSpider Version: ` only before
-  local initialization and within the original line limit. Outbound `dxspider`
+  local initialization and within the original line limit. The same rules
+  allow `login: password: ` after queuing a configured password or answering
+  that same pending prompt. Without a configured password, queue one CRLF
+  at most per connection, only on that exact unterminated challenge. Keep
+  the deadline and count the entire line. See
+  [ADR-0431](decisions/ADR-0431-dxspider-password.md). Outbound `dxspider`
   still requires PC22; inbound family-specific startup remains unchanged.
   Existing bannerless initialization eligibility is not remote identity proof.
 - Handshake PC51 requests use existing destination rules and bounded priority

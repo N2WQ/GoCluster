@@ -502,28 +502,59 @@ func TestDXSpiderSQLiteSession(t *testing.T) {
 
 // Exercise the first bytes sent by ExtMsg. The other session fixtures
 // start with a connected channel and add a newline to every captured write.
-func testDXLoginPrompt(t *testing.T, site string) {
+func testDXLoginPrompt(t *testing.T, site, password, stored string, requirePassword, rejected bool) {
 	ref := openDXSite(t, site)
 	m, _ := newInboundHarnessManager(t, inboundScenario{name: t.Name()})
 	local, remote := net.Pipe()
-	ep := PeerEndpoint{remoteCall: "GB7REF", family: config.PeeringPeerFamilyDXSpider, preferPC9x: true}
+	ep := PeerEndpoint{remoteCall: "GB7REF", family: config.PeeringPeerFamilyDXSpider, preferPC9x: true, password: password}
 	settings := m.sessionSettings(ep)
 	settings.loginTimeout, settings.initTimeout = 10*time.Second, 10*time.Second
 	s := newSession(local, dirOutbound, m, ep, settings)
 	done := make(chan error, 1)
-	go func() { done <- s.Run() }()
+	go func() { defer close(done); done <- s.Run() }()
 	defer func() { _ = remote.Close(); ccJoin(t, done, m.cancel) }()
 	r := bufio.NewReader(remote)
 	login := readSessionWire(t, r, remote)
 	if login != "N0CALL" {
 		t.Fatalf("login %q", login)
 	}
-	wire := ref.step(map[string]any{"command": "init", "login": true, "call": login}).LoginWire
+	request := map[string]any{"command": "init", "login": true, "call": login, "require_password": requirePassword}
+	if stored != "" {
+		request["stored_password"] = stored
+	}
+	wire := ref.step(request).LoginWire
+	prefix := "login: "
+	if requirePassword || stored != "" {
+		prefix = "login: password: "
+		if wire != prefix {
+			t.Fatalf("expected unterminated challenge, got %q", wire)
+		}
+		writeDXChunk(t, remote, wire)
+		reply := readDXReply(t, r, remote, password)
+		wire = ref.step(map[string]any{"command": "login_reply", "wire": reply}).LoginWire
+		if rejected {
+			if wire != "Sorry\r\n" {
+				t.Fatalf("expected DXSpider rejection, got %q", wire)
+			}
+			writeDXChunk(t, remote, wire)
+			_ = remote.Close()
+			select {
+			case err := <-done:
+				if err == nil || s.established || m.ActiveSessionCount() != 0 {
+					t.Fatal("rejected login did not fail cleanly")
+				}
+			case <-time.After(time.Second):
+				t.Fatal("rejected session did not stop")
+			}
+			return
+		}
+		prefix = ""
+	}
 	build := "633"
 	if site != "" {
 		build = "940"
 	}
-	if !strings.HasPrefix(wire, "login: PC18^DXSpider Version: 1.57 Build: "+build+" ") || !strings.HasSuffix(wire, " pc9x 91^5457^\r\n") {
+	if !strings.HasPrefix(wire, prefix+"PC18^DXSpider Version: 1.57 Build: "+build+" ") || !strings.HasSuffix(wire, " pc9x 91^5457^\r\n") {
 		t.Fatalf("unexpected DXSpider login bytes %q", wire)
 	}
 	t.Logf("DXSpider login %q", wire)
@@ -571,7 +602,22 @@ func testDXLoginPrompt(t *testing.T, site string) {
 }
 
 func testDXSession(t *testing.T, site string) {
-	t.Run("Go outbound login prompt", func(t *testing.T) { testDXLoginPrompt(t, site) })
+	t.Run("Go outbound login prompt", func(t *testing.T) {
+		for _, tc := range []struct {
+			name, password, stored    string
+			requirePassword, rejected bool
+		}{
+			{"ordinary", "", "", false, false},
+			{"configured", "fixture", "fixture", false, false},
+			{"blank", "", "", true, false},
+			{"blank rejected", "", "fixture", false, true},
+			{"wrong", "wrong", "fixture", false, true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				testDXLoginPrompt(t, site, tc.password, tc.stored, tc.requirePassword, tc.rejected)
+			})
+		}
+	})
 	for _, tc := range []struct {
 		name      string
 		direction direction

@@ -122,6 +122,8 @@ sub setup {
             $main::gitversion = '83bb1495[r]';
         }
         $user->sort('S');
+        $main::passwdreq = 1 if $request->{require_password};
+        $user->passwd($request->{stored_password}) if defined $request->{stored_password};
         $user->put;
         $sink = CaptureSocket->new;
         return login_wire($call, $user);
@@ -215,6 +217,14 @@ while (my $line = <STDIN>) {
     if (($request->{command} || '') eq 'normalise') {
         my $call = DXUtil::normalise_call(uc($request->{call} || ''));
         print $json->encode({ normalized => $call || '', valid => ($call && DXUtil::is_callsign($call)) ? JSON::PP::true : JSON::PP::false }), "\n";
+        next;
+    }
+    if (($request->{command} || '') eq 'login_reply') {
+        # Replay the actual client bytes. In particular, never manufacture
+        # an empty password line for a client that sent nothing.
+        $transport->_rcv($request->{wire});
+        print $json->encode({ login_wire => join('', @{$sink->{output}}) }), "\n";
+        $sink->{output} = [];
         next;
     }
     if (($request->{command} || '') eq 'init') {

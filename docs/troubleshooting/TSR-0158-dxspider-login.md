@@ -6,14 +6,15 @@ Date Resolved: n/a
 Owner: Peering maintainer
 Technical Area: peer
 Trigger Source: Operator report
-Led To ADR(s): ADR-0417
+Led To ADR(s): ADR-0417, ADR-0431
 
 ## RCA Summary
 
 - What happened: A direct DXSpider link came up without PC92.
 - Why: In reproduction, DXSpider sent its prompt without a newline. GoCluster
   treated the combined prompt and PC18 as text and missed the capability.
-- What fixed it: Remove the exact prompt on this outbound startup path.
+- What fixed it: Recognize the exact prompts on this outbound startup path
+  and answer an outstanding empty-password challenge once.
 - How we know: Both pinned receivers timed out waiting for the first reply
   before the fix and negotiated PC9x afterward.
 - Operator/support answer: Check the direct link after a new login. A spot
@@ -57,6 +58,15 @@ alone cannot establish what crossed the wire.
 
 [ADR-0417](../decisions/ADR-0417-dxspider-login.md) limits this exception to
 outbound DXSpider before local initialization. PC22 remains mandatory.
+
+[ADR-0431](../decisions/ADR-0431-dxspider-password.md) extends that decision.
+On 2026-12-18, isolated receivers at `3e9b3621` and `83bb1495` returned
+`login: password: ` with no newline. Both issued PC18 after the correct
+password or a blank line for an existing empty-password account with global
+enforcement. Both rejected wrong or blank replies to protected accounts.
+If the receiver returns `Sorry`, verify the configured password with the
+operator. The same prompt occurs in both cases. These tests do not establish
+the authentication settings of a live peer.
 
 ## Verification and Monitoring
 

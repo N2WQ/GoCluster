@@ -1,6 +1,6 @@
 # ADR-0417: DXSpider login prompt before PC18
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-15
 - Decision Origin: Troubleshooting chat
 
@@ -43,4 +43,4 @@ Existing sessions keep their negotiated mode. No configuration changes.
 - [Startup rules](../../peer/README.md#control-plane)
 - [Boundary tests](../../peer/dxspider_login_test.go)
 - [TSR-0158](../troubleshooting/TSR-0158-dxspider-login.md)
-- Supersedes / superseded by: none
+- Superseded by [ADR-0431](ADR-0431-dxspider-password.md)

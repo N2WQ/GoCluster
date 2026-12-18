@@ -1,3 +1,5 @@
+// Peer framing keeps incomplete sentences bounded across transport reads.
+// Outbound login may pause on a prompt without consuming any of its bytes.
 package peer
 
 import (
@@ -151,6 +153,15 @@ func newLineReaderWithTransport(conn net.Conn, maxLine int, pc92Max int, readFn 
 // Upstream: Peer session read loop.
 // Downstream: tryReadLine, frameBoundaryState.scan.
 func (r *lineReader) ReadLine(deadline time.Time) (string, error) {
+	return r.readUntilPrompt(deadline, "")
+}
+
+var errPromptPending = errors.New("peer: unterminated startup prompt")
+
+// readUntilPrompt lets the handshake answer a peer waiting without a newline.
+// Keep the prompt in the same bounded sentence. The caller resumes with
+// ReadLine after the deferred scratch release, under the original deadline.
+func (r *lineReader) readUntilPrompt(deadline time.Time, prompt string) (string, error) {
 	r.allocation.setRaw(0)
 	var scratch frameParseLease
 	releaseScratch := func() {
@@ -186,6 +197,9 @@ func (r *lineReader) ReadLine(deadline time.Time) (string, error) {
 		}
 		if r.readErr != nil {
 			return "", r.readErr
+		}
+		if prompt != "" && !r.dropping && string(r.buf) == prompt {
+			return "", errPromptPending
 		}
 		// Never hold shared scratch over a blocking socket read. A candidate
 		// withholding bytes cannot deprive other readers of parser progress.

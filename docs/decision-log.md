@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0431 | Answer DXSpider password prompts during outbound startup | Accepted | 2026-12-18 | peer | ADR-0417 | none | [ADR-0431](decisions/ADR-0431-dxspider-password.md) |
 | ADR-0430 | Keep the Openings continent across band changes | Accepted | 2026-12-18 | Browser console navigation | none | none | [ADR-0430](decisions/ADR-0430-openings-continent-focus.md) |
 | ADR-0429 | Retire the standalone console Band Map | Accepted | 2026-12-17 | Browser console | ADR-0397, ADR-0428 horizontal map indicator | none | [ADR-0429](decisions/ADR-0429-console-band-map-retirement.md) |
 | ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | ADR-0429 horizontal map indicator | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
@@ -40,7 +41,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0420 | Recover missed daily release starts | Accepted | 2026-12-16 | release tooling | revises scheduling in ADR-0416 | none | [ADR-0420](decisions/ADR-0420-release-schedule-recovery.md) |
 | ADR-0419 | Supervise checkout command fixtures by verified progress | Accepted | 2026-12-16 | Windows command tests | none | none | [ADR-0419](decisions/ADR-0419-command-fixture-progress.md) |
 | ADR-0418 | Reuse recent automated mode evidence for the same DX | Accepted | 2026-12-15 | spot, ingest, output | ADR-0052 (evidence and fallback order) | none | [ADR-0418](decisions/ADR-0418-mode-evidence.md) |
-| ADR-0417 | DXSpider login prompt before PC18 | Accepted | 2026-12-15 | peer | none | none | [ADR-0417](decisions/ADR-0417-dxspider-login.md) |
+| ADR-0417 | DXSpider login prompt before PC18 | Superseded | 2026-12-15 | peer | none | ADR-0431 | [ADR-0417](decisions/ADR-0417-dxspider-login.md) |
 | ADR-0416 | Scheduled four-platform releases and retention | Accepted | 2026-12-15 | release tooling | replaces publication portions of ADR-0076, ADR-0242, ADR-0366 and ADR-0415 | none | [ADR-0416](decisions/ADR-0416-automatic-release.md) |
 | ADR-0415 | Shared Windows and Linux release packaging | Accepted | 2026-12-14 | release tooling | extends ADR-0242, ADR-0366 and ADR-0378 | none | [ADR-0415](decisions/ADR-0415-shared-release-packaging.md) |
 | ADR-0414 | Standalone public IPv4 discovery | Accepted | 2026-12-14 | console, peering | ADR-0412 discovery ownership | none | [ADR-0414](decisions/ADR-0414-console-ipv4.md) |
