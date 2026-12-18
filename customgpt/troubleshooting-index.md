@@ -28,8 +28,8 @@ For a missing Openings row or a question about the prefixes in a cell, use the
 for band eligibility, the recent report window, country, CQ zone or ITU zone
 tags, and the grid and draft note beside the **Openings tags** switch.
 
-If Spots stays on the cell's band and continent or reopening the grid shows
-activity for only one continent, use the [Openings guide](../cloudflare/gocluster-pilot/README.md#read-the-openings-grid)
+If a continent stays selected across bands, a band count is positive but
+Spots is empty, or the Spots toolbar fails to clear a selection, use the [Openings guide](../cloudflare/gocluster-pilot/README.md#read-the-openings-grid)
 and [TSR-0147](../docs/troubleshooting/TSR-0147-openings-cell-focus.md).
 
 If the browser console's top-bar `/min` spot counter climbs and drops at the

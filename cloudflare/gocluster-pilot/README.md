@@ -155,12 +155,21 @@ the list even when it is invalid, stale, or conflicting and the summary stays on
 the last confirmed rules; an invalid draft leaves the list empty. A native CC
 session applies the GO rules locally here. The footer says when any of these
 apply, and the list shows the newest 250 rows (the Spots row limit) when more stations count.
-Selecting another band or **All**, clearing the continent, or **Show all**
-returns the ordinary Spots list; selecting the cell's band again while its
-continent is still shown returns to the cell's stations. Select the **Spots** toolbar icon
-to return to **All** bands under your current rules and search. Leaving the
-cell view also clears its band and continent, so you can explore the rest of
-the grid when you return to **Openings**.
+
+When you select a continent in the grid or beside the vertical map, the
+band strip and the `[` and `]` shortcuts keep that continent selected.
+For example, after **10m to Europe**, choose **All** for ordinary European
+spots across bands, or **20m** for European spots on 20m. A band count
+can include reports from other continents even when the list is empty.
+
+Return to **10m** to see the current stations from the original selection.
+A grid cell covers the whole band. A continent card uses the map's current
+range and modes. Reports that aged out while you were away stay out.
+
+Clear **DX in Europe** to see all continents on the current band. To reset
+both controls while a continent is selected, choose the **Spots** toolbar
+icon. Leaving the view also clears the selection. Both keep your rules and
+search. **Show all** in an empty list clears the search too.
 
 ## Adjust the spot table
 

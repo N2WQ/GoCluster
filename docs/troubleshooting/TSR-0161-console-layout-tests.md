@@ -52,3 +52,8 @@ A failed navigation step can mask later failures. Once the horizontal step
 was removed, the dark high-contrast Openings tag for HIGH measured 6.35:1
 against a 7:1 test minimum, including with the 22a5cc0a assets. Track this
 separately from map retirement.
+
+On 2026-12-18 the HIGH fill in dark high-contrast mode changed from
+`#b8222d` to `#9e1b24`. White text now measures 7.97:1. The four-theme
+Edge check passed with the same text and shape thresholds. The HIGH rating
+and the dark theme's light border stay unchanged.

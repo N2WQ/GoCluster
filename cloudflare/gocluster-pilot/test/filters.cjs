@@ -994,8 +994,12 @@ test("widening an Openings drill-down returns ordinary Spots and the cell's focu
   await cell.click();
   await waitForSpotCalls(page, ["DL1AA"]);
   await bandTile(page, "All").click();
-  for (const call of ["DL1AA", "DL2OLD", "DL3AA"]) await page.locator(".stream .row .c-dx b").getByText(call, { exact: true }).waitFor();
+  await waitForSpotCalls(page, ["DL3AA", "DL2OLD", "DL1AA"]);
+  await continent.waitFor();
   assert.match(await spotsFooter(page).textContent(), /received/);
+  await bandTile(page, "20m").click();
+  await waitForSpotCalls(page, ["DL3AA"]);
+  await continent.waitFor();
   await bandTile(page, "10m").click();
   await waitForSpotCalls(page, ["DL1AA"]);
   await continent.click();
@@ -1012,6 +1016,71 @@ test("widening an Openings drill-down returns ordinary Spots and the cell's focu
   await page.locator(".stream .row.hidden .c-dx b").getByText("DL1AA", { exact: true }).waitFor();
   await page.locator(".stream .row:not(.hidden) .c-dx b").getByText("DL3AA", { exact: true }).waitFor();
   assert.match(await spotsFooter(page).textContent(), /^Preview of /);
+});
+
+test("band shortcuts and toggles retain Europe and recompute the original cell on return", async t => {
+  const page = await repeatPage(t);
+  const now = new Date("2026-12-18T12:00:00Z");
+  await page.clock.setFixedTime(now);
+  await feedReports(page, [
+    tenEU("DL1AA", 899_000, 28010), tenEU("DL2BB", 1000, 28020),
+    ["K1AA", "10m", "CW", 1000, false, usaDX, { freq: 28030 }],
+    ["K2BB", "20m", "CW", 1000, false, usaDX],
+    ["DL3CC", "20m", "CW", 1000, false, germanyDX],
+  ]);
+  await openOpenings(page);
+  await openingsCell(page, "10m to Europe: 2 stations. DL: Favorable, 2 stations").click();
+  await waitForSpotCalls(page, ["DL2BB", "DL1AA"]);
+  await page.keyboard.press("[");
+  await waitForSpotCalls(page, ["DL3CC"]);
+  await button(page, "DX in Europe").waitFor();
+  await page.clock.setFixedTime(new Date(+now + 1000));
+  await page.keyboard.press("]");
+  await waitForSpotCalls(page, ["DL2BB"]);
+  assert.match(await spotsFooter(page).textContent(), /latest spot per station/);
+
+  await bandTile(page, "10m").click();
+  await bandTile(page, "All").and(page.locator('[aria-selected="true"]')).waitFor();
+  await waitForSpotCalls(page, ["DL3CC", "DL2BB", "DL1AA"]);
+  await button(page, "DX in Europe").click();
+  await bandTile(page, "10m").click();
+  await waitForSpotCalls(page, ["K1AA", "DL2BB", "DL1AA"]);
+  // A manual choice after clearing Europe must survive the Spots action.
+  // Navigate away and back as well so the final check observes fresh rows.
+  const spots = page.getByRole("link", { name: "Spots", exact: true });
+  await spots.click();
+  await openOpenings(page);
+  await page.locator(".op-table").waitFor();
+  await spots.click();
+  await waitForSpotCalls(page, ["K1AA", "DL2BB", "DL1AA"]);
+  assert.equal(await bandTile(page, "10m").getAttribute("aria-selected"), "true");
+});
+
+test("a continent card follows band changes and returns to the current map range", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [
+    tenEU("DL1A", 1000, 28700), tenEU("DL1B", 1000, 28700.1),
+    ["K1AA", "10m", "CW", 1000, false, usaDX, { freq: 28030 }],
+    ["K2BB", "20m", "CW", 1000, false, usaDX],
+  ]);
+  await bandTile(page, "10m").click();
+  await page.locator(".op-card").filter({ hasText: "Europe" }).click();
+  await waitForSpotCalls(page, ["DL1A"]);
+  await bandTile(page, "20m").click();
+  await page.locator(".stream .empty").waitFor();
+  await button(page, "DX in Europe").waitFor();
+  await bandTile(page, "20m").locator(".bc").getByText("1", { exact: true }).waitFor();
+  // The strip still counts the US report, while both panels follow Europe.
+  await checkRail(page, 0);
+  assert.equal(await page.locator(".bm-vspot").count(), 0);
+  await bandTile(page, "All").click();
+  await waitForSpotCalls(page, ["DL1B", "DL1A"]);
+  await bandTile(page, "10m").click();
+  await waitForSpotCalls(page, ["DL1A"]);
+  await page.locator(".bm-chip").getByText("Upper").click();
+  await waitForSpotCalls(page, ["DL1B"]);
+  await page.locator(".bm-cont-pill").click();
+  await waitForSpotCalls(page, ["K1AA", "DL1B", "DL1A"]);
 });
 
 test("an Openings drill-down follows the grid for unreadable, stale and native CC rules", async t => {

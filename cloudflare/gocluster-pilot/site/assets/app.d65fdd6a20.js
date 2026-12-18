@@ -4476,6 +4476,12 @@ function FilterStatusLine({ profile, preview }) {
   </div>`;
 }
 
+function changeSpotBand(focusBand) {
+  // Keep the originating cell or card for a return to its band. Clearing the
+  // continent chip leaves a toolbar reset marker until a manual band choice.
+  set({ focusBand, openingFocus: S.focusCont ? S.openingFocus : null });
+}
+
 function SubBar({ profile, preview, bands, focusBand }) {
   const now = Date.now();
   const activity = stripActivity(profile, bands, now);
@@ -4494,7 +4500,7 @@ function SubBar({ profile, preview, bands, focusBand }) {
       showView("stream", { focusBand: b, focusCont: "", openingFocus: null });
       return;
     }
-    set({ focusBand: b === "ALL" ? "ALL" : (focusBand === b ? "ALL" : b), focusCont: "", openingFocus: null });
+    changeSpotBand(focusBand === b ? "ALL" : b);
   };
   return html`<div class="subbar">
     <${FilterStatusLine} profile=${profile} preview=${preview} />
@@ -6444,7 +6450,7 @@ function stepActiveBand(dir) {
     showView("stream", { focusBand: list[next], focusCont: "", openingFocus: null });
     return;
   }
-  set({ focusBand: list[next], focusCont: "", openingFocus: null });
+  changeSpotBand(list[next]);
 }
 window.addEventListener("keydown", e => {
   const tag = (e.target.tagName || "").toLowerCase();

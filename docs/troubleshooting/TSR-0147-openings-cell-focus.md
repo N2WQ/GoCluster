@@ -6,7 +6,7 @@ Date Resolved: n/a
 Owner: GoCluster maintainers
 Technical Area: Browser console navigation
 Trigger Source: Operator report
-Led To ADR(s): none
+Led To ADR(s): ADR-0430
 
 ## RCA Summary
 
@@ -45,6 +45,24 @@ The spot list hid other bands and continents. The grid could show zero stations 
 ## Decision Linkage
 
 The owner selected All as the return behavior. The operator guide covers this browser interaction. [ADR-0377](../decisions/ADR-0377-browser-band-strip-filter-scope.md) continues to govern band eligibility, counts, and filter previews.
+
+### Follow-up on 2026-12-18
+
+At 85422ba2, both the band strip and keyboard shortcuts cleared the selected
+continent and the original cell. Selecting **All** after 10m Europe showed
+US reports too. Returning to 10m also included an expired European station.
+The same problem affected continent cards beside the vertical map.
+
+[ADR-0430](../decisions/ADR-0430-openings-continent-focus.md) distinguishes
+changing bands within Spots from leaving the selection. Both band controls
+now keep the origin while the continent is selected. Edge checks reproduced
+the failures before the change and passed afterward, including a report
+expiring while another band was displayed.
+
+If a band count is positive but the map and list are empty, check the
+continent label. A report from another continent can explain the count.
+Clear the label to see other continents on that band, or choose **Spots**
+with the selection active to reset both controls.
 
 ## Verification and Monitoring
 

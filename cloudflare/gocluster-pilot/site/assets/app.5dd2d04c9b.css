@@ -999,7 +999,7 @@ select.txt { appearance: auto; }
 :root[data-contrast="high"][data-ui="dark"] {
   --badge-bg: #000000; --badge-ink: #ffffff; --badge-line: #cbd4e3;
   --rare-top10: #ffd27a; --rare-top50: #ffffff; --rare-top100: #cbd4e3;
-  --path-high: #b8222d; --path-high-ink: #ffffff; --path-high-edge: #ff8f96;
+  --path-high: #9e1b24; --path-high-ink: #ffffff; --path-high-edge: #ff8f96;
   --path-medium: #e39e4b; --path-medium-ink: #000000; --path-medium-edge: #ffd296;
   --path-low: #f2ea9b; --path-low-ink: #000000; --path-low-edge: #fff7ba;
   --path-unlikely: #9acbe0; --path-unlikely-ink: #000000; --path-unlikely-edge: #cce9f5;

@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0430 | Keep the Openings continent across band changes | Accepted | 2026-12-18 | Browser console navigation | none | none | [ADR-0430](decisions/ADR-0430-openings-continent-focus.md) |
 | ADR-0429 | Retire the standalone console Band Map | Accepted | 2026-12-17 | Browser console | ADR-0397, ADR-0428 horizontal map indicator | none | [ADR-0429](decisions/ADR-0429-console-band-map-retirement.md) |
 | ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | ADR-0429 horizontal map indicator | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
 | ADR-0427 | SHOW PROP grid output and machine outlook record | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | ADR-0187; ADR-0172 glyph-column and REL clauses | none | [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md) |
