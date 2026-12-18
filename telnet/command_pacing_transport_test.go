@@ -62,16 +62,17 @@ func (g *pacingWaitGate) next(t *testing.T) chan struct{} {
 
 func startPacingTransportSession(t *testing.T, transport string, timerStarted ...func(*Client)) (*Server, *Client, net.Conn, *bufio.Reader, <-chan struct{}, *pacingWaitGate) {
 	t.Helper()
-	return startPacingTransportSessionAtRate(t, transport, 1, timerStarted...)
+	return startPacingTransportSessionAtRate(t, transport, 1, 0, timerStarted...)
 }
 
-func startPacingTransportSessionAtRate(t *testing.T, transport string, rate int, timerStarted ...func(*Client)) (*Server, *Client, net.Conn, *bufio.Reader, <-chan struct{}, *pacingWaitGate) {
+func startPacingTransportSessionAtRate(t *testing.T, transport string, rate, controlQueue int, timerStarted ...func(*Client)) (*Server, *Client, net.Conn, *bufio.Reader, <-chan struct{}, *pacingWaitGate) {
 	t.Helper()
 	s := newHandshakeTranscriptServerWithOptions(t, func(opts *ServerOptions) {
 		opts.Transport, opts.EchoMode = transport, "off"
 		opts.LoginGreeting = "ready\n"
 		opts.InputInvalidCharMessage = "INVALID\n"
 		opts.CommandRatePerSecond, opts.CommandBurst = rate, 1
+		opts.ControlQueue = controlQueue
 		opts.NoiseModel = pathreliability.DefaultConfig().NoiseModel()
 		opts.DefaultDedupePolicy = "FAST"
 		opts.DedupeFastEnabled, opts.DedupeMedEnabled, opts.DedupeSlowEnabled = true, true, true
@@ -424,15 +425,18 @@ func TestCommandPacingActiveTimerCancellation(t *testing.T) {
 }
 
 func TestCommandPacingDisabledAllowsBurst(t *testing.T) {
+	// Allow every reply to queue even if the writer hasn't run yet.
+	// TestEnqueueControlDisconnectsOnFullQueue covers overflow separately.
+	const requests = 35
 	for _, transport := range []string{"native", "ziutek"} {
 		t.Run(transport, func(t *testing.T) {
-			s, _, conn, reader, _, _ := startPacingTransportSessionAtRate(t, transport, 0)
+			s, _, conn, reader, _, _ := startPacingTransportSessionAtRate(t, transport, 0, requests)
 			var pipeline strings.Builder
-			for i := range 35 {
+			for i := range requests {
 				fmt.Fprintf(&pipeline, "GET YAML SETTINGS SCHEMA 6 ID off-%d\r\n", i)
 			}
 			sent := pacingTransportWrite(t, conn, pipeline.String())
-			for i := range 35 {
+			for i := range requests {
 				frame := readMachineTestFrame(t, reader)
 				if want := fmt.Sprintf("request_id: off-%d\r\n", i); !strings.Contains(frame, want) {
 					t.Fatalf("disabled pacing reordered or lost request %d: %q", i, frame)
