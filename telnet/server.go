@@ -4489,6 +4489,19 @@ func (s *Server) handleAcceptedClient(conn net.Conn, ticket *preloginTicket, acc
 			continue
 		}
 
+		if resp, record, handled := s.handleWhoSpotsMeCommand(client, line); handled {
+			// The record path waits for the writer flush (ADR-0428), so this
+			// client never holds more than one WHOSPOTSME record.
+			if record != nil {
+				if !s.queueMachineRecord(client, record) {
+					return
+				}
+			} else if !s.sendCommandResponse(client, resp, "whospotsme command response") {
+				return
+			}
+			continue
+		}
+
 		// Named snapshots are shared across SSIDs and independent of the dialect.
 		if resp, handled := s.handlePresetCommand(client, line); handled {
 			if !s.sendCommandResponse(client, resp, "named preset command response") {

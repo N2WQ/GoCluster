@@ -259,9 +259,13 @@ func assertHelpOwnerInterceptorsDecline(t *testing.T, s *Server, c *Client, line
 		response, record, handled := s.handleShowPropCommand(c, line)
 		return response + string(record), handled
 	}
+	whoSpotsMe := func(c *Client, line string) (string, bool) {
+		response, record, handled := s.handleWhoSpotsMeCommand(c, line)
+		return response + string(record), handled
+	}
 	for _, owner := range []func(*Client, string) (string, bool){
 		s.handleReadPauseCommand, s.handleDialectCommand, s.handlePathSettingsCommand, s.handleDedupeCommand,
-		s.handleDiagCommand, s.handleSolarCommand, showProp, s.handlePresetCommand, s.filterEngine.Handle,
+		s.handleDiagCommand, s.handleSolarCommand, showProp, whoSpotsMe, s.handlePresetCommand, s.filterEngine.Handle,
 	} {
 		if response, handled := owner(c, line); handled || response != "" {
 			t.Fatalf("HELP entered an intercepted command owner: %q", response)

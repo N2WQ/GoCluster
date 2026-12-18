@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | none | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
 | ADR-0427 | SHOW PROP grid output and machine outlook record | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | ADR-0187; ADR-0172 glyph-column and REL clauses | none | [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md) |
 | ADR-0426 | SHOW PROP per-input space-weather projection | Accepted | 2026-12-17 | path reliability, SHOW PROP, SondaML | ADR-0393 SHOW PROP request-time weather clause | none | [ADR-0426](decisions/ADR-0426-show-prop-projected-space-weather.md) |
 | ADR-0425 | Bounded flood event summaries | Accepted | 2026-12-16 | shared ingest, logging | none | none | [ADR-0425](decisions/ADR-0425-flood-event-log.md) |

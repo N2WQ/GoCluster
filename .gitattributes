@@ -6,3 +6,5 @@ data/rbn/** filter=lfs diff=lfs merge=lfs -text
 # Frozen experiment fixtures carry raw-byte SHA-256 bindings.
 /internal/correctionflow/testdata/frequency_consumed_v7.json text eol=lf
 /cmd/rbn_replay/testdata/ordinal_fitted_v7.json text eol=lf
+# Shared with the web console test; compared byte for byte (ADR-0428).
+/telnet/testdata/whospotsme_record.golden.json text eol=lf

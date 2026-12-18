@@ -627,6 +627,10 @@ WHOSPOTSME 20M (last 10m):
   NA:  K(3) VE(1)
 ```
 
+The web console shows the same summary as a "Heard in" chip, an ear on DX
+calls whose country heard you on that band, and a Heard me block in the
+single-band Openings rail.
+
 Ask for a point-to-point propagation outlook. The shipped configuration uses
 the built-in SondaML model. A node can also disable forecasts. Omitted mode
 defaults to CW. The reply is a band x hour grid; every hour is shown:
