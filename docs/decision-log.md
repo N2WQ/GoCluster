@@ -27,7 +27,8 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | none | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
+| ADR-0429 | Retire the standalone console Band Map | Accepted | 2026-12-17 | Browser console | ADR-0397, ADR-0428 horizontal map indicator | none | [ADR-0429](decisions/ADR-0429-console-band-map-retirement.md) |
+| ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | ADR-0429 horizontal map indicator | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
 | ADR-0427 | SHOW PROP grid output and machine outlook record | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | ADR-0187; ADR-0172 glyph-column and REL clauses | none | [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md) |
 | ADR-0426 | SHOW PROP per-input space-weather projection | Accepted | 2026-12-17 | path reliability, SHOW PROP, SondaML | ADR-0393 SHOW PROP request-time weather clause | none | [ADR-0426](decisions/ADR-0426-show-prop-projected-space-weather.md) |
 | ADR-0425 | Bounded flood event summaries | Accepted | 2026-12-16 | shared ingest, logging | none | none | [ADR-0425](decisions/ADR-0425-flood-event-log.md) |
@@ -57,7 +58,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0400 | Shorten saved grids on ordinary writeback | Accepted | 2026-12-02 | grid output writeback and retention | ADR-0399 legacy-copy writeback exclusion | none | [ADR-0400](decisions/ADR-0400-shorten-saved-grids-on-ordinary-writeback.md) |
 | ADR-0399 | Six-character live locators | Accepted | 2026-12-02 | spot metadata, grid reports, effective station locations | New structured locator precision in ADR-0343 and ADR-0345 | ADR-0400 (legacy-copy writeback exclusion) | [ADR-0399](decisions/ADR-0399-six-character-live-locators.md) |
 | ADR-0398 | Bounded Spot Grid H3 Lookup | Accepted | 2026-12-02 | H3 hydration, bounded lookup, cache stats | ADR-0146 process-wide retention boundary | none | [ADR-0398](decisions/ADR-0398-bounded-spot-grid-h3-lookup.md) |
-| ADR-0397 | Browser Band Map Visible Stations | Accepted | 2026-12-02 | Browser console, Band Map, 10 m range | none | none | [ADR-0397](decisions/ADR-0397-browser-band-map-visible-stations.md) |
+| ADR-0397 | Browser Band Map Visible Stations | Superseded | 2026-12-02 | Browser console, Band Map, 10 m range | none | ADR-0429 | [ADR-0397](decisions/ADR-0397-browser-band-map-visible-stations.md) |
 | ADR-0396 | Inbound TCP Accept Backoff | Accepted | 2026-12-01 | Telnet, peers, listener retry, shutdown, diagnostics | none | none | [ADR-0396](decisions/ADR-0396-inbound-tcp-accept-backoff.md) |
 | ADR-0395 | Console Overview Diagnostic Placement | Accepted | 2026-12-01 | native console, Overview, diagnostic placement | Display clauses of ADR-0040/0190/0200/0343/0345 | none | [ADR-0395](decisions/ADR-0395-console-overview-diagnostic-placement.md) |
 | ADR-0394 | Console Network Transport Presence | Accepted | 2026-12-01 | native console, session counts, diagnostics | ADR-0040 Network content, ADR-0142 Network surface, ADR-0328 console pacing placement | none | [ADR-0394](decisions/ADR-0394-console-network-transport-presence.md) |

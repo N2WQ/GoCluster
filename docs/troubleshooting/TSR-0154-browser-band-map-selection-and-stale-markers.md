@@ -1,6 +1,6 @@
 # TSR-0154 - Browser Band Map Selection and Stale Markers
 
-Status: Monitoring
+Status: Superseded
 Date Opened: 2026-12-02
 Date Resolved: n/a
 Owner: GoCluster maintainers
@@ -47,6 +47,10 @@ change under Scope Ledger v2.
 
 [ADR-0397](../decisions/ADR-0397-browser-band-map-visible-stations.md)
 defines selection, freshness and the 10 m range.
+
+The standalone map was retired by [ADR-0429](../decisions/ADR-0429-console-band-map-retirement.md).
+The checks below describe the earlier implementation. For current steps see
+[TSR-0161](TSR-0161-console-layout-tests.md).
 
 ## Verification and Monitoring
 

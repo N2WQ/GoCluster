@@ -1,6 +1,7 @@
 # ADR-0397: Browser Band Map Visible Stations
 
-- Status: Accepted
+- Status: Superseded
+- Superseded by [ADR-0429](ADR-0429-console-band-map-retirement.md)
 - Date: 2026-12-02
 - Decision Origin: Troubleshooting chat
 

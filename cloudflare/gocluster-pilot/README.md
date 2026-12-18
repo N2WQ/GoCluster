@@ -18,7 +18,7 @@ The console reads the profile back after saving. If confirmation fails, your dra
 
 ## Toolbar and band counts
 
-The toolbar groups the four view icons and the spot controls. Hover over an icon
+The toolbar groups the three view icons (Spots, History and Openings) and the spot controls. Hover over an icon
 or tab to it to read its label. The Pause icon changes to Resume while delivery
 is paused, and its label shows the remaining time.
 
@@ -101,15 +101,13 @@ effect and its dot stays on the folded line; clear it with ×
 in the bandmap header or the status line. The rail's ‹ button still collapses
 the whole rail.
 
-The separate horizontal Band Map places each station at its latest passing spot on the selected band
-from the last ten minutes of the newest 4,000 retained reports. A callsign counts once on
-each band, even when it was spotted in several modes. Under **All**, the map
-opens the band with the most stations it can draw in that band's opening
-range. Select a marker for its spot details.
-
 Select **10m** in the band strip to choose its frequency range. **Lower**
 opens at 28.000–28.700 MHz and includes 28.700 MHz. **Upper** shows frequencies
-above 28.700 through 29.700 MHz. **All** uses Lower when ranking 10 m.
+above 28.700 through 29.700 MHz. Select a station on the map to see its spot details.
+
+The standalone horizontal map has been retired. An old `#bandmap` bookmark
+opens Spots in a fresh session. In an open console, an unknown view leaves
+the current view in place.
 
 ## Read the Openings grid
 
@@ -168,7 +166,7 @@ the grid when you return to **Openings**.
 
 The default desktop order is Time, Mode, DX, kHz, SNR, Conf, Path, Azimuth, Spotter, Where and Club Log. Via, Comment and Distance start hidden. Enable Comment to see inline CW speeds and split indicators when available. Saved column positions and explicit visibility choices take precedence.
 
-On a desktop, drag the vertical separator at the right edge of a column heading to resize it. Drag the label to reorder it. Spots and History share the layout in this browser. Use **Reset columns** in Settings to restore the default layout. On phones, spots use stacked rows.
+On a desktop, drag the vertical separator on a resizable heading such as DX. Fixed columns such as kHz have no separator. Drag the label to reorder it. Spots and History share the layout in this browser. Use **Reset columns** in Settings to restore the default layout. On phones, spots use stacked rows.
 
 **Spotter** is the callsign that reported the spot. **Via** shows where GoCluster got the report, such as **RBN**, **PSKr** (PSK Reporter), **DXs** (DX Summit), a peer node's callsign, or **Local**. Use **Settings → Display → Columns** to show or hide each column independently.
 
@@ -210,7 +208,7 @@ toolbar chip reads, for example, **Heard in 7 countries · 2 bands**. Select it
 to list each band with its report count and leading continents; select a band
 to open it. Counts are reports of your call, not distinct spotters.
 
-An ear beside a DX call in Spots, either band map or a live spot card means
+An ear beside a DX call in Spots, the vertical bandmap or a live spot card means
 that the station's country reported your call on that band in the node's
 window. Hover it to read, for example, `DL heard you 14 times on 20m in the
 last 10 minutes`. Band tiles with reports show an ear too. History rows and

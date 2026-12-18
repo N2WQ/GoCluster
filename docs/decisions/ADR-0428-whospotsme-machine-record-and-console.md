@@ -1,6 +1,7 @@
 # ADR-0428: WHOSPOTSME machine record and web console display
 
 - Status: Accepted
+- [ADR-0429](ADR-0429-console-band-map-retirement.md) supersedes only the horizontal map indicator.
 - Date: 2026-12-17
 - Decision Origin: Design
 

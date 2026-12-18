@@ -244,7 +244,7 @@ test("a node without the flag gets no requests and no UI", async t => {
   assert.equal(await page.locator(".who-chip, .ear-mark, .heard-me").count(), 0);
 });
 
-test("new snapshots update ears in both band maps without new spots", async t => {
+test("new snapshots update ears on the vertical bandmap without new spots", async t => {
   const page = await livePage(t);
   await ready(page);
   await single(page, "20m");
@@ -255,10 +255,6 @@ test("new snapshots update ears in both band maps without new spots", async t =>
   });
   await page.locator(".bm-vspot[data-call='VK2BBB'] .ear-mark").waitFor();
   assert.equal(await page.locator(".bm-vspot[data-call='DL1AAA'] .ear-mark").count(), 0);
-  await page.evaluate(() => { location.hash = "bandmap"; set({ view: "bandmap" }); });
-  await page.locator(".bm-spot").first().waitFor();
-  await page.locator(".bm-spot .ear-mark").first().waitFor();
-  assert.deepEqual(await page.locator(".bm-spot:has(.ear-mark) b").evaluateAll(l => l.map(e => e.innerText)), ["VK2BBB"]);
 });
 
 test("the Heard me block sits below the Openings cards and keeps selection local", async t => {

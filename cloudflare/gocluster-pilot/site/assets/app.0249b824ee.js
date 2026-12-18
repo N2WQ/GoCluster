@@ -3185,7 +3185,6 @@ const ICONS = {
   history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
   bookmark: "M6 3h12v18l-6-4-6 4z",
   radio: "M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
-  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15M15 6v15",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
   code: "M8 8l-5 4 5 4M16 8l5 4-5 4",
@@ -4351,7 +4350,7 @@ function stripBands(set) {
 }
 
 // ---------------------------------------------------------------- retained-report helpers
-// The band map and the filter meter read only the newest reports, as before
+// The filter meter reads only the newest reports, as before
 // the buffer grew to cover 15 minutes at contest rates.
 const RECENT_WINDOW_REPORTS = 4000;
 // Whole minutes the buffer still covers once it has dropped reports from the
@@ -5146,15 +5145,7 @@ function StreamView({ focusBand, preview, rail }) {
   </section>`;
 }
 
-// Apply the map views' rules and local focus to reports already received.
-function matchingMapSpot(s, set, sw, focusCont, q) {
-  return decideWith(set, sw, s).pass &&
-    (!focusCont || s.dxCont === focusCont) &&
-    (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q));
-}
-
-// ---------------------------------------------------------------- band map
-const BAND_MAP_AGE_MS = 600_000;
+// Frequency windows for the single-band rail.
 const BAND_MAP_OPENING_SPAN = { "10m": 700, "6m": 400, "2m": 500 };
 
 function bandMapWindow(band, upper = false) {
@@ -5171,99 +5162,6 @@ function bandMapSpotTime(s) {
   // The decoder retains the wire string. Reports without a valid wire time
   // receive a browser-arrival timestamp when added to the sample.
   return GCP.nsToMs(s.timeNs) === s.t ? BigInt(s.timeNs) : BigInt(s.t) * 1_000_000n;
-}
-
-function BandMapView({ focusBand, bands }) {
-  const sample = cluster.sample, built = workingSet(), sw = workingSwitches();
-  const focusCont = S.focusCont, q = S.search.trim().toUpperCase();
-  const matches = useMemo(() => {
-    const decisions = new WeakMap();
-    return s => {
-      if (!decisions.has(s)) decisions.set(s, matchingMapSpot(s, built.set, sw, focusCont, q));
-      return decisions.get(s);
-    };
-  }, [sample, built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, focusCont, q]);
-  const now = Date.now();
-  const latest = new Map();
-  // Only the newest reports, as before the buffer grew. The buffer is in
-  // arrival order, so a delayed report cannot end the age scan.
-  for (let i = built.error ? sample.length : Math.max(0, sample.length - RECENT_WINDOW_REPORTS); i < sample.length; i++) {
-    const s = sample[i];
-    const age = now - s.t;
-    if (!(age >= 0 && age <= BAND_MAP_AGE_MS) || !Object.hasOwn(DATA.BAND_PLAN, s.band) ||
-        (focusBand !== "ALL" && focusBand !== s.band) || !matches(s)) continue;
-    let stations = latest.get(s.band);
-    if (!stations) latest.set(s.band, stations = new Map());
-    const previous = stations.get(s.dxCall);
-    if (!previous || s.t > previous.t || (s.t === previous.t &&
-        (s.timeNs === previous.timeNs || bandMapSpotTime(s) >= bandMapSpotTime(previous)))) {
-      stations.set(s.dxCall, s);
-    }
-  }
-  let band = focusBand;
-  if (focusBand === "ALL") {
-    band = "20m";
-    let most = 0;
-    for (const [candidate, stations] of latest) {
-      const range = bandMapWindow(candidate);
-      let count = 0;
-      for (const s of stations.values()) if (inBandMapWindow(s, range)) count++;
-      if (count > most) {
-        band = candidate;
-        most = count;
-      }
-    }
-  }
-  return html`<${BandMapPlot} key=${focusBand} band=${band} reports=${latest.get(band)} now=${now}
-    canSetRange=${focusBand === "10m"} showRangeHint=${focusBand === "ALL" && band === "10m" && bands.includes("10m")} />`;
-}
-
-function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
-  const [upper, setUpper] = useState(false);
-  const range = bandMapWindow(band, upper);
-  const { lo, hi } = range;
-  const span = hi - lo;
-  const spots = [...(reports?.values() ?? [])].filter(s => inBandMapWindow(s, range)).sort((a, b) => a.freq - b.freq);
-  const segments = (DATA.SEGMENTS[band] || []).map(([a, b, kind]) => [Math.max(a, lo), Math.min(b, hi), kind])
-    .filter(([a, b]) => a < b);
-  // Reserve the same space for each label in the lane calculation and CSS.
-  // Five-digit ticks need room even at the narrowest supported canvas size.
-  const step = span <= 60 ? 5 : span <= 150 ? 10 : span <= 400 ? 25 : 50;
-  const W = Math.max(760, Math.ceil(span / step) * 58), LABEL = 180;
-  const lanes = [];
-  const placed = spots.map(s => {
-    const x = ((s.freq - lo) / span) * W;
-    let lane = lanes.findIndex(end => end < x - 2);
-    if (lane < 0) { lane = lanes.length; lanes.push(0); }
-    lanes[lane] = x + LABEL;
-    return { s, x, lane };
-  });
-  const ticks = [];
-  for (let f = Math.ceil(lo / step) * step; f <= hi; f += step) ticks.push(f);
-  return html`<section class="bandmap" aria-label=${"Band map for " + band}>
-    <div class="bm-head">
-      <h2>${band}</h2><span class="muted">${plural(spots.length, "station")} passing your ${isDirty() ? "edited " : ""}filters in the last 10 minutes · ${lo}–${hi} kHz</span>
-      <span class="grow"></span>
-      <div class="legend"><span class="lg cw">CW</span><span class="lg data">Digital</span><span class="lg phone">Phone</span></div>
-      ${canSetRange ? html`<div class="chips" role="group" aria-label="10 m frequency range">
-        <button type="button" class=${cls("chip", !upper && "on")} aria-pressed=${!upper ? "true" : "false"} onClick=${() => setUpper(false)}>Lower</button>
-        <button type="button" class=${cls("chip", upper && "on")} aria-pressed=${upper ? "true" : "false"} onClick=${() => setUpper(true)}>Upper</button>
-      </div>` : null}
-    </div>
-    <div class="bm-scroll" key=${lo}>
-      <div class="bm-canvas" style=${`--map-width:${W}px;--label-width:${LABEL}px;--lanes:${Math.max(lanes.length, 6)}`}>
-        <div class="bm-segs">${segments.map(([a, b, k]) => html`<div class=${"seg-" + k} style=${`left:${((a - lo) / span) * 100}%;width:${((b - a) / span) * 100}%`}><span>${k === "data" ? "digital" : k}</span></div>`)}</div>
-        <div class="bm-axis">${ticks.map(f => html`<span style=${`left:${((f - lo) / span) * 100}%`}>${f}</span>`)}</div>
-        <div class="bm-spots">${placed.map(({ s, x, lane }) => {
-          const age = (now - s.t) / BAND_MAP_AGE_MS;
-          return html`<button type="button" class=${cls("bm-spot", "m-" + (DATA.MODE_FAMILY[s.mode] || "unk"), watchHit(s.dxCall) && "watch", S.selSpot && S.selSpot.id === s.id && "sel")} style=${`left:${(x / W) * 100}%;top:${lane * 34}px;--bm-fade:${effectiveContrast() === "high" ? 1 : Math.max(0.72, 1 - age * 0.4)}`}
-            title=${`${s.dxCall} ${s.freq} ${s.mode} · ${s.dxEntity || ""}`} onClick=${() => set({ selSpot: s, drawer: "spot" })}>
-            <b class="mono">${s.dxCall}</b>${whoHeard(s) ? html`<${EarMark} heard=${whoHeard(s)} />` : null}<span>${s.mode}</span><${PathGlyph} cls=${s.path} size="sm" /></button>`;
-        })}</div>
-      </div>
-    </div>
-    <p class="muted small bm-note">${showRangeHint ? "Select 10m in the band strip to reach the upper frequencies. " : "Choose a band in the strip above. "}Labels fade with age; color shows the mode family.</p>
-  </section>`;
 }
 
 // ---------------------------------------------------------------- openings
@@ -6508,7 +6406,7 @@ function App() {
       ${left ? html`<${FiltersDrawer} />` : null}
       <main class="main" id="main">
         <${ConnectionBanner} />
-        ${S.view === "bandmap" ? html`<${BandMapView} focusBand=${focusBand} bands=${bands} />` : S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : focusBand !== "ALL" ? html`<${SingleBandView} band=${focusBand} preview=${preview} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
+        ${S.view === "openings" ? html`<${OpeningsView} bands=${bands} />` : S.view === "history" ? html`<${HistoryView} />` : focusBand !== "ALL" ? html`<${SingleBandView} band=${focusBand} preview=${preview} />` : html`<${StreamView} focusBand=${focusBand} preview=${preview} />`}
       </main>
       ${S.drawer === "settings" ? html`<${SettingsDrawer} />` : S.drawer === "activity" ? html`<${ActivityDrawer} />` : S.drawer === "spot" ? html`<${SpotDrawer} key=${S.selSpot && S.selSpot.id} />` : null}
       ${(left || right) ? html`<button type="button" class="scrim" tabindex="-1" aria-hidden="true" onClick=${() => set({ drawer: null })}></button>` : null}
@@ -6524,7 +6422,7 @@ function App() {
 function routeFromHash() {
   const hash = location.hash.slice(1);
   const view = hash || "stream";
-  if (!["stream", "history", "bandmap", "openings"].includes(view)) return;
+  if (!["stream", "history", "openings"].includes(view)) return;
   // An in-app hash update has already selected the view and any cell focus.
   if (view !== S.view) showView(view);
   else if (hash) notify(true);

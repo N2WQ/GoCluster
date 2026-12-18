@@ -260,18 +260,24 @@ test("Club Log columns preserve alignment on old rows and label ranked spots at 
   const legacy = spots.getByRole("row").filter({ hasText: "W1A01" });
   const ranked = spots.getByRole("row").filter({ hasText: "K1RANK" });
   const rankCell = ranked.locator(".c-clubrank");
-  await rankCell.getByText("27 world", { exact: true }).waitFor();
-  assert.equal(await rankCell.getAttribute("title"), "World list");
+  const symbol = rankCell.getByRole("img", { name: "Club Log #27 (Top 50 \u00b7 World list)", exact: true });
+  await symbol.waitFor();
   assert.equal(await legacy.locator(".c-clubrank").textContent(), "");
   const frequencyX = row => row.locator(".c-freq").evaluate(el => el.getBoundingClientRect().x);
   assert.equal(await frequencyX(legacy), await frequencyX(ranked));
 
   await page.setViewportSize({ width: 320, height: 568 });
-  await rankCell.getByText("Club Log", { exact: true }).waitFor();
+  await symbol.waitFor();
+  await inViewport(symbol);
+  await page.evaluate(() => setPrefs({ clubLogDisplay: "numbers" }));
+  const number = rankCell.getByText("27", { exact: true });
+  await number.waitFor();
+  assert.match(await number.getAttribute("title"), /#27 .* World list$/);
   assert.equal(await legacy.locator(".c-clubrank").isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await ranked.getByText("K1RANK", { exact: true }).click();
-  await page.getByRole("dialog", { name: "Spot details for K1RANK" }).getByText("27 · World list", { exact: true }).waitFor();
+  const details = page.getByRole("dialog", { name: "Spot details for K1RANK" });
+  await details.locator(".sd-club").filter({ hasText: /#27 .* World list/ }).waitFor();
 });
 
 test("default columns match across Spots, History, reset and saved visibility", async t => {
@@ -611,7 +617,7 @@ test("filter-hidden text retains contrast in light and dark", async t => {
     for (const contrast of ["standard", "high"]) {
       await page.evaluate(prefs => setPrefs(prefs), { theme, contrast });
       const minimum = contrast === "high" ? 7 : 4.5;
-      for (const selector of [".age", ".c-dx b", ".why", ".mode", ".conf", ".ev"]) {
+      for (const selector of [".c-time", ".c-dx b", ".why", ".mode", ".conf", ".ev"]) {
         const ratio = await textContrast(row.locator(selector));
         assert(ratio >= minimum, `${theme} ${contrast} ${selector}: ${ratio.toFixed(2)} < ${minimum}`);
       }
@@ -702,16 +708,17 @@ test("the desktop icon toolbar fits one row and keeps navigation and spot contro
   });
   await page.locator(".bsub-ip").getByText("203.255.255.254", { exact: true }).waitFor();
   await page.evaluate(() => document.fonts.ready);
+  const controls = ["Spots", "History", "Openings", "Filters (1 rule)", "Group repeats", "Pause live spots"];
   for (const width of [1280, 1320, 1321, 1400, 1401, 1440, 1700, 1701, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     const layout = await page.locator(".topbar").evaluate(header => {
       const groups = Array.from(header.children, el => el.getBoundingClientRect());
       const centers = groups.map(rect => rect.y + rect.height / 2);
-      const sizes = Array.from(header.querySelectorAll(".tool-btn"), el => [el.offsetWidth, el.offsetHeight]);
+      const sizes = Array.from(header.querySelectorAll(".tool-btn"), el => [el.getAttribute("aria-label"), el.offsetWidth, el.offsetHeight]);
       return { spread: Math.max(...centers) - Math.min(...centers), sizes, overflow: document.documentElement.scrollWidth - innerWidth };
     });
     assert(layout.spread < 2, `toolbar wrapped at ${width}px`);
-    assert.deepEqual(layout.sizes, Array.from({ length: 7 }, () => [38, 38]));
+    assert.deepEqual(layout.sizes, controls.map(name => [name, 38, 38]));
     assert.equal(layout.overflow, 0);
   }
   await page.keyboard.press("Tab");
@@ -793,17 +800,21 @@ test("Tight fits an extra spot row and keeps the desktop header controls usable"
   await page.locator(".status-line").waitFor({ state: "detached" });
 
   const frequency = heading.locator('[data-column="freq"]');
-  const grip = frequency.getByRole("separator");
+  assert.equal(await frequency.getByRole("separator").count(), 0);
+  const dx = heading.locator('[data-column="dx"]');
+  const dxWidth = (await dx.boundingBox()).width;
+  const grip = dx.getByRole("separator", { name: "Resize DX" });
   const { x, y, width, height } = await grip.boundingBox();
   const frequencyWidth = (await frequency.boundingBox()).width;
   await page.mouse.move(x + width - 1, y + height / 2);
   await page.mouse.down();
   await page.mouse.move(x + width + 23, y + height / 2, { steps: 8 });
   await page.mouse.up();
-  await page.waitForFunction(expected => Math.round(document.querySelector('.stream .thead [data-column="freq"]').getBoundingClientRect().width) === expected,
-    Math.round(frequencyWidth) + 24);
+  await page.waitForFunction(expected => Math.round(document.querySelector('.stream .thead [data-column="dx"]').getBoundingClientRect().width) === expected,
+    Math.round(dxWidth) + 24);
+  assert.equal((await frequency.boundingBox()).width, frequencyWidth);
 
-  for (const name of ["History", "Band map", "Openings"]) {
+  for (const name of ["History", "Openings"]) {
     await view(page, name).click();
     await chart.waitFor();
   }
@@ -865,7 +876,7 @@ for (const [density, height] of [["Comfortable", 44], ["Compact", 32]]) {
       const height = s => el.querySelector(s).getBoundingClientRect().height;
       return {
         call: getComputedStyle(el.querySelector(".c-dx b")).fontSize,
-        confidence: height(".conf"), age: height(".c-time .age"),
+        confidence: height(".conf"), timestamp: height(".c-time"),
         cellsFit: Array.from(el.children, cell => cell.getBoundingClientRect())
           .every(cell => !cell.height || (cell.top >= bounds.top && cell.bottom <= bounds.bottom)),
       };
@@ -956,7 +967,34 @@ test("Spots uses the available height across the short-window breakpoint", async
   assert.deepEqual(await layout(), before);
 });
 
-test("short landscape scrolls the page and keeps the four views operable", async t => {
+test("retired Band Map bookmarks follow unknown-route behavior", async t => {
+  const page = await openPage(t, { width: 1280, height: 900 }, false);
+  await page.goto(index + "#bandmap");
+  await page.reload();
+  await page.getByRole("dialog", { name: "Connect to GoCluster" }).waitFor();
+  await simulatedNode(page, 1);
+  await page.getByRole("region", { name: "Spots", exact: true }).waitFor();
+  assert.deepEqual(await page.locator(".views a").evaluateAll(links => links.map(a => a.hash)),
+    ["#stream", "#history", "#openings"]);
+  await view(page, "History").click();
+  const history = page.getByRole("region", { name: "History", exact: true });
+  await history.waitFor();
+  await page.evaluate(() => new Promise(resolve => {
+    window.addEventListener("hashchange", () => resolve(), { once: true });
+    location.hash = "bandmap";
+  }));
+  // The route changes state synchronously, before the scheduled render.
+  assert.equal(await page.evaluate(() => S.view), "history");
+  assert.equal(await history.isVisible(), true);
+  assert.equal(await page.locator(".bandmap").count(), 0);
+  await page.goBack();
+  await page.waitForURL(index + "#history");
+  await history.waitFor();
+  await view(page, "Openings").click();
+  await page.locator(".op-table").waitFor();
+});
+
+test("short landscape scrolls the page and keeps the three views operable", async t => {
   const page = await openPage(t, short);
   await simulatedNode(page);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), short.width);
@@ -980,8 +1018,9 @@ test("short landscape scrolls the page and keeps the four views operable", async
   assert.equal(await page.getByLabel("Call, prefix or country", { exact: true }).inputValue(), "W1AW");
   assert.equal(await page.locator(".hist .row").count(), 2);
 
-  await view(page, "Band map").click();
-  await page.locator(".bm-spot").first().click();
+  await view(page, "Spots").click();
+  await page.locator(".bandstrip .bt").filter({ has: page.getByText("20m", { exact: true }) }).click();
+  await page.locator(".bm-vspot").first().click();
   const details = page.getByRole("dialog", { name: /Spot details for/ });
   await details.waitFor();
   await button(details, "Close").click();
