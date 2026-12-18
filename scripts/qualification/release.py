@@ -9,6 +9,8 @@ import subprocess
 import sys
 import zipfile
 
+import archive_history
+from documents import validate
 import history
 import receipt
 import recovery
@@ -63,15 +65,12 @@ def notes_from(folder, build):
     # Read only the checked text member. Never extract or execute product
     # files with the publisher token. Stage 3 compared all four reports.
     with zipfile.ZipFile(folder / "gocluster-windows-amd64.zip") as archive:
-        entry = archive.getinfo("ready_to_run/UPGRADE.md")
-        if not 0 < entry.file_size <= 125000:
-            raise ValueError("invalid release notes size")
-        body = archive.read(entry).decode("utf-8")
-    for required in (build["sha"], build["base"], build["built"], *receipt.FILES,
-                     f"## Upgrade from {build['base_tag']} to {build['tag']}"):
-        if required not in body:
-            raise ValueError("release notes do not match this build")
-    return body
+        path = "ready_to_run/CHANGELOG.md"
+        entries = [e for e in archive.infolist() if e.filename == path]
+        if (len(entries) != 1 or entries[0].orig_filename != path
+                or not 0 < entries[0].file_size <= 125000):
+            raise ValueError("invalid or missing release changelog")
+        return validate("CHANGELOG.md", archive.read(entries[0]), build)
 
 
 def check_release(row, number, fields, draft):
@@ -98,11 +97,22 @@ def publish(api, folder, build, base_id, *, dry_run):
                   draft=True, prerelease=False)
     check_history(api, build, base_id, dry_run=dry_run)
     if dry_run:
+        archive_history.before_publish(api, build, body, dry_run=True)
         print(f"Read-only rehearsal passed for {tag} at {build['sha']}. No remote changes.")
         return
 
+    # A repaired parent exists only in the temporary store and on the remote.
+    # Keep it alive until both appends finish. The checkout predates the repair.
+    with archive_history.store() as workspace:
+        guard = archive_history.before_publish(api, build, body, dry_run=False, workspace=workspace)
+        _publish_verified(api, folder, build, base_id, fields, guard, workspace)
+
+
+def _publish_verified(api, folder, build, base_id, fields, guard, workspace):
+    tag = build["tag"]
     number = None
     try:
+        guard()
         draft = api.create(fields)
         number = draft["id"]
         check_release(draft, number, fields, True)
@@ -124,6 +134,7 @@ def publish(api, folder, build, base_id, *, dry_run):
         current = api.get(f"releases/{number}")
         check_release(current, number, fields, True)
         check_assets(current, assets)
+        guard()
         api.publish(number)
         published = api.get(f"releases/{number}")
         check_release(published, number, fields, False)
@@ -131,6 +142,7 @@ def publish(api, folder, build, base_id, *, dry_run):
         latest = history.scan(api)
         if latest.latest["id"] != number or latest.sha != build["sha"]:
             raise RuntimeError("publication is not the expected latest release")
+        archive_history.record(api, latest, folder, workspace)
         print(f"Verified immutable release {number} {tag} at {build['sha']}")
     except Exception as exc:
         # Never retry a write with an uncertain result or destroy an orphan.
@@ -152,6 +164,10 @@ def main(phase):
             if os.environ["ADMISSION_DAY"] != day.isoformat() or now.time() < recovery.OPEN:
                 raise RuntimeError("scheduled comparison expired before selection")
         data = select(GitHub(), sha, scheduled_day=day)
+        if data["changed"] == "true":
+            # The qualification branch has no production history prerequisite.
+            # A zero predecessor cannot authorize a live release.
+            data["history_parent"] = archive_history.predict(GitHub(), data["base"]) if live else "0" * 40
         if data["changed"] == "closed":
             print("Latest was published today. Skipping both qualification and cleanup.")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:

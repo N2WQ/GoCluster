@@ -138,7 +138,7 @@ class PayloadTests(unittest.TestCase):
             self.zip_file(archive, "gocluster.exe", binary)
             self.zip_file(archive, "binaries.json",
                           json.dumps([{"file": "gocluster.exe", "sha256": digest.upper()}]))
-            for name in ("README.md", "data/config-bundle.json", "UPGRADE.md", "CONFIG-DIFF.md"):
+            for name in ("README.md", "data/config-bundle.json", "CHANGELOG.md", "UPGRADE.md", "CONFIG-DIFF.md"):
                 self.zip_file(archive, name, b"unused")
         identity = {"sha": "c" * 40, "base": "b" * 40, "base_tag": "baseline",
                     "archives": {target: "0" * 64}, "binaries": {target: "1" * 64}}

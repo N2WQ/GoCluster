@@ -172,15 +172,20 @@ def _recheck(api, snapshot, tag, sha):
 
 
 def prune(api, expected_sha, now):
+    import archive_history
+
     _require(isinstance(now, datetime) and now.utcoffset() == timedelta(0), "expected a UTC clock")
     snapshot = scan(api)
     _require(snapshot.sha == expected_sha, "Latest differs from expected commit")
+    # Even an idle day without expired assets must repair an interrupted append.
+    verify_archive = archive_history.guard_prune(api, snapshot)
     cutoff = now - timedelta(days=14)
     candidates = sorted((item.published, key, item.tag) for key, item in snapshot.proof.items()
                         if key > BOUNDARY_ID and key != snapshot.latest["id"] and item.published < cutoff)
     for _, key, tag in candidates[:MAX_DELETIONS]:
         sha = snapshot.commits[tag]
         _recheck(api, snapshot, tag, sha)
+        verify_archive(key)
         # Preserve the recovery identifiers in the log even if the job is
         # killed between requests. Never infer orphan ownership from a name.
         print(f"Retiring release {key}, tag {tag}, commit {sha}", flush=True)
@@ -188,6 +193,7 @@ def prune(api, expected_sha, now):
             api.delete(f"releases/{key}")
             del snapshot.proof[key]
             _recheck(api, snapshot, tag, sha)
+            verify_archive(key)
             api.delete(f"git/refs/tags/{tag}")
             _require(api.tag(tag) is None, "tag still present")
         except Exception as exc:

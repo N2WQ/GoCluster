@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import warnings
 from unittest.mock import patch
 import zipfile
 
@@ -78,13 +79,27 @@ class ReleaseTests(unittest.TestCase):
                           archives={})
         self.names = ["gocluster-windows-amd64.zip", "gocluster-windows-arm64.zip",
                       "gocluster-linux-amd64.tar.gz", "gocluster-linux-arm64.tar.gz"]
-        notes = ("## Upgrade from 261215r44b5 to 261216raaaa\n" + "a"*40 + "\n"
-                 + self.build["base"] + "\n2026-12-16T08:40:00Z\n" + "\n".join(self.names))
+        self.guard = self.enterContext(patch("archive_history.before_publish"))
+        self.record = self.enterContext(patch("archive_history.record"))
+        markers = ("## Upgrade from 261215r44b5 to 261216raaaa\n"
+                   "- Candidate commit: " + "a"*40 + "\n- Baseline commit: " + self.build["base"]
+                   + "\n- Built: 2026-12-16T08:40:00Z\n" + "".join("- Asset: " + n + "\n" for n in self.names))
+        self.changes = ("# GoCluster 261216raaaa — Changelog\n\nWeb console changes.\n" + markers
+                        + "- History parent: " + "e"*40 + "\n").encode()
+        self.upgrade = ("# GoCluster 261216raaaa — Upgrade guide\n\nBack up settings.\n" + markers).encode()
+        self.seal(self.changes)
+
+    def seal(self, *reports):
+        (self.folder / "SHA256SUMS").unlink(missing_ok=True)
         for name in self.names:
             path = self.folder / name
             if name == self.names[0]:
                 with zipfile.ZipFile(path, "w") as archive:
-                    archive.writestr("ready_to_run/UPGRADE.md", notes)
+                    archive.writestr("ready_to_run/UPGRADE.md", self.upgrade)
+                    with warnings.catch_warnings():
+                        warnings.filterwarnings("ignore", message="Duplicate name")
+                        for data in reports:
+                            archive.writestr("ready_to_run/CHANGELOG.md", data)
             else:
                 path.write_bytes(name.encode())
             target = name.removeprefix("gocluster-").split(".")[0]
@@ -98,11 +113,50 @@ class ReleaseTests(unittest.TestCase):
         api = Publisher()
         self.invoke(api, dry_run=True)
         self.assertEqual(api.writes, [])
+        self.record.assert_not_called()
         self.invoke(api)
+        self.record.assert_called_once()
+        self.assertEqual(api.draft["body"], self.changes.decode())
         self.assertEqual(api.writes, ["draft", *self.names, "SHA256SUMS", "publish"])
         self.assertEqual(api.tags["261216raaaa"], "a"*40)
         self.assertEqual(api.get("releases/latest")["id"], 482628969)
         self.assertEqual(release.select(api, "a"*40)["changed"], "false")
+        self.assertEqual(api.deletes, [])
+
+    def test_exact_changelog(self):
+        # Recompute the receipt each time. A stale digest would fail before notes_from.
+        exact = self.changes + b"x" * (125000 - len(self.changes) - 1) + b"\n"
+        self.seal(exact)
+        api = Publisher()
+        self.invoke(api)
+        self.assertEqual(api.draft["body"].encode(), exact)
+        faults = [(), (self.upgrade,), (self.changes, self.changes), (b"",),
+                  (exact + b"\n",), (self.changes + b"\xff\n",)]
+        for token in [b"a"*40, self.build["base"].encode(), b"261215r44b5", b"2026-12-16T08:40:00Z",
+                      *(n.encode() for n in self.names)]:
+            faults.append((self.changes.replace(token, b"wrong") + b"mentioned in prose " + token + b"\n",))
+        for index, reports in enumerate(faults):
+            with self.subTest(index=index):
+                api = Publisher()
+                self.seal(*reports)
+                with self.assertRaises(ValueError):
+                    self.invoke(api)
+                self.assertEqual(api.writes, [])
+
+    def test_history_gates(self):
+        for first in (True, False):
+            api = Publisher()
+            self.guard.return_value.side_effect = ([] if first else [None]) + [RuntimeError("stale")]
+            with self.assertRaisesRegex(RuntimeError, "Cleanup withheld"):
+                self.invoke(api)
+            self.assertEqual(api.writes, [] if first else ["draft", *self.names, "SHA256SUMS"])
+        self.record.assert_not_called()
+        api = Publisher()
+        self.guard.return_value.side_effect = None
+        self.record.side_effect = RuntimeError("interrupted archive")
+        with self.assertRaisesRegex(RuntimeError, "Cleanup withheld"):
+            self.invoke(api)
+        self.assertEqual(api.writes.count("publish"), 1)
         self.assertEqual(api.deletes, [])
 
     def test_publication_day(self):

@@ -189,10 +189,13 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(out.read_text().splitlines()[-2:], ["allowed=true", "day=2026-12-16"])
             with (patch.dict(os.environ, ADMISSION_DAY="2026-12-16"),
                   patch("release.datetime") as selected_clock,
+                  patch("archive_history.predict", return_value="d" * 40) as predicted,
                   patch("release.GitHub", return_value=Inventory()), patch("release.subprocess.run")):
                 selected_clock.now.return_value = NOW
                 release.main("select")
                 self.assertIn("changed=true", out.read_text().splitlines())
+                self.assertIn("history_parent=" + "d" * 40, out.read_text().splitlines())
+                predicted.assert_called_once()
             with patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2"):
                 with self.assertRaises(RuntimeError):
                     recovery.main()

@@ -1,0 +1,6 @@
+id: reference-refresh
+title: Updated reference data
+audience: [internal]
+summary: Refreshed the Canadian callsign data and country file status
+reason: to keep local reference snapshots current.
+operator_action: none

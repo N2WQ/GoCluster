@@ -68,6 +68,10 @@ class Inventory:
 
 
 class HistoryTests(unittest.TestCase):
+    def setUp(self):
+        # ArchiveTests exercises this independent gate including between deletes.
+        self.enterContext(patch("archive_history.guard_prune"))
+
     now = datetime(2027, 2, 1, 12, tzinfo=UTC)
 
     @staticmethod

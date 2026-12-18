@@ -263,14 +263,12 @@ prepare a local Windows package. Omitting the switch stops the command.
 Only [Automatic release](#automatic-release) publishes releases.
 
 Install the Windows build of [dyff 1.12.0](https://github.com/homeport/dyff/releases/tag/v1.12.0)
-on the maintainer's PATH for report generation. The release package contains
-`UPGRADE.md`, the same report sent to GitHub, and `CONFIG-DIFF.md`, the
-public YAML appendix. The report is automatic, not a reviewed explanation of
-operator actions. Code-only changes can require actions that a YAML diff does
-not reveal. A text change with no reported structural difference can be a
+on the maintainer's PATH for report generation. Baseline packages contain
+`CHANGELOG.md` for GitHub, `UPGRADE.md` for operators and `CONFIG-DIFF.md` for
+public YAML details. Agents review code-only impacts as well. A text change with no reported structural difference can be a
 comment or formatting change; use the source comparison to see it.
 
-Use `-PackageOnly -BaseReleaseTag 261016r429e` to rehearse the full report from
+Use `-PackageOnly -BaseReleaseTag 261016r429e` to rehearse a historical preview from
 a clean checkout and locally available tag. Rehearsal uses the configured
 remote URL for links without contacting GitHub. A plain `-PackageOnly` build
 omits the report and still produces `data/config-bundle.json`.
@@ -354,6 +352,16 @@ The independent test runs the matching host executable with `--version`.
 Native startup still needs separate qualification. No tag, upload, release
 or scheduling action occurs. Remove the private workspace after inspection.
 See [ADR-0415](../docs/decisions/ADR-0415-shared-release-packaging.md).
+
+### Release documents
+
+Use Python 3.12+, Go and dyff for baseline reports. Follow the
+[agent authoring contract](../docs/runbooks/release-impact.md) and
+[activation and recovery instructions](../docs/runbooks/release-history.md).
+All four release archives carry byte-identical copies of each report.
+CHANGELOG.md is the GitHub description. UPGRADE.md covers node actions.
+CONFIG-DIFF.md compares public settings. A local package without a baseline
+does not claim upgrade coverage.
 
 ### Automatic release
 

@@ -53,6 +53,10 @@ function New-ReleaseFixture {
     $repo = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path (Join-Path $repo 'scripts') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release-package.ps1') -Destination (Join-Path $repo 'scripts/release-package.ps1')
+    New-Item -ItemType Directory -Path (Join-Path $repo 'scripts/qualification') -Force | Out-Null
+    foreach ($file in @('release_notes.py','release_coverage.py','qualification/documents.py','qualification/receipt.py')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $repo "scripts/$file")
+    }
     Copy-Item -LiteralPath $script:Source -Destination (Join-Path $repo 'scripts/create-release.ps1')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release-upgrade.ps1') -Destination (Join-Path $repo 'scripts/release-upgrade.ps1')
     Write-FixtureFile (Join-Path $repo 'scripts/test-release-smoke.ps1') @'
@@ -428,6 +432,7 @@ try {
         Assert-Fixture (Test-Path -LiteralPath (Join-Path $repo 'custom-out/asset[two].zip')) 'Custom literal ZIP was not created.'
         $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $repo 'custom-out/asset[two].zip'))
         try {
+            Assert-Fixture ($null -ne $zip.GetEntry('package[one]/CHANGELOG.md')) 'Missing changelog.'
             $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\', '/') -ceq 'package[one]/UPGRADE.md' })[0]
             $stream = [IO.MemoryStream]::new()
             try {
@@ -469,6 +474,7 @@ try {
                     Assert-Fixture ($computed -ceq $file.sha256) "Wrong staged-byte hash for $($file.path)."
                 }
             } finally { $sha.Dispose() }
+            Assert-Fixture (-not $entries.ContainsKey('ready_to_run/CHANGELOG.md')) 'Dirty preview shipped a changelog.'
             Assert-Fixture (-not $entries.ContainsKey('ready_to_run/UPGRADE.md')) 'Dirty preview shipped a release report.'
         } finally { $zip.Dispose() }
     }

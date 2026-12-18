@@ -1,0 +1,6 @@
+id: site-home
+title: See live activity on the homepage
+audience: [website]
+summary: The homepage now leads with a view of live signals.
+reason: Visitors can see cluster activity before connecting.
+operator_action: none

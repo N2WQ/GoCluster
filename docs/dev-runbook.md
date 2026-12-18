@@ -24,6 +24,14 @@ Triggered race, fuzz, benchmark, profile, semantic-navigation, dependency, and
 leak-investigation recipes live in
 `docs/runbooks/codex-triggered-validation-tools.md` for all agents.
 
+## Release coverage
+
+Every authorized change includes the [release documentation check](runbooks/release-impact.md).
+Run `python -B scripts/release_notes.py check --worktree` before closeout and
+`python -B scripts/release_notes.py check` on committed work. Run
+`python -B scripts/test_release_notes.py` when changing this gate.
+Review the actual explanations and defaults against tests and implementation.
+
 ## Code Map Completion
 
 For Small and approved Non-trivial changes, use the final authorized source

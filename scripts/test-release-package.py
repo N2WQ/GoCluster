@@ -35,13 +35,15 @@ def main():
     for name in ("commit", "short", "built", "tag", "base"):
         parser.add_argument("--" + name, required=name != "base")
     parser.add_argument("--static-only", action="store_true", help="never run a packaged executable")
+    parser.add_argument("--base-tag")
     args = parser.parse_args()
+    require(bool(args.base) == bool(args.base_tag), "incomplete baseline")
     require(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", args.built), "expected UTC timestamp")
     date = datetime.datetime.fromisoformat(args.built).strftime("%y%m%d")
     require(args.tag == date + "r" + args.commit[-4:] and args.commit.startswith(args.short)
             and len(args.short) >= 12, "inconsistent release identity")
     expected = source_inventory(args.commit)
-    identity = dict(sha=args.commit, base=args.base, tag=args.tag, built=args.built)
+    identity = dict(sha=args.commit, base=args.base, base_tag=args.base_tag, tag=args.tag, built=args.built)
     common = None
     for target in TARGETS:
         with tempfile.TemporaryDirectory() as tmp:
@@ -51,6 +53,9 @@ def main():
                 check_local_version(root, target, args)
         require(common is None or common == data, f"generated common files differ for {target}")
         common = data
+    if args.base:
+        from release_notes import verify
+        verify(common, identity)
     print("All four archives agree with the fixture commit and release identity.")
 
 

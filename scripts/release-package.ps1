@@ -337,62 +337,6 @@ function Assert-PublicReleaseConfig {
         -Description "data/config/reputation.yaml ipinfo_api_token"
 }
 
-function New-ReleaseNotes {
-    param(
-        [string]$Version,
-        [string]$ReleaseTag,
-        [string]$Commit,
-        [string]$BuildTime,
-        [string]$BaseTag,
-        [string]$BaseCommit,
-        [string]$CommitId,
-        [string]$RepositoryUrl,
-        [string]$YamlSummary,
-        [string[]]$AssetNames = @("$PackageName.zip"),
-        [string]$DirectoryName = $PackageDirectoryName
-    )
-
-    $download = if ($AssetNames.Count -eq 1) { "Download $($AssetNames[0])." } else { "Download the archive for your operating system and processor." }
-    $assets = ($AssetNames | ForEach-Object { "- Asset: $_" }) -join "`n"
-
-    return @"
-# GoCluster $Version
-
-IMPORTANT DOWNLOAD NOTE
-
-$download
-
-Do not use GitHub's automatic "Source code (zip)" or "Source code (tar.gz)"
-downloads unless you want the developer source tree.
-
-- Product version: $Version
-- Release tag: $ReleaseTag
-- Commit: $Commit
-- Built: $BuildTime
-$assets
-
-Extract the asset and open the $DirectoryName directory.
-
-## Upgrade from $BaseTag to $ReleaseTag
-
-- Baseline commit: $BaseCommit
-- Candidate commit: $CommitId
-- [Full source comparison]($RepositoryUrl/compare/$BaseCommit...$CommitId)
-
-This report is generated automatically and has not been reviewed for all
-operator-facing changes. The source comparison and YAML changes may not reveal
-all required upgrade actions. Review relevant changes and back up the existing
-installation before upgrading.
-
-## Shipped YAML changes
-
-$YamlSummary
-
-See CONFIG-DIFF.md in the release archive for the YAML comparison and
-data/config-bundle.json for the public YAML inventory and checksums.
-"@
-}
-
 function Assert-NoReparsePath {
     param([string]$Path)
 
@@ -561,11 +505,14 @@ function New-CommonPayload {
     Write-ReleaseConfigBundle $StageRoot $yaml $Identity.ReleaseTag $Identity.CommitId $DirtyPreview
     if ($BaseCommit) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $summary = Write-ReleaseYamlDiff $StageRoot $RunRoot $yaml $BaseCommit $Identity.CommitId
-        $notes = New-ReleaseNotes -Version $Identity.Version -ReleaseTag $Identity.ReleaseTag -Commit $Identity.Commit -BuildTime $Identity.BuildTime `
-            -BaseTag $BaseReleaseTag -BaseCommit $BaseCommit -CommitId $Identity.CommitId -RepositoryUrl $RepositoryUrl `
-            -YamlSummary $summary -AssetNames $AssetNames -DirectoryName $DirectoryName
-        [IO.File]::WriteAllText((Join-Path $StageRoot 'UPGRADE.md'), $notes + [Environment]::NewLine)
+        $null = Write-ReleaseYamlDiff $StageRoot $RunRoot $yaml $BaseCommit $Identity.CommitId
+        $python = if ($IsWindows) { 'python' } else { 'python3' }
+        $arguments = @('-B', (Join-Path $PSScriptRoot 'release_notes.py'), 'build',
+            '--sha', $Identity.CommitId, '--base', $BaseCommit, '--tag', $Identity.ReleaseTag,
+            '--base-tag', $BaseReleaseTag, '--built', $Identity.BuildTime, '--out', $StageRoot,
+            '--repository', $RepositoryUrl, '--assets') + $AssetNames
+        Invoke-CheckedCommand $python $arguments 'Release documentation failed.'
+        Assert-GeneratedFile $StageRoot 'CHANGELOG.md'
         Assert-GeneratedFile $StageRoot 'CONFIG-DIFF.md'
         Assert-GeneratedFile $StageRoot 'UPGRADE.md'
     }

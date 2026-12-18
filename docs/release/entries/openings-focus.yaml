@@ -1,0 +1,7 @@
+id: openings-focus
+title: Keep the chosen continent across bands
+audience: [console]
+summary: Changing bands in Spots keeps your continent selection. Returning to the original band refreshes its station list.
+reason: Comparing bands previously cleared the selection.
+operator_action: none
+references: [ADR-0430, TSR-0147, TSR-0161]

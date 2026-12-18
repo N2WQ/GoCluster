@@ -64,7 +64,7 @@ if ($set.BaseCommit -cne $data.base -or $id.ReleaseTag -cne $data.tag -or $id.Co
     throw 'Build differs from preflight.'
 }
 & python3 -B scripts/test-release-package.py --static-only --dir $set.Root --commit $id.CommitId `
-    --short $id.Commit --tag $id.ReleaseTag --built $id.BuildTime --base $set.BaseCommit
+    --short $id.Commit --tag $id.ReleaseTag --built $id.BuildTime --base $set.BaseCommit --base-tag $data.base_tag
 if ($LASTEXITCODE) { throw 'Independent package inspection failed.' }
 
 # Copy only the four verified outputs. Keep the expected hashes separate

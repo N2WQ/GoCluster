@@ -1,0 +1,7 @@
+id: band-map
+title: Open the vertical band map from Spots
+audience: [console]
+summary: Select one band in Spots to see the map. Old horizontal map bookmarks no longer open a separate view.
+reason: This brings older bookmarks back to the supported console views.
+operator_action: none
+references: [ADR-0397, ADR-0428, ADR-0429, TSR-0154, TSR-0161]

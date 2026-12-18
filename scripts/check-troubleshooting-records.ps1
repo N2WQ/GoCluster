@@ -111,6 +111,8 @@ foreach ($row in $rows) {
 	}
 
 	$text = Get-Content -LiteralPath $filePath -Raw
+	# Publication prose must never satisfy an independent evidence check.
+	$text = $text -replace '(?ms)^## Release impact[ \t]*\r?$.*?^```[ \t]*\r?$', ''
 	$fileStatus = Get-FileStatus -Text $text
 	if ($fileStatus -eq "") {
 		$errors.Add("$($row.Id): linked file has no Status metadata.")

@@ -158,6 +158,9 @@ Use `-log` for historical system log files.
 - [Club Log guide](docs/clublog.md) - activation, recovery, and downgrade.
 - `data/config/README.md` - config file layout and loader rules.
 
+For releases with a baseline, read UPGRADE.md for node instructions,
+CHANGELOG.md for the full release and CONFIG-DIFF.md for YAML changes.
+
 For full documentation, source, issues, and release history, use GitHub:
 
 https://github.com/N2WQ/GoCluster

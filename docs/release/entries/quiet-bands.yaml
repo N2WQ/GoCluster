@@ -1,0 +1,7 @@
+id: quiet-bands
+title: Optionally hide quiet bands
+audience: [console]
+summary: Tight mode gives band buttons equal widths. Quiet bands remain visible unless you hide them.
+reason: This keeps the strip easier to scan without removing choices by default.
+operator_action: none
+references: [ADR-0377, ADR-0432]

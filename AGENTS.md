@@ -199,6 +199,11 @@ as independent.
 
 ## Implementation And Closeout
 
+* For every authorized change including Small work, account for the outcome
+  under [release documentation](docs/runbooks/release-impact.md). Every coding
+  agent owns the explanation, public evidence review and local coverage check.
+  Include it in the change scope. This grants no separate mutation authority.
+
 * Every authorized Small change and every approved Non-trivial scope includes
   the required generated code map updates under `docs/code-maps/`. This
   standing authorization covers only the generated Markdown outputs for

@@ -81,6 +81,14 @@ Preserve earlier hypotheses and evidence that disproved them. Use
 `scripts/check-troubleshooting-records.ps1` when a TSR, its template, or its
 index changes.
 
+## Release documentation
+
+Follow [release impact](runbooks/release-impact.md) for the single publication
+source per outcome. A relevant accepted decision takes precedence over its
+linked investigation. Keep diagnostic and decision evidence independent of the
+public block. Freeze published blocks. Later increments use new entries or a
+new superseding decision when the underlying contract changes.
+
 ## Index And Closeout
 
 Add new records to the applicable index using its existing newest-first

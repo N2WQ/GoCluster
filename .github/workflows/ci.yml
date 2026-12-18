@@ -35,6 +35,25 @@ jobs:
       - name: Add installed Go tools to PATH
         run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
+      - name: Resolve published release tag
+        id: release-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/N2WQ/GoCluster/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^[0-9]{6}r[a-f0-9]{4}$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check release coverage and historical evidence
+        env:
+          RELEASE_BASE: ${{ steps.release-base.outputs.tag }}
+        run: |
+          python3 -B scripts/release_notes.py check --published-tag "$RELEASE_BASE"
+          python3 -B scripts/test_release_coverage.py
+          python3 -B scripts/test_release_notes.py
+          python3 -B scripts/test_release_seed.py
+          python3 -B scripts/qualification/release_checks.py
+
       - name: Install Actionlint
         run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 

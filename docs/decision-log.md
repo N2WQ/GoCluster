@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0433 | Outcome-based automatic release reports and permanent history | Accepted | 2026-12-18 | Release workflow | amends ADR-0366 and ADR-0416 | none | [ADR-0433](decisions/ADR-0433-release-outcomes.md) |
 | ADR-0432 | Equal band-button widths and optional quiet-band hiding | Accepted | 2026-12-18 | Browser console band strip | none (amends ADR-0377) | none | [ADR-0432](decisions/ADR-0432-band-button-width-and-quiet-bands.md) |
 | ADR-0431 | Answer DXSpider password prompts during outbound startup | Accepted | 2026-12-18 | peer | ADR-0417 | none | [ADR-0431](decisions/ADR-0431-dxspider-password.md) |
 | ADR-0430 | Keep the Openings continent across band changes | Accepted | 2026-12-18 | Browser console navigation | none | none | [ADR-0430](decisions/ADR-0430-openings-continent-focus.md) |

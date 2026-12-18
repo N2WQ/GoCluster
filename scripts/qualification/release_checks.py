@@ -27,7 +27,11 @@ if __name__ == "__main__":
         ),
         "test_release.ReleaseTests": (
             "publish", "publication_day", "capacity", "selection", "collision_and_substitution", "unverified_draft",
-            "ambiguous_publication", "trigger_boundary", "rest_boundary",
+            "ambiguous_publication", "trigger_boundary", "rest_boundary", "exact_changelog", "history_gates",
+        ),
+        "test_archive_history.ArchiveTests": (
+            "seed_and_chain", "prediction_and_repair", "guard_publication", "guard_retention",
+            "digest_and_members", "conflicted_write", "publish_after_repair",
         ),
     }
     names = [f"{case}.test_{name}" for case, tests in cases.items() for name in tests]

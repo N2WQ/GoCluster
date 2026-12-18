@@ -29,7 +29,11 @@ GOOS=linux GOARCH=amd64 go build -trimpath -o gocluster .
 
 ## Upgrade A Node
 
-1. Open `UPGRADE.md` in the release archive or on the GitHub release page. It is
+1. Read `UPGRADE.md` in the archive for node actions. The GitHub release
+   description comes from `CHANGELOG.md`, which also covers the separately
+   deployed website and console. Both end with commit-specific references.
+   The [permanent history](https://github.com/N2WQ/GoCluster/tree/release-history)
+   preserves both reports after package expiry. The guide is
    generated automatically; its source comparison and YAML diff may not identify
    every required action. Check that its baseline matches the version you are
    replacing. If you are on an older release, review intervening changes too.

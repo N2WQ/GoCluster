@@ -1,0 +1,8 @@
+id: dxspider-prompts
+title: Improve DXSpider login handling
+audience: [server]
+summary: Outbound links can recognize a password prompt that shares a line with the capability banner.
+reason: Previously the link could stall or start without PC92.
+operator_action: recommended
+recommendation: Check the direct link after reconnecting. If login is rejected, check the private peer password. No new setting is needed.
+references: [ADR-0417, ADR-0431, TSR-0158]

@@ -55,7 +55,7 @@ try {
     $python = if ($env:OS -eq 'Windows_NT') { 'python' } else { 'python3' }
     $check = @('-B','scripts/test-release-package.py','--dir',$set.Root,'--commit',$id.CommitId,
         '--short',$id.Commit,'--tag',$id.ReleaseTag,'--built',$id.BuildTime)
-    if ($BaseReleaseTag) { $check += @('--base',$set.BaseCommit) }
+    if ($BaseReleaseTag) { $check += @('--base',$set.BaseCommit,'--base-tag',$BaseReleaseTag) }
     & $python @check
     if ($LASTEXITCODE -ne 0) { throw 'Independent archive inspection failed.' }
     if ($TestLastFailure) {

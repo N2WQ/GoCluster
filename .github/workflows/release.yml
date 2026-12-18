@@ -76,6 +76,7 @@ jobs:
       base: ${{ steps.select.outputs.base }}
       base_tag: ${{ steps.select.outputs.base_tag }}
       base_id: ${{ steps.select.outputs.base_id }}
+      history_parent: ${{ steps.select.outputs.history_parent }}
     steps:
       - id: capture
         run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
@@ -110,6 +111,7 @@ jobs:
       record: ${{ steps.package.outputs.record }}
     env:
       GOTOOLCHAIN: local
+      HISTORY_PARENT: ${{ needs.start.outputs.history_parent }}
       CGO_ENABLED: '0'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -227,6 +229,7 @@ jobs:
       BASE_SHA: ${{ needs.start.outputs.base }}
       BASE_TAG: ${{ needs.start.outputs.base_tag }}
       BASE_ID: ${{ needs.start.outputs.base_id }}
+      HISTORY_PARENT: ${{ needs.start.outputs.history_parent }}
       START_ATTEMPT: ${{ needs.start.outputs.attempt }}
       BUILD_RECORD: ${{ needs.build.outputs.record }}
     steps:

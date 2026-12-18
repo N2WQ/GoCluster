@@ -12,6 +12,11 @@ import subprocess
 import tarfile
 import zipfile
 
+if __package__:
+    from . import documents
+else:
+    import documents
+
 
 TARGETS = {f"{system}-{arch}": f"gocluster-{system}-{arch}.{extension}"
            for system, extension in (("windows", "zip"), ("linux", "tar.gz"))
@@ -180,7 +185,7 @@ def inspect_archive(root, bundle, target, identity, expected):
     binary = "gocluster.exe" if windows else "gocluster"
     generated = {"binaries.json", "README.md", "data/config-bundle.json"}
     if base:
-        generated.update(("UPGRADE.md", "CONFIG-DIFF.md"))
+        generated.update(("CHANGELOG.md", "UPGRADE.md", "CONFIG-DIFF.md"))
 
     source = bundle / TARGETS[target]
     require(stat.S_ISREG(source.lstat().st_mode) and 0 < source.stat().st_size <= 576 << 20,
@@ -213,13 +218,11 @@ def inspect_archive(root, bundle, target, identity, expected):
         "format_version": 1, "source_commit": commit, "dirty_preview": False,
         "release_tag": identity["tag"], "files": yaml}, "configuration bundle mismatch")
     if base:
-        for value in (base, commit, identity["tag"], identity["built"], *TARGETS.values()):
-            require(value in data["UPGRADE.md"], f"missing upgrade reference {value}")
+        for name in ("CHANGELOG.md", "UPGRADE.md"):
+            documents.validate(name, data[name].encode("utf8"), identity)
+        require(0 < len(data["CONFIG-DIFF.md"].encode()) <= 4 << 20, "invalid YAML appendix size")
         for value in (base, commit):
             require(value in data["CONFIG-DIFF.md"], f"incorrect config comparison {value}")
-        if "base_tag" in identity:
-            require(f"## Upgrade from {identity['base_tag']} to {identity['tag']}" in data["UPGRADE.md"],
-                    "wrong baseline tag")
     return data, {"binary_sha256": digest, "archive_sha256": archive_hash}
 
 

@@ -33,3 +33,8 @@ What is being decided?
 - Related docs:
 - Related TSRs:
 - Supersedes / superseded by:
+## Release impact
+
+When this is the primary publication source, replace this instruction with
+one fenced `yaml` block following [the release contract](../runbooks/release-impact.md).
+Otherwise remove this section. Keep required technical evidence above it.
