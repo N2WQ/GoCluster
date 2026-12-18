@@ -11,6 +11,23 @@ procedure in the [console runbook](../gocluster-pilot/PRODUCTION.md).
 - `site/filter-lab/` contains the browser demo and its sample-data bundles.
   Keep the bundles together. Update the filenames and HTML references when
   changing an asset whose name contains a content hash.
+- Pages load their stylesheets and scripts with a version query, such as
+  `assets/site.css?v=2`. Increase the number on every page that loads a file
+  whenever `site.css`, `app.js` or a page's own stylesheet or script changes,
+  so browsers do not combine new pages with old cached styles.
+- `brand/` holds the sources for the generated brand files. They are not
+  published. `brand/make_land_svg.py` builds the homepage map outline
+  `site/assets/land.<hash>.svg` from world-atlas 2.0.2 `land-110m.json`
+  (Natural Earth 1:110m land, public domain; world-atlas is ISC licensed),
+  available from `https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json`
+  with SHA-256 `ead5f68119c49a9250902e7da303bcb209341bbb8fefe7369a439b48b704658a`.
+  The script refuses any other input and writes the same bytes each time. When
+  the outline changes, update its file name in `site/index.html`.
+  `brand/render.cjs` renders `favicon.ico`, the app icons and `og.png` from
+  `site/favicon.svg`, `brand/app-icon.svg` and `brand/og.html` with headless
+  Microsoft Edge and playwright-core 1.56.1. Filter Lab loads a copy of
+  `favicon.svg` under a content-hashed name; replace that copy and its link
+  when the icon changes.
 - `site/_headers` and `site/_redirects` are parsed by Cloudflare. The redirects
   send `/console` to the live console and `/lab` to the Filter Lab.
 

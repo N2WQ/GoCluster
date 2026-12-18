@@ -3,8 +3,8 @@
  "short_name": "GoCluster",
  "start_url": "/",
  "display": "standalone",
- "background_color": "#070d1a",
- "theme_color": "#070d1a",
+ "background_color": "#101417",
+ "theme_color": "#101417",
  "icons": [
   {
    "src": "/assets/icon-192.png",

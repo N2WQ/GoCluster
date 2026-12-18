@@ -42,12 +42,6 @@
   var tog=$(".nav-toggle");
   if(tog){tog.addEventListener("click",function(){var n=$(".nav");var o=n.classList.toggle("open");tog.setAttribute("aria-expanded",o)})}
 
-  /* reveal on scroll */
-  if("IntersectionObserver" in window){
-    var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}})},{rootMargin:"0px 0px -8% 0px"});
-    $$(".reveal").forEach(function(el){io.observe(el)});
-  }else{$$(".reveal").forEach(function(el){el.classList.add("in")})}
-
   /* tabs (generic) */
   $$("[role=tablist]").forEach(function(list){
     var tabs=$$("[role=tab]",list);
