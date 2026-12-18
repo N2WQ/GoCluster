@@ -16,6 +16,10 @@
 /assets/guide/*
   Cache-Control: public, max-age=604800
 
+# The homepage map outline is named by its content hash: cache for a year.
+/assets/land.*
+  Cache-Control: public, max-age=31536000, immutable
+
 # site.css and app.js keep fixed names, so revalidate daily.
 /assets/site.css
   Cache-Control: public, max-age=86400
