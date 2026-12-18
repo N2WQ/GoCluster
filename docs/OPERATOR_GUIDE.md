@@ -367,6 +367,9 @@ Log in with your callsign. Useful first commands:
   propagation outlook from your grid to a target.
 - `SHOW OWN`: show your login call and baseline own call.
 - `WHOSPOTSME [band]`: show recent spotter countries for your baseline call.
+  The web console asks for the same summary once a minute with the JSON
+  `WHOSPOTSME ID <id>` form; see
+  [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md).
 - `PAUSE [seconds]`: pause live spots for 30 seconds by default, or 1-300 whole seconds.
 - `SHOW HOLD`: show manual or automatic read-pause status.
 - `RESUME`: end the read pause and resume live spots immediately.

@@ -145,6 +145,12 @@ func (c *Client) writeJSONHello(out *jsonWriterOutput, quote *jsonQuoteScratch) 
 			return err
 		}
 	}
+	// The ID-tagged WHOSPOTSME form is available to every JSON client.
+	if c.server.whoSpotsMeAvailable() {
+		if err := out.literal(`,"whospotsme":true`); err != nil {
+			return err
+		}
+	}
 	return out.literal("}]\n" + jsonSpotSchemaLine + jsonStationSchemaLine)
 }
 

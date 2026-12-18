@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `83a0df774d436c39`
+- Source fingerprint: `4e8596de4bb4aebb`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -11,11 +11,11 @@
 
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
-| `dxcluster/commands` | `commands` | 15 | 26 |
+| `dxcluster/commands` | `commands` | 16 | 28 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 67 | 241 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 92 |
-| `dxcluster/telnet` | `telnet` | 96 | 210 |
+| `dxcluster/telnet` | `telnet` | 97 | 211 |
 
 ## In-Scope Package Edges
 
@@ -123,6 +123,7 @@ Source files:
 - `commands/history_clause.go`
 - `commands/history_selection.go`
 - `commands/processor.go`
+- `commands/who_spots_me_summary.go`
 
 Test files:
 - `commands/bands_help_test.go`
@@ -151,6 +152,8 @@ Test files:
 - `commands/preset_help_test.go`
 - `commands/processor_test.go`
 - `commands/readme_sync_test.go`
+- `commands/who_spots_me_golden_test.go`
+- `commands/who_spots_me_summary_test.go`
 
 ### `dxcluster/internal/cluster`
 
@@ -928,6 +931,7 @@ Source files:
 - `telnet/ve7cc_session.go`
 - `telnet/web_listener.go`
 - `telnet/web_session.go`
+- `telnet/whospotsme.go`
 - `telnet/writer_normalize.go`
 
 Test files:
@@ -1136,6 +1140,7 @@ Test files:
 - `telnet/ve7cc_writer_test.go`
 - `telnet/web_listener_test.go`
 - `telnet/web_session_test.go`
+- `telnet/whospotsme_test.go`
 - `telnet/writer_v15_append_test.go`
 - `telnet/writer_v15_bench_test.go`
 - `telnet/writer_v15_fixture_test.go`
@@ -1146,6 +1151,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0428](../decisions/ADR-0428-whospotsme-machine-record-and-console.md) | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | `area:commands, area:telnet, path:commands, path:telnet` |
 | [ADR-0427](../decisions/ADR-0427-show-prop-grid-and-machine-record.md) | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | `area:telnet, path:telnet` |
 | [ADR-0425](../decisions/ADR-0425-flood-event-log.md) | Accepted | 2026-12-16 | shared ingest, logging | `path:internal/cluster` |
 | [ADR-0423](../decisions/ADR-0423-cw-agreement.md) | Accepted | 2026-12-16 | path reliability, cluster, telnet | `area:internal/cluster, area:telnet` |

@@ -1108,3 +1108,81 @@ test("desktop keeps a docked console and nonmodal side panel", async t => {
   await view(page, "History").click();
   await page.getByRole("region", { name: "History" }).waitFor();
 });
+
+// Who spots me (ADR-0428): the chip, ears and both rail sections at the four
+// layouts. The simulated node answers with the shared Go golden record.
+async function whoSpotsMeNode(page, count = 12) {
+  await simulatedNode(page, count);
+  const golden = readFileSync(path.resolve(__dirname, "../../../telnet/testdata/whospotsme_record.golden.json"), "utf8");
+  await page.evaluate(golden => {
+    cluster.session.hello = { whospotsme: true };
+    cluster.hello = cluster.session.hello;
+    cluster.whoStart();
+    const id = window.commands.findLast(c => c.startsWith("WHOSPOTSME ID ")).split(" ").at(-1);
+    const record = JSON.parse(golden);
+    record[1] = id;
+    cluster.session.onJsonLine(JSON.stringify(record));
+  }, golden);
+  await page.waitForFunction(() => !!cluster.whoView());
+  await page.locator(".who-chip").waitFor();
+}
+const noOverflow = (page, selector) => page.locator(selector).evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className));
+
+test("the Who spots me chip keeps the desktop toolbar on one row", async t => {
+  const page = await openPage(t, { width: 1280, height: 900 }, false);
+  await whoSpotsMeNode(page, 1);
+  await page.evaluate(() => {
+    Object.assign(cluster, { buildVersion: "261124-long-review-identifier", visitorIP: "203.255.255.254", nodeCall: "VE3LONG-15", loginCall: "VE3LONG-15" });
+    cluster.changed();
+  });
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1280, 1320, 1400, 1440, 1700, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const layout = await page.locator(".topbar").evaluate(header => {
+      const centers = Array.from(header.children, el => { const r = el.getBoundingClientRect(); return r.y + r.height / 2; });
+      const chip = header.querySelector(".who-chip").getBoundingClientRect();
+      return { spread: Math.max(...centers) - Math.min(...centers), overflow: document.documentElement.scrollWidth - innerWidth, chip: chip.width > 0 && chip.right <= innerWidth };
+    });
+    assert(layout.spread < 2, `toolbar wrapped at ${width}px`);
+    assert.equal(layout.overflow, 0, `page overflows at ${width}px`);
+    assert(layout.chip, `chip not visible at ${width}px`);
+  }
+  await button(page, "Heard in 7 countries · 2 bands in the last 10 minutes").click();
+  const pop = page.getByRole("region", { name: "Who spots you" });
+  await pop.waitFor();
+  await inViewport(pop);
+});
+
+for (const [name, viewport, touch] of [["desktop", { width: 1440, height: 900 }, false], ["1080", { width: 1080, height: 800 }, false], ["narrow portrait", { width: 390, height: 844 }, true], ["320", { width: 320, height: 568 }, false]]) {
+  test(`Who spots me ears and rail sections fit the ${name} layout`, async t => {
+    const page = await openPage(t, viewport, touch);
+    await whoSpotsMeNode(page);
+    await page.locator(".stream .row .ear-mark").first().waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    assert.deepEqual(await noOverflow(page, ".stream .row .c-dx"), []);
+    await page.evaluate(() => { location.hash = "stream"; showView("stream", { focusBand: "20m", focusCont: "", openingFocus: null }); });
+    const block = page.locator(".op-rail .rail-scroll > .heard-me");
+    await block.waitFor();
+    await block.scrollIntoViewIfNeeded();
+    assert.deepEqual(await noOverflow(page, ".op-rail .heard-me, .op-rail .heard-me .hm-head, .op-rail .rail-title > span:first-child, .op-rail .hm-title"), []);
+    await button(page, "Hide Heard me section").click();
+    await button(page, "Hide Openings section").click();
+    await page.locator(".op-hidden-row").waitFor();
+    await page.locator(".heard-me.hidden-row").waitFor();
+    // The longest folded label: a three-digit band and an active focus cue.
+    await page.evaluate(() => set({ focusBand: "160m", focusCont: "EU", openingFocus: { band: "160m", cont: "EU", rail: true } }));
+    await page.locator(".op-hidden-row .op-active-dot").waitFor();
+    assert.deepEqual(await noOverflow(page, ".op-rail .rail-title, .op-rail .heard-me .hm-head, .op-hidden-label, .op-rail .hm-title"), []);
+    await page.evaluate(() => set({ focusBand: "20m", focusCont: "", openingFocus: null }));
+    await page.locator(".op-hidden-row .op-active-dot").waitFor({ state: "detached" });
+    assert.deepEqual(await noOverflow(page, ".op-rail .rail-title, .op-rail .heard-me .hm-head, .op-hidden-label, .op-rail .hm-title"), []);
+    await inViewport(button(page, "Show Openings section"));
+    await inViewport(button(page, "Show Heard me section"));
+    await button(page, "Collapse Openings rail").click();
+    const strip = button(page, "Expand Openings rail, heard on 20m");
+    await strip.waitFor();
+    await strip.locator(".op-strip-ear").waitFor();
+    await inViewport(strip.locator(".op-strip-ear"));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  });
+}

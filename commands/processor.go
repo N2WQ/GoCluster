@@ -1642,8 +1642,17 @@ func (p *Processor) handleWhoSpotsMe(args []string, spotter string) string {
 	db := p.whoSpotsMeDB()
 
 	if band != "" {
-		counts := p.whoSpotsMe.CountryCountsByContinent(call, band, now)
-		return p.renderWhoSpotsMeBand(db, band, counts, windowMinutes)
+		entries := p.whoSpotsMeEntries(db, call, band, now)
+		var b strings.Builder
+		fmt.Fprintf(&b, "WHOSPOTSME %s", strings.ToUpper(band))
+		p.writeWhoSpotsMeWindow(&b, windowMinutes)
+		if len(entries) == 0 {
+			b.WriteString(": no data\n")
+			return b.String()
+		}
+		b.WriteString(":\n")
+		writeWhoSpotsMeRows(&b, entries)
+		return b.String()
 	}
 
 	var b strings.Builder
@@ -1652,14 +1661,15 @@ func (p *Processor) handleWhoSpotsMe(args []string, spotter string) string {
 	b.WriteString(":\n")
 	bandsRendered := 0
 	for _, band := range spot.SupportedBandNames() {
-		counts := p.whoSpotsMe.CountryCountsByContinent(call, band, now)
-		if !p.hasWhoSpotsMeCounts(db, counts) {
+		entries := p.whoSpotsMeEntries(db, call, band, now)
+		if len(entries) == 0 {
 			continue
 		}
 		if bandsRendered > 0 {
 			b.WriteByte('\n')
 		}
-		p.writeWhoSpotsMeBand(&b, db, band, counts)
+		fmt.Fprintf(&b, "%s:\n", strings.ToUpper(band))
+		writeWhoSpotsMeRows(&b, entries)
 		bandsRendered++
 	}
 	if bandsRendered == 0 {
@@ -1689,105 +1699,37 @@ func (p *Processor) whoSpotsMeDB() *cty.CTYDatabase {
 	return nil
 }
 
-func (p *Processor) renderWhoSpotsMeBand(db *cty.CTYDatabase, band string, counts map[string][]spot.WhoSpotsMeCountryCount, windowMinutes int) string {
-	if !p.hasWhoSpotsMeCounts(db, counts) {
-		var empty strings.Builder
-		fmt.Fprintf(&empty, "WHOSPOTSME %s", strings.ToUpper(band))
-		p.writeWhoSpotsMeWindow(&empty, windowMinutes)
-		empty.WriteString(": no data\n")
-		return empty.String()
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "WHOSPOTSME %s", strings.ToUpper(band))
-	p.writeWhoSpotsMeWindow(&b, windowMinutes)
-	b.WriteString(":\n")
-	p.writeWhoSpotsMeRows(&b, db, counts)
-	return b.String()
-}
+// whoSpotsMeTextCountries is the Telnet-only cap per continent row; the
+// machine record carries every entry (ADR-0428).
+const whoSpotsMeTextCountries = 5
 
-func (p *Processor) writeWhoSpotsMeBand(b *strings.Builder, db *cty.CTYDatabase, band string, counts map[string][]spot.WhoSpotsMeCountryCount) {
-	fmt.Fprintf(b, "%s:\n", strings.ToUpper(band))
-	p.writeWhoSpotsMeRows(b, db, counts)
-}
-
-func (p *Processor) writeWhoSpotsMeRows(b *strings.Builder, db *cty.CTYDatabase, counts map[string][]spot.WhoSpotsMeCountryCount) {
-	for _, continent := range filter.SupportedContinents {
-		display := p.formatWhoSpotsMeCountries(db, counts[continent])
-		if len(display) == 0 {
-			continue
-		}
+// writeWhoSpotsMeRows prints one row per continent from summary-ordered
+// entries, keeping at most whoSpotsMeTextCountries countries per row.
+func writeWhoSpotsMeRows(b *strings.Builder, entries []WhoSpotsMeEntry) {
+	for i := 0; i < len(entries); {
+		continent := entries[i].Continent
 		b.WriteString("  ")
 		b.WriteString(continent)
 		b.WriteString(":  ")
-		for i, item := range display {
-			if i > 0 {
+		shown := 0
+		for ; i < len(entries) && entries[i].Continent == continent; i++ {
+			if shown == whoSpotsMeTextCountries {
+				continue
+			}
+			if shown > 0 {
 				b.WriteByte(' ')
 			}
-			fmt.Fprintf(b, "%s(%d)", item.label, item.count)
+			fmt.Fprintf(b, "%s(%d)", entries[i].Label, entries[i].Count)
+			shown++
 		}
 		b.WriteByte('\n')
 	}
-}
-
-func (p *Processor) hasWhoSpotsMeCounts(db *cty.CTYDatabase, counts map[string][]spot.WhoSpotsMeCountryCount) bool {
-	for _, continent := range filter.SupportedContinents {
-		if len(p.formatWhoSpotsMeCountries(db, counts[continent])) > 0 {
-			return true
-		}
-	}
-	return false
 }
 
 func (p *Processor) writeWhoSpotsMeWindow(b *strings.Builder, windowMinutes int) {
 	if windowMinutes > 0 {
 		fmt.Fprintf(b, " (last %dm)", windowMinutes)
 	}
-}
-
-type whoSpotsMeDisplayCountry struct {
-	label string
-	count int
-	adif  int
-}
-
-func (p *Processor) formatWhoSpotsMeCountries(db *cty.CTYDatabase, counts []spot.WhoSpotsMeCountryCount) []whoSpotsMeDisplayCountry {
-	if len(counts) == 0 {
-		return nil
-	}
-	display := make([]whoSpotsMeDisplayCountry, 0, len(counts))
-	for _, item := range counts {
-		if item.Count <= 0 {
-			continue
-		}
-		display = append(display, whoSpotsMeDisplayCountry{
-			label: p.whoSpotsMeCountryLabel(db, item.ADIF),
-			count: item.Count,
-			adif:  item.ADIF,
-		})
-	}
-	sort.Slice(display, func(i, j int) bool {
-		if display[i].count != display[j].count {
-			return display[i].count > display[j].count
-		}
-		if display[i].label != display[j].label {
-			return display[i].label < display[j].label
-		}
-		return display[i].adif < display[j].adif
-	})
-	if len(display) > 5 {
-		display = display[:5]
-	}
-	return display
-}
-
-func (p *Processor) whoSpotsMeCountryLabel(db *cty.CTYDatabase, adif int) string {
-	if adif <= 0 {
-		return "ADIF0"
-	}
-	if prefix := p.prefixIdx.primary(db, adif); prefix != "" {
-		return prefix
-	}
-	return fmt.Sprintf("ADIF%d", adif)
 }
 
 func (p *Processor) lookupPortableDXCC(queryRaw string) (*cty.CTYDatabase, string, *cty.PrefixInfo, string) {

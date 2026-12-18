@@ -60,7 +60,8 @@ the next command. `SHOW SETTINGS` lists JSON under **Session only**.
 
 The opening `hello` gives the protocol version, node, full login, server,
 current time and limits, plus `"prop":true` when the node can answer the
-`SHOW PROP` ID form below. The two schema records name every position,
+`SHOW PROP` ID form below and `"whospotsme":true` when it can answer the
+`WHOSPOTSME` ID form. The two schema records name every position,
 including position zero. Clients can ignore unknown record kinds and
 trailing fields. Layouts can gain trailing positions in later schema
 versions. The following opening illustrates a node using the shipped
@@ -173,6 +174,27 @@ the band), `unavailable` or `bad_id` and never end the session. A text session g
 ```jsonl
 ["prop","P-1",{"target":"JA1AAA","grid":"PM95","source":"gridstore","userGrid":"FN31","noise":"QUIET","band":"20m","mode":"CW","engine":"propprior","start":"1700000000000000000","status":"ready","hours":[{"h":14,"eff":"MEDIUM","rx":"LOW","tx":"HIGH"}]}]
 ["prop","P-2",null,{"code":"bad_mode","message":"Unsupported mode for SHOW PROP: ZZZ"}]
+```
+
+A JSON client can ask for the whole WHOSPOTSME summary as a record with
+`WHOSPOTSME ID <id>`, when `hello` carries `"whospotsme":true`. The form
+applies when the second-to-last word is `ID`; `WHOSPOTSME ID` alone is the text
+command. Any word before `ID` gives a `usage` error, and the ID rules match
+`SHOW PROP`. The reply keeps FIFO order and is flushed before the next command
+is read, so a client holds at most one. `call` is the baseline call and
+`window` the store window in seconds. `bands` lists bands with data in band
+order; each `c` entry is `[ADIF, spotter continent, reports]`, ordered by
+continent, then reports descending, label and ADIF. Unlike the text reply,
+every country is included. `labels` maps each ADIF to its CTY prefix, or
+`ADIF<n>` when the prefix is not 1-16 of `A-Z`, `0-9` and `/`. ADIFs outside
+1-999 are omitted and counts are capped at 9,999,999. Errors use `usage`,
+`no_call`, `unavailable` or `bad_id` and never end the session. A text session
+gets `ID form requires JSON output.` See
+[ADR-0428](../docs/decisions/ADR-0428-whospotsme-machine-record-and-console.md).
+
+```jsonl
+["whospotsme","W-1",{"call":"N2WQ","window":600,"bands":[{"band":"20m","c":[[230,"EU",14],[291,"NA",18]]}],"labels":{"230":"DL","291":"K"}}]
+["whospotsme","W-2",null,{"code":"usage","message":"Usage: WHOSPOTSME ID <id>"}]
 ```
 
 Live bulletins carry kind, local receipt or generation time, sender when

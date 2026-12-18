@@ -20,4 +20,7 @@ const (
 	controlAdvisory
 	controlJSONOff
 	controlProp // Pre-rendered SHOW PROP machine record; JSON sessions only.
+	// controlMachineRecord is a pre-rendered record whose reader waits for the
+	// writer flush, so a client holds at most one (WHOSPOTSME, ADR-0428).
+	controlMachineRecord
 )

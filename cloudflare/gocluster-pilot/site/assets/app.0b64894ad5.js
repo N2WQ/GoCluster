@@ -1728,6 +1728,7 @@ const GCP = (() => {
       this.timers = {};
       this.pendingYaml = new Map();
       this.pendingProp = new Map();
+      this.pendingWho = new Map();
       this.hist = { open: null, pending: null, token: null, lastCompleted: null };
       this.presetCollect = null;
       this.counters = { malformed: 0, unknownType: 0, droppedRows: 0, keepalive: 0, lastRecordAt: 0 };
@@ -1826,6 +1827,7 @@ const GCP = (() => {
         }
         case "yaml": return this.onYaml(rec[1]);
         case "prop": return this.onProp(rec);
+        case "whospotsme": return this.onWhoSpotsMe(rec);
         case "bulletin": return this.emit("bulletin", { kind: str(rec[1]) || "MESSAGE", t: nsToMs(rec[2]), timeNs: str(rec[2]), from: str(rec[3]), text: cleanText(rec[4]) });
         case "notice": return this.onNotice(rec);
         case "keepalive": this.counters.keepalive++; return;
@@ -1836,7 +1838,7 @@ const GCP = (() => {
       const version = rec[1], info = rec[2] && typeof rec[2] === "object" ? rec[2] : {};
       if (version !== 1) { this.fail("version", `Unsupported JSON version ${version}.`); return; }
       this.hello = { node: str(info.node), login: str(info.login), server: str(info.server), timeNs: str(info.time), limits: info.limits || {},
-        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null, clubLog: info.clubLog === true, prop: info.prop === true };
+        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null, clubLog: info.clubLog === true, prop: info.prop === true, whospotsme: info.whospotsme === true };
       this.emit("hello", this.hello);
       this.checkReady();
     }
@@ -2014,6 +2016,30 @@ const GCP = (() => {
       if (body && typeof body === "object" && Array.isArray(body.hours)) entry.resolve(body);
       else entry.reject(Object.assign(new Error(err.message ? String(err.message) : "The node returned no outlook."), { code: err.code ? String(err.code) : "error" }));
     }
+    // ------------------------------------------------------------ WHOSPOTSME record (ADR-0428)
+    // Same matching as SHOW PROP: uppercase id, exact match, others ignored.
+    requestWhoSpotsMe(id) {
+      if (this.state !== "live" || this.mode !== "json" || !this.hello || !this.hello.whospotsme) return Promise.reject(Object.assign(new Error("Who spots me is unavailable"), { code: "unavailable" }));
+      return new Promise((resolve, reject) => {
+        this.pendingWho.set(id, { resolve, reject });
+        this.timer("who:" + id, this.t.yaml, () => {
+          if (!this.pendingWho.delete(id)) return;
+          reject(Object.assign(new Error(`No WHOSPOTSME reply within ${Math.round(this.t.yaml / 1000)} s.`), { code: "timeout" }));
+        });
+        try { this.send(`WHOSPOTSME ID ${id}`); }
+        catch (e) { this.pendingWho.delete(id); this.clear("who:" + id); reject(e); }
+      });
+    }
+    onWhoSpotsMe(rec) {
+      const id = typeof rec[1] === "string" ? rec[1] : "";
+      const entry = id ? this.pendingWho.get(id) : null;
+      if (!entry) return;
+      this.pendingWho.delete(id);
+      this.clear("who:" + id);
+      const body = rec[2], err = rec[3] && typeof rec[3] === "object" ? rec[3] : {};
+      if (body && typeof body === "object" && Array.isArray(body.bands)) entry.resolve(body);
+      else entry.reject(Object.assign(new Error(err.message ? String(err.message) : "The node returned no WHOSPOTSME summary."), { code: err.code ? String(err.code) : "error" }));
+    }
     requestBuildVersion() {
       if (this.buildRequested) return;
       this.buildRequested = true;
@@ -2103,6 +2129,11 @@ const GCP = (() => {
         e.reject(Object.assign(new Error("Connection lost before the outlook arrived."), { code: "disconnected" }));
       }
       this.pendingProp.clear();
+      for (const [id, e] of this.pendingWho) {
+        this.clear("who:" + id);
+        e.reject(Object.assign(new Error("Connection lost before the WHOSPOTSME reply arrived."), { code: "disconnected" }));
+      }
+      this.pendingWho.clear();
       for (const k of Object.keys(this.timers)) this.clear(k);
       this.hist.token = null; // continuations belong to the connection
       this.closed = true;
@@ -2180,6 +2211,38 @@ const CONN = (() => {
   }
   const END_WORDS = { exhausted: "no more matching spots", count: "more may be available", budget: "the node stopped at its search limit; older spots may remain" };
 
+  // ================================================================ who spots me
+  const WHO_POLL_MS = 60000, WHO_STALE_MS = 2 * WHO_POLL_MS;
+  const WHO_CONTS = ["AF", "AN", "AS", "EU", "NA", "OC", "SA"];
+  // Index one WHOSPOTSME record: band -> { total, byAdif, conts }. Entries the
+  // console cannot place (ADIF outside 1..999, unknown continent, count < 1)
+  // are skipped. An ADIF heard from two continents is summed in byAdif.
+  function whoIndex(body, at) {
+    const labels = body.labels && typeof body.labels === "object" ? body.labels : {};
+    const bands = new Map(), countries = new Set();
+    for (const b of body.bands) {
+      if (!b || typeof b.band !== "string" || !Array.isArray(b.c) || bands.has(b.band)) continue;
+      const band = { total: 0, byAdif: new Map(), conts: new Map() };
+      for (const e of b.c) {
+        if (!Array.isArray(e)) continue;
+        const [adif, cont, n] = e;
+        if (!Number.isInteger(adif) || adif < 1 || adif > 999 || !WHO_CONTS.includes(cont) || !Number.isInteger(n) || n < 1) continue;
+        const label = typeof labels[adif] === "string" && labels[adif] ? labels[adif] : "ADIF" + adif;
+        band.total += n;
+        band.byAdif.set(adif, (band.byAdif.get(adif) || 0) + n);
+        let c = band.conts.get(cont);
+        if (!c) band.conts.set(cont, c = { cont, total: 0, countries: [] });
+        c.total += n;
+        c.countries.push({ adif, label, n });
+        countries.add(adif);
+      }
+      if (band.total) bands.set(b.band, band);
+    }
+    for (const band of bands.values()) for (const c of band.conts.values()) c.countries.sort((a, b) => b.n - a.n || (a.label < b.label ? -1 : a.label > b.label ? 1 : a.adif - b.adif));
+    const windowSec = Number.isInteger(body.window) && body.window > 0 ? body.window : 600;
+    return { at, call: typeof body.call === "string" ? body.call : "", windowMin: Math.max(1, Math.round(windowSec / 60)), labels, bands, countries: countries.size };
+  }
+
   // ================================================================ Cluster
   class Cluster {
     constructor() {
@@ -2210,6 +2273,7 @@ const CONN = (() => {
       this.nearby = () => false; this.operating = { cont: "", dxcc: 0 };
       this.errorLines = 0;
       this.propCache = new Map(); this.propSettings = ""; this.propGen = 0; this.propBusy = false; this.propQueued = null;
+      this.who = null; this.whoSession = null; this.whoGen = 0; this.whoBusy = false; this.whoTimer = null; this.whoSentAt = 0;
     }
     on(ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); return () => { this.handlers[ev] = this.handlers[ev].filter(f => f !== fn); }; }
     emit(ev, data) { for (const fn of this.handlers[ev] || []) fn(data); }
@@ -2404,6 +2468,7 @@ const CONN = (() => {
       // Outlooks belong to the connection: drop them and any queued request.
       if (this.propQueued) this.propQueued.reject(Object.assign(new Error("Disconnected."), { code: "disconnected" }));
       this.propQueued = null; this.propBusy = false; this.propCache.clear(); this.propSettings = ""; this.propGen++;
+      this.whoReset();
     }
 
     // ------------------------------------------------------------ session events
@@ -2498,6 +2563,7 @@ const CONN = (() => {
       this.session.requestBuildVersion();
       this.loadVisitorIP();
       this.send("LIST PRESET");
+      this.whoStart();
       if (this.deploy.startupHistory > 0 && !this.session.historyBusy) this.historySearch({ count: this.deploy.startupHistory }, true);
     }
     send(text) { if (!this.session || this.session.closed) throw new Error("Not connected."); this.session.send(text); }
@@ -2589,7 +2655,39 @@ const CONN = (() => {
         else next.reject(Object.assign(new Error("Disconnected."), { code: "disconnected" }));
       });
     }
-    whoSpotsMe() { return null; }  // WHOSPOTSME replies are text; run it in the console
+    // ------------------------------------------------------------ who spots me (ADR-0428)
+    // One WHOSPOTSME ID request every WHO_POLL_MS while the connection is live,
+    // the node advertises it and the page is visible. One request is in flight
+    // and one timer exists; both belong to the session that started them. A
+    // failed poll keeps the last snapshot until it is WHO_STALE_MS old.
+    get whoEnabled() { return !!(this.live && this.hello?.whospotsme); }
+    whoView(now = Date.now()) { return this.whoEnabled && this.who && now - this.who.at <= WHO_STALE_MS ? this.who : null; }
+    whoReset() {
+      clearTimeout(this.whoTimer);
+      this.whoTimer = null; this.who = null; this.whoSession = null; this.whoBusy = false; this.whoSentAt = 0; this.whoGen++;
+    }
+    whoStart() {
+      if (this.whoSession !== this.session) { this.whoReset(); this.whoSession = this.session; }
+      this.whoTick();
+    }
+    whoTick() {
+      clearTimeout(this.whoTimer);
+      this.whoTimer = null;
+      if (!this.whoEnabled || this.whoSession !== this.session || this.whoBusy || document.hidden) return;
+      const due = this.whoSentAt + WHO_POLL_MS - Date.now();
+      if (due > 0) { this.whoTimer = setTimeout(() => this.whoTick(), due); return; }
+      const session = this.session, gen = this.whoGen;
+      this.whoBusy = true; this.whoSentAt = Date.now();
+      session.requestWhoSpotsMe(GCP.newRequestId("W").toUpperCase()).then(body => {
+        if (session !== this.session || gen !== this.whoGen) return;
+        this.who = whoIndex(body, Date.now());
+        this.changed();
+      }, () => { /* keep the last snapshot until it expires */ }).finally(() => {
+        if (session !== this.session || gen !== this.whoGen) return;
+        this.whoBusy = false;
+        this.whoTick();
+      });
+    }
 
     // ------------------------------------------------------------ configuration
     async refreshConfig(session = this.session) {
@@ -2930,6 +3028,7 @@ const DEFAULT_PREFS = {
   groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false,
   distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {}, openingsTags: "country",
   bandmapClubLog: true, clubLogStyle: "A", clubLogDisplay: "symbols", opCollapsed: false,
+  heardMeHidden: false, openingsRailHidden: false,
 };
 
 // ---------------------------------------------------------------- the store
@@ -3060,6 +3159,7 @@ const ICONS = {
   sliders: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
   gear: "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z",
   pulse: "M3 12h4l3-8 4 16 3-8h4",
+  ear: "M6 10a7 7 0 1 1 13 3.6 10 10 0 0 1-2 2 8 8 0 0 0-2 3 4.5 4.5 0 0 1-6.8 1.4M10 10a3 3 0 1 1 5 2.2",
   terminal: "M4 6l6 6-6 6M12 19h8",
   globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2c5 5.5 5 14.5 0 20-5-5.5-5-14.5 0-20Z",
   sync: "M3 7h18l-4-4M21 7l-4 4M21 17H3l4-4M3 17l4 4",
@@ -4204,6 +4304,7 @@ function TopBar() {
     <div class="search"><${Icon} name="search" size=${16} /><input id="q" type="search" placeholder="Call, prefix, country" aria-label="Find a call, prefix or country" value=${S.search} onInput=${e => set({ search: e.target.value })} /><kbd>/</kbd></div>
     <div class="actions">
       <${SpotControls} filterCount=${n} toggleFilters=${() => toggleDrawer("filters")} />
+      <${WhoChip} />
       <button type="button" class="preset-pill" onClick=${() => set({ drawer: "filters", filterTab: "presets" })} title=${snap.preset.name ? `Preset: ${snap.preset.name}` : "Presets"}>
         <${Icon} name="bookmark" size=${14} /><span class="mono">${snap.preset.name || "No preset"}</span>${snap.preset.modified ? html`<span class="mod" title="Changed since loaded or saved">modified</span>` : null}
       </button>
@@ -4383,6 +4484,7 @@ function SubBar({ profile, preview, bands, focusBand }) {
   const rate = spotsPerMinute();
   const live = S.snap.conn.phase === "live";
   const paused = live && S.snap.session.pausedUntil > Date.now();
+  const who = cluster.whoView(S.now);
   const allTitle = [
     activity ? `All bands: ${activity.total} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : "All bands: band count unavailable",
     live ? (paused ? "live delivery paused" : `${rate} spots/min arriving`) : null,
@@ -4403,9 +4505,10 @@ function SubBar({ profile, preview, bands, focusBand }) {
         <span class="bt-bot"><span class="bt-sub">${cov || 15}m</span>${live ? html`<span class=${cls("bt-rate", "mono", paused && "paused")}>${paused ? "paused" : `${rate}/m`}</span>` : null}</span></button>
       ${bands.map(b => {
         const stat = activity?.byBand.get(b);
+        const heard = who && who.bands.get(b);
         return html`<button type="button" role="tab" key=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${stat ? `${b}: ${stat.count} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : `${b}: band count unavailable`}
             class=${cls("bt", focusBand === b && "on", !stat?.count && "quiet")} style=${`--bc:${BAND_COLOR[b]}`} onClick=${() => pickBand(b)}>
-          <span class="bt-top"><span class="bl">${b}</span><span class="bc mono">${stat?.count ? fmtCount(stat.count) : ""}</span></span>
+          <span class="bt-top"><span class="bl">${b}${heard ? html`<${EarMark} size=${11} heard=${{ text: `Heard you on ${b}: ${plural(heard.total, "report")} in the last ${plural(who.windowMin, "minute")}` }} />` : null}</span><span class="bc mono">${stat?.count ? fmtCount(stat.count) : ""}</span></span>
           ${stat ? html`<span class="bt-bars" aria-hidden="true">${stat.hist.map(v => html`<i style=${`height:${v ? 12 + (v / activity.peak) * 88 : 6}%`} class=${v ? "" : "z"}></i>`)}</span>` : null}</button>`;
       })}
     </div>
@@ -4416,6 +4519,118 @@ function SubBar({ profile, preview, bands, focusBand }) {
 // Each column owns its header, width and cell. Order and visibility are per-browser
 // preferences; optional columns also step aside when the list gets narrow.
 const CONT_HUE = { NA: "#3b82f6", SA: "#10b981", EU: "#8b5cf6", AF: "#f59e0b", AS: "#ef4444", OC: "#06b6d4", AN: "#94a3b8" };
+
+// ---------------------------------------------------------------- who spots me (ADR-0428)
+// The ear means: the DX station's DXCC entity reported your call on this band
+// within the node's window. Live rows only; never History or your own call.
+function whoHeard(s) {
+  if (!s || s.kind !== "live") return null;
+  const w = cluster.whoView(S.now);
+  const band = w && w.bands.get(s.band);
+  const n = band && band.byAdif.get(s.dxAdif);
+  if (!n || SIM.baseCallOf(s.dxCall) === S.snap.baseCall) return null;
+  const label = w.labels[s.dxAdif] || "ADIF" + s.dxAdif;
+  return { n, text: `${label} heard you ${plural(n, "time")} on ${s.band} in the last ${plural(w.windowMin, "minute")}` };
+}
+function EarMark({ heard, size = 12 }) {
+  return html`<span class="ear-mark" role="img" aria-label=${heard.text} title=${heard.text}><${Icon} name="ear" size=${size} stroke=${2} /></span>`;
+}
+function leadingConts(band) {
+  return [...band.conts.values()].sort((a, b) => b.total - a.total || (a.cont < b.cont ? -1 : 1));
+}
+
+function WhoChip() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const key = e => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [open]);
+  if (!cluster.whoEnabled) return null;
+  const w = cluster.whoView(S.now);
+  const bands = w ? [...w.bands.entries()] : [];
+  const label = !w ? "Who spots you: waiting for the node"
+    : bands.length ? `Heard in ${plural(w.countries, "country", "countries")} · ${plural(bands.length, "band")} in the last ${plural(w.windowMin, "minute")}`
+    : `Heard in 0 countries in the last ${plural(w.windowMin, "minute")}`;
+  const peak = Math.max(1, ...bands.map(([, b]) => b.total));
+  const pick = b => { setOpen(false); location.hash = "stream"; showView("stream", { focusBand: b, focusCont: "", openingFocus: null }); };
+  return html`<div class="who-chip-wrap" ref=${ref}>
+    <button type="button" class=${cls("who-chip", !w && "off")} aria-expanded=${open ? "true" : "false"} aria-controls="who-pop" aria-label=${label} title=${label} onClick=${() => setOpen(v => !v)}>
+      <${Icon} name="ear" size=${15} stroke=${2} />
+      ${!w ? html`<span class="wc-long">Heard in —</span><span class="wc-short mono">—</span>`
+        : html`<span class="wc-long">Heard in <b class="mono">${w.countries}</b> ${w.countries === 1 ? "country" : "countries"}${bands.length ? html` · <b class="mono">${bands.length}</b> ${bands.length === 1 ? "band" : "bands"}` : null}</span><span class="wc-short mono">${w.countries}</span>`}
+    </button>
+    ${open ? html`<div class="who-pop" id="who-pop" role="region" aria-label="Who spots you">
+      <div class="wp-head"><b>Who spots ${w?.call || S.snap.baseCall || "you"}</b>${w ? html`<span class="muted small">last ${plural(w.windowMin, "minute")}</span>` : null}</div>
+      ${!w ? html`<p class="muted small">No recent reply from the node. The summary refreshes every minute.</p>`
+        : !bands.length ? html`<p class="muted small">No reports of your call in the last ${plural(w.windowMin, "minute")}.</p>`
+        : html`<div class="wp-rows">${bands.map(([b, band]) => {
+          const conts = leadingConts(band);
+          return html`<button type="button" class="wp-row" onClick=${() => pick(b)} aria-label=${`${b}: ${plural(band.total, "report")}. Open the ${b} band map`}>
+            <b class="mono">${b}</b><span class="mono">${band.total}</span>
+            <span class="wp-trk" aria-hidden="true"><i style=${`width:${Math.max(4, (band.total / peak) * 100)}%;background:${CONT_HUE[conts[0].cont] || "#94a3b8"}`}></i></span>
+            <span class="muted small">${conts.slice(0, 2).map(c => `${c.cont} ${c.total}`).join(" · ")}</span></button>`;
+        })}</div>`}
+      <p class="wp-foot muted small">Numbers are reports of your call, not unique spotters. Bar color is the continent with the most reports. Select a band to open its band map.</p>
+    </div>` : null}
+  </div>`;
+}
+
+// Heard me block in the single-band Openings rail. Selection stays local: it
+// never changes the rail's continent focus or the spot list.
+function HeardMeBlock({ band }) {
+  const [cont, setCont] = useState("");
+  const [all, setAll] = useState(false);
+  const [drill, setDrill] = useState(null);
+  if (!cluster.whoEnabled) return null;
+  const w = cluster.whoView(S.now);
+  const data = w && w.bands.get(band);
+  const hidden = S.prefs.heardMeHidden === true;
+  const total = data ? data.total : 0;
+  if (hidden) {
+    return html`<section class="heard-me hidden-row" aria-label=${"Heard me on " + band}>
+      <div class="hm-head"><${Icon} name="ear" size=${13} stroke=${2} /><span class="hm-title">Heard me · ${band} · <span class="mono">${w ? total : "—"}</span></span>
+        <button type="button" class="rail-hide" aria-expanded="false" aria-label="Show Heard me section" title="Show Heard me section" onClick=${() => setPrefs({ heardMeHidden: false })}><${Icon} name="eye" size=${13} /><span class="rh-text">Show</span></button></div>
+    </section>`;
+  }
+  const conts = data ? leadingConts(data) : [];
+  const sel = conts.find(c => c.cont === cont) || conts[0];
+  const countries = sel ? sel.countries : [];
+  const shown = all ? countries : countries.slice(0, 5);
+  let detail = null;
+  if (drill && sel && drill.cont === sel.cont) {
+    const entry = sel.countries.find(c => c.adif === drill.adif);
+    if (entry) {
+      const since = S.now - w.windowMin * 60000;
+      const rows = cluster.sample.filter(x => x.kind === "live" && x.band === band && x.deAdif === entry.adif && x.deCont === sel.cont &&
+        x.t != null && x.t >= since && SIM.baseCallOf(x.dxCall) === S.snap.baseCall).sort((a, b) => b.t - a.t).slice(0, entry.n);
+      detail = { entry, rows, entity: rows.find(x => x.deEntity)?.deEntity || "" };
+    }
+  }
+  return html`<section class="heard-me" aria-label=${"Heard me on " + band}>
+    <div class="hm-head"><${Icon} name="ear" size=${13} stroke=${2} /><span class="hm-title">Heard me · ${band}</span>
+      <button type="button" class="rail-hide" aria-expanded="true" aria-label="Hide Heard me section" title="Hide Heard me section" onClick=${() => setPrefs({ heardMeHidden: true })}><${Icon} name="eyeOff" size=${13} /><span class="rh-text">Hide</span></button></div>
+    ${w ? html`<p class="hm-sub">${plural(total, "report")} · last ${w.windowMin} min</p>` : null}
+    ${!w ? html`<p class="hm-note muted">No recent reply from the node.</p>`
+      : !data ? html`<p class="hm-note muted">No reports of ${w.call || "your call"} on ${band} in the last ${plural(w.windowMin, "minute")}.</p>`
+      : html`<div class="hm-pills" role="group" aria-label="Continents that heard you">${conts.map(c => html`<button type="button" class=${cls("hm-pill", c === sel && "on")} aria-pressed=${c === sel ? "true" : "false"}
+          onClick=${() => { setCont(c.cont); setAll(false); setDrill(null); }}><span class="dot" style=${`background:${CONT_HUE[c.cont] || "#94a3b8"}`}></span>${c.cont} ${c.total}</button>`)}</div>
+        <div class="hm-pills hm-countries" role="group" aria-label=${"Countries in " + sel.cont}>${shown.map(c => html`<button type="button" class=${cls("hm-pill", drill && drill.adif === c.adif && drill.cont === sel.cont && "on")}
+            aria-pressed=${drill && drill.adif === c.adif && drill.cont === sel.cont ? "true" : "false"} title=${`${c.label}: ${plural(c.n, "report")}`}
+            onClick=${() => setDrill(drill && drill.adif === c.adif && drill.cont === sel.cont ? null : { adif: c.adif, cont: sel.cont })}>${c.label} ${c.n}</button>`)}
+          ${!all && countries.length > 5 ? html`<button type="button" class="hm-pill more" aria-label=${`Show ${countries.length - 5} more`} onClick=${() => setAll(true)}>+${countries.length - 5}</button>` : null}</div>
+        ${detail ? html`<div class="hm-drill">
+          <div class="hm-dh"><span>${detail.entry.label}${detail.entity ? " · " + detail.entity : ""} · ${band}</span><button type="button" class="hm-x" aria-label="Close spotter list" onClick=${() => setDrill(null)}>×</button></div>
+          ${detail.rows.length ? html`<div class="hm-dr hm-dr-h muted"><span>Spotter</span><span>SNR</span><span>Age</span></div>
+            ${detail.rows.map(x => html`<div class="hm-dr"><span class="mono">${x.deCall}</span><span class="mono">${x.snr != null ? fmtReport(x) + " dB" : "—"}</span><span class="muted">${fmtAge(x.t)}</span></div>`)}` : null}
+          <div class="hm-df muted">${Math.min(detail.rows.length, detail.entry.n)} of ${plural(detail.entry.n, "report")} shown; detail from spots this browser received.</div>
+        </div>` : null}`}
+  </section>`;
+}
 function snrMeter(s) {
   if (s.snr == null) return 0;
   const ft = ["FT8", "FT4", "FT2", "JS8"].includes(s.mode);
@@ -4490,7 +4705,7 @@ const COLUMNS = {
     return html`<span class="c-time mono" title=${t != null ? new Date(t).toUTCString() : "No time"}>${fmtTime(t)}</span>`;
   } },
   dx: { label: "DX", tpl: "minmax(104px,140px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
-    ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono" title=${s.dxCall}>${s.dxCall}</b>`}
+    ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono" title=${s.dxCall}>${s.dxCall}</b>`}${x.ear ? html`<${EarMark} heard=${x.ear} />` : null}
     ${x.group && !x.showSpotter ? repeatCount(s.dxCall, x) : null}${x.watch ? html`<span class="wtag" title="On your watch list">watch</span>` : null}${x.own ? html`<span class="wtag own">you</span>` : null}${!r.pass ? html`<span class="why" title=${reasonWords(r.by, workingCards())}><${Icon} name="eyeOff" size=${12} />${r.by && r.by.startsWith("REJECT") ? "Hide #" + r.by.slice(7) : r.by === "no PASS matched" ? "no Show" : r.by}</span>` : null}${x.member && !x.showSpotter ? html`<span class="repeat-member-call mono" title=${"Heard by " + s.deCall}>${s.deCall}</span>` : null}</span>` },
   clubRank: { label: "Club Log", headerIcon: "clublog", tpl: "46px", align: "c", title: "Club Log Most Wanted", cell: s =>
     html`<span class="c-clubrank"><${ClubCell} rank=${s.clubRank} scope=${s.clubScope} display=${S.prefs.clubLogDisplay || "symbols"} style=${S.prefs.clubLogStyle} /></span>` },
@@ -4550,7 +4765,7 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle, receipt 
   const solar = useMemo(() => spotSolarState(s, solarMin * 60000), [s.dxGrid, s.band, solarMin]);
   const split = useMemo(() => parseSplit(s.comment), [s.comment]);
   const x = {
-    own: SIM.baseCallOf(s.dxCall) === S.snap.baseCall, watch: watchHit(s.dxCall),
+    own: SIM.baseCallOf(s.dxCall) === S.snap.baseCall, watch: watchHit(s.dxCall), ear: whoHeard(s),
     cmt: (s.cwSpeeds && s.cwSpeeds.length ? fmtCw(s) + " " : "") + (member && s.human ? "" : s.comment || ""),
     group, best, member, expanded, toggle, openDetails, receipt, showSpotter: cols.includes("de"), geometry, derived, solar, split,
   };
@@ -5043,7 +5258,7 @@ function BandMapPlot({ band, reports, now, canSetRange, showRangeHint }) {
           const age = (now - s.t) / BAND_MAP_AGE_MS;
           return html`<button type="button" class=${cls("bm-spot", "m-" + (DATA.MODE_FAMILY[s.mode] || "unk"), watchHit(s.dxCall) && "watch", S.selSpot && S.selSpot.id === s.id && "sel")} style=${`left:${(x / W) * 100}%;top:${lane * 34}px;--bm-fade:${effectiveContrast() === "high" ? 1 : Math.max(0.72, 1 - age * 0.4)}`}
             title=${`${s.dxCall} ${s.freq} ${s.mode} · ${s.dxEntity || ""}`} onClick=${() => set({ selSpot: s, drawer: "spot" })}>
-            <b class="mono">${s.dxCall}</b><span>${s.mode}</span><${PathGlyph} cls=${s.path} size="sm" /></button>`;
+            <b class="mono">${s.dxCall}</b>${whoHeard(s) ? html`<${EarMark} heard=${whoHeard(s)} />` : null}<span>${s.mode}</span><${PathGlyph} cls=${s.path} size="sm" /></button>`;
         })}</div>
       </div>
     </div>
@@ -5243,11 +5458,14 @@ function VerticalOpeningsRail({ band, rail }) {
     else setPrefs({ opCollapsed: !S.prefs.opCollapsed });
   };
   if (collapsed) {
+    const heard = cluster.whoView(S.now)?.bands.has(band);
+    const expandLabel = "Expand Openings rail" + (heard ? ", heard on " + band : "");
     return html`<aside class="op-rail collapsed" aria-label=${"Openings on " + band + " (collapsed)"}>
-      <button type="button" class="op-expand-strip" title="Expand Openings rail" aria-label="Expand Openings rail" onClick=${toggleCollapse}>
+      <button type="button" class="op-expand-strip" title=${expandLabel} aria-label=${expandLabel} onClick=${toggleCollapse}>
         <span class="op-chev" aria-hidden="true">›</span>
         <span class="op-vert-label">Openings · ${band}${S.focusCont ? ` (${S.focusCont})` : ""}</span>
         ${S.focusCont ? html`<span class="op-active-dot" aria-hidden="true"></span>` : null}
+        ${heard ? html`<span class="op-strip-ear" aria-hidden="true"><${Icon} name="ear" size=${14} stroke=${2} /></span>` : null}
       </button>
     </aside>`;
   }
@@ -5255,9 +5473,24 @@ function VerticalOpeningsRail({ band, rail }) {
   const continents = OPENINGS_CONTS.concat(["AN", "?"].filter(c => cells.has(c)));
   const mode = openingsTagMode();
   const opGrid = S.snap.operatingGrid || S.snap.settings.grid || "";
+  const collapseBtn = html`<button type="button" class="op-collapse-btn" title="Collapse Openings rail" aria-label="Collapse Openings rail" onClick=${toggleCollapse}>‹</button>`;
+  // Hiding the Openings section folds its controls, cards and footer to one
+  // row. Any continent focus stays in effect and keeps its cue, but the count
+  // is every card's stations, as if no focus were set (ADR-0428).
+  if (S.prefs.openingsRailHidden === true) {
+    const stations = rail.stations;
+    return html`<aside class="op-rail" aria-label=${"Openings on " + band}>
+      <div class="rail-head">
+        <div class="rail-title op-hidden-row"><span class="op-hidden-label">Openings · ${band} · <span class="mono">${stations}</span>${S.focusCont ? ` (${S.focusCont})` : ""}</span>
+          ${S.focusCont ? html`<span class="op-active-dot" aria-hidden="true"></span>` : null}
+          <span class="rail-btns"><button type="button" class="rail-hide" aria-expanded="false" aria-label="Show Openings section" title="Show Openings section" onClick=${() => setPrefs({ openingsRailHidden: false })}><${Icon} name="eye" size=${13} /><span class="rh-text">Show</span></button>${collapseBtn}</span></div>
+      </div>
+      <div class="rail-scroll"><${HeardMeBlock} key=${band} band=${band} /></div>
+    </aside>`;
+  }
   return html`<aside class="op-rail" aria-label=${"Openings on " + band}>
     <div class="rail-head">
-      <div class="rail-title"><span>Openings · ${band}</span><button type="button" class="op-collapse-btn" title="Collapse Openings rail" aria-label="Collapse Openings rail" onClick=${toggleCollapse}>‹</button></div>
+      <div class="rail-title"><span>Openings · ${band}</span><span class="rail-btns"><button type="button" class="rail-hide" aria-expanded="true" aria-label="Hide Openings section" title="Hide Openings section" onClick=${() => setPrefs({ openingsRailHidden: true })}><${Icon} name="eyeOff" size=${13} /><span class="rh-text">Hide</span></button>${collapseBtn}</span></div>
       <${Seg} small label="Openings tag grouping" value=${mode} onChange=${v => setPrefs({ openingsTags: v })} options=${[["country", "Cty"], ["cq", "CQ"], ["itu", "ITU"]]} />
     </div>
     <div class="rail-scroll">
@@ -5277,6 +5510,7 @@ function VerticalOpeningsRail({ band, rail }) {
           ${sum.unrated ? html`<span class="op-unrated">${sum.unrated} not rated</span>` : null}
         </button>`;
       })}
+      <${HeardMeBlock} key=${band} band=${band} />
     </div>
     <div class="rail-foot">15m${opGrid ? ` · ${opGrid}` : ""} · Click to filter</div>
   </aside>`;
@@ -5382,6 +5616,8 @@ function railStations(band, range, bmModes, now) {
     }
   }
   const cells = new Map(), ordered = [];
+  // Each station sits on one continent card, so this is the unfocused card sum.
+  const stations = latest.size;
   for (const s of latest.values()) {
     const c = railContinent(s);
     if (focusCont && focusCont !== c) continue;
@@ -5390,7 +5626,7 @@ function railStations(band, range, bmModes, now) {
     ordered.push(s);
   }
   ordered.sort((a, b) => a.freq - b.freq);
-  return { now, range, ordered, cells, heatSamples, error };
+  return { now, range, ordered, cells, heatSamples, error, stations };
 }
 
 function SingleBandView({ band, preview }) {
@@ -5601,13 +5837,14 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
           const ageMs = now - s.t;
           const ageCls = ageMs > 360_000 ? "age-old" : ageMs > 120_000 ? "age-mid" : "";
           const solar = spotSolarState(s, now);
-          const text = s.dxCall + " - " + hoverText(s, split, solar, az);
+          const heard = whoHeard(s);
+          const text = s.dxCall + " - " + hoverText(s, split, solar, az) + (heard ? " · " + heard.text : "");
           return html`<button type="button" key=${s.id} data-call=${s.dxCall} class=${cls("bm-vspot", stacked && "stacked", isWatch && "watch", isSel && "sel", ageCls)} style=${`top:${pillY}px`}
             onMouseEnter=${e => { highlightCall(s.dxCall); const r = e.currentTarget.getBoundingClientRect(); setTip({ text, x: Math.min(window.innerWidth - 320, r.right + 8), y: Math.max(8, r.top - 2) }); }}
             onMouseLeave=${() => { highlightCall(null); setTip(null); }}
             onClick=${() => { setTip(null); set({ selSpot: s, drawer: "spot" }); }}>
             ${showClubOnBm ? html`<${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} />` : null}
-            <span class="bm-vcall">${s.dxCall}</span>
+            <span class="bm-vcall">${s.dxCall}</span>${heard ? html`<${EarMark} size=${11} heard=${heard} />` : null}
             ${split ? html`<span class="bm-vsplit" title=${split.detail}>${split.tag}</span>` : null}
             <span class="bm-readings">
             ${az ? html`<span class="bm-vaz">${az}</span>` : null}
@@ -5653,6 +5890,7 @@ function SpotDrawer() {
   const sdGeo = useMemo(() => shortPath(sdGrid, s.dxGrid || ""), [sdGrid, s.dxGrid]);
   const sdSplit = useMemo(() => parseSplit(s.comment), [s.comment]);
   const sdSolar = useMemo(() => spotSolarState(s, Date.now()), [s.dxGrid, s.band]);
+  const sdHeard = whoHeard(s);
   const miles = S.prefs.distanceUnit === "mi";
   const sdDist = sdGeo?.km != null ? `${Math.round(miles ? sdGeo.km / 1.609344 : sdGeo.km).toLocaleString()} ${miles ? "mi" : "km"}` : null;
   return html`<aside class="drawer right spot-dr" role="dialog" aria-label=${"Spot details for " + s.dxCall} style=${`--bc:${BAND_COLOR[s.band] || "var(--accent)"}`}>
@@ -5671,6 +5909,7 @@ function SpotDrawer() {
         <div><dt>Heard by</dt><dd><span class="mono">${s.deCall}</span>${s.deEntity ? ` · ${s.deEntity}` : ""}${s.deCont ? ` (${s.deCont})` : ""}${s.deGrid ? html` · <span class="mono">${s.deGrid}</span>` : null}</dd></div>
         ${sdGeo?.bearing != null ? html`<div><dt>Bearing</dt><dd class="sd-bearing"><${BearingArrow} deg=${sdGeo.bearing} /><span class="mono">${String(sdGeo.bearing).padStart(3, "0")}°</span>${sdDist ? html`<span class="muted mono">· ${sdDist}</span>` : null}</dd></div>` : null}
         ${s.clubRank != null ? html`<div><dt>Club Log rank</dt><dd class="sd-club"><${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} /><span class="mono">#${s.clubRank}</span>${clubRankSource(s) ? " · " + clubRankSource(s) : ""} · <a class="link" href="https://clublog.org/mostwanted.php" target="_blank" rel="noopener">Club Log</a></dd></div>` : null}
+        ${sdHeard ? html`<div><dt>Heard you</dt><dd class="sd-heard"><${EarMark} heard=${sdHeard} /><span>${sdHeard.text}</span></dd></div>` : null}
         <div><dt>Source</dt><dd>${s.feed || "Unknown"}${s.human ? ", posted by a person" : ", automated skimmer"}${s.beacon ? ", beacon" : ""}${s.node ? ` · node ${s.node}` : ""}</dd></div>
         <div><dt>Time</dt><dd class="mono" title=${s.timeNs ? s.timeNs + " ns" : ""}>${fmtTime(s.t, "utc")} · ${fmtAge(s.t)} ago</dd></div>
         <div><dt>Grid</dt><dd class="sd-grid"><span class="mono">${s.dxGrid ? s.dxGrid + (s.dx && s.dx.gridDerived ? " (derived)" : "") : "unknown"}</span>${s.dx && s.dx.iaru ? html` <span class="muted nowrap">· IARU ${s.dx.iaru}</span>` : null}${sdSolar ? html` <span class="sd-solar muted nowrap"><${SolarIcon} state=${sdSolar} size=${13} />${sdSolar.label}</span>` : null}</dd></div>
@@ -5859,12 +6098,11 @@ function SettingsDrawer() {
 
 // ---------------------------------------------------------------- activity drawer
 function ActivityDrawer() {
-  const live = S.snap.conn.phase === "live";
   const last = S.messages.find(m => m.solar);
   const sol = cluster.solar;
   const v = x => (x == null ? "—" : x);
   return html`<aside class="drawer right" role="dialog" aria-label="Activity">
-    <header class="dr-head"><div><h2>Activity</h2><div class="muted small">Space weather, who hears you and messages</div></div>
+    <header class="dr-head"><div><h2>Activity</h2><div class="muted small">Space weather and messages</div></div>
       <button type="button" class="icon-btn" aria-label="Close" onClick=${() => set({ drawer: null })}><${Icon} name="close" /></button></header>
     <div class="dr-scroll">
       <section class="sw-tiles">
@@ -5873,12 +6111,6 @@ function ActivityDrawer() {
         <div class=${cls("tile", sol.k >= 4 && "warn")}><span class="muted small">K index</span><b class="mono">${v(sol.k)}</b></div>
       </section>
       <p class="muted small">${last ? `From the latest ${last.kind} bulletin at ${fmtTime(last.t)}.` : "Filled in from the next WWV or WCY bulletin the node sends you."}</p>
-
-      <section class="who">
-        <div class="who-head"><h3>Who hears ${S.snap.baseCall || "you"}</h3>
-          <button type="button" class="btn sm" disabled=${!live} onClick=${() => { cluster.command("WHOSPOTSME"); set({ consoleOpen: true }); }}>Run WHOSPOTSME</button></div>
-        <p class="muted small">The node answers in text, so the reply appears in the console. Add a band there, for example WHOSPOTSME 20M.</p>
-      </section>
 
       <section class="msgs">
         <h3>Bulletins and announcements</h3>
@@ -6333,6 +6565,8 @@ window.addEventListener("keydown", e => {
 try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); window.matchMedia("(prefers-contrast: more)").addEventListener("change", applyTheme); } catch (e) { /* old browsers */ }
 new MutationObserver(m => { if (m.some(x => x.attributeName === "data-theme")) applyTheme(); }).observe(document.documentElement, { attributes: true });
 setInterval(() => notify(), 1000);
+// WHOSPOTSME polling pauses while the page is hidden and catches up when shown.
+document.addEventListener("visibilitychange", () => cluster.whoTick());
 
 applyTheme();
 routeFromHash();

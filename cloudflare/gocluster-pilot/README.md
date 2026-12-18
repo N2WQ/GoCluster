@@ -94,6 +94,12 @@ The total includes stations outside the visible scroll area. Antarctica
 and Unknown appear when needed so every station belongs to one badge.
 Click a badge to list its stations in Spots, subject to your row limit.
 Clear the continent filter with ×. The heat trace includes repeat reports.
+Fold the Openings section to one line with its eye button, and use the button
+again to show it. The browser remembers this for every band. The folded line
+counts the stations on every continent card. A continent you clicked stays in
+effect and its dot stays on the folded line; clear it with ×
+in the bandmap header or the status line. The rail's ‹ button still collapses
+the whole rail.
 
 The separate horizontal Band Map places each station at its latest passing spot on the selected band
 from the last ten minutes of the newest 4,000 retained reports. A callsign counts once on
@@ -195,6 +201,30 @@ Workable`. The console asks the node once per selection, using the spot's grid
 or else its callsign, and reuses the answer until the next :00 or :30 UTC
 weather update. Replay, older nodes and unsupported modes show no strip. See
 [ADR-0427](../../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md).
+
+## See who hears you
+
+On a live connection to a node that advertises it, the console asks the node
+for its WHOSPOTSME summary once a minute while the page is visible. The
+toolbar chip reads, for example, **Heard in 7 countries · 2 bands**. Select it
+to list each band with its report count and leading continents; select a band
+to open it. Counts are reports of your call, not distinct spotters.
+
+An ear beside a DX call in Spots, either band map or a live spot card means
+that the station's country reported your call on that band in the node's
+window. Hover it to read, for example, `DL heard you 14 times on 20m in the
+last 10 minutes`. Band tiles with reports show an ear too. History rows and
+your own call never show one, and ears follow the latest summary.
+
+In the single-band view, the Heard me block sits below the Openings cards.
+Choose a continent to see its top five countries, and **+N** for the rest.
+Select a country to list the spotters from spots of your call that this
+browser received; the footer says how many of the node's reports that covers.
+Choices in the block do not filter the spot list. Fold it to one line with its
+eye button; the browser remembers this for every band. If the node stops
+answering, the summary is dropped after two minutes and the chip shows
+**Heard in —**. Replay and older nodes show none of this. See
+[ADR-0428](../../docs/decisions/ADR-0428-whospotsme-machine-record-and-console.md).
 
 ## Connect the production node
 

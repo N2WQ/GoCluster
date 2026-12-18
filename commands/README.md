@@ -428,6 +428,10 @@ and `Heard` rows.
 - Numeric SSIDs on DX calls are stripped at spot construction boundaries; login
   calls remain distinct session identities while `SHOW OWN` and `WHOSPOTSME`
   use the baseline own call.
+- `WHOSPOTSME` text and the JSON `WHOSPOTSME ID <id>` record read one summary
+  (`commands/who_spots_me_summary.go`); text keeps five countries per
+  continent. The record lives in `telnet/whospotsme.go`
+  ([ADR-0428](../docs/decisions/ADR-0428-whospotsme-machine-record-and-console.md)).
 - Path-glyph notes should match the shipped glyph symbols from `data/config/path_reliability.yaml`.
 - Dedupe HELP should match the effective secondary dedupe windows from `data/config`.
 

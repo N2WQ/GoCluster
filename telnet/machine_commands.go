@@ -26,6 +26,19 @@ func (s *Server) queueMachineReply(c *Client, response string, terminal bool) bo
 	if !c.jsonRequested.Load() {
 		return c.enqueueControl(msg) == nil
 	}
+	return s.awaitJSONMachineOutput(c, msg)
+}
+
+// queueMachineRecord delivers one pre-rendered JSON record in the reader's
+// implicit slot and waits for its flush. The caller has checked that the
+// session is in JSON mode; a false return means the reader must exit.
+func (s *Server) queueMachineRecord(c *Client, record []byte) bool {
+	return s.awaitJSONMachineOutput(c, controlMessage{kind: controlMachineRecord, raw: record})
+}
+
+// awaitJSONMachineOutput admits msg without blocking and then waits until the
+// writer has flushed it, the client closes, or the server shuts down.
+func (s *Server) awaitJSONMachineOutput(c *Client, msg controlMessage) bool {
 	msg.yamlFlushed = make(chan struct{})
 	if err := c.admitJSONMachineReply(msg); err != nil {
 		if errors.Is(err, errControlQueueFull) {
