@@ -118,6 +118,8 @@ peer content, archive schema and user filters retain their contracts.
 
 ## Links
 
+- [ADR-0435](ADR-0435-secondary-frequency-changes-on.md) supersedes only the
+  shipped state, enabling the existing `on` policy.
 - [Approved scope, traceability and validation status](../qsy-dedupe-v6-validation.md)
 - [Operator settings](../../data/config/README.md#secondary-frequency-change-policy)
 - Refines the candidate secondary-key policy of

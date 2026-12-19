@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `718239b68ddd40fd`
+- Source fingerprint: `c7ccd180844b494b`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -1151,6 +1151,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0435](../decisions/ADR-0435-secondary-frequency-changes-on.md) | Accepted | 2026-12-19 | dedup, config, operations | `path:internal/cluster` |
 | [ADR-0431](../decisions/ADR-0431-dxspider-password.md) | Accepted | 2026-12-18 | peer | `area:peer, path:peer` |
 | [ADR-0428](../decisions/ADR-0428-whospotsme-machine-record-and-console.md) | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | `area:commands, area:telnet, path:commands, path:telnet` |
 | [ADR-0427](../decisions/ADR-0427-show-prop-grid-and-machine-record.md) | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | `area:telnet, path:telnet` |

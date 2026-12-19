@@ -1536,7 +1536,8 @@ Select SET DEDUPE FAST explicitly when that is desired and available.
 ### Frequency-change policy
 
 The operator-owned `dedup.secondary_frequency_changes` settings are separate
-from your FAST/MED/SLOW choice. They apply at startup and ship with `state: off`.
+from your FAST/MED/SLOW choice. They apply at startup and ship with `state: "on"`.
+Your node operator may have configured a different state.
 
 | State | What reaches your feed |
 | --- | --- |
@@ -1570,9 +1571,9 @@ source and policy follow it. The normal fixed comment width can shorten the
 later fields; the captured anchor is placed first.
 
 Shadow counters reset per run and appear in periodic runtime summaries; they
-do not provide example capture or prove usefulness. Activation requires later
-review. See [required config and migration](../data/config/README.md#secondary-frequency-change-policy)
-and [ADR-0334](../docs/decisions/ADR-0334-frequency-change-aware-secondary-dedupe.md).
+do not provide example capture or prove usefulness. See
+[required config and migration](../data/config/README.md#secondary-frequency-change-policy)
+and [the shipped policy](../docs/decisions/ADR-0435-secondary-frequency-changes-on.md).
 
 ## Bulletin Dedupe
 

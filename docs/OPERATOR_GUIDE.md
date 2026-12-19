@@ -167,9 +167,13 @@ the other upstreams. The older single-map shape still loads as one entry.
 Before using the updated binary with a private config directory, add the
 required `dedup.secondary_frequency_changes` subtree from
 [the config guide](../data/config/README.md#secondary-frequency-change-policy)
-to its existing `dedup` mapping. Keep `state: off` for the initial shipment.
-All tolerances and `max_changes` must be positive integers, even when off.
-No private configuration is migrated automatically.
+to its existing `dedup` mapping if missing. All tolerances and `max_changes`
+must be positive integers, even when off.
+
+The shipped directory enables `state: "on"` at the next startup. Private
+configurations keep their own state. To adopt the shipped policy, set the
+state to `"on"` and restart. To restore historical suppression, set it to
+`"off"` and restart.
 
 `shadow` compares the new rule while keeping historical spot output and live
 diagnostic tags. Periodic runtime summaries show run/start/interval identity,
@@ -185,8 +189,9 @@ more repeats. Report exceptions still work at any frequency; false reports can
 move the anchor, and report renewal can delay some expiry-based forwards.
 Archive/peer follow MED and ring history follows any allowed lane, so this is
 broader than a per-user display preference. FAST/MED/SLOW commands remain the
-same. Counters alone cannot establish usefulness or review losses for harm;
-activation is a later decision. See [the decision and limits](decisions/ADR-0334-frequency-change-aware-secondary-dedupe.md).
+same. Watch memory use and output volume after switching. Counters alone
+cannot establish whether added spots are useful or lost spots matter.
+See [the shipped policy and its limits](decisions/ADR-0435-secondary-frequency-changes-on.md).
 
 ### RBN receiver directory
 

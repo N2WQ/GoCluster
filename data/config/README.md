@@ -393,7 +393,7 @@ See [ADR-0425](../../docs/decisions/ADR-0425-flood-event-log.md).
 ```yaml
 dedup:
   secondary_frequency_changes:
-    state: off
+    state: "on"
     cw_rtty_tolerance_hz: 500
     ft_tolerance_hz: 3000
     other_skimmer_tolerance_hz: 1000
@@ -408,11 +408,12 @@ values fail startup; there are no runtime defaults for absent settings. There
 is no `sample_dir` setting. The CW/RTTY tolerance must not be below the actual
 `spot_policy.frequency_averaging_tolerance_hz` in `pipeline.yaml`.
 
-`off` is the shipped state and retains historical suppression. `shadow` keeps
-historical spot output while comparing an independently retained candidate
-cache in the same per-key order. `on` uses the candidate alone. Changing state
-requires restart. Keep off for the initial shipment; these settings do not
-authorize automatic activation.
+The [shipped policy](../../docs/decisions/ADR-0435-secondary-frequency-changes-on.md)
+uses `"on"` to admit reported frequency and skimmer-mode changes. Private
+configurations keep their explicit state. To restore historical suppression,
+set `state: "off"` and restart. For comparison, `"shadow"` keeps historical
+spot output while evaluating a separate candidate cache in the same per-key
+order. All state changes require a restart.
 
 The four tolerances cover skimmer CW/RTTY; skimmer FT8/FT4/FT2; all other
 skimmers; and all human modes. Operational frequencies are compared as nearest

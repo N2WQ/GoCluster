@@ -15,7 +15,7 @@ func TestSecondaryFrequencyChangesShippedPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := SecondaryFrequencyChangesConfig{
-		State: "off", CWRTTYToleranceHz: 500, FTToleranceHz: 3000,
+		State: "on", CWRTTYToleranceHz: 500, FTToleranceHz: 3000,
 		OtherSkimmerToleranceHz: 1000, HumanToleranceHz: 2000, MaxChanges: 2,
 	}
 	if got := cfg.Dedup.SecondaryFrequencyChanges; got != want {
