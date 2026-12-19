@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0164 | Skimmer skew correction applied in the wrong direction | Monitoring | 2026-12-19 | skew, RBN and PSKReporter ingest | none | `docs/troubleshooting/TSR-0164-skew-correction-direction.md` |
 | TSR-0163 | Missing protected release history | Monitoring | 2026-12-19 | Automatic releases | ADR-0434 | `docs/troubleshooting/TSR-0163-release-history-writer.md` |
 | TSR-0162 | Benchmark child exits before panic output | Monitoring | 2026-12-19 | Benchmark lifecycle tests | none | `docs/troubleshooting/TSR-0162-benchmark-panic-exit.md` |
 | TSR-0161 | Console layout tests targeting retired controls | Monitoring | 2026-12-17 | Browser console | ADR-0429 | `docs/troubleshooting/TSR-0161-console-layout-tests.md` |

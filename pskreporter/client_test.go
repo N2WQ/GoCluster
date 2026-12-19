@@ -359,9 +359,9 @@ func TestTaggedReceiverSkewFollowsPSKReporterModeRouting(t *testing.T) {
 		frequency, rawFT         float64
 		bucket                   int64
 	}{
-		{"CW", "LB9KJ", "LB9KJ-#", 14020000, 14020.21, 0, 35051},
-		{"RTTY", "LB9KJ-1-#", "LB9KJ-1-#", 14020000, 14020.21, 0, 35051},
-		{"CW", "LB9KJ-1", "LB9KJ-1", 14020000, 14020.21, 0, 35051},
+		{"CW", "LB9KJ", "LB9KJ-#", 14020000, 14019.79, 0, 35049},
+		{"RTTY", "LB9KJ-1-#", "LB9KJ-1-#", 14020000, 14019.79, 0, 35049},
+		{"CW", "LB9KJ-1", "LB9KJ-1", 14020000, 14019.79, 0, 35049},
 		{"CW", "LB9KJ-2", "LB9KJ-2", 14020000, 14020, 0, 35050},
 		{"FT8", "LB9KJ", "LB9KJ-#", 14076110, 14074, 14076.11, 0},
 	} {

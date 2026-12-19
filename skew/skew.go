@@ -151,7 +151,10 @@ func (s *Store) Lookup(call string) (float64, bool) {
 }
 
 // ApplyCorrection applies per-skimmer correction to an incoming frequency (kHz).
-// Key aspects: Multiplies by factor and rounds to 0.01 kHz; no-op if missing.
+// Key aspects: SM7IUN's published correction factor is reported/reference
+// frequency, so the true frequency is the reported one divided by it. SM7IUN's
+// advice to multiply applies to the skimmer's own FreqCalibration setting, not
+// to reported frequencies (TSR-0164). Rounds to 0.01 kHz; no-op if missing.
 // Upstream: RBN/PSKReporter ingest pipeline.
 // Downstream: Store.Lookup.
 func ApplyCorrection(store *Store, rawCall string, freqKHz float64) float64 {
@@ -162,7 +165,7 @@ func ApplyCorrection(store *Store, rawCall string, freqKHz float64) float64 {
 	if !ok || factor <= 0 {
 		return freqKHz
 	}
-	corrected := freqKHz * factor
+	corrected := freqKHz / factor
 	// Half-up rounding to 0.01 kHz to avoid banker's rounding surprises.
 	return math.Floor(corrected*100+0.5) / 100
 }

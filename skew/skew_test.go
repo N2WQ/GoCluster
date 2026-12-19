@@ -101,6 +101,38 @@ func TestApplyCorrectionRoundsTo10HzHalfUp(t *testing.T) {
 	}
 }
 
+// Purpose: Pin the correction direction to SM7IUN's factor definition.
+// Key aspects: The published factor is reported/reference, so a factor above 1
+// lowers the frequency and below 1 raises it. Expected values come from that
+// definition and SM7IUN's worked example, not from this implementation.
+// Upstream: RBN/PSKReporter ingest.
+// Downstream: ApplyCorrection.
+func TestApplyCorrectionDividesByReportedOverReferenceFactor(t *testing.T) {
+	tests := []struct {
+		name   string
+		factor float64
+		in     float64
+		want   float64
+	}{
+		{name: "skimmer reads high", factor: 1.000009328, in: 14025.13, want: 14025.00},
+		{name: "skimmer reads low", factor: 0.999996039, in: 7000.00, want: 7000.03},
+		{name: "SM7IUN worked example", factor: 1.000007137, in: 28023.2, want: 28023.00},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			table, err := NewTable([]Entry{{Callsign: "N0CALL", CorrectionFactor: tt.factor}})
+			if err != nil {
+				t.Fatalf("NewTable: %v", err)
+			}
+			store := NewStore()
+			store.Set(table)
+			if got := ApplyCorrection(store, "N0CALL", tt.in); got != tt.want {
+				t.Fatalf("ApplyCorrection(factor %.9f, %.2f)=%.2f want %.2f", tt.factor, tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestReceiverSkewLookupPreservesExactAndNumericIDs(t *testing.T) {
 	table, err := NewTable([]Entry{
 		{Callsign: "LB9KJ", CorrectionFactor: 1.001},
@@ -132,8 +164,8 @@ func TestReceiverSkewLookupPreservesExactAndNumericIDs(t *testing.T) {
 		t.Errorf("empty store: got %.2f, want 14020.00", got)
 	}
 	store.Set(table)
-	if got := ApplyCorrection(store, "LB9KJ-1-#", 14020); got != 14020.21 {
-		t.Errorf("fallback correction: got %.2f, want 14020.21", got)
+	if got := ApplyCorrection(store, "LB9KJ-1-#", 14020); got != 14019.79 {
+		t.Errorf("fallback correction: got %.2f, want 14019.79", got)
 	}
 	if got := ApplyCorrection(store, "LB9KJ-3-#", 14020); got != 14020 {
 		t.Errorf("nonpositive exact factor: got %.2f, want 14020.00", got)

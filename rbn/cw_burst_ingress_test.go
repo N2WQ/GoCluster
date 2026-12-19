@@ -47,8 +47,8 @@ func TestTaggedReceiverSkewFeedsResolverAndPreservesRawCQ(t *testing.T) {
 		frequency      float64
 		bucket         int64
 	}{
-		{"tagged", "LB9KJ-1-#", false, 14020.21, 35051},
-		{"exact", "LB9KJ-1", false, 14020.21, 35051},
+		{"tagged", "LB9KJ-1-#", false, 14019.79, 35049},
+		{"exact", "LB9KJ-1", false, 14019.79, 35049},
 		{"other numeric receiver", "LB9KJ-2-#", false, 14020, 35050},
 		{"human", "LB9KJ-1-#", true, 14020, 35050},
 	} {
@@ -78,11 +78,11 @@ func TestTaggedReceiverSkewFeedsResolverAndPreservesRawCQ(t *testing.T) {
 
 	// Primary dedup floors to whole kHz, so exercise a different boundary.
 	c := NewClient("example.invalid", 0, "N0FT", "TEST", store, false, 2)
-	c.parseSpotAt("DX de LB9KJ-1-#: 14019.9"+lineTail, arrival)
+	c.parseSpotAt("DX de LB9KJ-1-#: 14020.1"+lineTail, arrival)
 	corrected := mustReadSpot(t, c)
 	raw := corrected.Clone()
 	raw.Frequency = corrected.RBNCQRawKHz
-	if corrected.Frequency != 14020.11 || raw.Frequency != 14019.9 || corrected.DedupeKey() == raw.DedupeKey() {
+	if corrected.Frequency != 14019.89 || raw.Frequency != 14020.1 || corrected.DedupeKey() == raw.DedupeKey() {
 		t.Fatalf("expected skew to cross a primary dedup frequency boundary: raw=%.2f corrected=%.2f", raw.Frequency, corrected.Frequency)
 	}
 }

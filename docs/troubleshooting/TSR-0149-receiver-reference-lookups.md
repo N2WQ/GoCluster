@@ -82,3 +82,5 @@ W3LPL, A44A, HG7T, and W2FU when present.
 - [CW resolver receiver budget](../decisions/ADR-0384-cw-resolver-receiver-budget.md)
 - [Receiver reliability lookup](../../spot/reliability.go)
 - [Frequency skew lookup](../../skew/skew.go)
+- [TSR-0164](TSR-0164-skew-correction-direction.md): the skew evidence above
+  predates the direction fix and used the earlier multiplied correction.
