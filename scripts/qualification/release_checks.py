@@ -16,7 +16,7 @@ if __name__ == "__main__":
         "test_scheduler.Scheduler": (
             "both_orders_and_repeated_delivery", "three_runs_out_of_order",
             "history_after_rollback_and_manual_rerun", "window_and_current_run_evidence",
-            "entry_and_slow_history", "job_and_write_guards",
+            "entry_and_slow_history", "job_and_write_guards", "archive_writer", "archive_workflow",
         ),
         "test_history.HistoryTests": (
             "multi_page_boundary_and_exact_cutoff", "latest_survives_long_idle_period",
@@ -31,7 +31,7 @@ if __name__ == "__main__":
         ),
         "test_archive_history.ArchiveTests": (
             "seed_and_chain", "prediction_and_repair", "guard_publication", "guard_retention",
-            "digest_and_members", "conflicted_write", "publish_after_repair",
+            "digest_and_members", "conflicted_write", "publish_after_repair", "protected_push",
         ),
     }
     names = [f"{case}.test_{name}" for case, tests in cases.items() for name in tests]

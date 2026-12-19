@@ -152,6 +152,17 @@ def _publish_verified(api, folder, build, base_id, fields, guard, workspace):
 
 def main(phase):
     live = production()
+    # Take the App token out of child process environments before running Git.
+    # An unchanged archive can otherwise reach publication or deletion without
+    # discovering a missing writer until after an irreversible REST operation.
+    token = os.environ.pop("HISTORY_TOKEN", "")
+    if live and phase in ("publish", "prune"):
+        if (not token.strip() or not os.environ.get("GH_TOKEN") or token == os.environ["GH_TOKEN"]
+                or os.environ.get("HISTORY_INSTALLATION") != "194929888"
+                or os.environ.get("HISTORY_APP") != "gocluster-release-history"):
+            raise RuntimeError("expected the dedicated GoCluster history writer")
+    elif token:
+        raise RuntimeError("unexpected history writer outside publication or retention")
     sha = os.environ["GITHUB_SHA"]
     if (not re.fullmatch("[a-f0-9]{40}", sha) or
             subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, timeout=15).strip() != sha):
@@ -180,7 +191,7 @@ def main(phase):
     if phase == "prune":
         if not live:
             raise RuntimeError("retention requires an authorized automatic release")
-        history.prune(GitHub(writer=True), sha, datetime.now(UTC))
+        history.prune(GitHub(writer=True, history_token=token), sha, datetime.now(UTC))
         return
     if phase != ("publish" if live else "rehearse"):
         raise RuntimeError("unexpected publication mode")
@@ -191,7 +202,8 @@ def main(phase):
     if build["base"] != os.environ["BASE_SHA"] or build["base_tag"] != os.environ["BASE_TAG"]:
         raise RuntimeError("build does not match initial selection")
     subprocess.run(["git", "merge-base", "--is-ancestor", build["base"], sha], check=True, timeout=60)
-    publish(GitHub(writer=live), temp / "packages", build, os.environ["BASE_ID"], dry_run=not live)
+    publish(GitHub(writer=live, history_token=token), temp / "packages", build,
+            os.environ["BASE_ID"], dry_run=not live)
 
 
 if __name__ == "__main__":

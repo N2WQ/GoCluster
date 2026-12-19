@@ -36,8 +36,11 @@ def production():
 
 
 class GitHub:
-    def __init__(self, *, writer=False):
+    def __init__(self, *, writer=False, history_token=None):
         self.writer = writer
+        # Only the archive Git transport uses this credential. REST writes
+        # must retain the github-actions[bot] identity checked by history.
+        self.history_token = history_token
 
     def _request(self, method, path, code, data=None, *, missing=False):
         if method != "GET" and (not self.writer or not production()):

@@ -269,12 +269,13 @@ class ReleaseTests(unittest.TestCase):
         with (patch("repository.http.client.HTTPSConnection") as connection,
               patch("repository.production", return_value=True),
               patch.dict(os.environ, GH_TOKEN="fixture")):
-            api = repository.GitHub(writer=True)
+            api = repository.GitHub(writer=True, history_token="archive")
             response = connection.return_value.getresponse.return_value
             response.status = 200
             response.read.return_value = b"{}"
             api.publish(11)
             request = connection.return_value.request
+            self.assertEqual(request.call_args.args[3]["Authorization"], "Bearer fixture")
             self.assertEqual(request.call_args.args[:2], ("PATCH", "/repos/N2WQ/GoCluster/releases/11"))
             self.assertEqual(json.loads(request.call_args.args[2]),
                              {"draft": False, "prerelease": False, "make_latest": "true"})

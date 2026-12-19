@@ -1,10 +1,12 @@
 """Disposable Git object databases, fake GitHub and immutable archive transport."""
 
 from contextlib import contextmanager
+from base64 import b64decode
 from datetime import UTC, datetime
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -16,6 +18,7 @@ import archive_history as archive
 import archive_store
 import history
 import release
+import repository
 import test_history
 import test_release
 
@@ -204,3 +207,37 @@ class ArchiveTests(unittest.TestCase):
             archive.guard_prune(self.api, snapshot)
         archive.guard_prune(self.api, snapshot)
         self.assertEqual(self.pushes, [self.tip])
+
+    def test_protected_push(self):
+        # Redirect only the final transport to a real disposable bare remote.
+        # Exercise the actual advertised-parent hook with dummy credentials.
+        with (archive_store.store() as db, archive_store.store() as remote,
+              patch("archive_store.production", return_value=True),
+              patch.dict(os.environ, GH_TOKEN="release")):
+            parent = db.build(None, self.seed, self.files)
+            child = db.build(parent, self.seed, {"README.md": b"updated"})
+            ref = archive_store.REF
+            git = db.git
+
+            def local(*args, env=None):
+                if "push" not in args:
+                    return git(*args)
+                self.assertEqual(args[-3:], ("--no-force", "https://github.com/N2WQ/GoCluster.git",
+                                            child + ":" + ref))
+                self.assertEqual(env["GIT_CONFIG_KEY_0"], "http.extraHeader")
+                auth = env["GIT_CONFIG_VALUE_0"].removeprefix("Authorization: Basic ")
+                self.assertEqual(b64decode(auth, validate=True), b"x-access-token:archive")
+                return git(*args[:-2], str(remote.root), args[-1], env=env)
+
+            api = repository.GitHub(writer=True, history_token="archive")
+            with patch.object(db, "git", side_effect=local):
+                for token in (None, "release"):
+                    with self.assertRaisesRegex(RuntimeError, "dedicated archive credential"):
+                        db.push(repository.GitHub(writer=True, history_token=token), parent, child)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    db.push(api, parent, child)  # The writer must never create the branch.
+                git("push", str(remote.root), parent + ":" + ref)
+                db.push(api, parent, child)
+                self.assertEqual(remote.git("rev-parse", ref).decode().strip(), child)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    db.push(api, parent, child)  # A stale replay is not a confirmed append.

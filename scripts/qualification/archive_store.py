@@ -137,9 +137,11 @@ class Store:
         hook = hooks / "pre-push"
         hook.write_text("#!/bin/sh\nread -r src new dest old && "
                         f'test "$new $dest $old" = "{successor} {REF} {parent}" && ! read -r extra\n',
-                        encoding="ascii")
+                        encoding="ascii", newline="\n")
         hook.chmod(0o700)
-        token = b64encode(("x-access-token:" + os.environ["GH_TOKEN"]).encode()).decode()
+        check(api.history_token and api.history_token != os.environ.get("GH_TOKEN"),
+              "missing dedicated archive credential")
+        token = b64encode(("x-access-token:" + api.history_token).encode()).decode()
         env = self.env | {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
                           "GIT_CONFIG_VALUE_0": "Authorization: Basic " + token}
         self.git("-c", "core.hooksPath=guards", "-c", "http.followRedirects=false", "push",

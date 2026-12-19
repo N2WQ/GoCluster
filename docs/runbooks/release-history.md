@@ -1,5 +1,32 @@
 # Permanent release history
 
+## Writer and branch checks
+
+The [release workflow](../../.github/workflows/release.yml) uses GitHub
+Actions for release API operations. Only Git pushes to the archive use
+the private GoCluster Release History App. Publication and retention both
+need that writer to reconcile a missing final entry.
+
+- Confirm App ID `6301120`, installation `194929888`, and exactly one
+  selected repository, `N2WQ/GoCluster`. Grant Contents read/write and
+  Metadata read only. Keep webhooks inactive and the scheduler separate.
+- Restrict the `release-history-writer` environment to the branch `main`.
+  Keep `HISTORY_APP_CLIENT_ID` as an environment variable and
+  `HISTORY_APP_PRIVATE_KEY` as an environment secret. Never log the key or
+  installation token. Review changes to any workflow on main. Environment
+  restrictions alone cannot distinguish jobs using the same branch.
+- On the exact history ref, require a rule restricting updates with only
+  the App exempted. A separate rule must prohibit deletion and force pushes
+  for everyone. Inspect both rules and the push actor in GitHub's rules
+  history. The Git commit author identifies the document generator.
+- To rotate a key, pause Automatic release, drain all pending runs, update
+  the environment secret and verify a protected fast-forward on an isolated
+  branch with equivalent rules before revoking the old key. Reinstallation
+  requires a reviewed change to the pinned installation ID and tests.
+
+See [ADR-0434](../decisions/ADR-0434-release-history-writer.md) and
+[TSR-0163](../troubleshooting/TSR-0163-release-history-writer.md).
+
 ## Before activation
 
 The automatic publisher never creates or resets the `release-history` branch.
