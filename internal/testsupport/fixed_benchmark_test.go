@@ -8,10 +8,12 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
 const fixedBenchmarkChildEnv = "GOCLUSTER_FIXED_BENCHMARK_CHILD"
+const panicGuardExpired = "fixed-benchmark-panic-guard-expired"
 
 func TestFixedBenchmarkLifecycle(t *testing.T) {
 	for _, test := range []struct {
@@ -32,6 +34,7 @@ func TestFixedBenchmarkLifecycle(t *testing.T) {
 		{"worker_error", "callback-failed", true, false},
 		{"cleanup_failure", "callback-failed", true, false},
 		{"panic", "process-panic", true, false},
+		{"panic_missing", "incomplete", true, false},
 		{"incomplete", "incomplete", true, false},
 		{"extra_callback_count", "callback-count", false, false},
 		{"missing_callback_count", "callback-count", false, false},
@@ -42,6 +45,9 @@ func TestFixedBenchmarkLifecycle(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			output := runFixedBenchmarkChild(t, test.name, test.refusal != "")
+			if strings.Contains(output, panicGuardExpired) != (test.name == "panic_missing") {
+				t.Fatalf("unexpected panic guard outcome:\n%s", output)
+			}
 			if test.refusal != "" {
 				if test.name != "panic" && !strings.Contains(output, "fixed-benchmark-refused: "+test.refusal) {
 					t.Fatalf("missing exact refusal %q:\n%s", test.refusal, output)
@@ -99,13 +105,16 @@ func runFixedBenchmarkChild(t *testing.T, scenario string, wantFailure bool) str
 	if ctx.Err() != nil {
 		t.Fatalf("child failed execution/join watchdog, not an expected refusal: %v\n%s", ctx.Err(), output)
 	}
+	if strings.Contains(output, "WARNING: DATA RACE") {
+		t.Fatalf("data race in benchmark child:\n%s", output)
+	}
 	if !strings.Contains(output, "=== RUN   TestFixedBenchmarkChild") || strings.Contains(output, "test timed out") {
 		t.Fatalf("child crashed/timed out or did not run its exact leaf:\n%s", output)
 	}
 	if scenario == "panic" {
 		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() <= 0 || !strings.Contains(output, "panic: injected active-reader panic") {
-			t.Fatalf("panic child requires its deliberate process-fatal identity and nonzero exit: %v\n%s", err, output)
+		if !errors.As(err, &exit) || !validFixedBenchmarkPanic(exit.ExitCode(), output) {
+			t.Fatalf("panic child requires ordered cleanup and the injected process panic: %v\n%s", err, output)
 		}
 	} else if strings.Contains(output, "\npanic:") || strings.HasPrefix(output, "panic:") {
 		t.Fatalf("unexpected child panic:\n%s", output)
@@ -120,6 +129,72 @@ func runFixedBenchmarkChild(t *testing.T, scenario string, wantFailure bool) str
 	return output
 }
 
+// The standard Go runtime exits 2 on an unrecovered panic. A regular
+// testing failure (exit 1) must never pass on the strength of log text.
+func validFixedBenchmarkPanic(code int, output string) bool {
+	if code != 2 || strings.Contains(output, panicGuardExpired) ||
+		strings.Contains(output, "WARNING: DATA RACE") || strings.Contains(output, "test timed out") ||
+		strings.Contains(output, "fixed-benchmark-valid-receipt:") {
+		return false
+	}
+	want := [...]string{
+		"fixed-benchmark-work-entered:panic",
+		"fixed-benchmark-readers-retired:panic canceled=true readers=4",
+		"fixed-benchmark-domain-cleanup:panic",
+		"panic: injected active-reader panic",
+	}
+	next := 0
+	for line := range strings.SplitSeq(output, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "fixed-benchmark-") || strings.HasPrefix(line, "panic:") {
+			if next == len(want) || line != want[next] {
+				return false
+			}
+			next++
+		}
+	}
+	return next == len(want)
+}
+
+func TestFixedBenchmarkPanicEvidence(t *testing.T) {
+	const cleanup = "fixed-benchmark-domain-cleanup:panic\n"
+	const crash = "panic: injected active-reader panic\n"
+	const joined = "fixed-benchmark-readers-retired:panic canceled=true readers=4\n"
+	const evidence = "fixed-benchmark-work-entered:panic\n" + joined + cleanup + crash
+	if !validFixedBenchmarkPanic(2, evidence) || validFixedBenchmarkPanic(1, evidence) {
+		t.Fatal("panic evidence requires the runtime panic exit")
+	}
+	for _, invalid := range []string{
+		strings.Replace(evidence, joined, "", 1),
+		strings.Replace(evidence, joined+cleanup, cleanup+joined, 1),
+		strings.Replace(evidence, "readers=4", "readers=3", 1),
+		strings.Replace(evidence, crash, "fixed-benchmark-refused: incomplete\n", 1),
+		strings.Replace(evidence, crash, "panic: injected active-reader panic extra\n", 1),
+		cleanup + evidence, evidence + "panic: unrelated\n", "WARNING: DATA RACE\n" + evidence,
+		panicGuardExpired + "\n" + evidence, evidence + "fixed-benchmark-valid-receipt:panic\n",
+	} {
+		if validFixedBenchmarkPanic(2, invalid) {
+			t.Fatalf("accepted invalid panic evidence:\n%s", invalid)
+		}
+	}
+}
+
+func waitForFixedBenchmarkPanic(deadline time.Time) {
+	// Leave one second for the child to report a missing panic before
+	// testing's own watchdog takes over.
+	<-time.After(time.Until(deadline) - time.Second)
+}
+
+func TestFixedBenchmarkPanicWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		waitForFixedBenchmarkPanic(start.Add(10 * time.Second))
+		if elapsed := time.Since(start); elapsed != 9*time.Second {
+			t.Fatalf("panic guard waited %v, want 9s before reporting expiry", elapsed)
+		}
+	})
+}
+
 func TestFixedBenchmarkChild(t *testing.T) {
 	scenario := os.Getenv(fixedBenchmarkChildEnv)
 	if scenario == "" {
@@ -132,6 +207,26 @@ func TestFixedBenchmarkChild(t *testing.T) {
 	if strings.HasPrefix(scenario, "extra_") || strings.HasPrefix(scenario, "wrong_callback_") || scenario == "wrong_result_n" || strings.HasPrefix(scenario, "missing_callback") {
 		runFixedBenchmarkStateChild(t, scenario)
 		return
+	}
+	if scenario == "panic" || scenario == "panic_missing" {
+		// testing.B.run1 signals completion even while its goroutine is
+		// unwinding a panic. The outer test can then fail as incomplete
+		// and exit the process before the runtime prints the actual panic.
+		// Hold that exit until the crash, with room for a normal failure
+		// before the test watchdog. Expiry can never establish success.
+		deadline, ok := t.Deadline()
+		if !ok {
+			t.Fatal("panic child requires a watchdog")
+		}
+		if scenario == "panic_missing" {
+			deadline = time.Now() // Exercise the missing-panic failure without a long wait.
+		}
+		defer func() {
+			if t.Failed() {
+				waitForFixedBenchmarkPanic(deadline)
+				fmt.Println(panicGuardExpired)
+			}
+		}()
 	}
 	work := func(b *testing.B, ctx context.Context, cancel context.CancelFunc, clock *Clock) bool {
 		fmt.Println("fixed-benchmark-work-entered:" + scenario)

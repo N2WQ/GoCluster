@@ -46,8 +46,12 @@ func fixedBenchmarkReaderFault(ctx context.Context, b *testing.B, cancel context
 				b.Errorf("reader %d reads=%d backwards=%t", owner, reads[owner], backwards[owner])
 			}
 		}
-		if ctx.Err() == nil || len(retired) != owners {
+		if ctx.Err() != context.Canceled || len(retired) != owners {
 			b.Error("reader retirement requires canceled context and all completed owners")
+			return
+		}
+		// A process panic can hide benchmark errors from the parent.
+		if b.Failed() && scenario == "panic" {
 			return
 		}
 		fmt.Printf("fixed-benchmark-readers-retired:%s canceled=true readers=%d\n", scenario, len(retired))
@@ -76,7 +80,7 @@ func fixedBenchmarkReaderFault(ctx context.Context, b *testing.B, cancel context
 		b.Cleanup(func() { b.Error("injected late cleanup failure") })
 	case "panic":
 		panic("injected active-reader panic")
-	case "incomplete":
+	case "incomplete", "panic_missing":
 		return false
 	case "success":
 	default:

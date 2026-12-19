@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0162 | Benchmark child exits before panic output | Monitoring | 2026-12-19 | Benchmark lifecycle tests | none | `docs/troubleshooting/TSR-0162-benchmark-panic-exit.md` |
 | TSR-0161 | Console layout tests targeting retired controls | Monitoring | 2026-12-17 | Browser console | ADR-0429 | `docs/troubleshooting/TSR-0161-console-layout-tests.md` |
 | TSR-0160 | Flood suppressions missing from the system log | Monitoring | 2026-12-16 | flood diagnostics | ADR-0425 | `docs/troubleshooting/TSR-0160-flood-log.md` |
 | TSR-0159 | Unexpected RTTY and inherited spot modes | Monitoring | 2026-12-15 | human telnet, mode inference | ADR-0418 | `docs/troubleshooting/TSR-0159-mode-evidence.md` |
