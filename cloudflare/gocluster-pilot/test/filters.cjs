@@ -280,8 +280,9 @@ async function resolveRule(page, slot, expression) {
   await button(page, "Set rule " + slot).click();
 }
 
-async function feedReports(page, reports) {
-  await page.evaluate(({ records, reports }) => {
+async function feedReports(page, reports, afterScrollPast) {
+  await page.evaluate(({ records, reports, afterScrollPast }) => {
+   const run = () => {
     const feed = record => cluster.session.feed(JSON.stringify(record) + "\n");
     records.filter(record => record[0] === "schema").forEach(feed);
     const sample = records.find(record => record[0] === "s");
@@ -305,7 +306,18 @@ async function feedReports(page, reports) {
       if (options.receivedAt != null) Date.now = () => options.receivedAt;
       try { feed(record); } finally { Date.now = now; }
     }
-  }, { records: capture, reports });
+   };
+    // Optionally feed on the first map scroll past a position, mid-glide.
+    if (afterScrollPast == null) return run();
+    const port = document.querySelector(".bm-vscroll");
+    const on = () => {
+      if (port.scrollTop <= afterScrollPast) return;
+      port.removeEventListener("scroll", on);
+      window.fedAtScroll = port.scrollTop;
+      run();
+    };
+    port.addEventListener("scroll", on);
+  }, { records: capture, reports, afterScrollPast });
   await page.waitForFunction(() => !cluster.spotTimer);
 }
 
@@ -996,7 +1008,8 @@ test("widening an Openings drill-down returns ordinary Spots and the cell's focu
   await bandTile(page, "All").click();
   await waitForSpotCalls(page, ["DL3AA", "DL2OLD", "DL1AA"]);
   await continent.waitFor();
-  assert.match(await spotsFooter(page).textContent(), /received/);
+  // Plain Spots carries no routine footer (ADR-0437).
+  assert.equal(await page.locator(".stream .tfoot").count(), 0);
   await bandTile(page, "20m").click();
   await waitForSpotCalls(page, ["DL3AA"]);
   await continent.waitFor();
@@ -2744,61 +2757,75 @@ async function traceMap(page) {
   });
 }
 
-test("band glide follows wheel detents and switches, holds the scale through new reports", async t => {
+// ------------------------------------------------ stretched band map (ADR-0437)
+const mapRows = page => page.locator(".bm-vspot").evaluateAll(els => els.map(el => ({
+  call: el.dataset.call, top: parseFloat(el.style.top), height: el.offsetHeight })));
+const mapTicks = page => page.locator(".bm-vtick").evaluateAll(els => els.map(el => ({ f: Number(el.textContent), y: parseFloat(el.style.top) })));
+const mapView = page => page.locator(".bm-vscroll").evaluate(el => ({ top: el.scrollTop, height: el.clientHeight, max: el.scrollHeight - el.clientHeight }));
+// Unique calls for synthetic piles: digit, then two letters, unique below 260.
+const pileCall = (prefix, i) => prefix + (i % 10) + String.fromCharCode(65 + ((i / 10) | 0) % 26) + String.fromCharCode(65 + i % 26);
+const pile = (prefix, band, from, step, n, mode) =>
+  Array.from({ length: n }, (_, i) => mapReport(pileCall(prefix, i), band, Math.round((from + i * step) * 10) / 10, { mode }));
+const mapChip = (page, label) => page.locator(".bm-rail .bm-chip", { hasText: new RegExp("^" + label + "$") });
+async function setMapChip(page, label, on) {
+  const chip = mapChip(page, label);
+  if ((await chip.getAttribute("aria-pressed") === "true") !== on) await chip.click();
+}
+// Frequency at a canvas y, read from the rendered ticks (linear between ticks).
+function freqAtY(ticks, y) {
+  const i = ticks.findIndex(t => t.y >= y);
+  if (i < 0) return ticks[ticks.length - 1].f;
+  if (i === 0) return ticks[0].f;
+  const a = ticks[i - 1], b = ticks[i];
+  return a.f + (y - a.y) / (b.y - a.y) * (b.f - a.f);
+}
+// The row a reader sees first, as its call and its offset from the view top.
+async function topRow(page) {
+  return page.evaluate(() => {
+    const port = document.querySelector(".bm-vscroll");
+    const rows = [...document.querySelectorAll(".bm-vspot")].map(el => ({ call: el.dataset.call, top: parseFloat(el.style.top), height: el.offsetHeight }))
+      .sort((a, b) => a.top - b.top);
+    const row = rows.find(r => r.top + r.height > port.scrollTop);
+    return { call: row.call, offset: row.top - port.scrollTop };
+  });
+}
+async function rowOffset(page, call) {
+  return page.evaluate(call => {
+    const port = document.querySelector(".bm-vscroll"), el = document.querySelector(`.bm-vspot[data-call="${call}"]`);
+    return el ? parseFloat(el.style.top) - port.scrollTop : null;
+  }, call);
+}
+
+test("band glide follows wheel detents and switches, landing on the first plotted station", async t => {
   const page = await repeatPage(t);
-  await feedReports(page, [
-    mapReport("W1LOW", "20m", 14001), mapReport("W1HIGH", "20m", 14310, { age: 5000 }),
-    mapReport("W2MID", "40m", 7140), mapReport("W2LOW", "40m", 7250),
-  ]);
+  await feedReports(page, [...pile("K", "20m", 14005, 2, 60, "CW"), ...pile("M", "40m", 7140, 1, 30, "USB")]);
   await bandTile(page, "20m").click();
   const port = page.locator(".bm-vscroll");
+  // 14000→14005 is 38 px natural, so the first row sits at 52 and the
+  // landing glide stops 24 px above it.
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll")?.scrollTop === 28);
   await port.hover();
   await traceMap(page);
   await page.mouse.wheel(0, 120);
   await page.waitForTimeout(350);
-  assert.ok(Math.abs(await mapPosition(page) - 120) <= 1);
+  assert.ok(Math.abs(await mapPosition(page) - 148) <= 1);
   assert.ok(await page.evaluate(() => new Set(mapFrames).size > 4));
   await page.mouse.wheel(0, 120);
-  await page.waitForFunction(() => document.querySelector(".bm-vscroll").scrollTop > 130);
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll").scrollTop > 158);
   await page.mouse.wheel(0, -120);
   await page.waitForTimeout(320);
-  assert.ok(await mapPosition(page) < 120);
-  await port.evaluate(el => { el.scrollTop = 1850; });
-  const axis = page.locator(".bm-vtick").filter({ hasText: /^14250$/ });
-  const before = (await axis.boundingBox()).y;
-  await feedReports(page, [mapReport("W1HIGH", "20m", 14011)]);
-  await page.waitForFunction(() => parseFloat(document.querySelector('.bm-vspot[data-call="W1HIGH"]').style.top) < 120);
-  assert.equal((await axis.boundingBox()).y, before);
-  await feedReports(page, [mapReport("W1MORE", "20m", 14350)]);
-  await page.locator('.bm-vspot[data-call="W1MORE"]').waitFor();
-  assert.equal((await axis.boundingBox()).y, before);
-  await port.evaluate(el => { el.scrollTop = el.scrollHeight; });
-  const edge = page.locator(".bm-vtick").filter({ hasText: /^14350$/ });
-  const bottom = (await edge.boundingBox()).y;
-  await feedReports(page, [mapReport("W1MORE", "20m", 14025, { age: 0 })]);
-  await page.waitForFunction(() => parseFloat(document.querySelector('.bm-vspot[data-call="W1MORE"]').style.top) < 230);
-  assert.equal((await edge.boundingBox()).y, bottom);
+  assert.ok(await mapPosition(page) < 148);
   await traceMap(page);
   await bandTile(page, "40m").click();
   await page.waitForTimeout(650);
-  assert.ok(Math.abs(await mapPosition(page) - 1054) < 2);
+  // 7000→7140 is capped at 80 px: first row at 94, landing at 70.
+  assert.ok(Math.abs(await mapPosition(page) - 70) < 2);
   assert.ok(await page.evaluate(() => new Set(mapFrames).size > 6));
-  await port.hover();
-  await page.mouse.wheel(0, 120);
-  await page.waitForFunction(() => document.querySelector(".bm-vscroll").scrollTop > 1060);
-  const center = await port.evaluate(el => {
-    const center = (el.scrollTop + el.clientHeight / 2 - 14) / 7.6;
-    el.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, cancelable: true, bubbles: true }));
-    return center;
-  });
-  await page.waitForTimeout(320);
-  const zoomed = await port.evaluate(el => (el.scrollTop + el.clientHeight / 2 - 14) / 15.2);
-  assert.ok(Math.abs(center - zoomed) < .1);
 });
 
 test("band glide gives empty bands, direct input and reduced motion priority", async t => {
   const page = await repeatPage(t);
-  await feedReports(page, [mapReport("W1MID", "20m", 14150), mapReport("W1TOP", "10m", 29250)]);
+  await feedReports(page, [...pile("K", "20m", 14005, 10, 30, "CW"), ...pile("T", "10m", 29250, 5, 30, "USB")]);
   await bandTile(page, "20m").click();
   const port = page.locator(".bm-vscroll");
   await page.waitForFunction(() => document.querySelector(".bm-vscroll")?.scrollTop > 15);
@@ -2820,16 +2847,467 @@ test("band glide gives empty bands, direct input and reduced motion priority", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await bandTile(page, "10m").click();
   await page.locator(".bm-rail").getByText("Upper", { exact: true }).click();
-  await page.locator('.bm-vspot[data-call="W1TOP"]').waitFor();
-  assert.ok(await mapPosition(page) > 1500);
+  await page.locator('.bm-vspot[data-call="T0AA"]').waitFor();
+  // 28700→29250 is capped at 80 px: first row at 94, landing at 70 at once.
+  assert.equal(await mapPosition(page), 70);
   await traceMap(page);
   await bandTile(page, "20m").click();
-  await page.locator('.bm-vspot[data-call="W1MID"]').waitFor();
+  await page.locator('.bm-vspot[data-call="K0AA"]').waitFor();
   const landed = await mapPosition(page);
-  assert.ok(landed > 500);
+  assert.equal(landed, 28);
   await page.waitForTimeout(300);
   assert.equal(await mapPosition(page), landed);
   assert.ok(await page.evaluate(() => new Set(mapFrames).size <= 2));
+});
+
+test("stretched map places rows at their frequencies from hand-computed positions", async t => {
+  const page = await repeatPage(t);
+  // 20m at zoom 2: 7.6 px/kHz, cap 80 px. Mouse rows 20 px, split rows 38 px.
+  // 14000→14010: 76 px (natural) → 90. 14010 holds two rows: 40 px (rows beat
+  // 3.8 px natural) → 130. 14010.5→14200: capped 80 → 210. 14200 split row:
+  // max(38, 80) → 290. 14350 shares the window end.
+  await feedReports(page, [
+    mapReport("W1B", "20m", 14010, { mode: "CW" }), mapReport("W1A", "20m", 14010, { mode: "CW" }),
+    mapReport("W1C", "20m", 14010.5, { mode: "CW" }),
+    ["W1D", "20m", "USB", 1000, false, [], { freq: 14200, comment: "UP 5" }],
+    mapReport("W1E", "20m", 14350),
+  ]);
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="W1E"]').waitFor();
+  const rows = Object.fromEntries((await mapRows(page)).map(r => [r.call, r]));
+  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([c, r]) => [c, [Math.round(r.top), r.height]])),
+    { W1A: [90, 20], W1B: [110, 20], W1C: [130, 20], W1D: [210, 38], W1E: [290, 20] });
+  // Compressed stretches carry break marks; the label-stretched interval does not.
+  const breaks = await page.locator(".bm-vbreak").evaluateAll(els => els.map(el => Math.round(parseFloat(el.style.top))));
+  assert.deepEqual(breaks, [170, 250]);
+  const ticks = await mapTicks(page);
+  assert.ok(ticks.every((tk, i) => !i || tk.y - ticks[i - 1].y >= 18 && tk.f > ticks[i - 1].f), JSON.stringify(ticks));
+  assert.ok(ticks.every(tk => Number.isFinite(tk.y)));
+  // Coarse rows (narrow window) use 24/46 px, and the layout follows them.
+  await page.setViewportSize({ width: 700, height: 700 });
+  await page.waitForFunction(() => document.querySelector('.bm-vspot[data-call="W1A"]').offsetHeight === 24);
+  const coarse = Object.fromEntries((await mapRows(page)).map(r => [r.call, [Math.round(r.top), r.height]]));
+  // 14010 two rows: 48 → 138; 14010.5→14200: 80 → 218; split row 46 < 80 → 298.
+  assert.deepEqual(coarse, { W1A: [90, 24], W1B: [114, 24], W1C: [138, 24], W1D: [218, 46], W1E: [298, 24] });
+  // A touch screen on a wide window gets the same coarse rows (Spots' rule).
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.waitForFunction(() => document.querySelector('.bm-vspot[data-call="W1A"]').offsetHeight === 20);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await page.waitForFunction(() => matchMedia("(pointer: coarse)").matches);
+  await page.waitForFunction(() => document.querySelector('.bm-vspot[data-call="W1A"]').offsetHeight === 24);
+  assert.deepEqual(Object.fromEntries((await mapRows(page)).map(r => [r.call, [Math.round(r.top), r.height]])), coarse);
+});
+
+test("crowded band keeps RTTY and SSB at their frequencies with every kHz ticked in the pile", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [
+    ...pile("K", "20m", 14000.5, .4, 150, "CW"),
+    ...pile("R", "20m", 14080, 2, 5, "RTTY"),
+    ...pile("S", "20m", 14200, 40, 3, "USB"),
+  ]);
+  await bandTile(page, "20m").click();
+  await setMapChip(page, "RTTY", true);
+  await page.locator('.bm-vspot[data-call="R4AE"]').waitFor();
+  const check = async () => {
+    const rows = (await mapRows(page)).sort((a, b) => a.top - b.top);
+    assert.ok(rows.every((r, i) => !i || rows[i - 1].top + rows[i - 1].height <= r.top + .5), "rows overlap");
+    const ticks = await mapTicks(page);
+    assert.ok(ticks.every((tk, i) => !i || tk.y - ticks[i - 1].y >= 18 && tk.f > ticks[i - 1].f));
+    // Each RTTY and SSB row lies between the ticks that bracket its frequency.
+    for (const [call, f] of [["R0AA", 14080], ["R4AE", 14088], ["S0AA", 14200], ["S2AC", 14280]]) {
+      const row = rows.find(r => r.call === call);
+      const below = ticks.filter(tk => tk.f <= f).at(-1), above = ticks.find(tk => tk.f >= f);
+      assert.ok(row.top >= below.y - .5 && row.top <= above.y + .5, `${call} at ${row.top} outside ${below.f}@${below.y}..${above.f}@${above.y}`);
+    }
+    return { rows, ticks };
+  };
+  const { ticks } = await check();
+  // The pile is stretched to 1 kHz ticks: every kHz 14001–14059 is labelled.
+  const labelled = new Set(ticks.map(tk => tk.f));
+  for (let f = 14001; f <= 14059; f++) assert.ok(labelled.has(f), "missing tick " + f);
+  // Heat follows the stretched scale: at the y of 14030 (inside the pile) the
+  // trace is wide, at the y of 14250 (one station) it is narrow. Heat drawn on
+  // the old even scale would put 14030's y near 14195 and read low there.
+  const heatAt = ys => page.locator(".bm-heat-edge").evaluate((el, ys) => {
+    const pts = el.getAttribute("d").replace(/^M /, "").split(" L ").map(p => p.split(" ").map(Number));
+    const base = Math.min(...pts.map(p => p[0]));
+    return ys.map(y => pts.reduce((best, p) => Math.abs(p[1] - y) < Math.abs(best[1] - y) ? p : best)[0] - base);
+  }, ys);
+  const tickY = f => ticks.find(tk => tk.f === f).y;
+  const [busy, quiet] = await heatAt([tickY(14030), tickY(14250)]);
+  assert.ok(busy > 4 && busy > 3 * quiet, `heat ${busy} at 14030 vs ${quiet} at 14250`);
+  // Turning CW off and on leaves RTTY at its frequency.
+  await setMapChip(page, "CW", false);
+  await page.waitForFunction(() => !document.querySelector('.bm-vspot[data-call^="K"]'));
+  await check();
+  await setMapChip(page, "CW", true);
+  await page.locator('.bm-vspot[data-call="K0AA"]').waitFor();
+  await check();
+  // No band segment colours, legend or tick-step text remain.
+  assert.equal(await page.locator(".bm-vseg, .bm-leg").count(), 0);
+  assert.doesNotMatch(await page.locator(".bm-rail-foot").innerText(), /kHz/);
+  // The Openings rail has no footer line.
+  assert.equal(await page.locator(".op-rail .rail-foot").count(), 0);
+  assert.ok(await page.locator(".op-rail .op-card").count() > 0);
+});
+
+test("the single-band view fits without page-level horizontal scrolling at 761 and 1024 px", async t => {
+  const page = await repeatPage(t, 1024);
+  await feedReports(page, [mapReport("VP2MRTY", "20m", 14085, { mode: "RTTY" }), mapReport("K1ABC", "20m", 14025, { mode: "CW" })]);
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="K1ABC"]').waitFor();
+  for (const width of [1024, 761]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.waitForTimeout(100);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 0, `${width}px overflows by ${overflow}px`);
+    assert.equal(Math.round(await page.locator(".bm-rail").evaluate(el => el.getBoundingClientRect().width)), 280);
+  }
+});
+
+test("the row being read stays still as rows arrive, move, toggle and glide", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [...pile("K", "20m", 14000.5, .4, 150, "CW"), ...pile("F", "20m", 14030.05, 1, 5, "MSK144")]);
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="K0AA"]').waitFor();
+  await page.waitForTimeout(650);
+  const port = page.locator(".bm-vscroll");
+  await port.evaluate(el => { el.scrollTop = 1500; });
+  await page.waitForTimeout(50);
+  const first = await topRow(page);
+  // New stations above the view.
+  await feedReports(page, pile("N", "20m", 14000.2, .5, 10, "CW"));
+  await page.locator('.bm-vspot[data-call="N0AA"]').waitFor();
+  assert.ok(Math.abs(await rowOffset(page, first.call) - first.offset) <= 1);
+  // A chip toggle adds rows above the view.
+  await setMapChip(page, "Digi", true);
+  await page.locator('.bm-vspot[data-call="F0AA"]').waitFor();
+  assert.ok(Math.abs(await rowOffset(page, first.call) - first.offset) <= 1);
+  // The row being read moves far away: the next row that was in view holds.
+  const second = await page.evaluate(call => {
+    const port = document.querySelector(".bm-vscroll");
+    const rows = [...document.querySelectorAll(".bm-vspot")].map(el => ({ call: el.dataset.call, top: parseFloat(el.style.top), height: el.offsetHeight }))
+      .sort((a, b) => a.top - b.top).filter(r => r.top + r.height > port.scrollTop && r.call !== call);
+    return { call: rows[0].call, offset: rows[0].top - port.scrollTop };
+  }, (await topRow(page)).call);
+  const moving = (await topRow(page)).call;
+  await feedReports(page, [mapReport(moving, "20m", 14340, { mode: "CW", age: 0 })]);
+  await page.waitForFunction(({ call, before }) => parseFloat(document.querySelector(`.bm-vspot[data-call="${call}"]`).style.top) > before + 500,
+    { call: moving, before: 1500 });
+  assert.ok(Math.abs(await rowOffset(page, second.call) - second.offset) <= 1);
+  // Arrivals during a wheel glide: the glide still moves the view by one step.
+  const reading = await topRow(page);
+  const glideFrom = (await mapView(page)).top;
+  await port.hover();
+  await feedReports(page, pile("G", "20m", 14000.1, .3, 8, "CW"), glideFrom + 2);
+  await page.mouse.wheel(0, 120);
+  await page.locator('.bm-vspot[data-call="G0AA"]').waitFor();
+  // The rows landed above the reader while the glide was still under way.
+  assert.ok(await page.evaluate(() => window.fedAtScroll) < glideFrom + 100);
+  await page.waitForTimeout(400);
+  assert.ok(Math.abs(await rowOffset(page, reading.call) - (reading.offset - 120)) <= 1.5);
+  // At the very top the view stays at the top so a new lowest station shows.
+  await port.evaluate(el => { el.scrollTop = 0; });
+  await page.waitForTimeout(50);
+  await feedReports(page, [mapReport("W0LOW", "20m", 14000.05, { mode: "CW" })]);
+  await page.locator('.bm-vspot[data-call="W0LOW"]').waitFor();
+  assert.equal((await mapView(page)).top, 0);
+  // A grid change adds bearings, which put the six-letter MSK144 rows above
+  // the reader on two lines; the reader stays still.
+  await port.evaluate(el => {
+    const tops = [...document.querySelectorAll('.bm-vspot[data-call^="F"]')].map(r => parseFloat(r.style.top));
+    el.scrollTop = Math.max(...tops) + 200;
+  });
+  await page.waitForTimeout(50);
+  const before = await topRow(page);
+  const fHeights = () => page.locator('.bm-vspot[data-call^="F"]').evaluateAll(els => els.map(el => el.offsetHeight));
+  assert.deepEqual(await fHeights(), [20, 20, 20, 20, 20]);
+  await page.evaluate(() => { cluster.cfg.settings.grid = "EN61"; cluster.changed(); });
+  await page.waitForFunction(() => [...document.querySelectorAll('.bm-vspot[data-call^="F"]')].every(el => el.offsetHeight === 38));
+  assert.ok(Math.abs(await rowOffset(page, before.call) - before.offset) <= 1);
+});
+
+test("a crowded burst above the view keeps the reader's row mounted and still", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, pile("K", "20m", 14040, .1, 200, "CW"));
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="K0AA"]').waitFor();
+  await page.waitForTimeout(650);
+  await page.locator(".bm-vscroll").evaluate(el => { el.scrollTop = 2400; });
+  await page.waitForTimeout(80);
+  const reading = await topRow(page);
+  await feedReports(page, [...pile("A", "20m", 14000.1, .1, 150, "CW"), ...pile("B", "20m", 14016, .1, 150, "CW")]);
+  // 300 rows of 20 px land above the reader, so the view moves down 6000 px.
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll").scrollTop > 2400 + 5900);
+  await page.waitForFunction(call => !!document.querySelector(`.bm-vspot[data-call="${call}"]`), reading.call);
+  assert.ok(Math.abs(await rowOffset(page, reading.call) - reading.offset) <= 1);
+  assert.ok((await mapRows(page)).every(r => Number.isFinite(r.top)));
+});
+
+test("band edges, single stations and an empty set lay out without gaps or NaN", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [
+    mapReport("W1LO", "20m", 14000), mapReport("W1HI", "20m", 14350),
+    mapReport("W9LO", "10m", 28000), mapReport("W9MID", "10m", 28700), mapReport("W9TOP", "10m", 29700),
+    mapReport("W2ONE", "40m", 7100), mapReport("W2TWO", "40m", 7100), mapReport("W2THR", "40m", 7100),
+    mapReport("W3ONE", "2m", 144300),
+  ]);
+  const finite = async () => {
+    const rows = await mapRows(page), ticks = await mapTicks(page);
+    assert.ok(rows.every(r => Number.isFinite(r.top)) && ticks.every(tk => Number.isFinite(tk.y)), JSON.stringify({ rows, ticks }));
+    assert.ok(rows.sort((a, b) => a.top - b.top).every((r, i) => !i || rows[i - 1].top + rows[i - 1].height <= r.top + .5));
+    return rows;
+  };
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="W1HI"]').waitFor();
+  const edge = await finite();
+  assert.equal(Math.round(edge.find(r => r.call === "W1LO").top), 14);
+  await bandTile(page, "10m").click();
+  await page.locator('.bm-vspot[data-call="W9MID"]').waitFor();
+  assert.deepEqual((await finite()).map(r => r.call).sort(), ["W9LO", "W9MID"]);
+  await page.locator(".bm-rail").getByText("Upper", { exact: true }).click();
+  await page.locator('.bm-vspot[data-call="W9TOP"]').waitFor();
+  assert.deepEqual((await finite()).map(r => r.call), ["W9TOP"]);
+  assert.equal(await page.locator(".bm-overview").getAttribute("aria-valuemin"), "28700");
+  await bandTile(page, "40m").click();
+  await page.locator('.bm-vspot[data-call="W2THR"]').waitFor();
+  const same = (await finite()).filter(r => r.call.startsWith("W2"));
+  assert.deepEqual(same.map(r => Math.round(r.top - same[0].top)), [0, 20, 40]);
+  await bandTile(page, "2m").click();
+  await page.locator('.bm-vspot[data-call="W3ONE"]').waitFor();
+  await finite();
+  // Every mode off: no rows, and the scale returns to linear (14000..14350 at 7.6 px/kHz).
+  await bandTile(page, "20m").click();
+  await setMapChip(page, "CW", false);
+  await setMapChip(page, "SSB", false);
+  await page.waitForFunction(() => !document.querySelector(".bm-vspot"));
+  const ticks = await mapTicks(page);
+  assert.ok(ticks.every(tk => Math.abs(tk.y - (14 + (tk.f - 14000) * 7.6)) < .5), JSON.stringify(ticks.slice(0, 4)));
+});
+
+test("Ctrl+wheel zoom keeps the centre frequency and widens sparse stretches", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [...pile("K", "20m", 14000.5, .4, 150, "CW"), ...pile("S", "20m", 14150, 50, 4, "USB")]);
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="K0AA"]').waitFor();
+  await page.waitForTimeout(650);
+  const port = page.locator(".bm-vscroll");
+  await port.evaluate(el => { el.scrollTop = 1700; });
+  const centre = async () => {
+    const view = await mapView(page);
+    return freqAtY(await mapTicks(page), view.top + view.height / 2);
+  };
+  const gap = async () => { const r = Object.fromEntries((await mapRows(page)).map(x => [x.call, x.top])); return r.S1AB - r.S0AA; };
+  const f0 = await centre(), g0 = await gap();
+  await port.evaluate(el => el.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, cancelable: true, bubbles: true })));
+  await page.locator(".bm-zoom span", { hasText: "4×" }).waitFor();
+  assert.ok(Math.abs(await centre() - f0) < .5);
+  assert.ok(await gap() > g0 * 1.9, "sparse stretch did not widen");
+});
+
+test("overview strip jumps, drags, reads out and redraws", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, [...pile("K", "20m", 14000.5, .4, 150, "CW"), ...pile("R", "20m", 14080, 2, 5, "RTTY")]);
+  await bandTile(page, "20m").click();
+  await setMapChip(page, "RTTY", true);
+  await page.locator('.bm-vspot[data-call="R0AA"]').waitFor();
+  await page.waitForTimeout(650);
+  const strip = page.locator(".bm-overview");
+  assert.equal(await strip.getAttribute("role"), "scrollbar");
+  assert.equal(await strip.getAttribute("aria-controls"), "bm-vscroll");
+  assert.equal(await strip.getAttribute("aria-valuemin"), "14000");
+  assert.equal(await strip.getAttribute("aria-valuemax"), "14350");
+  const box = await strip.boundingBox();
+  const yFor = f => box.y + (f - 14000) / 350 * box.height;
+  // A click during a running wheel glide still lands on the clicked frequency.
+  await page.locator(".bm-vscroll").hover();
+  await page.mouse.wheel(0, 120);
+  await page.mouse.click(box.x + box.width / 2, yFor(14084));
+  await page.waitForTimeout(650);
+  // One strip pixel is about 1 kHz, so check that the station on the clicked
+  // frequency sits in the middle of the view (rows here are 2 kHz apart).
+  // Near the end of the content the view cannot scroll past its maximum.
+  const centred = async call => {
+    const view = await mapView(page), off = await rowOffset(page, call);
+    if (off == null) return false;
+    const want = Math.max(0, Math.min(view.max, view.top + off + 10 - view.height / 2));
+    return Math.abs(view.top - want) <= 32;
+  };
+  assert.ok(await centred("R2AC"), String(await rowOffset(page, "R2AC")));
+  // The read-out is the centre frequency, as a number.
+  const view = await mapView(page);
+  const centreF = freqAtY(await mapTicks(page), view.top + view.height / 2);
+  assert.ok(Math.abs(Number(await strip.getAttribute("aria-valuenow")) - centreF) <= 3, `${await strip.getAttribute("aria-valuenow")} vs ${centreF}`);
+  assert.match(await strip.getAttribute("aria-valuetext"), /^\d{5} kHz$/);
+  // The box matches the frequencies at the view edges, on the strip's even scale.
+  // Read them inside the pile, where 1 kHz ticks give a precise reference.
+  await page.locator(".bm-vscroll").evaluate(el => { el.scrollTop = 1500; });
+  await page.waitForTimeout(100);
+  const edges = await page.evaluate(() => {
+    const port = document.querySelector(".bm-vscroll"), strip = document.querySelector(".bm-overview"), box = document.querySelector(".bm-ov-box");
+    return { top: parseFloat(box.style.top), height: parseFloat(box.style.height), h: strip.clientHeight, view: port.clientHeight, scroll: port.scrollTop };
+  });
+  const ticks = await mapTicks(page);
+  const fTop = freqAtY(ticks, edges.scroll), fBottom = freqAtY(ticks, edges.scroll + edges.view);
+  assert.ok(Math.abs(edges.top - (fTop - 14000) / 350 * edges.h) <= 2);
+  assert.ok(Math.abs(edges.top + edges.height - (fBottom - 14000) / 350 * edges.h) <= 2.5);
+  // Dragging moves the map continuously and ends under the pointer.
+  await page.mouse.move(box.x + box.width / 2, yFor(14005));
+  await page.mouse.down();
+  const seen = [];
+  for (let f = 14010; f <= 14050; f += 8) {
+    await page.mouse.move(box.x + box.width / 2, yFor(f));
+    seen.push((await mapView(page)).top);
+  }
+  await page.mouse.up();
+  assert.ok(seen.every((v, i) => !i || v > seen[i - 1]), JSON.stringify(seen));
+  assert.ok(await centred(pileCall("K", 124)), "drag did not end on 14050");
+  // Keyboard: Home, End, and a screen at a time.
+  await strip.focus();
+  await page.keyboard.press("Home");
+  await page.waitForFunction(() => document.querySelector(".bm-vscroll").scrollTop === 0);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction(() => { const p = document.querySelector(".bm-vscroll"); return Math.abs(p.scrollTop - p.clientHeight) <= 1; });
+  await page.keyboard.press("End");
+  await page.waitForFunction(() => { const p = document.querySelector(".bm-vscroll"); return p.scrollTop >= p.scrollHeight - p.clientHeight - 1; });
+  // Density: darker under the CW pile than over an empty stretch; redraws on chip change.
+  const alphaAt = f => page.evaluate(f => {
+    const c = document.querySelector(".bm-overview canvas"), y = Math.floor((f - 14000) / 350 * c.height);
+    return c.getContext("2d").getImageData(Math.floor(c.width / 2), y, 1, 1).data[3];
+  }, f);
+  assert.ok(await alphaAt(14030) > await alphaAt(14250));
+  await setMapChip(page, "CW", false);
+  await page.waitForFunction(() => {
+    const c = document.querySelector(".bm-overview canvas"), y = Math.floor(30 / 350 * c.height);
+    return c.getContext("2d").getImageData(Math.floor(c.width / 2), y, 1, 1).data[3] === 0;
+  });
+  // The canvas is backed at device resolution.
+  const backing = await page.evaluate(() => {
+    const s = document.querySelector(".bm-overview"), c = s.querySelector("canvas");
+    return [c.width, Math.round(s.clientWidth * devicePixelRatio)];
+  });
+  assert.equal(backing[0], backing[1]);
+  // At Large text the backing still matches the drawn size, not more.
+  await page.evaluate(() => setPrefs({ textSize: "large" }));
+  await page.waitForFunction(() => {
+    const c = document.querySelector(".bm-overview canvas"), r = c.getBoundingClientRect();
+    return Math.abs(c.width - r.width * devicePixelRatio) <= 1 && Math.abs(c.height - r.height * devicePixelRatio) <= 1;
+  });
+  await page.evaluate(() => setPrefs({ textSize: "normal" }));
+  // Reduced motion: a click jumps instantly.
+  await setMapChip(page, "CW", true);
+  await page.locator('.bm-vspot[data-call="K0AA"]').waitFor({ state: "attached" });
+  // A click that wobbles under 3 px still glides rather than jumping.
+  const strip2 = await strip.boundingBox();
+  const y2 = strip2.y + (14200 - 14000) / 350 * strip2.height;
+  const t0 = (await mapView(page)).top;
+  await page.mouse.move(strip2.x + strip2.width / 2, y2);
+  await page.mouse.down();
+  await page.mouse.move(strip2.x + strip2.width / 2, y2 + 2);
+  await page.mouse.up();
+  const mid = (await mapView(page)).top;
+  await page.waitForTimeout(650);
+  const end = (await mapView(page)).top;
+  assert.ok(Math.abs(mid - t0) < Math.abs(end - t0) - 20, JSON.stringify({ t0, mid, end }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.click(box.x + box.width / 2, yFor(14040));
+  assert.ok(await centred(pileCall("K", 99)), "reduced-motion click did not land on 14040");
+});
+
+test("overview strip drags the map on a phone and blocks page panning", async t => {
+  const page = await repeatPage(t, 390);
+  await feedReports(page, pile("K", "20m", 14000.5, .4, 150, "CW"));
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="K0AA"]').waitFor();
+  await page.waitForTimeout(650);
+  assert.equal(await page.locator(".bm-overview").evaluate(el => getComputedStyle(el).touchAction), "none");
+  const box = await page.locator(".bm-overview").boundingBox();
+  const before = await page.evaluate(() => ({ map: document.querySelector(".bm-vscroll").scrollTop, page: scrollY }));
+  await page.locator(".bm-overview").evaluate((el, { x, y0, y1 }) => {
+    const ev = (type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: x, clientY: y }));
+    ev("pointerdown", y0);
+    for (let i = 1; i <= 5; i++) ev("pointermove", y0 + (y1 - y0) * i / 5);
+    ev("pointerup", y1);
+  }, { x: box.x + box.width / 2, y0: box.y + 4, y1: box.y + box.height * .15 });
+  await page.waitForTimeout(100);
+  const after = await page.evaluate(() => ({ map: document.querySelector(".bm-vscroll").scrollTop, page: scrollY }));
+  // Synthetic pointer events never pan the page, so touch-action above is
+  // what keeps a real finger on the strip from scrolling the page.
+  assert.ok(after.map > before.map + 100, JSON.stringify({ before, after }));
+});
+
+test("bandmap rows are unboxed, one line for four-letter modes, and fit worst-case readings", async t => {
+  const page = await repeatPage(t, 1400);
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  await feedReports(page, [
+    mapReport("VP2MXYZ", "20m", 14025, { mode: "CW" }), mapReport("VP2MRTY", "20m", 14085, { mode: "RTTY" }),
+    mapReport("W1UNK", "20m", 14090, { mode: "UNKNOWN" }), mapReport("W1MSK", "20m", 14095, { mode: "MSK144" }),
+    ["W1SPL", "20m", "CW", 1000, false, [], { freq: 14030, comment: "UP 2", path: "HIGH" }],
+  ]);
+  await bandTile(page, "20m").click();
+  await setMapChip(page, "RTTY", true);
+  await setMapChip(page, "Digi", true);
+  await page.evaluate(() => { cluster.cfg.settings.grid = "EN61"; cluster.changed(); });
+  await page.locator('.bm-vspot[data-call="W1MSK"] .bm-vaz').waitFor();
+  const heights = () => page.locator(".bm-vspot").evaluateAll(els => Object.fromEntries(els.map(el => [el.dataset.call, el.offsetHeight])));
+  assert.deepEqual(await heights(), { VP2MXYZ: 20, W1SPL: 38, VP2MRTY: 20, W1UNK: 20, W1MSK: 38 });
+  // Worst case: split + bearing + ranked club + ear + solar + path.
+  await page.evaluate(() => {
+    for (const s of cluster.sample) if (s.dxCall === "W1SPL") { s.clubRank = 7; s.clubScope = "world"; }
+    cluster.realWhoView = cluster.whoView;
+    cluster.whoView = () => ({ bands: new Map([["20m", { byAdif: new Map([[291, 3]]), total: 3 }]]), labels: { 291: "K" }, windowMin: 10, countries: 1 });
+  });
+  await setMapChip(page, "Digi", false);
+  await setMapChip(page, "Digi", true);
+  await page.locator('.bm-vspot[data-call="W1SPL"] .ear-mark').waitFor();
+  const fits = () => page.locator(".bm-vspot").evaluateAll(els => els.every(el => {
+    const r = el.getBoundingClientRect();
+    return [...el.querySelectorAll("*")].every(c => { const b = c.getBoundingClientRect(); return !b.height || b.top >= r.top - .5 && b.bottom <= r.bottom + .5; });
+  }));
+  for (const [width, theme, contrast, text] of [[1400, "light", "normal", "normal"], [1024, "dark", "normal", "normal"],
+    [1400, "light", "high", "normal"], [761, "light", "normal", "large"]]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(p => setPrefs(p), { theme, contrast, textSize: text });
+    await page.waitForTimeout(150);
+    assert.ok(await fits(), `${width} ${theme} ${contrast} ${text} ` + JSON.stringify(await page.locator(".bm-vspot").evaluateAll(els => els.map(el => {
+      const r = el.getBoundingClientRect();
+      return [el.dataset.call, r.top, r.bottom, [...el.querySelectorAll("*")].map(c => { const b = c.getBoundingClientRect(); return b.height && (b.top < r.top - .5 || b.bottom > r.bottom + .5) ? c.className.baseVal ?? c.className : null; }).filter(Boolean)];
+    }))));
+    const style = await page.locator('.bm-vspot[data-call="VP2MXYZ"]').evaluate(el => {
+      const cs = getComputedStyle(el);
+      // The divider is 1 CSS pixel; text size zoom reports it as a fraction.
+      return [cs.borderTopWidth, cs.borderLeftWidth, cs.boxShadow, cs.backgroundImage, parseFloat(cs.borderBottomWidth) > .5, cs.borderTopLeftRadius];
+    });
+    assert.deepEqual(style, ["0px", "0px", "none", "none", true, "0px"], `${theme} ${contrast}`);
+    assert.equal(await page.locator('.bm-vspot[data-call="VP2MRTY"]').evaluate(el => el.offsetHeight), 20);
+  }
+  await page.evaluate(() => { cluster.whoView = cluster.realWhoView; setPrefs({ theme: "light", contrast: "normal", textSize: "normal" }); });
+  await page.setViewportSize({ width: 1400, height: 800 });
+  // States are visible as full-row backgrounds; no mode colour on any row.
+  const bg = call => page.locator(`.bm-vspot[data-call="${call}"]`).evaluate(el => getComputedStyle(el).backgroundColor);
+  const base = await bg("VP2MXYZ");
+  await page.locator('.bm-vspot[data-call="VP2MRTY"]').hover();
+  await page.waitForTimeout(150);
+  assert.notEqual(await bg("VP2MRTY"), base);
+  await page.locator('.bm-vspot[data-call="W1UNK"]').click();
+  await page.mouse.move(5, 5);
+  await page.locator('.bm-vspot.sel[data-call="W1UNK"]').waitFor();
+  await page.waitForTimeout(150); // the background fades in over 0.1 s
+  assert.notEqual(await bg("W1UNK"), base);
+  assert.match(await page.locator('.bm-vspot[data-call="W1UNK"]').evaluate(el => getComputedStyle(el).boxShadow), /inset/);
+  assert.deepEqual(errors, []);
+  await page.keyboard.press("Escape");
+  const colours = await page.locator(".bm-vspot").evaluateAll(els => [...new Set(els.map(el => getComputedStyle(el).backgroundColor + getComputedStyle(el).borderLeftColor + getComputedStyle(el).boxShadow))]);
+  assert.ok(colours.length <= 2, JSON.stringify(colours));
+  // Openings cards keep their own raised style.
+  assert.notEqual(await page.locator(".op-card").first().evaluate(el => getComputedStyle(el).boxShadow), "none");
+  // A focused row is raised above its neighbours.
+  await page.locator('.bm-vspot[data-call="VP2MXYZ"]').focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await page.locator(".bm-vspot:focus-visible").evaluate(el => getComputedStyle(el).zIndex), "6");
 });
 
 test("rolling repeats use receipt time through delays, exact timeout and new activity", async t => {

@@ -5210,6 +5210,8 @@ function StreamView({ focusBand, preview, rail }) {
   };
   const hiddenN = preview ? rows.slice(-cap).filter(r => !r.pass).length : 0;
   const auto = [];
+  // The footer appears only when it carries a notice: an Openings cell
+  // (with its rule notes) or a preview. Routine counts are not shown.
   return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, S.prefs.smallSpotRows === true && "small-spot-rows", drag && "is-dragging")} style=${layout} aria-label="Spots">
     ${newer > 0 ? html`<button type="button" class="newer" onClick=${resume}><${Icon} name="chevronDown" size=${14} /> ${plural(newer, "newer spot")}</button>` : null}
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
@@ -5224,8 +5226,8 @@ function StreamView({ focusBand, preview, rail }) {
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "", openingFocus: null } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
-    <footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total, rail) : preview ? `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed` : `${plural(total, "spot")} received${focusBand !== "ALL" ? ` on ${focusBand}` : ""}${S.snap.conn.mode === "replay" ? " from the capture" : ""}`} · ${grouped ? "latest arrivals first" : "newest first"}</span>
-      <span class="grow"></span><span class="tfoot-hint">${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>
+    ${cell || preview ? html`<footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total, rail) : `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed`} · ${grouped ? "latest arrivals first" : "newest first"}</span>
+      <span class="grow"></span><span class="tfoot-hint">${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>` : null}
   </section>`;
 }
 
@@ -5454,9 +5456,8 @@ function VerticalOpeningsRail({ band, rail }) {
   const { cells } = rail;
   const continents = OPENINGS_CONTS.concat(["AN", "?"].filter(c => cells.has(c)));
   const mode = openingsTagMode();
-  const opGrid = S.snap.operatingGrid || S.snap.settings.grid || "";
   const collapseBtn = html`<button type="button" class="op-collapse-btn" title="Collapse Openings rail" aria-label="Collapse Openings rail" onClick=${toggleCollapse}>‹</button>`;
-  // Hiding the Openings section folds its controls, cards and footer to one
+  // Hiding the Openings section folds its controls and cards to one
   // row. Any continent focus stays in effect and keeps its cue, but the count
   // is every card's stations, as if no focus were set (ADR-0428).
   if (S.prefs.openingsRailHidden === true) {
@@ -5494,7 +5495,6 @@ function VerticalOpeningsRail({ band, rail }) {
       })}
       <${HeardMeBlock} key=${band} band=${band} />
     </div>
-    <div class="rail-foot">15m${opGrid ? ` · ${opGrid}` : ""} · Click to filter</div>
   </aside>`;
 }
 
@@ -5519,16 +5519,25 @@ function useBandGlide(ref) {
     }
     const duration = wheel ? 185 : Math.min(520, 210 + Math.abs(distance) / 5);
     const began = performance.now();
+    state.start = start;
     state.end = end;
     state.wheel = wheel;
     function step(now) {
       const progress = Math.max(0, Math.min(1, (now - began) / duration));
       const fraction = wheel ? 1 - (1 - progress) ** 2 : progress * progress * (3 - 2 * progress);
-      el.scrollTop = start + distance * fraction;
+      el.scrollTop = state.start + distance * fraction;
       state.frame = progress < 1 ? requestAnimationFrame(step) : 0;
     }
     state.frame = requestAnimationFrame(step);
   }
+  // Anchoring moved the content under a running glide: move the glide's
+  // start and destination with it so it still ends where the reader aimed.
+  function shift(delta) {
+    if (!state.frame) return;
+    state.start += delta;
+    state.end += delta;
+  }
+  const running = () => !!state.frame;
   useLayoutEffect(() => {
     const el = ref.current;
     const reduce = state.reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -5559,7 +5568,134 @@ function useBandGlide(ref) {
     const from = continuing ? state.end : el.scrollTop;
     glide(from + dy * (mode === 1 ? 32 : 1), true);
   }
-  return { stop, glide, wheel };
+  return { stop, glide, wheel, shift, running };
+}
+
+// ------------------------------------------------- stretched band map scale
+// ADR-0437. The vertical map stretches where stations are packed and
+// compresses empty stretches, so every row sits at its own frequency.
+// Rows are 20 px (two lines 38 px) with a fine pointer on a wide window and
+// 24/46 px otherwise, the same rule the Spots list uses for its small rows.
+const BM_TOP = 14;
+const BM_CAP_PX = 40;
+const BM_TICK_STEPS = [1, 2, 5, 10, 25, 50, 100];
+const BM_TICK_GAP = 18;
+const BM_TICK_REQUIRED = 60;
+const BM_COMPACT_QUERY = "(width > 760px) and (pointer: fine)";
+const bandMapRowHeights = compact => compact ? { one: 20, two: 38 } : { one: 24, two: 46 };
+const bandMapShownMode = m => !m || m === "UNKNOWN" ? "—" : m;
+const bandMapKey = s => s.dxCall + "@" + s.freq;
+
+function useCompactRows() {
+  const [compact, setCompact] = useState(() => matchMedia(BM_COMPACT_QUERY).matches);
+  useEffect(() => {
+    const query = matchMedia(BM_COMPACT_QUERY);
+    const update = () => setCompact(query.matches);
+    query.addEventListener("change", update);
+    update();
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+
+// items: [{ s, height, ... }] sorted by frequency, then call, all inside
+// [lo, hi]. Knots are the window ends and each distinct station frequency;
+// a station on a window end shares that knot, so no interval is zero wide.
+// Interval height = max(rows at its lower knot, min(natural, cap)); with no
+// stations the scale is linear. Returns forward and inverse maps, row tops,
+// ticks and break marks for compressed stretches.
+function bandMapLayout(items, lo, hi, pxPerKhz, zoom) {
+  const fs = [lo], groups = [[]];
+  for (const item of items) {
+    const f = Math.min(hi, Math.max(lo, item.s.freq));
+    if (f === fs[fs.length - 1]) groups[groups.length - 1].push(item);
+    else { fs.push(f); groups.push([item]); }
+  }
+  if (fs[fs.length - 1] !== hi) { fs.push(hi); groups.push([]); }
+  const cap = BM_CAP_PX * zoom, linear = items.length === 0;
+  const need = groups.map(g => g.reduce((sum, item) => sum + item.height, 0));
+  const Y = [BM_TOP], H = [], breaks = [];
+  for (let k = 0; k + 1 < fs.length; k++) {
+    const natural = (fs[k + 1] - fs[k]) * pxPerKhz;
+    const h = linear ? natural : Math.max(need[k], Math.min(natural, cap));
+    H.push(h);
+    Y.push(Y[k] + h);
+    if (h < natural - .5) breaks.push(Y[k] + h / 2);
+  }
+  const last = fs.length - 1;
+  function interval(f) {
+    let i = 0, j = last;
+    while (j - i > 1) { const m = (i + j) >> 1; if (fs[m] <= f) i = m; else j = m; }
+    return i;
+  }
+  function yOf(f) {
+    if (!(f > fs[0])) return Y[0];
+    if (f >= fs[last]) return Y[last];
+    const i = interval(f);
+    return Y[i] + (f - fs[i]) / (fs[i + 1] - fs[i]) * H[i];
+  }
+  function fOf(y) {
+    if (!(y > Y[0])) return fs[0];
+    if (y >= Y[last]) return fs[last];
+    let i = 0, j = last;
+    while (j - i > 1) { const m = (i + j) >> 1; if (Y[m] <= y) i = m; else j = m; }
+    return fs[i] + (y - Y[i]) / H[i] * (fs[i + 1] - fs[i]);
+  }
+  const placed = [];
+  groups.forEach((group, k) => {
+    let y = Y[k];
+    for (const item of group) {
+      placed.push({ ...item, trueY: Y[k], pillY: y, center: y + item.height / 2 });
+      y += item.height;
+    }
+  });
+  // Step per interval from its local scale. A tick inside a tall interval
+  // wins over a crowding neighbour so long stretches always show one.
+  const candidates = [];
+  for (let k = 0; k < H.length; k++) {
+    const a = fs[k], b = fs[k + 1], local = H[k] / (b - a);
+    const step = BM_TICK_STEPS.find(t => t * local >= BM_TICK_GAP) || BM_TICK_STEPS[BM_TICK_STEPS.length - 1];
+    const required = H[k] >= BM_TICK_REQUIRED;
+    for (let f = Math.ceil(a / step) * step; f < b || (k === H.length - 1 && f === b); f += step) {
+      candidates.push({ f, y: yOf(f), required, k });
+    }
+  }
+  const ticks = [];
+  for (const c of candidates) {
+    const prev = ticks[ticks.length - 1];
+    if (prev && prev.f === c.f) continue;
+    if (!prev || c.y - prev.y >= BM_TICK_GAP) ticks.push(c);
+    else if (c.required && !prev.required && (ticks.length < 2 || c.y - ticks[ticks.length - 2].y >= BM_TICK_GAP)) ticks[ticks.length - 1] = c;
+  }
+  // A tall interval that lost every tick to crowding gets back the one
+  // nearest its middle; plain neighbours too close to it give way.
+  for (let k = 0; k < H.length; k++) {
+    if (H[k] < BM_TICK_REQUIRED || ticks.some(t => t.f >= fs[k] && t.f < fs[k + 1])) continue;
+    const mid = Y[k] + H[k] / 2;
+    let best = null;
+    for (const c of candidates) if (c.k === k && c.f < fs[k + 1] && (!best || Math.abs(c.y - mid) < Math.abs(best.y - mid))) best = c;
+    if (!best) continue;
+    for (let i = ticks.length - 1; i >= 0; i--) if (!ticks[i].required && Math.abs(ticks[i].y - best.y) < BM_TICK_GAP) ticks.splice(i, 1);
+    if (ticks.some(t => Math.abs(t.y - best.y) < BM_TICK_GAP)) continue;
+    ticks.push(best);
+    ticks.sort((a, b) => a.f - b.f);
+  }
+  return { placed, ticks, breaks, total: Y[last] + need[last], yOf, fOf };
+}
+
+// The reader's anchor (ADR-0437): the topmost row in view keeps its screen
+// position; failing that the next row that was in view; failing that the
+// frequency at the top edge. A view resting at the very top stays there.
+function bandMapAnchor(prev, next, top, viewHeight, gliding) {
+  if (top <= 0 && !gliding) return 0;
+  const rows = new Map(next.placed.map(p => [bandMapKey(p.s), p]));
+  for (const p of prev.placed) {
+    if (p.pillY + p.height <= top) continue;
+    if (p.pillY >= top + viewHeight) break;
+    const q = rows.get(bandMapKey(p.s));
+    if (q) return Math.max(0, q.pillY - (p.pillY - top));
+  }
+  return Math.max(0, next.yOf(prev.fOf(top)));
 }
 
 function continentLabel(c) {
@@ -5629,8 +5765,10 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
   const [tip, setTip] = useState(null);
   const scrollRef = useRef(null);
   const centerFreqRef = useRef(null);
+  const layoutRef = useRef(null);
+  const floorRef = useRef(null);
   const motion = useBandGlide(scrollRef);
-  const extent = useRef(null);
+  const compact = useCompactRows();
   useEffect(() => { setTip(null); centerFreqRef.current = null; }, [band]);
   const toggleBmMode = k => setBmModes(m => ({ ...m, [k]: !m[k] }));
 
@@ -5638,32 +5776,44 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
   const focusCont = S.focusCont;
   const { lo, hi } = range;
   const scrollKey = band + "|" + lo;
+  const viewKey = scrollKey + "|" + zoom;
 
   const span = Math.max(20, hi - lo);
   const basePxPerKhz = span <= 60 ? 7.5 : span <= 150 ? 4.5 : span <= 350 ? 3.8 : 2.2;
   const pxPerKhz = basePxPerKhz * zoom;
-  const TOP_PAD = 14;
   const userGrid = S.snap.operatingGrid || S.snap.settings.grid || "";
   const showClubOnBm = S.prefs.bandmapClubLog !== false;
-  // Reserve a second line only for labels that can crowd the call on the
-  // narrow rail. Use the same height for placement and the leader endpoint.
-  const { placed, nextY } = useMemo(() => {
-    let nextY = TOP_PAD;
-    const placed = ordered.map(s => {
-      const trueY = TOP_PAD + (s.freq - lo) * pxPerKhz;
+  // A second line only for rows whose readings can crowd the call: a split,
+  // or a bearing with a ranked club glyph, the 2m axis or a mode over four
+  // characters. Placement and CSS read the same row heights.
+  const items = useMemo(() => {
+    const heights = bandMapRowHeights(compact);
+    return ordered.slice().sort((a, b) => a.freq - b.freq || (a.dxCall < b.dxCall ? -1 : a.dxCall > b.dxCall ? 1 : 0)).map(s => {
       const split = parseSplit(s.comment);
       const bearing = shortPath(userGrid, s.dxGrid || "")?.bearing;
       const az = bearing == null ? "" : String(bearing).padStart(3, "0") + "°";
       const ranked = showClubOnBm && s.clubRank != null && s.clubRank <= 100;
-      const stacked = !!split || (!!az && (ranked || lo >= 100000 || (s.mode || "").length > 3));
-      const height = stacked ? 44 : 24;
-      const pillY = Math.max(trueY, nextY);
-      nextY = pillY + height + 2;
-      return { s, trueY, pillY, center: pillY + height / 2, stacked, split, az };
+      const stacked = !!split || (!!az && (ranked || lo >= 100000 || bandMapShownMode(s.mode).length > 4));
+      return { s, stacked, split, az, height: stacked ? heights.two : heights.one };
     });
-    return { placed, nextY };
-  }, [ordered, lo, pxPerKhz, userGrid, showClubOnBm]);
-  // Keep the full scroll extent, but mount only nearby labels and leaders
+  }, [ordered, lo, userGrid, showClubOnBm, compact]);
+  const layout = useMemo(() => bandMapLayout(items, lo, hi, pxPerKhz, zoom), [items, lo, hi, pxPerKhz, zoom]);
+  const { placed, ticks, breaks } = layout;
+
+  // Keep the reader's row still when the plotted rows change on the same
+  // band, range and zoom. The anchor is computed from layout data before
+  // the browser can clamp the scroll position to a shorter canvas.
+  const el = scrollRef.current;
+  const prevLayout = layoutRef.current;
+  let anchorTo = null;
+  if (el && prevLayout && prevLayout.key === viewKey && prevLayout.layout !== layout) {
+    anchorTo = bandMapAnchor(prevLayout.layout, layout, el.scrollTop, el.clientHeight, motion.running());
+  }
+  if (floorRef.current?.key !== viewKey) floorRef.current = null;
+  if (anchorTo != null) floorRef.current = { key: viewKey, height: anchorTo + el.clientHeight };
+  const totalH = Math.max(460, Math.ceil(layout.total + 18), floorRef.current?.height ?? 0);
+
+  // Keep the full scroll extent, but mount only nearby rows and leaders
   // on a crowded band. One extra screen covers wheel and touch movement.
   const [page, setPage] = useState(0);
   const pageHeight = window.innerHeight || 1;
@@ -5672,35 +5822,16 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
     center >= (page - 1) * pageHeight && center <= (page + 3) * pageHeight) : placed;
   const onScroll = () => {
     if (tip) setTip(null);
-    if (crowded) setPage(Math.floor(scrollRef.current.scrollTop / pageHeight));
+    const port = scrollRef.current;
+    const floor = floorRef.current;
+    if (floor && port.scrollTop + port.clientHeight < floor.height) floor.height = port.scrollTop + port.clientHeight;
+    if (crowded) setPage(Math.floor(port.scrollTop / pageHeight));
   };
-  useLayoutEffect(() => {
-    if (crowded) setPage(Math.floor(scrollRef.current.scrollTop / pageHeight));
-  }, [crowded, pageHeight]);
-  // Retain only the axis extent for this band/range, never old labels or
-  // heat. A station moving lower must not shrink the map under the reader.
-  const dataEnd = ordered.length ? Math.max(ordered[ordered.length - 1].freq + 15, lo + 50) : lo + 80;
-  const prior = extent.current?.key === scrollKey ? extent.current : null;
-  const maxDataFreq = Math.min(hi, Math.max(dataEnd, prior?.end ?? lo, lo + (nextY - 22) / pxPerKhz));
-  // Crowded labels can extend below the last tick. Keep enough bottom space
-  // for that tick to stay put, but never retain screens of empty label space.
-  let totalH = Math.max(460, Math.ceil(Math.max((maxDataFreq - lo) * pxPerKhz + 40, nextY + 18)));
-  if (prior?.zoom === zoom && prior.height > totalH) {
-    const limit = Math.ceil((hi - lo) * pxPerKhz + TOP_PAD + scrollRef.current.clientHeight);
-    totalH = Math.max(totalH, Math.min(prior.height, limit));
-  }
-  extent.current = { key: scrollKey, zoom, end: maxDataFreq, height: totalH };
-  const tickStep = zoom >= 8 ? 1 : zoom >= 4 ? 2 : zoom >= 2 ? 5 : (span <= 100 ? 5 : 10);
-  const ticks = [];
-  for (let f = Math.ceil(lo / tickStep) * tickStep; f <= maxDataFreq; f += tickStep) {
-    ticks.push({ f, y: TOP_PAD + (f - lo) * pxPerKhz });
-  }
-  const segs = (DATA.SEGMENTS[band] || []).map(([a, b, k]) => [Math.max(a, lo), Math.min(b, maxDataFreq), k]).filter(([a, b]) => a < b);
 
   let heatFillPath = "", heatEdgePath = "";
   if (showHeat && heatSamples.length) {
     const binKhz = span <= 80 ? 1 : span <= 200 ? 2 : 3;
-    const nBins = Math.max(4, Math.ceil((maxDataFreq - lo) / binKhz) + 1);
+    const nBins = Math.max(4, Math.ceil((hi - lo) / binKhz) + 1);
     const raw = new Float32Array(nBins);
     for (const hs of heatSamples) {
       const idx = Math.floor((hs.freq - lo) / binKhz);
@@ -5717,12 +5848,13 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
       const scale = Math.min(1, peak / 2.5);
       const pts = [];
       for (let i = 0; i < nBins; i++) {
-        const y = TOP_PAD + (i + 0.5) * binKhz * pxPerKhz;
+        // Bins stay in kHz; the stretched scale places them.
+        const y = layout.yOf(lo + (i + 0.5) * binKhz);
         const norm = Math.pow(sm[i] / peak, 0.72) * scale;
         const x = 52 + (norm > 0.01 ? 1.2 + norm * 14.3 : 0);
         pts.push([x, y]);
       }
-      const firstY = TOP_PAD.toFixed(1);
+      const firstY = BM_TOP.toFixed(1);
       const lastPtY = pts[pts.length - 1][1].toFixed(1);
       const coords = pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`);
       heatFillPath = `M 52 ${firstY} L ` + coords.join(" L ") + ` L 52 ${lastPtY} Z`;
@@ -5742,11 +5874,8 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
     const i = steps.indexOf(zoom);
     const next = Math.max(0, Math.min(steps.length - 1, i + dir));
     if (next !== i) {
-      const el = scrollRef.current;
-      if (el) {
-        const centerY = el.scrollTop + el.clientHeight / 2;
-        centerFreqRef.current = lo + (centerY - TOP_PAD) / pxPerKhz;
-      }
+      const port = scrollRef.current;
+      if (port) centerFreqRef.current = layout.fOf(port.scrollTop + port.clientHeight / 2);
       setZoom(steps[next]);
     }
   };
@@ -5760,14 +5889,27 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
     const f = centerFreqRef.current;
     if (f == null) return;
     centerFreqRef.current = null;
-    const el = scrollRef.current;
-    el.scrollTop = Math.max(0, TOP_PAD + (f - lo) * pxPerKhz - el.clientHeight / 2);
+    const port = scrollRef.current;
+    port.scrollTop = Math.max(0, layout.yOf(f) - port.clientHeight / 2);
   }, [zoom]);
+  useLayoutEffect(() => {
+    const port = scrollRef.current;
+    if (anchorTo != null && Math.abs(port.scrollTop - anchorTo) >= .5) {
+      const delta = anchorTo - port.scrollTop;
+      port.scrollTop = anchorTo;
+      motion.shift(delta);
+    }
+    layoutRef.current = { key: viewKey, layout };
+    if (crowded) {
+      const p = Math.floor(port.scrollTop / pageHeight);
+      if (p !== page) setPage(p);
+    }
+  });
   const onWheel = e => {
     if (e.ctrlKey) { e.preventDefault(); stepZoom(e.deltaY < 0 ? 1 : -1); }
     else motion.wheel(e);
   };
-  return html`<aside class="bm-rail" aria-label=${"Bandmap for " + band}>
+  return html`<aside class=${cls("bm-rail", !compact && "bm-touch")} aria-label=${"Bandmap for " + band}>
     <div class="bm-rail-head">
       <div class="bm-rtop">
         <h2><span class="bdot" style=${`--bc:${BAND_COLOR[band] || "var(--accent)"}`}></span>${band}${focusCont ? html`<button type="button" class="bm-cont-pill" title=${"Clear " + focusCont + " filter"} onClick=${() => set({ focusCont: "", openingFocus: null })}>${focusCont} ×</button>` : null}</h2>
@@ -5788,62 +5930,205 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
         <button type="button" class=${cls("bm-chip", upper && "on")} onClick=${() => setUpper(true)}>Upper</button>
       </div>` : null}
     </div>
-    <div class="bm-vscroll" ref=${scrollRef} onScroll=${onScroll} onWheel=${onWheel}>
-      <div class="bm-vcanvas" style=${`height:${totalH}px;--axis-extra:${lo >= 100000 ? 10 : 0}px`}>
-        <div class="bm-vaxis">
-          ${segs.map(([a, b, k]) => html`<div class=${"bm-vseg " + k} style=${`top:${TOP_PAD + (a - lo) * pxPerKhz}px;height:${(b - a) * pxPerKhz}px`}></div>`)}
-          ${ticks.map(t => html`<span class="bm-vtick" key=${t.f} style=${`top:${t.y}px`}>${t.f}</span>`)}
+    <div class="bm-body">
+      <${BandOverview} lo=${lo} hi=${hi} layout=${layout} ordered=${ordered} scrollRef=${scrollRef} motion=${motion} />
+      <div class="bm-vscroll" id="bm-vscroll" ref=${scrollRef} onScroll=${onScroll} onWheel=${onWheel}>
+        <div class="bm-vcanvas" style=${`height:${totalH}px;--axis-extra:${lo >= 100000 ? 10 : 0}px`}>
+          <div class="bm-vaxis">
+            ${ticks.map(t => html`<span class="bm-vtick" key=${t.f} style=${`top:${t.y}px`}>${t.f}</span>`)}
+            ${breaks.map(y => html`<span class="bm-vbreak" key=${"b" + y.toFixed(1)} style=${`top:${y}px`} aria-hidden="true">≈</span>`)}
+          </div>
+          <svg class="bm-vsvg" height=${totalH} style=${`height:${totalH}px`} aria-hidden="true">
+            ${heatFillPath ? html`<defs>
+              <linearGradient id="bm-heat-fill" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity=".08" />
+                <stop offset="35%" stop-color="#22d3ee" stop-opacity=".36" />
+                <stop offset="70%" stop-color="#fbbf24" stop-opacity=".62" />
+                <stop offset="100%" stop-color="#f97316" stop-opacity=".88" />
+              </linearGradient>
+              <linearGradient id="bm-heat-edge" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity=".25" />
+                <stop offset="45%" stop-color="#22d3ee" stop-opacity=".75" />
+                <stop offset="78%" stop-color="#fbbf24" stop-opacity=".95" />
+                <stop offset="100%" stop-color="#fb923c" stop-opacity="1" />
+              </linearGradient>
+            </defs>` : null}
+            ${ticks.map(t => html`<line key=${"g" + t.f} class="bm-vgrid" x1="52" x2="100%" y1=${t.y.toFixed(1)} y2=${t.y.toFixed(1)} />`)}
+            ${heatFillPath ? html`<path class="bm-heat-fill" d=${heatFillPath} fill="url(#bm-heat-fill)" /><path class="bm-heat-edge" d=${heatEdgePath} fill="none" stroke="url(#bm-heat-edge)" stroke-width="1.25" stroke-linejoin="round" />` : null}
+            ${visible.map(({ s, trueY, center }) => html`<path key=${s.id} d=${`M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke="var(--line-2)" stroke-width="1" opacity=".55" />`)}
+          </svg>
+          ${visible.map(({ s, pillY, stacked, split, az }) => {
+            const isWatch = watchHit(s.dxCall);
+            const isSel = S.selSpot && S.selSpot.id === s.id;
+            const ageMs = now - s.t;
+            const ageCls = ageMs > 360_000 ? "age-old" : ageMs > 120_000 ? "age-mid" : "";
+            const solar = spotSolarState(s, now);
+            const heard = whoHeard(s);
+            const text = s.dxCall + " - " + hoverText(s, split, solar, az) + (heard ? " · " + heard.text : "");
+            return html`<button type="button" key=${s.id} data-call=${s.dxCall} class=${cls("bm-vspot", stacked && "stacked", isWatch && "watch", isSel && "sel", ageCls)} style=${`top:${pillY}px`}
+              onMouseEnter=${e => { highlightCall(s.dxCall); const r = e.currentTarget.getBoundingClientRect(); setTip({ text, x: Math.min(window.innerWidth - 320, r.right + 8), y: Math.max(8, r.top - 2) }); }}
+              onMouseLeave=${() => { highlightCall(null); setTip(null); }}
+              onClick=${() => { setTip(null); set({ selSpot: s, drawer: "spot" }); }}>
+              ${showClubOnBm ? html`<${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} />` : null}
+              <span class="bm-vcall">${s.dxCall}</span>${heard ? html`<${EarMark} size=${11} heard=${heard} />` : null}
+              ${split ? html`<span class="bm-vsplit" title=${split.detail}>${split.tag}</span>` : null}
+              <span class="bm-readings">
+              ${az ? html`<span class="bm-vaz">${az}</span>` : null}
+              <${SolarIcon} state=${solar} size=${11} />
+              <span class="bm-vmode">${bandMapShownMode(s.mode)}</span>
+              <${PathGlyph} cls=${s.path} size="sm" />
+              </span>
+            </button>`;
+          })}
         </div>
-        <svg class="bm-vsvg" height=${totalH} style=${`height:${totalH}px`} aria-hidden="true">
-          ${heatFillPath ? html`<defs>
-            <linearGradient id="bm-heat-fill" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#38bdf8" stop-opacity=".08" />
-              <stop offset="35%" stop-color="#22d3ee" stop-opacity=".36" />
-              <stop offset="70%" stop-color="#fbbf24" stop-opacity=".62" />
-              <stop offset="100%" stop-color="#f97316" stop-opacity=".88" />
-            </linearGradient>
-            <linearGradient id="bm-heat-edge" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#38bdf8" stop-opacity=".25" />
-              <stop offset="45%" stop-color="#22d3ee" stop-opacity=".75" />
-              <stop offset="78%" stop-color="#fbbf24" stop-opacity=".95" />
-              <stop offset="100%" stop-color="#fb923c" stop-opacity="1" />
-            </linearGradient>
-          </defs>` : null}
-          ${ticks.map(t => html`<line key=${"g" + t.f} class="bm-vgrid" x1="52" x2="100%" y1=${t.y.toFixed(1)} y2=${t.y.toFixed(1)} />`)}
-          ${heatFillPath ? html`<path class="bm-heat-fill" d=${heatFillPath} fill="url(#bm-heat-fill)" /><path class="bm-heat-edge" d=${heatEdgePath} fill="none" stroke="url(#bm-heat-edge)" stroke-width="1.25" stroke-linejoin="round" />` : null}
-          ${visible.map(({ s, trueY, center }) => html`<path key=${s.id} d=${`M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke="var(--line-2)" stroke-width="1" opacity=".55" />`)}
-        </svg>
-        ${visible.map(({ s, pillY, stacked, split, az }) => {
-          const isWatch = watchHit(s.dxCall);
-          const isSel = S.selSpot && S.selSpot.id === s.id;
-          const ageMs = now - s.t;
-          const ageCls = ageMs > 360_000 ? "age-old" : ageMs > 120_000 ? "age-mid" : "";
-          const solar = spotSolarState(s, now);
-          const heard = whoHeard(s);
-          const text = s.dxCall + " - " + hoverText(s, split, solar, az) + (heard ? " · " + heard.text : "");
-          return html`<button type="button" key=${s.id} data-call=${s.dxCall} class=${cls("bm-vspot", stacked && "stacked", isWatch && "watch", isSel && "sel", ageCls)} style=${`top:${pillY}px`}
-            onMouseEnter=${e => { highlightCall(s.dxCall); const r = e.currentTarget.getBoundingClientRect(); setTip({ text, x: Math.min(window.innerWidth - 320, r.right + 8), y: Math.max(8, r.top - 2) }); }}
-            onMouseLeave=${() => { highlightCall(null); setTip(null); }}
-            onClick=${() => { setTip(null); set({ selSpot: s, drawer: "spot" }); }}>
-            ${showClubOnBm ? html`<${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} />` : null}
-            <span class="bm-vcall">${s.dxCall}</span>${heard ? html`<${EarMark} size=${11} heard=${heard} />` : null}
-            ${split ? html`<span class="bm-vsplit" title=${split.detail}>${split.tag}</span>` : null}
-            <span class="bm-readings">
-            ${az ? html`<span class="bm-vaz">${az}</span>` : null}
-            <${SolarIcon} state=${solar} size=${11} />
-            <span class="bm-vmode">${!s.mode || s.mode === "UNKNOWN" ? "—" : s.mode}</span>
-            <${PathGlyph} cls=${s.path} size="sm" />
-            </span>
-          </button>`;
-        })}
       </div>
     </div>
     <div class="bm-rail-foot">
-      <div class="bm-leg"><span><i style="background:#3b82f6"></i>CW</span><span><i style="background:#8b5cf6"></i>Digi</span><span><i style="background:#f59e0b"></i>Phone</span></div>
-      <div class="bm-foot-r"><button type="button" class=${cls("bm-heat-btn", showHeat && "on")} aria-pressed=${showHeat ? "true" : "false"} title="Toggle 15-minute spot activity heat ribbon" onClick=${() => setShowHeat(v => !v)}>Heat</button><span class="mono">${tickStep} kHz</span></div>
+      <div class="bm-foot-r"><button type="button" class=${cls("bm-heat-btn", showHeat && "on")} aria-pressed=${showHeat ? "true" : "false"} title="Toggle 15-minute spot activity heat ribbon" onClick=${() => setShowHeat(v => !v)}>Heat</button></div>
     </div>
     ${tip ? html`<div class="bm-tooltip show" role="tooltip" style=${`left:${tip.x}px;top:${tip.y}px`}>${tip.text}</div>` : null}
   </aside>`;
+}
+
+// Whole-band overview beside the map (ADR-0437): the current window on an
+// even scale, darker where more plotted stations sit, with a box for the
+// part in view. Pressing or dragging centres that frequency in the map.
+// Work is bounded by the strip's pixel height and redraws once per frame.
+function BandOverview({ lo, hi, layout, ordered, scrollRef, motion }) {
+  const ref = useRef(null);
+  const canvasRef = useRef(null);
+  const boxRef = useRef(null);
+  const tipRef = useRef(null);
+  const dragging = useRef(null);
+  const live = useRef(null);
+  const pending = useRef({ frame: 0, draw: false });
+  live.current = { lo, hi, layout, ordered };
+  const [size, setSize] = useState(0);
+  const place = () => {
+    const strip = ref.current, port = scrollRef.current, box = boxRef.current;
+    if (!strip || !port || !box) return;
+    const { lo, hi, layout } = live.current;
+    const h = strip.clientHeight, span = hi - lo;
+    const f0 = layout.fOf(port.scrollTop), f1 = layout.fOf(port.scrollTop + port.clientHeight);
+    const top = (f0 - lo) / span * h;
+    box.style.top = top.toFixed(1) + "px";
+    box.style.height = Math.max(4, (f1 - f0) / span * h).toFixed(1) + "px";
+    const fc = Math.round(layout.fOf(port.scrollTop + port.clientHeight / 2));
+    strip.setAttribute("aria-valuenow", String(fc));
+    strip.setAttribute("aria-valuetext", fc + " kHz");
+  };
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setSize(n => n + 1));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  const draw = () => {
+    const strip = ref.current, canvas = canvasRef.current;
+    if (!strip || !canvas) return;
+    const { lo, hi, ordered } = live.current;
+    const scale = (TEXT_SCALE[S.prefs.textSize] || 1) * (window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(strip.clientWidth * scale)), h = Math.max(1, Math.round(strip.clientHeight * scale));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const g = canvas.getContext("2d");
+    g.clearRect(0, 0, w, h);
+    const bins = new Float32Array(h);
+    for (const s of ordered) bins[Math.min(h - 1, Math.max(0, Math.floor((s.freq - lo) / (hi - lo) * h)))]++;
+    const r = Math.max(1, Math.round(2 * scale));
+    const smooth = new Float32Array(h);
+    let peak = 0;
+    for (let i = 0; i < h; i++) {
+      let v = 0;
+      for (let d = -r; d <= r; d++) if (i + d >= 0 && i + d < h) v += bins[i + d] * (r + 1 - Math.abs(d));
+      smooth[i] = v;
+      if (v > peak) peak = v;
+    }
+    if (peak > 0) {
+      g.fillStyle = getComputedStyle(strip).color;
+      const pad = Math.round(2 * scale);
+      for (let i = 0; i < h; i++) {
+        if (!smooth[i]) continue;
+        g.globalAlpha = .18 + .82 * Math.pow(smooth[i] / peak, .6);
+        g.fillRect(pad, i, w - 2 * pad, 1);
+      }
+      g.globalAlpha = 1;
+    }
+  };
+  // Draw and place at most once per animation frame, after the map has
+  // re-anchored its scroll position in its own layout effect.
+  const schedule = redraw => {
+    const p = pending.current;
+    if (redraw) p.draw = true;
+    if (!p.frame) p.frame = requestAnimationFrame(() => {
+      p.frame = 0;
+      if (p.draw) { p.draw = false; draw(); }
+      place();
+    });
+  };
+  useEffect(() => {
+    const port = scrollRef.current;
+    const onScroll = () => schedule(false);
+    port.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(pending.current.frame); pending.current.frame = 0; port.removeEventListener("scroll", onScroll); };
+  }, []);
+  useLayoutEffect(() => schedule(true), [ordered, lo, hi, size, S.prefs.textSize]);
+  useLayoutEffect(() => schedule(false));
+  const freqAt = clientY => {
+    const r = ref.current.getBoundingClientRect();
+    return lo + Math.min(1, Math.max(0, (clientY - r.top) / (r.height || 1))) * (hi - lo);
+  };
+  const jump = (f, smooth) => {
+    const port = scrollRef.current;
+    const target = Math.max(0, layout.yOf(f) - port.clientHeight / 2);
+    if (smooth) motion.glide(target);
+    else { motion.stop(); port.scrollTop = target; }
+  };
+  const showTip = (clientY, f) => {
+    const t = tipRef.current, r = ref.current.getBoundingClientRect();
+    t.textContent = Math.round(f) + " kHz";
+    t.style.left = (r.right + 6) + "px";
+    t.style.top = Math.max(8, clientY - 10) + "px";
+    t.hidden = false;
+  };
+  const onPointerDown = e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    motion.stop();
+    // Capture keeps a drag on the strip; a pointer the browser no longer
+    // tracks cannot be captured, which must not cancel the jump.
+    try { ref.current.setPointerCapture(e.pointerId); } catch {}
+    dragging.current = { y: e.clientY, moved: false };
+    jump(freqAt(e.clientY), true);
+  };
+  // A press becomes a drag only after 3 px, so a slightly unsteady click
+  // or tap still glides; a drag then follows the pointer at once.
+  const onPointerMove = e => {
+    const f = freqAt(e.clientY);
+    if (e.pointerType === "mouse") showTip(e.clientY, f);
+    const drag = dragging.current;
+    if (!drag) return;
+    if (!drag.moved && Math.abs(e.clientY - drag.y) < 3) return;
+    drag.moved = true;
+    jump(f, false);
+  };
+  const endDrag = () => { dragging.current = null; };
+  const onKeyDown = e => {
+    const port = scrollRef.current, view = port.clientHeight;
+    const to = { ArrowDown: port.scrollTop + view, PageDown: port.scrollTop + view, ArrowUp: port.scrollTop - view,
+      PageUp: port.scrollTop - view, Home: 0, End: port.scrollHeight }[e.key];
+    if (to == null) return;
+    e.preventDefault();
+    motion.glide(to);
+  };
+  return html`<div class="bm-overview" ref=${ref} role="scrollbar" tabindex="0" aria-label="Band overview"
+    aria-controls="bm-vscroll" aria-orientation="vertical" aria-valuemin=${lo} aria-valuemax=${hi}
+    onPointerDown=${onPointerDown} onPointerMove=${onPointerMove} onPointerUp=${endDrag} onPointerCancel=${endDrag}
+    onLostPointerCapture=${endDrag} onPointerLeave=${() => { tipRef.current.hidden = true; }} onKeyDown=${onKeyDown}>
+    <canvas ref=${canvasRef} aria-hidden="true"></canvas>
+    <div class="bm-ov-box" ref=${boxRef} aria-hidden="true"></div>
+    <div class="bm-tooltip show bm-ov-tip" ref=${tipRef} role="tooltip" hidden></div>
+  </div>`;
 }
 
 // ---------------------------------------------------------------- spot drawer

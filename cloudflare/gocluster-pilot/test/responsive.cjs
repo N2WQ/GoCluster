@@ -947,7 +947,8 @@ test("Spots uses the available height across the short-window breakpoint", async
     const table = section.querySelector(".spot-scroll");
     const tableBounds = table.getBoundingClientRect();
     const tableBottom = Math.min(tableBounds.bottom, innerHeight);
-    const footerBottom = section.querySelector(".tfoot").getBoundingClientRect().bottom;
+    // Without a notice the Spots footer is absent, so measure the list's own bottom.
+    const footerBottom = (section.querySelector(".tfoot") || table).getBoundingClientRect().bottom;
     const panelBottom = section.closest(".main").getBoundingClientRect().bottom;
     const dockBottom = document.querySelector(".console").getBoundingClientRect().bottom;
     const visibleRows = Array.from(table.querySelectorAll(".row")).filter(row => {
@@ -961,7 +962,7 @@ test("Spots uses the available height across the short-window breakpoint", async
   assert.ok(before.visibleRows > 0, "the loaded Spots list must show rows");
   await page.setViewportSize({ ...viewport, height: 680 });
   const shorter = await layout();
-  assert.ok(shorter.footerGap <= 2, `${shorter.footerGap}px of unused space below the Spots footer`);
+  assert.ok(shorter.footerGap <= 2, `${shorter.footerGap}px of unused space below the Spots list`);
   assert.ok(shorter.dockBottom <= 680, "the collapsed command console must fit on screen");
   assert.ok(shorter.visibleRows >= before.visibleRows - 1,
     `a one-pixel resize reduced the visible rows from ${before.visibleRows} to ${shorter.visibleRows}`);

@@ -111,6 +111,20 @@ effect and its dot stays on the folded line; clear it with ×
 in the bandmap header or the status line. The rail's ‹ button still collapses
 the whole rail.
 
+Every station sits at its own frequency. Where stations are close together the
+scale stretches to give each row room, and empty stretches get shorter; the
+tick labels follow the stretch and a "≈" mark shows each shortened gap. With
+no stations the scale is even. The − and + buttons set the overall size. Rows
+are 20 pixels tall with a mouse on a wide window and 24 pixels on touch screens
+or narrow windows, the same rule as the Spots list. A row takes a second line
+only for a split or when its readings would crowd the call.
+
+The thin strip beside the map shows the whole band on an even scale. Darker
+marks mean more stations, and the box shows the part of the band in view.
+Click the strip to glide there or drag it to move at once. With the strip
+focused, the Up and Down arrows and Page Up and Page Down move one screen at a
+time, and Home and End go to the band edges.
+
 Select **10m** in the band strip to choose its frequency range. **Lower**
 opens at 28.000–28.700 MHz and includes 28.700 MHz. **Upper** shows frequencies
 above 28.700 through 29.700 MHz. Select a station on the map to see its spot details.
@@ -198,7 +212,7 @@ On a short screen, scroll the page to move between the views and the command con
 
 At the top of Spots, new rows glide in together. A repeat moves its group to the top. Updates wait while you press a row so you can finish the click. Scroll down to pause and return to the top to resume. A large burst catches up in one movement. With reduced motion enabled on your device, updates appear immediately.
 
-On the vertical bandmap, switching bands or 10m ranges takes you to the first plotted station, or the start of an empty range. New reports leave the scale where you put it. The scale can stay extended after a station disappears until you change bands or ranges. Mouse wheel steps glide, while fine scrolling and touch gestures use the browser’s own scrolling. Ctrl+wheel zooms around the center frequency. Reduced motion disables the added glides.
+On the vertical bandmap, switching bands or 10m ranges takes you to the first plotted station, or the start of an empty range. When stations arrive, leave or move, the row at the top of the view stays where it is; if that station leaves, the next row you could see stays instead. A view at the very top stays at the top. Mouse wheel steps glide, while fine scrolling and touch gestures use the browser’s own scrolling. Ctrl+wheel zooms around the center frequency. Reduced motion disables the added glides.
 
 The call confidence badge shows `?` and `B` in red, `S` in yellow, `P` in light green, `V` in dark green, and `C` in blue. An unrated spot shows a neutral dot.
 
