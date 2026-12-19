@@ -36,6 +36,13 @@ GitHub rejected the built-in Actions integration as an exception to an
 update restriction (HTTP 422). It accepted the dedicated App on a disabled
 test rule. Acceptance alone cannot demonstrate a protected write.
 
+The [December 19 writer check](https://github.com/N2WQ/GoCluster/actions/runs/50517198800)
+advanced a disposable protected branch from `5046fcdf` to `0dc25622`.
+GitHub rule suite `5954812319` attributed the update to
+`gocluster-release-history[bot]`. Only the update restriction used the
+App exception. Both integrity checks passed. The test branch and its
+rules were removed. This exercise published no release.
+
 ## Decision linkage
 
 [ADR-0434](../decisions/ADR-0434-release-history-writer.md) separates
