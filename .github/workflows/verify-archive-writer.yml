@@ -1,0 +1,66 @@
+name: Verify archive writer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: >-
+      github.repository == 'N2WQ/GoCluster' && github.repository_id == '1096767754' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.actor == 'N2WQ' && github.actor_id == '184327995' &&
+      github.triggering_actor == github.actor
+    environment: release-history-writer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check protected test branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/N2WQ/GoCluster/branches/verify-history-writer |
+            jq -e '.protected and .commit.sha == "5046fcdf9be2e5056a1a5e72959035476aeba315"'
+      - name: Authorize protected history updates
+        id: history
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.HISTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HISTORY_APP_PRIVATE_KEY }}
+          owner: N2WQ
+          repositories: GoCluster
+          permission-contents: write
+      - name: Advance only the disposable branch by one known commit
+        env:
+          HISTORY_TOKEN: ${{ steps.history.outputs.token }}
+          HISTORY_INSTALLATION: ${{ steps.history.outputs.installation-id }}
+          HISTORY_APP: ${{ steps.history.outputs.app-slug }}
+        shell: python
+        run: |
+          import base64, os, pathlib, subprocess, tempfile
+          token = os.environ.pop("HISTORY_TOKEN")
+          if (not token.strip() or os.environ["HISTORY_INSTALLATION"] != "194929888"
+                  or os.environ["HISTORY_APP"] != "gocluster-release-history"):
+              raise RuntimeError("unexpected history writer")
+          parent = "5046fcdf9be2e5056a1a5e72959035476aeba315"
+          target = "0dc256220a182fa2ddc93dfc27cc1445ad1c4510"
+          ref = "refs/heads/verify-history-writer"
+          if subprocess.check_output(["git", "rev-parse", target + "^"], text=True).strip() != parent:
+              raise RuntimeError("unexpected parent")
+          with tempfile.TemporaryDirectory() as hooks:
+              hook = pathlib.Path(hooks, "pre-push")
+              hook.write_text("#!/bin/sh\nread -r src new dest old && "
+                              f'test "$new $dest $old" = "{target} {ref} {parent}" && ! read -r extra\n')
+              hook.chmod(0o700)
+              auth = base64.b64encode(("x-access-token:" + token).encode()).decode()
+              env = dict(PATH=os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null",
+                         GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraHeader",
+                         GIT_CONFIG_VALUE_0="Authorization: Basic " + auth)
+              subprocess.run(["git", "-c", "core.hooksPath=" + hooks, "-c", "http.followRedirects=false",
+                              "push", "--no-force", "https://github.com/N2WQ/GoCluster.git", target + ":" + ref],
+                             env=env, timeout=90, check=True)
