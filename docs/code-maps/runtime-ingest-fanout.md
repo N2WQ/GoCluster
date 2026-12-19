@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `c7ccd180844b494b`
+- Source fingerprint: `830f7c6b170b247f`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 67 | 241 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 242 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 92 |
 | `dxcluster/telnet` | `telnet` | 97 | 211 |
@@ -202,6 +202,7 @@ Source files:
 - `internal/cluster/path_reporting.go`
 - `internal/cluster/peer_publication.go`
 - `internal/cluster/prop_capture.go`
+- `internal/cluster/prop_capture_dx.go`
 - `internal/cluster/prop_report_scheduler.go`
 - `internal/cluster/rbn_feed_activity.go`
 - `internal/cluster/rbn_node_locations.go`
@@ -410,6 +411,7 @@ Test files:
 - `internal/cluster/peer_publication_bench_test.go`
 - `internal/cluster/peer_runtime_test.go`
 - `internal/cluster/peer_spot_admission_test.go`
+- `internal/cluster/prop_capture_dx_test.go`
 - `internal/cluster/prop_capture_test.go`
 - `internal/cluster/prop_prior_feeds_runtime_test.go`
 - `internal/cluster/prop_report_rooted_test.go`
@@ -1151,6 +1153,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0436](../decisions/ADR-0436-enriched-propagation-capture.md) | Accepted | 2026-12-19 | propagation, capture, operations | `path:internal/cluster` |
 | [ADR-0435](../decisions/ADR-0435-secondary-frequency-changes-on.md) | Accepted | 2026-12-19 | dedup, config, operations | `path:internal/cluster` |
 | [ADR-0431](../decisions/ADR-0431-dxspider-password.md) | Accepted | 2026-12-18 | peer | `area:peer, path:peer` |
 | [ADR-0428](../decisions/ADR-0428-whospotsme-machine-record-and-console.md) | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | `area:commands, area:telnet, path:commands, path:telnet` |

@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0436 | Separate enriched propagation captures | Accepted | 2026-12-19 | propagation, capture, operations | none | none | [ADR-0436](decisions/ADR-0436-enriched-propagation-capture.md) |
 | ADR-0435 | Enable secondary frequency changes in the shipped configuration | Accepted | 2026-12-19 | dedup, config, operations | ADR-0334 (shipped state only) | none | [ADR-0435](decisions/ADR-0435-secondary-frequency-changes-on.md) |
 | ADR-0434 | Dedicated release history writer | Accepted | 2026-12-19 | Release workflow | implements ADR-0433 | none | [ADR-0434](decisions/ADR-0434-release-history-writer.md) |
 | ADR-0433 | Outcome-based automatic release reports and permanent history | Accepted | 2026-12-18 | Release workflow | amends ADR-0366 and ADR-0416 | none | [ADR-0433](decisions/ADR-0433-release-outcomes.md) |

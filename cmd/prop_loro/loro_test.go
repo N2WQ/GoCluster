@@ -512,3 +512,20 @@ func TestEvalPropPriorModeOffsetsBeaconAndOptionR3Parity(t *testing.T) {
 		t.Fatalf("ppCache entries = %d, want 1 shared raw entry across all modes/beacons", len(eng.ppCache))
 	}
 }
+
+func TestSpotFilesIgnoreEnriched(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "enriched"), 0750); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(dir, "spots-2026-12-19-12.csv.gz")
+	for _, path := range []string{root, filepath.Join(dir, "enriched", "dx-2026-12-19-12.csv.gz")} {
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files, err := discoverSpotFiles(dir)
+	if err != nil || len(files) != 1 || files[0] != root {
+		t.Fatalf("legacy inputs %v, %v", files, err)
+	}
+}

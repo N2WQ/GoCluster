@@ -5,7 +5,7 @@
 // by default (nil writer: zero goroutines, zero allocations, zero file handles).
 // Producers enqueue flat value structs non-blockingly and never close ch;
 // clusterRuntime.close() stops all spot/weather producers before calling Stop().
-// The worker owns at most two hourly spot outputs and finishes the older
+// Each stream owns at most two hourly spot outputs and finishes the older
 // stream at each flush while both are open.
 package cluster
 
@@ -30,15 +30,15 @@ import (
 )
 
 const (
-	envPropCaptureDir           = "DXC_PROP_CAPTURE_DIR"
-	propCaptureQueueCap         = 16384
-	propCaptureFlushInterval    = 10 * time.Second
-	propCaptureSWCheckInterval  = 60 * time.Second
-	propCaptureSWHeartbeat      = 5 * time.Minute
-	propCaptureDropLogCooldown  = 5 * time.Minute
-	propCaptureBufSize          = 64 * 1024
-	propCaptureHourLayout       = "2006-01-02-15"
-	propCaptureCSVHeader        = "observed_unix,arrived_unix,band,mode,source,raw_snr_db,ft8_db,de_grid,dx_grid,de_call,de_hash,is_beacon,de_grid_derived,dx_grid_derived\n"
+	envPropCaptureDir          = "DXC_PROP_CAPTURE_DIR"
+	propCaptureQueueCap        = 16384
+	propCaptureFlushInterval   = 10 * time.Second
+	propCaptureSWCheckInterval = 60 * time.Second
+	propCaptureSWHeartbeat     = 5 * time.Minute
+	propCaptureDropLogCooldown = 5 * time.Minute
+	propCaptureBufSize         = 64 * 1024
+	propCaptureHourLayout      = "2006-01-02-15"
+	propCaptureCSVHeader       = "observed_unix,arrived_unix,band,mode,source,raw_snr_db,ft8_db,de_grid,dx_grid,de_call,de_hash,is_beacon,de_grid_derived,dx_grid_derived\n"
 )
 
 type propCaptureSpot struct {
@@ -53,6 +53,8 @@ type propCaptureSpot struct {
 	dxGrid        string
 	deCall        string
 	deHash        uint64
+	dxHash        uint64
+	frequencyHz   int64
 	isBeacon      bool
 	deGridDerived bool
 	dxGridDerived bool
@@ -121,20 +123,19 @@ func (out *propCaptureSpotFile) close() error {
 	return err
 }
 
-// propCaptureWriter owns a single bounded background writer goroutine that
+// propCaptureWriter owns the primary worker and its bounded DX companion. It
 // persists accepted path-predictor observations and causal space-weather/SSN
 // snapshots without blocking hot paths or retaining *spot.Spot pointers.
 type propCaptureWriter struct {
-	dir             string
+	captureStream
+	dx              captureStream
 	flushInterval   time.Duration
 	swCheckInterval time.Duration
 	swHeartbeat     time.Duration
 	weather         *propprior.SpaceWeatherStore
 	poller          *proppriorfeed.Poller
-	logger          *log.Logger
 	nowFn           func() time.Time
 
-	ch   chan propCaptureSpot
 	stop chan struct{}
 	done chan struct{}
 
@@ -143,13 +144,7 @@ type propCaptureWriter struct {
 	started   atomic.Bool
 	stopped   atomic.Bool
 
-	written atomic.Uint64
-	dropped atomic.Uint64
-
 	// Single-goroutine writer state owned exclusively by run().
-	spotFiles         [2]propCaptureSpotFile
-	recentSpotFile    int // most recent successful row, used when both slots are full
-	lineBuf           []byte
 	swFile            *os.File
 	swDayKey          string
 	lastSWGen         uint64
@@ -157,6 +152,23 @@ type propCaptureWriter struct {
 	lastSWWrite       time.Time
 	lastDropLog       time.Time
 	lastReportedDrops uint64
+}
+
+// Each worker owns its own two-hour output cache, buffers and file handles.
+type captureStream struct {
+	dir            string
+	logger         *log.Logger
+	ch             chan propCaptureSpot
+	written        atomic.Uint64
+	dropped        atomic.Uint64
+	extra          *dxCaptureHealth
+	spotFiles      [2]propCaptureSpotFile
+	recentSpotFile int // most recent successful row, used when both slots are full
+	lineBuf        []byte
+}
+
+func newCaptureStream(dir string, logger *log.Logger, capacity int) captureStream {
+	return captureStream{dir: dir, logger: logger, ch: make(chan propCaptureSpot, capacity), lineBuf: make([]byte, 0, 256)}
 }
 
 func newPropCaptureWriter(cfg propCaptureConfig) (*propCaptureWriter, error) {
@@ -196,20 +208,20 @@ func newPropCaptureWriter(cfg propCaptureConfig) (*propCaptureWriter, error) {
 	if nowFn == nil {
 		nowFn = func() time.Time { return time.Now().UTC() }
 	}
-	return &propCaptureWriter{
-		dir:             dir,
+	w := &propCaptureWriter{
+		captureStream:   newCaptureStream(dir, cfg.Logger, qcap),
+		dx:              newCaptureStream(filepath.Join(dir, "enriched"), cfg.Logger, qcap),
 		flushInterval:   flushInterval,
 		swCheckInterval: swCheck,
 		swHeartbeat:     swHeartbeat,
 		weather:         cfg.Weather,
 		poller:          cfg.Poller,
-		logger:          cfg.Logger,
 		nowFn:           nowFn,
-		ch:              make(chan propCaptureSpot, qcap),
 		stop:            make(chan struct{}),
 		done:            make(chan struct{}),
-		lineBuf:         make([]byte, 0, 256),
-	}, nil
+	}
+	w.dx.extra = &dxCaptureHealth{}
+	return w, nil
 }
 
 // Start launches the background capture goroutine once.
@@ -274,6 +286,8 @@ func (w *propCaptureWriter) EnqueueSpot(
 		dxGrid:        dxGrid,
 		deCall:        deCall,
 		deHash:        receiverHash,
+		dxHash:        captureDXHash(s),
+		frequencyHz:   captureFrequencyHz(s),
 		isBeacon:      s.IsBeacon,
 		deGridDerived: s.DEMetadata.GridDerived,
 		dxGridDerived: s.DXMetadata.GridDerived,
@@ -301,7 +315,14 @@ func (w *propCaptureWriter) DroppedCount() uint64 {
 
 func (w *propCaptureWriter) run() {
 	defer close(w.done)
-	defer w.closeAllFiles()
+	dxDone := make(chan struct{})
+	go w.dx.runDX(w.flushInterval, dxDone)
+	// Finalize primary gzip and weather even if secondary I/O is stalled.
+	defer func() {
+		close(w.dx.ch)
+		w.closeAllFiles()
+		<-dxDone
+	}()
 
 	w.writeSpaceWeatherSnapshot(w.nowFn().UTC(), "startup")
 
@@ -318,7 +339,7 @@ func (w *propCaptureWriter) run() {
 			w.writeSpaceWeatherSnapshot(w.nowFn().UTC(), "shutdown")
 			return
 		case rec := <-w.ch:
-			w.writeSpotRecord(rec)
+			w.dispatchSpot(rec)
 		case <-flushTicker.C:
 			w.flushSpots()
 			w.maybeLogDrops(w.nowFn().UTC())
@@ -332,24 +353,40 @@ func (w *propCaptureWriter) drainSpots() {
 	for {
 		select {
 		case rec := <-w.ch:
-			w.writeSpotRecord(rec)
+			w.dispatchSpot(rec)
 		default:
 			return
 		}
 	}
 }
 
-func (w *propCaptureWriter) writeSpotRecord(rec propCaptureSpot) {
+// Only the primary consumer sends to dx.ch, including during the final drain.
+func (w *propCaptureWriter) dispatchSpot(rec propCaptureSpot) {
+	select {
+	case w.dx.ch <- rec:
+	default:
+		w.dx.dropped.Add(1)
+	}
+	w.writeSpotRecord(rec)
+}
+
+func (w *captureStream) writeSpotRecord(rec propCaptureSpot) {
 	hour := time.Unix(rec.observedUnix, 0).UTC().Truncate(time.Hour)
+	if w.extra != nil && w.extra.skip(hour) {
+		return
+	}
 	index, err := w.spotFileForHour(hour)
 	if err != nil {
-		w.logf("Warning: prop capture spot file open (%s): %v", hour.Format(propCaptureHourLayout), err)
+		w.spotError("file open", hour, err)
 		return
 	}
 	out := &w.spotFiles[index]
 	w.lineBuf = appendPropCaptureCSVRow(w.lineBuf[:0], rec)
+	if w.extra != nil {
+		w.lineBuf = appendDXFields(w.lineBuf, rec)
+	}
 	if _, err := out.gz.Write(w.lineBuf); err != nil {
-		w.logf("Warning: prop capture spot write (%s): %v", hour.Format(propCaptureHourLayout), errors.Join(err, out.close()))
+		w.spotError("write", hour, errors.Join(err, out.close()))
 		return
 	}
 	out.dirty = true
@@ -357,7 +394,7 @@ func (w *propCaptureWriter) writeSpotRecord(rec propCaptureSpot) {
 	w.written.Add(1)
 }
 
-func (w *propCaptureWriter) spotFileForHour(hour time.Time) (int, error) {
+func (w *captureStream) spotFileForHour(hour time.Time) (int, error) {
 	available, newest := -1, -1
 	for index := range w.spotFiles {
 		out := &w.spotFiles[index]
@@ -386,15 +423,25 @@ func (w *propCaptureWriter) spotFileForHour(hour time.Time) (int, error) {
 	return available, nil
 }
 
-func (w *propCaptureWriter) openSpotFile(out *propCaptureSpotFile, hour time.Time) error {
-	path := filepath.Join(w.dir, "spots-"+hour.Format(propCaptureHourLayout)+".csv.gz")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+func (w *captureStream) openSpotFile(out *propCaptureSpotFile, hour time.Time) error {
+	name := hour.Format(propCaptureHourLayout) + ".csv.gz"
+	header := propCaptureCSVHeader
+	var f *os.File
+	var err error
+	if w.extra != nil {
+		header = dxCaptureHeader
+		f, err = openDXCapture(w.dir, "dx-"+name)
+	} else {
+		f, err = os.OpenFile(filepath.Join(w.dir, "spots-"+name), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	}
 	if err != nil {
 		return err
 	}
-	info, statErr := f.Stat()
-	writeHeader := statErr == nil && info.Size() == 0
-
+	info, err := f.Stat()
+	if err != nil {
+		return errors.Join(err, f.Close())
+	}
+	writeHeader := info.Size() == 0
 	bw := bufio.NewWriterSize(f, propCaptureBufSize)
 	gz, err := gzip.NewWriterLevel(bw, gzip.BestSpeed)
 	if err != nil {
@@ -402,7 +449,7 @@ func (w *propCaptureWriter) openSpotFile(out *propCaptureSpotFile, hour time.Tim
 		return err
 	}
 	if writeHeader {
-		if _, err := gz.Write([]byte(propCaptureCSVHeader)); err != nil {
+		if _, err := gz.Write([]byte(header)); err != nil {
 			_ = gz.Close()
 			_ = bw.Flush()
 			_ = f.Close()
@@ -413,7 +460,7 @@ func (w *propCaptureWriter) openSpotFile(out *propCaptureSpotFile, hour time.Tim
 	return nil
 }
 
-func (w *propCaptureWriter) flushSpots() {
+func (w *captureStream) flushSpots() {
 	first, second := &w.spotFiles[0], &w.spotFiles[1]
 	if first.file != nil && second.file != nil {
 		if first.hour.After(second.hour) {
@@ -431,21 +478,21 @@ func (w *propCaptureWriter) flushSpots() {
 			err = out.buf.Flush()
 		}
 		if err != nil {
-			hour := out.hour.Format(propCaptureHourLayout)
-			w.logf("Warning: prop capture spot flush (%s): %v", hour, errors.Join(err, out.close()))
+			hour := out.hour
+			w.spotError("flush", hour, errors.Join(err, out.close()))
 			continue
 		}
 		out.dirty = false
 	}
 }
 
-func (w *propCaptureWriter) closeSpotFile(out *propCaptureSpotFile) {
+func (w *captureStream) closeSpotFile(out *propCaptureSpotFile) {
 	if out.file == nil {
 		return
 	}
 	hour := out.hour
 	if err := out.close(); err != nil {
-		w.logf("Warning: prop capture spot close (%s): %v", hour.Format(propCaptureHourLayout), err)
+		w.spotError("close", hour, err)
 	}
 }
 
@@ -554,10 +601,13 @@ func (w *propCaptureWriter) closeSWFile() {
 }
 
 func (w *propCaptureWriter) closeAllFiles() {
+	w.closeSpotFiles()
+	w.closeSWFile()
+}
+func (w *captureStream) closeSpotFiles() {
 	for index := range w.spotFiles {
 		w.closeSpotFile(&w.spotFiles[index])
 	}
-	w.closeSWFile()
 }
 
 func (w *propCaptureWriter) maybeLogDrops(now time.Time) {
@@ -649,7 +699,7 @@ func appendBoolDigit(dst []byte, v bool) []byte {
 	return append(dst, '0')
 }
 
-func (w *propCaptureWriter) logf(format string, args ...any) {
+func (w *captureStream) logf(format string, args ...any) {
 	if w != nil && w.logger != nil {
 		w.logger.Printf(format, args...)
 		return

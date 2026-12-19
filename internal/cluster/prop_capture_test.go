@@ -450,7 +450,7 @@ func BenchmarkPropCaptureWorkerReplay(b *testing.B) {
 	late := func(i int) bool { return i%8 == 0 }
 	report := &spot.Spot{
 		SourceType: spot.SourcePSKReporter, Report: -10,
-		DECallNorm: "W1AW", DEGridNorm: "FN31", DXGridNorm: "JO22",
+		DECallNorm: "W1AW", DEGridNorm: "FN31", DXGridNorm: "JO22", DXCallNorm: "K1ABC", ObservedFrequency: 14075.125,
 	}
 	dir := b.TempDir()
 	replays := 0
@@ -484,6 +484,24 @@ func BenchmarkPropCaptureWorkerReplay(b *testing.B) {
 		members := verifyCaptureFixture(b, runDir, rows, late)
 		b.ReportMetric(float64(members), "members")
 		b.ReportMetric(float64(rows), "rows/replay")
+		if !dxCaptureSupported {
+			continue
+		}
+		if w.dx.written.Load() != rows || w.dx.dropped.Load() != 0 || w.dx.extra.fileErrors != 0 || w.dx.extra.skipped != 0 {
+			b.Fatal("incomplete enriched replay")
+		}
+		dxMembers := 0
+		for _, f := range []struct {
+			name string
+			n    int
+		}{{"dx-2026-11-28-23.csv.gz", rows / 8}, {"dx-2026-11-29-00.csv.gz", rows * 7 / 8}} {
+			dxMembers += readCaptureMembers(b, filepath.Join(runDir, "enriched", f.name), func(line string, row int) {
+				if row == 0 && line != legacyHeader+",dx_hash,frequency_hz" || row > 0 && !strings.HasSuffix(line, ","+capturedK1ABC+",14075125") {
+					b.Fatal(line)
+				}
+			}, f.n+1)
+		}
+		b.ReportMetric(float64(dxMembers), "dx-members")
 		replays++
 		b.StartTimer()
 	}

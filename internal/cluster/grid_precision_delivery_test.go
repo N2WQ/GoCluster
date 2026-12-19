@@ -72,6 +72,7 @@ func TestLegacyGridCopiesRenewReportsThroughDelivery(t *testing.T) {
 				t.Cleanup(p.telnetStabilizer.Stop)
 			} else {
 				s = spot.NewSpot("K1ABC", "N0AAA", 14074, "FT8")
+				s.ObservedFrequency = 14075.125
 				s.Time, s.SourceType, s.HasReport, s.Report = at, spot.SourcePSKReporter, true, -12
 				p.pathPredictor, p.allowedBands = pathTimestampPredictor(), pathTimestampAllowedBands()
 				p.propCapture, capturePath = newGridPrecisionCapture(t, at)
@@ -103,6 +104,7 @@ func TestLegacyGridCopiesRenewReportsThroughDelivery(t *testing.T) {
 				}
 				p.propCapture.Stop()
 				assertGridPrecisionCapture(t, capturePath, "EM12AA", "FN31AB")
+				assertDXCompanion(t, capturePath, "14075125")
 			}
 			writer.Stop()
 			reopened, err := archive.NewWriter(archiveCfg)
@@ -274,6 +276,7 @@ func TestPathOnlyLimitedGridDiagnosticsAndCapture(t *testing.T) {
 	// PSKReporter supplies these projected metadata values before the route split.
 	for _, dx := range []string{"", "FN31ZZ", "FN31AB"} {
 		s := pathTimestampSpot("WSPR", at)
+		s.ObservedFrequency = 14075.625
 		s.DXMetadata.Grid, s.DEMetadata.Grid = dx, "EM12AA"
 		s.InvalidateMetadataCache()
 		processPSKRPathOnlySpot(s, at, predictor, metrics, stats, config.SpotPolicy{}, pathTimestampAllowedBands(), capture)
@@ -285,6 +288,7 @@ func TestPathOnlyLimitedGridDiagnosticsAndCapture(t *testing.T) {
 		t.Fatalf("unexpected path-only outcomes: %+v", got)
 	}
 	capture.Stop()
+	assertDXCompanion(t, capturePath, "14075625")
 	assertGridPrecisionCapture(t, capturePath, "EM12AA", "FN31AB")
 }
 
