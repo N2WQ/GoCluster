@@ -163,7 +163,8 @@ Each cell shows up to five rated tags, ordered best-rated first and then by
 distinct station count (zone tags then by zone number), with `+N` when more
 rated groups exist. Each tag's color uses the best path rating reached by at
 least two of its rated stations (or the single station's rating when only one
-is rated), on the same blue-to-red heat scale used by the Spots path tiles.
+is rated), in the same path colours as the Spots path tiles: warmer and fuller
+as the path opens, with Closed as a dashed outline (ADR-0439).
 Unrated stations appear in the `N not rated` footnote rather than as tags. A
 rated station with no known zone, or no known country in Country mode, counts
 in the main number without a tag.
@@ -220,7 +221,7 @@ At the top of Spots, new rows glide in together. A repeat moves its group to the
 
 On the vertical bandmap, switching bands or 10m ranges takes you to the first plotted station, or the start of an empty range. When stations arrive, leave or move, the row at the top of the view stays where it is; if that station leaves, the next row you could see stays instead. A view at the very top stays at the top. Mouse wheel steps glide, while fine scrolling and touch gestures use the browser’s own scrolling. Ctrl+wheel zooms around the center frequency. Reduced motion disables the added glides.
 
-The call confidence badge shows `?` and `B` in red, `S` in yellow, `P` in light green, `V` in dark green, and `C` in blue. An unrated spot shows a neutral dot.
+The call confidence badge shows `B` in red and `C` in blue. `V`, `P` and `S` are neutral badges, and `?` is a dashed outline with no fill. An unrated spot shows a neutral dot. Red is kept for faults, so it never marks a good path (ADR-0439).
 
 In Spots, **Group repeats** combines human and automated reports of the same DX callsign, band and mode. Each matching arrival renews the 60-second window. Reports arriving at 0, 45 and 75 seconds can share a row. After more than 60 seconds of inactivity, a new report starts another row and the old one stays until it leaves the list. The whole group must fit within 250 Hz for CW and RTTY, 500 Hz for USB and LSB, or 100 Hz for other eligible modes. A series of small frequency changes cannot widen that span. If two groups fit, the one created more recently takes the report.
 
@@ -233,7 +234,8 @@ Click **×3** to expand reports from three distinct spotter callsigns. **×1** m
 Click a DX callsign to open its spot card. On a live connection to a node that
 advertises outlooks, the path section shows the next 24 hours on that spot's
 band and mode, with an hour label every three hours. Each cell uses the path
-colors for favorable, workable, weak, poor and closed. Hover a cell to see both
+colors: deep orange for favorable, amber for workable, pale gold for weak,
+slate for poor and a dashed outline for closed. Hover a cell to see both
 directions, for example `14Z Workable · you hear them Weak · they hear you
 Workable`. The console asks the node once per selection, using the spot's grid
 or else its callsign, and reuses the answer until the next :00 or :30 UTC

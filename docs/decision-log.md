@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0439 | Console colour roles | Accepted | 2026-12-19 | console, ui | none | none | [ADR-0439](decisions/ADR-0439-console-colour-roles.md) |
 | ADR-0438 | Show the best Club Log rank on band buttons | Accepted | 2026-12-19 | console, clublog, ui | none | none | [ADR-0438](decisions/ADR-0438-band-badge-club-log.md) |
 | ADR-0437 | Stretch busy stretches of the console bandmap | Accepted | 2026-12-19 | console, bandmap, ui | none | none | [ADR-0437](decisions/ADR-0437-console-stretched-band-map.md) |
 | ADR-0436 | Separate enriched propagation captures | Accepted | 2026-12-19 | propagation, capture, operations | none | none | [ADR-0436](decisions/ADR-0436-enriched-propagation-capture.md) |

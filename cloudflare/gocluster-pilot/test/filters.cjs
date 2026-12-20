@@ -1523,52 +1523,129 @@ test("in Replay an unreadable draft shows the cue where no status pill appears",
   assert.equal(await page.locator(".status-line .pill.draft").count(), 0);
 });
 
-test("heat-scale PathGlyph and Openings tags meet computed-style contrast across all four themes, selected rows and filter chips", async t => {
+// Colour roles (ADR-0439): the path ramp rises with openness and never uses red, Closed is an
+// outline, "?" is a quiet outline while "B" stays red, rows carry no band colour and mode is plain text.
+// Measurements use computed styles on their real surfaces, in all four themes.
+const COLOR_FNS = `
+  function parseColor(str) {
+    str = String(str).trim();
+    let m = str.match(/^#([0-9a-f]{6})$/i);
+    if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)).concat(1);
+    m = str.match(/rgba?\\((\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?)(?:,\\s*(\\d+(?:\\.\\d+)?))?\\)/);
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+    m = str.match(/color\\(srgb\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)(?:\\s*\\/\\s*([\\d.]+))?\\)/);
+    if (m) return [Number(m[1]) * 255, Number(m[2]) * 255, Number(m[3]) * 255, m[4] === undefined ? 1 : Number(m[4])];
+    m = str.match(/oklch\\(([\\d.]+)(%?)\\s+([\\d.]+)\\s+([\\d.]+)(?:\\s*\\/\\s*([\\d.]+))?\\)/);
+    if (m) {
+      const L = Number(m[1]) / (m[2] ? 100 : 1), C = Number(m[3]), h = Number(m[4]) * Math.PI / 180;
+      const a = C * Math.cos(h), b = C * Math.sin(h);
+      const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+      const mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+      const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+      const lin = [4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * mm + 1.7076147010 * s];
+      const enc = v => { v = Math.min(1, Math.max(0, v)); return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055); };
+      return [...lin.map(enc), m[5] === undefined ? 1 : Number(m[5])];
+    }
+    return null;
+  }
+  function blend(fg, bg) {
+    const a = fg[3];
+    return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1];
+  }
+  function lum(c) {
+    const ch = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+  function cr(c1, c2) {
+    const l1 = lum(c1), l2 = lum(c2);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+  function isRed(c) {
+    const [r, g, b] = c.slice(0, 3).map(v => v / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (d === 0 || l <= 0.08 || l >= 0.92) return false;
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    return s > 0.25 && (h >= 345 || h <= 15);
+  }
+  function token(name) { return parseColor(getComputedStyle(document.documentElement).getPropertyValue(name)); }
+  // The colour actually behind a point of the row: its own layers over the stream surface. A selected
+  // row outside maximum contrast paints a gradient from a 16% accent wash to --row-sel at 45%.
+  function rowBackdrop(row, x) {
+    const surf = parseColor(getComputedStyle(document.querySelector(".stream")).backgroundColor);
+    const s = getComputedStyle(row);
+    if (s.backgroundImage !== "none") {
+      const r = row.getBoundingClientRect();
+      const t = Math.min(1, Math.max(0, (x - r.left) / r.width / 0.45));
+      const acc = token("--accent"); acc[3] = 0.16;
+      const c0 = blend(acc, surf), c1 = blend(token("--row-sel"), surf);
+      return c0.map((v, i) => v + (c1[i] - v) * t);
+    }
+    return blend(parseColor(s.backgroundColor), surf);
+  }
+  function shapeOn(el, bg) {
+    const s = getComputedStyle(el);
+    const edge = blend(parseColor(s.borderTopColor), bg);
+    const fill = blend(parseColor(s.backgroundColor), bg);
+    return Math.max(s.borderTopStyle === "none" ? 1 : cr(edge, bg), cr(fill, bg));
+  }
+`;
+
+const THEMES = [
+  { name: "light", ui: "light", contrast: "normal", minText: 4.5 },
+  { name: "dark", ui: "dark", contrast: "normal", minText: 4.5 },
+  { name: "hc-light", ui: "light", contrast: "high", minText: 7.0 },
+  { name: "hc-dark", ui: "dark", contrast: "high", minText: 7.0 },
+];
+const PATHS = ["HIGH", "MEDIUM", "LOW", "UNLIKELY", "CLOSED", "INSUFFICIENT"];
+const setTheme = (page, { ui, contrast }) => page.evaluate(({ ui, contrast }) => {
+  document.documentElement.dataset.ui = ui;
+  document.documentElement.dataset.contrast = contrast;
+}, { ui, contrast });
+
+// One spot per path class, all 20m Europe so Openings shows every rated tag in one cell.
+async function pathFixture(t) {
   const page = await editor(t, { rules: [rule(1, "PATH=HIGH,MEDIUM,LOW,UNLIKELY,CLOSED,INSUFFICIENT")] });
-  const classes = ["HIGH", "MEDIUM", "LOW", "UNLIKELY", "CLOSED", "INSUFFICIENT"];
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const adifs = [230, 227, 223, 248, 263, 209];
-  const freqs = [14010, 14020, 14030, 14040, 14050, 14060];
-  await feedReports(page, classes.map((cls, i) => [
-    `DL${i + 1}AA`, "20m", "CW", 9 * 60_000, false, [adifs[i], "Entity " + i, "EU", 14], { path: cls, freq: freqs[i] },
+  await feedReports(page, PATHS.map((cls, i) => [
+    `DL${i + 1}AA`, "20m", "CW", 9 * 60_000, false, [adifs[i], "Entity " + i, "EU", 14], { path: cls, freq: 14010 + 10 * i },
   ]));
+  return page;
+}
 
-  const modes = [
-    { name: "light", ui: "light", contrast: "normal", minText: 4.5 },
-    { name: "dark", ui: "dark", contrast: "normal", minText: 4.5 },
-    { name: "hc-light", ui: "light", contrast: "high", minText: 7.0 },
-    { name: "hc-dark", ui: "dark", contrast: "high", minText: 7.0 },
-  ];
+// Ramp order, Closed outline and no red, measured on the plain glyphs of the Spots list.
+const rampCheck = () => {
+  const glyph = c => document.querySelector(`.stream .row:not(.sel) .pathg.p-${c}`);
+  const surf = parseColor(getComputedStyle(document.querySelector(".stream")).backgroundColor);
+  const out = [];
+  let prev = 0;
+  for (const c of ["unlikely", "low", "medium", "high"]) {
+    const g = glyph(c), s = getComputedStyle(g);
+    const ratio = cr(blend(parseColor(s.backgroundColor), surf), surf);
+    if (prev && ratio < prev * 1.10) out.push(`step:${c}:${(ratio / prev).toFixed(3)}`);
+    prev = ratio;
+    const colours = [s.backgroundColor, s.borderTopColor, ...[...g.querySelectorAll("i")].map(i => getComputedStyle(i).backgroundColor)];
+    for (const col of colours) if (isRed(parseColor(col))) out.push(`red:${c}:${col}`);
+  }
+  const closed = getComputedStyle(glyph("closed")), unrated = getComputedStyle(glyph("insufficient"));
+  if (parseColor(closed.backgroundColor)[3] !== 0) out.push("closed-fill");
+  if (closed.borderTopStyle !== "dashed") out.push("closed-style:" + closed.borderTopStyle);
+  if (unrated.borderTopStyle !== "dotted") out.push("unrated-style:" + unrated.borderTopStyle);
+  if (closed.borderTopColor === unrated.borderTopColor) out.push("closed-unrated-colour");
+  return out;
+};
 
-  const checkContrast = `
-    function parseRgb(str) {
-      let m = str.match(/rgba?\\((\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?)(?:,\\s*(\\d+(?:\\.\\d+)?))?\\)/);
-      if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
-      m = str.match(/color\\(srgb\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)(?:\\s*\\/\\s*([\\d.]+))?\\)/);
-      if (m) return [Number(m[1]) * 255, Number(m[2]) * 255, Number(m[3]) * 255, m[4] === undefined ? 1 : Number(m[4])];
-      return null;
-    }
-    function blend(fg, bg) {
-      const a = fg[3];
-      return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1];
-    }
-    function lum(c) {
-      const ch = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
-    }
-    function cr(c1, c2) {
-      const l1 = lum(c1), l2 = lum(c2);
-      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-    }
-  `;
-
+test("path ramp meets contrast on every row state, chips, Openings and the bandmap, rises with openness and never uses red", async t => {
+  const page = await pathFixture(t);
   await openRule(page, 1);
-  for (const mode of modes) {
-    await page.evaluate(({ ui, contrast }) => {
-      document.documentElement.dataset.ui = ui;
-      document.documentElement.dataset.contrast = contrast;
-    }, mode);
+  for (const mode of THEMES) {
+    await setTheme(page, mode);
 
-    // 1. Filter PATH chips (selected .chip.on).
+    // Filter PATH chips (selected .chip.on): shape contrast, Closed keeps its dashed edge.
     await page.locator(".chip.on .pathg").first().waitFor();
     const chipRes = await page.evaluate(({ fn }) => {
       eval(fn);
@@ -1578,68 +1655,385 @@ test("heat-scale PathGlyph and Openings tags meet computed-style contrast across
         const pg = chip.querySelector(".pathg");
         if (!pg) continue;
         checked++;
-        const bg = parseRgb(getComputedStyle(chip).backgroundColor);
-        const s = getComputedStyle(pg);
-        const edge = blend(parseRgb(s.borderTopColor), bg);
-        const fill = blend(parseRgb(s.backgroundColor), bg);
-        if (Math.max(cr(edge, bg), cr(fill, bg)) < 3.0) out.push(pg.className);
+        const bg = parseColor(getComputedStyle(chip).backgroundColor);
+        if (shapeOn(pg, bg) < 3.0) out.push(pg.className);
+        if (pg.classList.contains("p-closed") && getComputedStyle(pg).borderTopStyle !== "dashed") out.push("chip-closed-style");
       }
       return { checked, out };
-    }, { fn: checkContrast });
+    }, { fn: COLOR_FNS });
     assert.equal(chipRes.checked, 6, `Checked all 6 PATH chips in ${mode.name}`);
     assert.deepEqual(chipRes.out, [], `Filter .chip.on path contrast failed in ${mode.name}`);
 
-    // 2. Spots rows (normal and selected .row.sel).
     await button(page, "Close filters").click();
     await page.locator(".stream .row").first().waitFor();
-    await page.locator(".stream .row").first().click();
-    const rowRes = await page.evaluate(({ fn }) => {
+    await page.evaluate(() => set({ selSpot: null, drawer: null }));
+    const rows = page.locator(".stream .row");
+    assert.equal(await rows.count(), 6);
+
+    assert.deepEqual(await page.evaluate(({ fn, check }) => { eval(fn); return eval(`(${check})`)(); }, { fn: COLOR_FNS, check: rampCheck.toString() }), [], `Ramp failed in ${mode.name}`);
+
+    // Plain, hovered, selected, own and watched rows: every class against its real backdrop.
+    const measureRows = label => page.evaluate(({ fn, label }) => {
+      eval(fn);
+      const out = [];
+      for (const row of document.querySelectorAll(".stream .row")) {
+        const pg = row.querySelector(".pathg"), r = pg.getBoundingClientRect();
+        const bg = rowBackdrop(row, r.left + r.width / 2);
+        const ratio = shapeOn(pg, bg);
+        if (ratio < 3.0) out.push(`${label}:${pg.className}:${ratio.toFixed(2)}`);
+      }
+      return out;
+    }, { fn: COLOR_FNS, label });
+    assert.deepEqual(await measureRows("plain"), [], `Plain rows in ${mode.name}`);
+
+    for (let i = 0; i < 6; i++) {
+      await rows.nth(i).hover();
+      const hovered = await page.evaluate(({ fn, i }) => {
+        eval(fn);
+        const row = document.querySelectorAll(".stream .row")[i];
+        if (!row.matches(":hover")) return ["not-hovered"];
+        const pg = row.querySelector(".pathg"), r = pg.getBoundingClientRect();
+        const ratio = shapeOn(pg, rowBackdrop(row, r.left + r.width / 2));
+        return ratio < 3.0 ? [`hover:${pg.className}:${ratio.toFixed(2)}`] : [];
+      }, { fn: COLOR_FNS, i });
+      assert.deepEqual(hovered, [], `Hovered row ${i} in ${mode.name}`);
+    }
+    await page.mouse.move(0, 0);
+
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate(i => set({ selSpot: cluster.sample.find(s => s.dxCall === `DL${i + 1}AA`) }), i);
+      await page.locator(`.stream .row.sel[data-call="DL${i + 1}AA"]`).waitFor();
+      const sel = await page.evaluate(({ fn }) => {
+        eval(fn);
+        const row = document.querySelector(".stream .row.sel");
+        const pg = row.querySelector(".pathg"), r = pg.getBoundingClientRect();
+        const ratio = shapeOn(pg, rowBackdrop(row, r.left + r.width / 2));
+        return ratio < 3.0 ? [`sel:${pg.className}:${ratio.toFixed(2)}`] : [];
+      }, { fn: COLOR_FNS });
+      assert.deepEqual(sel, [], `Selected row ${i} in ${mode.name}`);
+    }
+    await page.evaluate(() => set({ selSpot: null, drawer: null }));
+
+    for (const state of ["own", "watch"]) {
+      const res = await page.evaluate(({ fn, state }) => {
+        eval(fn);
+        const out = [];
+        for (const row of document.querySelectorAll(".stream .row")) {
+          row.classList.add(state);
+          const pg = row.querySelector(".pathg"), r = pg.getBoundingClientRect();
+          const ratio = shapeOn(pg, rowBackdrop(row, r.left + r.width / 2));
+          if (ratio < 3.0) out.push(`${state}:${pg.className}:${ratio.toFixed(2)}`);
+          row.classList.remove(state);
+        }
+        return out;
+      }, { fn: COLOR_FNS, state });
+      assert.deepEqual(res, [], `${state} rows in ${mode.name}`);
+    }
+
+    // Bandmap: plain, hovered, selected and watched pills.
+    await page.evaluate(() => set({ focusBand: "20m" }));
+    await page.locator(".bm-vspot .pathg").first().waitFor();
+    const bm = await page.evaluate(({ fn }) => {
       eval(fn);
       const out = [];
       let checked = 0;
-      for (const row of document.querySelectorAll(".stream .row")) {
-        const pg = row.querySelector(".pathg");
+      const backdrop = el => {
+        const layers = [];
+        for (let n = el; n; n = n.parentElement) {
+          const c = parseColor(getComputedStyle(n).backgroundColor);
+          if (c && c[3] > 0) { layers.push(c); if (c[3] === 1) break; }
+        }
+        return layers.reverse().reduce((acc, c) => blend(c, acc), [255, 255, 255, 1]);
+      };
+      for (const spot of document.querySelectorAll(".bm-vspot")) {
+        const pg = spot.querySelector(".pathg");
         if (!pg) continue;
-        checked++;
-        const surf = parseRgb(getComputedStyle(document.querySelector(".stream")).backgroundColor);
-        const bg = blend(parseRgb(getComputedStyle(row).backgroundColor), surf);
-        const s = getComputedStyle(pg);
-        const edge = blend(parseRgb(s.borderTopColor), bg);
-        const fill = blend(parseRgb(s.backgroundColor), bg);
-        if (Math.max(cr(edge, bg), cr(fill, bg)) < 3.0) out.push(pg.className);
+        for (const state of ["", "sel", "watch"]) {
+          if (state) spot.classList.add(state);
+          checked++;
+          const ratio = shapeOn(pg, backdrop(spot));
+          if (ratio < 3.0) out.push(`${state || "plain"}:${pg.className}:${ratio.toFixed(2)}`);
+          if (state) spot.classList.remove(state);
+        }
+        // Hover paints --row-hover on the pill.
+        const hover = blend(token("--row-hover"), backdrop(spot.parentElement));
+        if (shapeOn(pg, hover) < 3.0) out.push(`hover:${pg.className}`);
       }
       return { checked, out };
-    }, { fn: checkContrast });
-    assert.equal(rowRes.checked, 6, `Checked all 6 Spots rows in ${mode.name}`);
-    assert.deepEqual(rowRes.out, [], `Spots row path contrast failed in ${mode.name}`);
+    }, { fn: COLOR_FNS });
+    assert.ok(bm.checked >= 15, `Checked bandmap pills in ${mode.name}: ${bm.checked}`);
+    assert.deepEqual(bm.out, [], `Bandmap path contrast failed in ${mode.name}`);
+    await page.evaluate(() => set({ focusBand: "ALL" }));
 
-    // 3. Openings tags text/fill and shape/cell contrast.
+    // Openings tags: text and shape contrast; Closed and the legend's Closed swatch are dashed.
     await openOpenings(page);
     await page.locator(".op-tag").first().waitFor();
+    await page.locator(".op-legend .sw.p-closed").waitFor();
+    await page.locator(".op-legend .sw.p-insufficient").waitFor();
     const opRes = await page.evaluate(({ fn, minText }) => {
       eval(fn);
       const out = [];
       let checked = 0;
       for (const cell of document.querySelectorAll(".op-table .cell:not(.zero)")) {
-        const bg = parseRgb(getComputedStyle(cell).backgroundColor);
+        const bg = parseColor(getComputedStyle(cell).backgroundColor);
         for (const tag of cell.querySelectorAll(".op-tag")) {
           checked++;
           const s = getComputedStyle(tag);
-          const fill = blend(parseRgb(s.backgroundColor), bg);
-          const ink = blend(parseRgb(s.color), fill);
-          const edge = blend(parseRgb(s.borderTopColor), bg);
+          const fill = blend(parseColor(s.backgroundColor), bg);
+          const ink = blend(parseColor(s.color), fill);
           if (cr(ink, fill) < minText) out.push(`text:${tag.className}:${cr(ink, fill).toFixed(2)}`);
-          if (Math.max(cr(edge, bg), cr(fill, bg)) < 3.0) out.push(`shape:${tag.className}`);
+          if (shapeOn(tag, bg) < 3.0) out.push(`shape:${tag.className}`);
+          if (tag.classList.contains("p-closed") && (s.borderTopStyle !== "dashed" || parseColor(s.backgroundColor)[3] !== 0)) out.push("tag-closed");
+          if (!tag.classList.contains("p-closed")) for (const c of [s.backgroundColor, s.borderTopColor, s.color]) if (isRed(parseColor(c))) out.push(`red:${tag.className}`);
         }
       }
+      const sw = c => getComputedStyle(document.querySelector(`.op-legend .sw.p-${c}`));
+      if (sw("closed").borderTopStyle !== "dashed") out.push("swatch-closed-style");
+      if (sw("insufficient").borderTopStyle !== "dotted") out.push("swatch-unrated-style");
+      if (sw("closed").borderTopColor === sw("insufficient").borderTopColor) out.push("swatch-colour");
       return { checked, out };
-    }, { fn: checkContrast, minText: mode.minText });
+    }, { fn: COLOR_FNS, minText: mode.minText });
     assert.equal(opRes.checked, 5, `Checked all 5 rated Openings tags in ${mode.name}`);
-    assert.deepEqual(opRes.out, [], `Openings tag contrast failed in ${mode.name}`);
+    assert.deepEqual(opRes.out, [], `Openings failed in ${mode.name}`);
 
-    // Return to Spots and reopen filters for next mode iteration.
     await page.getByRole("link", { name: "Spots", exact: true }).click();
     await page.getByRole("button", { name: /^Filters(?: \(|$)/ }).click();
+  }
+});
+
+test("wide-gamut dark screens keep the same path ramp", async t => {
+  const page = await pathFixture(t);
+  await button(page, "Close filters").click();
+  await setTheme(page, THEMES[1]);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "color-gamut", value: "p3" }] });
+  const state = await page.evaluate(() => ({
+    p3: matchMedia("(color-gamut: p3)").matches,
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+    high: getComputedStyle(document.documentElement).getPropertyValue("--path-high").trim(),
+  }));
+  // The P3 block still applies (its accent is oklch), but no longer touches the path ramp.
+  assert.equal(state.p3, true);
+  assert.match(state.accent, /^oklch\(/);
+  assert.equal(state.high, "#ff9a52");
+  await page.locator(".stream .row").first().waitFor();
+  assert.deepEqual(await page.evaluate(({ fn, check }) => { eval(fn); return eval(`(${check})`)(); }, { fn: COLOR_FNS, check: rampCheck.toString() }), []);
+});
+
+test("Windows high contrast keeps path level, Closed and ? readable", async t => {
+  const page = await pathFixture(t);
+  await button(page, "Close filters").click();
+  await page.locator(".stream .row").first().waitFor();
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  // Probe: forced colours must replace an ordinary author background, or the checks below prove nothing.
+  const probe = await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.style.background = "rgb(1, 2, 3)";
+    document.body.append(d);
+    const c = getComputedStyle(d).backgroundColor;
+    d.remove();
+    return { active: matchMedia("(forced-colors: active)").matches, c };
+  });
+  assert.equal(probe.active, true);
+  assert.notEqual(probe.c, "rgb(1, 2, 3)", "forced colours did not replace an author background");
+  const res = await page.evaluate(() => {
+    const out = [];
+    for (const pg of document.querySelectorAll(".stream .pathg")) {
+      const s = getComputedStyle(pg);
+      const on = [...pg.querySelectorAll("i.on")].map(i => getComputedStyle(i).backgroundColor);
+      const off = [...pg.querySelectorAll("i:not(.on)")].map(i => getComputedStyle(i).backgroundColor);
+      if (on.some(c => off.includes(c))) out.push("on=off:" + pg.className);
+      if (on.some(c => c === s.backgroundColor)) out.push("on=bg:" + pg.className);
+      if (!pg.classList.contains("p-insufficient") && off.some(c => c === s.backgroundColor)) out.push("off=bg:" + pg.className);
+      if (pg.classList.contains("p-closed") && s.borderTopStyle !== "dashed") out.push("closed-style");
+    }
+    return out;
+  });
+  assert.deepEqual(res, []);
+  await feedReports(page, [["DL9QQ", "20m", "CW", 1000, false, [], { conf: "?", freq: 14090 }]]);
+  const q = await page.locator(".stream .row[data-call='DL9QQ'] .conf-q").evaluate(el => {
+    const s = getComputedStyle(el);
+    return { style: s.borderTopStyle, width: s.borderTopWidth, colour: s.borderTopColor, bg: getComputedStyle(el.closest(".row")).backgroundColor };
+  });
+  assert.equal(q.style, "dashed");
+  assert.notEqual(q.width, "0px");
+  assert.notEqual(q.colour, q.bg);
+});
+
+test("? is a quiet dashed outline, B stays red and V, P, S and C keep their look", async t => {
+  const confs = ["?", "B", "V", "P", "S", "C"];
+  const page = await editor(t, { rules: [rule(1, "CONF=?,B")] });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await feedReports(page, confs.map((conf, i) => [`DL${i + 1}CF`, "20m", "CW", 1000 * (i + 1), false, [], { conf, freq: 14010 + 10 * i }]));
+  await openRule(page, 1);
+  for (const mode of THEMES) {
+    await setTheme(page, mode);
+    // Inside a selected filter chip "?" takes the chip's ink for text and border.
+    const chip = await page.evaluate(({ fn, minText }) => {
+      eval(fn);
+      const q = document.querySelector(".chip.on .conf-q");
+      if (!q) return ["no-selected-?-chip"];
+      const out = [];
+      const bg = parseColor(getComputedStyle(q.closest(".chip")).backgroundColor);
+      const s = getComputedStyle(q);
+      if (parseColor(s.backgroundColor)[3] !== 0) out.push("chip-?-fill");
+      if (s.borderTopStyle !== "dashed") out.push("chip-?-style");
+      if (cr(blend(parseColor(s.borderTopColor), bg), bg) < 3) out.push("chip-?-edge");
+      if (cr(blend(parseColor(s.color), bg), bg) < minText) out.push("chip-?-text");
+      return out;
+    }, { fn: COLOR_FNS, minText: mode.minText });
+    assert.deepEqual(chip, [], `Selected ? chip in ${mode.name}`);
+  }
+  await button(page, "Close filters").click();
+  await page.evaluate(() => set({ selSpot: null, drawer: null }));
+  for (const mode of THEMES) {
+    await setTheme(page, mode);
+    await page.locator(".stream .row .conf-q").waitFor();
+    const res = await page.evaluate(({ fn, minText }) => {
+      eval(fn);
+      const out = [];
+      const q = document.querySelector(".stream .row .conf-q"), qs = getComputedStyle(q);
+      const bg = rowBackdrop(q.closest(".row"), q.getBoundingClientRect().left);
+      if (parseColor(qs.backgroundColor)[3] !== 0) out.push("?-fill");
+      if (qs.borderTopStyle !== "dashed") out.push("?-style");
+      if (cr(blend(parseColor(qs.borderTopColor), bg), bg) < 3) out.push("?-edge");
+      if (cr(blend(parseColor(qs.color), bg), bg) < minText) out.push("?-text");
+      const b = getComputedStyle(document.querySelector(".stream .row .conf-b"));
+      const bc = parseColor(b.backgroundColor);
+      if (bc[3] !== 1 || !isRed(bc)) out.push("B-fill:" + b.backgroundColor);
+      const style = el => { const s = getComputedStyle(el); return [s.backgroundColor, s.color, s.borderTopColor, s.borderTopStyle]; };
+      const root = getComputedStyle(document.documentElement);
+      const resolve = v => { const d = document.createElement("i"); d.style.color = v; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+      const badge = [resolve(root.getPropertyValue("--badge-bg")), resolve(root.getPropertyValue("--badge-ink")), resolve(root.getPropertyValue("--badge-line")), "solid"];
+      for (const c of ["v", "p", "s"]) if (JSON.stringify(style(document.querySelector(".stream .row .conf-" + c))) !== JSON.stringify(badge)) out.push("changed:" + c);
+      const corrected = resolve(root.getPropertyValue("--conf-corrected-fill"));
+      if (JSON.stringify(style(document.querySelector(".stream .row .conf-c"))) !== JSON.stringify([corrected, "rgb(255, 255, 255)", corrected, "solid"])) out.push("changed:c");
+      return out;
+    }, { fn: COLOR_FNS, minText: mode.minText });
+    assert.deepEqual(res, [], `Confidence chips in ${mode.name}`);
+  }
+  // Spot details shows the large "?" the same way.
+  await page.evaluate(() => set({ selSpot: cluster.sample.find(s => s.conf === "?"), drawer: "spot" }));
+  const big = page.locator(".spot-dr .conf.big.conf-q");
+  await big.waitFor();
+  assert.deepEqual(await big.evaluate(el => { const s = getComputedStyle(el); return [s.backgroundColor, s.borderTopStyle]; }), ["rgba(0, 0, 0, 0)", "dashed"]);
+});
+
+test("rows carry no band colour: no bar and one neutral hover in Spots, History and on phones", async t => {
+  const page = await editor(t, { rules: [rule(1, "BAND=40m,6m")] });
+  await button(page, "Close filters").click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => set({ selSpot: null, drawer: null }));
+  const own = await page.evaluate(() => S.snap.baseCall);
+  await feedReports(page, [
+    ["K1FORTY", "40m", "CW", 1000, false, [], { freq: 7010 }],
+    ["K1SIX", "6m", "CW", 2000, false, [], { freq: 50090 }],
+    ["K1WATCH", "40m", "CW", 3000, false, [], { freq: 7020 }],
+    [own, "40m", "CW", 4000, false, [], { freq: 7030 }],
+  ]);
+  await page.evaluate(() => setPrefs({ watch: ["K1WATCH"] }));
+  const check = async where => {
+    for (const mode of THEMES) {
+      await setTheme(page, mode);
+      await page.waitForTimeout(50);
+      const bars = await page.locator(`${where} .row`).evaluateAll(rows => rows.filter(r => r.isConnected).map(r => {
+        const b = getComputedStyle(r, "::before");
+        return b.content === "none" || b.content === "normal" || (b.width === "auto" && b.backgroundColor === "rgba(0, 0, 0, 0)") ? "" : `${r.dataset.call}:${b.content}:${b.backgroundColor}`;
+      }));
+      assert.deepEqual(bars.filter(Boolean), [], `Row bar painted in ${where} ${mode.name}`);
+      const hoverOf = async call => {
+        const row = page.locator(`${where} .row[data-call="${call}"]`).first();
+        const rest = await row.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage]);
+        await row.hover();
+        const hover = await row.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage]);
+        await page.mouse.move(0, 0);
+        return { rest, hover };
+      };
+      const forty = await hoverOf("K1FORTY"), six = await hoverOf("K1SIX");
+      assert.deepEqual(forty.hover, six.hover, `40m and 6m hover differ in ${where} ${mode.name}`);
+      assert.equal(forty.hover[1], "none");
+      for (const call of ["K1WATCH", own]) {
+        const { rest, hover } = await hoverOf(call);
+        assert.notDeepEqual(rest, hover, `${call} row shows no hover in ${where} ${mode.name}`);
+      }
+    }
+  };
+  await page.locator(".stream .row[data-call='K1SIX']").waitFor();
+  assert.equal(await page.locator(".stream .row.own").count(), 1);
+  assert.equal(await page.locator(".stream .row.watch").count(), 1);
+  assert.equal(await page.locator(".stream .row").first().evaluate(el => el.style.getPropertyValue("--bc")), "");
+  await check(".stream");
+
+  // History renders the same rows.
+  await page.evaluate(() => {
+    cluster.history.pages = [{ rows: cluster.sample.slice() }];
+    location.hash = "history"; showView("history");
+    cluster.emit("history", cluster.history);
+  });
+  await page.locator(".row[data-call='K1SIX']").waitFor();
+  await check("");
+  await page.evaluate(() => showView("stream"));
+
+  // Phone cards.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator(".stream .row[data-call='K1SIX']").waitFor();
+  await setTheme(page, THEMES[0]);
+  const phone = await page.locator(".stream .row").evaluateAll(rows => rows.map(r => getComputedStyle(r, "::before").content));
+  assert.ok(phone.every(c => c === "none" || c === "normal"), `Phone row bar: ${phone}`);
+});
+
+test("mode is plain text in the normal text colour in rows, phone cards and spot details", async t => {
+  const modes = ["CW", "FT8", "RTTY", "USB", "PSK", "UNKNOWN"];
+  const page = await editor(t, { rules: [rule(1, "BAND=20m")] });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await button(page, "Close filters").click();
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => set({ selSpot: null, drawer: null }));
+  await feedReports(page, modes.map((mode, i) => [`DL${i + 1}MD`, "20m", mode, 1000 * (i + 1), false, [], { freq: 14010 + 10 * i }]));
+  const check = (selector, minText) => page.evaluate(({ fn, selector, minText }) => {
+    eval(fn);
+    const out = [];
+    const els = [...document.querySelectorAll(selector)];
+    const ink = getComputedStyle(document.documentElement).getPropertyValue("--badge-ink");
+    const resolve = v => { const d = document.createElement("i"); d.style.color = v; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+    const text = resolve(ink), soft = resolve(getComputedStyle(document.documentElement).getPropertyValue("--soft"));
+    for (const el of els) {
+      const s = getComputedStyle(el);
+      if (parseColor(s.backgroundColor)[3] !== 0) out.push(`fill:${el.className}`);
+      if (s.borderTopWidth !== "0px" || s.borderLeftWidth !== "0px") out.push(`border:${el.className}`);
+      if (["Top", "Right", "Bottom", "Left"].some(k => s["padding" + k] !== "0px")) out.push(`padding:${el.className}`);
+      if (s.borderTopLeftRadius !== "0px") out.push(`radius:${el.className}`);
+      const unknown = el.classList.contains("m-unk");
+      if (s.color !== (unknown ? soft : text)) out.push(`colour:${el.className}:${s.color}`);
+      if (unknown && el.textContent !== "—") out.push("unknown-text:" + el.textContent);
+      let bgEl = el.parentElement;
+      while (bgEl && parseColor(getComputedStyle(bgEl).backgroundColor)[3] < 1 && !bgEl.classList.contains("row")) bgEl = bgEl.parentElement;
+      const bg = bgEl.classList.contains("row") ? rowBackdrop(bgEl, el.getBoundingClientRect().left) : parseColor(getComputedStyle(bgEl).backgroundColor);
+      const ratio = cr(blend(parseColor(s.color), bg), bg);
+      if (ratio < minText) out.push(`contrast:${el.className}:${ratio.toFixed(2)}:${s.color} on ${bg.map(Math.round)} (${bgEl.className})`);
+    }
+    return { count: els.length, out };
+  }, { fn: COLOR_FNS, selector, minText });
+  for (const viewport of [{ width: 1400, height: 1000 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(viewport);
+    await page.locator(".stream .row .mode").first().waitFor();
+    for (const mode of THEMES) {
+      await setTheme(page, mode);
+      const res = await check(".stream .row .mode", mode.minText);
+      assert.equal(res.count, 6, `Mode labels at ${viewport.width}px in ${mode.name}`);
+      assert.deepEqual(res.out, [], `Mode at ${viewport.width}px in ${mode.name}`);
+    }
+  }
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  for (const call of ["DL1MD", "DL6MD"]) {
+    await page.evaluate(call => set({ selSpot: cluster.sample.find(s => s.dxCall === call), drawer: "spot" }), call);
+    await page.locator(".spot-dr .mode").waitFor();
+    for (const mode of THEMES) {
+      await setTheme(page, mode);
+      const res = await check(".spot-dr .mode", mode.minText);
+      assert.equal(res.count, 1);
+      assert.deepEqual(res.out, [], `Spot details mode for ${call} in ${mode.name}`);
+    }
   }
 });
 

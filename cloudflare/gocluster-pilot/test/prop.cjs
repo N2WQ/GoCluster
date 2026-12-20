@@ -112,6 +112,53 @@ test("an advertised node fills the 24-hour strip with classes, labels and toolti
   assert.match(await strip(page).innerText(), /Next 24 hours on 20m CW/);
 });
 
+test("strip cells follow the path ramp: 3:1 shapes, dashed hollow Closed, dotted Not rated and no red, in all four themes", async t => {
+  const page = await livePage(t);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const all = [...CLASSES, "INSUFFICIENT"];
+  await page.evaluate(all => {
+    peer.reply = (id, target, band, mode) => ["prop", id, {
+      target, grid: "FN31", source: "grid", userGrid: "FN20", noise: "QUIET", band: band.toLowerCase(), mode,
+      engine: "propprior", start: "1", status: "ready",
+      hours: Array.from({ length: 24 }, (_, i) => ({ h: i, eff: all[i % 6], rx: all[i % 6], tx: all[i % 6] })),
+    }];
+  }, all);
+  await select(page, "JA1AAA");
+  await strip(page).and(page.locator(":not([aria-busy])")).waitFor();
+  for (const [ui, contrast] of [["light", "normal"], ["dark", "normal"], ["light", "high"], ["dark", "high"]]) {
+    const out = await page.evaluate(({ ui, contrast }) => {
+      document.documentElement.dataset.ui = ui;
+      document.documentElement.dataset.contrast = contrast;
+      const parse = str => { const m = str.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/); return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]]; };
+      const blend = (fg, bg) => [0, 1, 2].map(i => fg[i] * fg[3] + bg[i] * (1 - fg[3])).concat(1);
+      const lum = c => { const ch = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
+      const cr = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+      const red = c => {
+        const [r, g, b] = c.slice(0, 3).map(v => v / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+        if (!d || l <= 0.08 || l >= 0.92) return false;
+        let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h = (h * 60 + 360) % 360;
+        return d / (1 - Math.abs(2 * l - 1)) > 0.25 && (h >= 345 || h <= 15);
+      };
+      let host = document.querySelector(".spot-dr .prop");
+      while (parse(getComputedStyle(host).backgroundColor)[3] < 1) host = host.parentElement;
+      const bg = parse(getComputedStyle(host).backgroundColor);
+      const res = [];
+      const cell = c => getComputedStyle(document.querySelector(`.spot-dr .prop .ph.p-${c} i`));
+      for (const c of ["high", "medium", "low", "unlikely", "closed"]) {
+        const s = cell(c), fill = blend(parse(s.backgroundColor), bg), edge = blend(parse(s.borderTopColor), bg);
+        if (Math.max(cr(fill, bg), cr(edge, bg)) < 3) res.push(`shape:${c}`);
+        if (c !== "closed" && (red(fill) || red(edge))) res.push(`red:${c}`);
+      }
+      const closed = cell("closed"), unrated = cell("insufficient");
+      if (parse(closed.backgroundColor)[3] !== 0 || closed.borderTopStyle !== "dashed") res.push("closed");
+      if (unrated.borderTopStyle !== "dotted" || unrated.borderTopColor === closed.borderTopColor) res.push("unrated");
+      return res;
+    }, { ui, contrast });
+    assert.deepEqual(out, [], `Strip in ${ui} ${contrast}`);
+  }
+});
+
 test("reopening uses the cache and a reconnect clears it", async t => {
   const page = await livePage(t);
   await select(page, "JA1AAA");
