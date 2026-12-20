@@ -2,8 +2,7 @@ package peer
 
 import (
 	"net"
-	"runtime"
-	"runtime/debug"
+	"reflect"
 	"testing"
 )
 
@@ -49,25 +48,25 @@ func TestAllocationChargeBoundaries(t *testing.T) {
 }
 
 func TestAllocationChargeCoversRuntimeBacking(t *testing.T) {
-	// Observe actual runtime allocation independently of the reservation table.
-	// This check deliberately covers the large-object page boundary and the
-	// two staging/transport counterexamples, not only small ordinary messages.
-	previous := debug.SetGCPercent(-1)
-	defer debug.SetGCPercent(previous)
-	for _, size := range []int{17, 2016, 2049, 8193, 32769, 65536} {
-		const count = 128
-		owned := make([][]byte, count)
-		runtime.GC()
-		var before, after runtime.MemStats
-		runtime.ReadMemStats(&before)
-		for i := range owned {
-			owned[i] = make([]byte, size)
+	// Grow from zero so Go rounds only this request, without geometric growth
+	// or unrelated process allocations. For []byte, capacity is in bytes.
+	// Recheck this proxy against the allocator on toolchain or target changes.
+	// Go 1.27.1 amd64 uses the classes in internal/runtime/gc/sizeclasses.go
+	// through 32760 bytes, then whole 8192-byte pages. Avoid tiny allocations.
+	for _, tc := range []struct{ size, backing int }{
+		{16, 16}, {17, 24}, {24, 24}, {25, 32},
+		{2016, 2048}, {2048, 2048}, {2049, 2304},
+		{8192, 8192}, {8193, 9472},
+		{32760, 32768}, {32761, 32768}, {32768, 32768}, {32769, 40960},
+		{40960, 40960}, {40961, 49152}, {65536, 65536}, {65537, 73728},
+	} {
+		var buf []byte
+		reflect.ValueOf(&buf).Elem().Grow(tc.size)
+		if cap(buf) != tc.backing {
+			t.Fatalf("Grow(%d) capacity=%d, want %d; recheck runtime rounding", tc.size, cap(buf), tc.backing)
 		}
-		runtime.ReadMemStats(&after)
-		allocated := after.TotalAlloc - before.TotalAlloc
-		if limit := uint64(count*allocationBytes(size) + 4096); allocated > limit {
-			t.Fatalf("runtime backing for %d-byte objects=%d exceeds reservation=%d", size, allocated, limit)
+		if charge := allocationBytes(tc.size); charge < cap(buf) {
+			t.Errorf("allocationBytes(%d)=%d, below runtime backing of %d bytes", tc.size, charge, cap(buf))
 		}
-		runtime.KeepAlive(owned)
 	}
 }
