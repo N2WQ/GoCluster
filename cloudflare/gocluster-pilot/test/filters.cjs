@@ -1592,6 +1592,31 @@ const COLOR_FNS = `
     const fill = blend(parseColor(s.backgroundColor), bg);
     return Math.max(s.borderTopStyle === "none" ? 1 : cr(edge, bg), cr(fill, bg));
   }
+  // CIE Lab (D65) of an sRGB colour, its LCh form, and the CIEDE2000 difference (Sharma 2005).
+  function toLab(c) {
+    const [r, g, b] = c.slice(0, 3).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    const xyz = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883];
+    const [fx, fy, fz] = xyz.map(t => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lch(lab) { return [lab[0], Math.hypot(lab[1], lab[2]), (Math.atan2(lab[2], lab[1]) * 180 / Math.PI + 360) % 360]; }
+  function de2000([L1, a1, b1], [L2, a2, b2]) {
+    const rad = Math.PI / 180, cb = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2;
+    const g = 0.5 * (1 - Math.sqrt(cb ** 7 / (cb ** 7 + 25 ** 7)));
+    const ap1 = (1 + g) * a1, ap2 = (1 + g) * a2, cp1 = Math.hypot(ap1, b1), cp2 = Math.hypot(ap2, b2);
+    const hp = (b, a) => (b === 0 && a === 0) ? 0 : (Math.atan2(b, a) / rad + 360) % 360;
+    const h1 = hp(b1, ap1), h2 = hp(b2, ap2);
+    let dh = 0;
+    if (cp1 * cp2 !== 0) { dh = h2 - h1; if (dh > 180) dh -= 360; else if (dh < -180) dh += 360; }
+    const dL = L2 - L1, dC = cp2 - cp1, dH = 2 * Math.sqrt(cp1 * cp2) * Math.sin(dh / 2 * rad);
+    const lb = (L1 + L2) / 2, cbp = (cp1 + cp2) / 2;
+    let hb = h1 + h2;
+    if (cp1 * cp2 !== 0) hb = Math.abs(h1 - h2) <= 180 ? hb / 2 : (hb + (hb < 360 ? 360 : -360)) / 2;
+    const tt = 1 - 0.17 * Math.cos((hb - 30) * rad) + 0.24 * Math.cos(2 * hb * rad) + 0.32 * Math.cos((3 * hb + 6) * rad) - 0.20 * Math.cos((4 * hb - 63) * rad);
+    const rc = 2 * Math.sqrt(cbp ** 7 / (cbp ** 7 + 25 ** 7)), rt = -Math.sin(2 * 30 * Math.exp(-(((hb - 275) / 25) ** 2)) * rad) * rc;
+    const sl = 1 + 0.015 * (lb - 50) ** 2 / Math.sqrt(20 + (lb - 50) ** 2), sc = 1 + 0.045 * cbp, sh = 1 + 0.015 * cbp * tt;
+    return Math.sqrt((dL / sl) ** 2 + (dC / sc) ** 2 + (dH / sh) ** 2 + rt * (dC / sc) * (dH / sh));
+  }
 `;
 
 const THEMES = [
@@ -1636,6 +1661,30 @@ const rampCheck = () => {
   if (closed.borderTopStyle !== "dashed") out.push("closed-style:" + closed.borderTopStyle);
   if (unrated.borderTopStyle !== "dotted") out.push("unrated-style:" + unrated.borderTopStyle);
   if (closed.borderTopColor === unrated.borderTopColor) out.push("closed-unrated-colour");
+  return out;
+};
+
+// ADR-0441: neighbouring rated levels (Poor, Weak, Workable, Favorable) differ by at least 20 CIEDE2000;
+// from Weak up, each level is at least as colourful and as warm (LCh chroma never falls, hue angle never
+// rises); no rated fill is within 24.5 of a fault red. `!(x >= y)` so a NaN can never pass.
+const ratingCheck = (fills, reds) => {
+  const names = ["poor", "weak", "workable", "favorable"];
+  const cols = fills.concat(reds).map(parseColor);
+  if (cols.some(c => !c)) return ["unparsed"];
+  const labs = cols.slice(0, 4).map(toLab), redLabs = cols.slice(4).map(toLab), out = [];
+  for (let i = 1; i < 4; i++) {
+    const d = de2000(labs[i - 1], labs[i]);
+    if (!(d >= 20)) out.push(`step:${names[i - 1]}>${names[i]}:${d.toFixed(1)}`);
+  }
+  for (let i = 2; i < 4; i++) {
+    const [, c0, h0] = lch(labs[i - 1]), [, c1, h1] = lch(labs[i]);
+    if (!(c1 >= c0)) out.push(`fuller:${names[i]}`);
+    if (!(h1 <= h0)) out.push(`warmer:${names[i]}`);
+  }
+  for (let i = 0; i < 4; i++) for (const r of redLabs) {
+    const d = de2000(labs[i], r);
+    if (!(d >= 24.5)) out.push(`red:${names[i]}:${d.toFixed(1)}`);
+  }
   return out;
 };
 
@@ -1818,6 +1867,45 @@ test("wide-gamut dark screens keep the same path ramp", async t => {
   assert.equal(state.high, "#ff9a52");
   await page.locator(".stream .row").first().waitFor();
   assert.deepEqual(await page.evaluate(({ fn, check }) => { eval(fn); return eval(`(${check})`)(); }, { fn: COLOR_FNS, check: rampCheck.toString() }), []);
+});
+
+test("the rating check catches close levels, a duller or cooler Favorable and colours near fault red", () => {
+  const run = (fills, reds) => { eval(COLOR_FNS); return eval(`(${ratingCheck.toString()})`)(fills, reds); };
+  const light = ["#b4232d", "#b0243a"], dark = ["#b4232d", "#ff8593"];
+  // Helpers against published values: a Sharma 2005 CIEDE2000 pair and sRGB red in Lab.
+  eval(COLOR_FNS);
+  assert.ok(Math.abs(de2000([50, 2.6772, -79.7751], [50, 0, -82.7485]) - 2.0425) < 5e-4);
+  toLab(parseColor("#ff0000")).forEach((v, i) => assert.ok(Math.abs(v - [53.24, 80.09, 67.20][i]) < 0.05, `red Lab ${i}: ${v}`));
+  // ADR-0439 values: Weak and Workable (light), Workable and Favorable (dark) too close.
+  assert.deepEqual(run(["#eaeff5", "#f5dd8f", "#f2ac35", "#e2671a"], light), ["step:weak>workable:15.7"]);
+  assert.deepEqual(run(["#1c2840", "#4a3f12", "#b5791c", "#ff9a52"], dark), ["step:workable>favorable:17.6"]);
+  // Rejected draft: a rust Favorable near the B badge, duller than Workable, and a dark Favorable cooler than Workable.
+  assert.deepEqual(run(["#eaeff5", "#ece17b", "#f99109", "#aa4409"], light), ["fuller:favorable", "red:favorable:15.1", "red:favorable:18.9"]);
+  assert.deepEqual(run(["#1c2840", "#373310", "#a85d13", "#ffc17a"], dark), ["fuller:favorable", "warmer:favorable", "red:workable:23.0"]);
+  assert.deepEqual(run(["#eaeff5", "nonsense", "#c2970a", "#e2671a"], light), ["unparsed"]);
+  assert.deepEqual(run(["#eaeff5", "#f5daa3", "#c2970a", "#e2671a"], light), []);
+});
+
+test("path rating levels stay distinct, warmer and fuller, and clear of fault red in light and dark", async t => {
+  const page = await pathFixture(t);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  for (const mode of THEMES.filter(m => m.contrast === "normal")) {
+    await setTheme(page, mode);
+    await page.locator(".op-table .op-tag.p-high").first().waitFor();
+    const res = await page.evaluate(({ fn, check }) => {
+      eval(fn);
+      const fills = ["unlikely", "low", "medium", "high"].map(c => {
+        const tag = document.querySelector(`.op-table .op-tag.p-${c}`);
+        return tag && getComputedStyle(tag).backgroundColor;
+      });
+      const root = getComputedStyle(document.documentElement);
+      const reds = ["--conf-red-fill", "--reject"].map(n => root.getPropertyValue(n).trim());
+      return { found: fills.filter(Boolean).length, out: fills.every(Boolean) ? eval(`(${check})`)(fills, reds) : [] };
+    }, { fn: COLOR_FNS, check: ratingCheck.toString() });
+    assert.equal(res.found, 4, `Found all 4 rated Openings tags in ${mode.name}`);
+    assert.deepEqual(res.out, [], `Rating levels failed in ${mode.name}`);
+  }
 });
 
 test("Windows high contrast keeps path level, Closed and ? readable", async t => {

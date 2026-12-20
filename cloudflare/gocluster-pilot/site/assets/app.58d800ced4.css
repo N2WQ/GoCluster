@@ -24,8 +24,8 @@
   --medium: #0b7a6f; --warnbar: #c98a00;
   /* Path ramp (ADR-0439): more ink means more open; Closed is an outline only and red never means a good path. */
   --path-high: #e2671a; --path-high-ink: #1f0b00; --path-high-edge: #9a3c04;
-  --path-medium: #f2ac35; --path-medium-ink: #2e1900; --path-medium-edge: #94580a;
-  --path-low: #f5dd8f; --path-low-ink: #3d2e00; --path-low-edge: #8f7414;
+  --path-medium: #c2970a; --path-medium-ink: #1f0b00; --path-medium-edge: #7a5e00;
+  --path-low: #f5daa3; --path-low-ink: #3d2e00; --path-low-edge: #8f7414;
   --path-unlikely: #eaeff5; --path-unlikely-ink: #26364f; --path-unlikely-edge: #6c7c95;
   --path-closed: transparent; --path-closed-ink: var(--text); --path-closed-edge: var(--soft);
   /* Not rated: dotted and lighter than Closed, yet 3:1 on hovered and selected rows. */
@@ -55,8 +55,8 @@
     --all-rate: #08704c; --all-paused: #7f5300;
     --medium: #3fd2c2; --warnbar: #ffc04d;
     --path-high: #ff9a52; --path-high-ink: #241000; --path-high-edge: #ffc495;
-    --path-medium: #b5791c; --path-medium-ink: #140b00; --path-medium-edge: #e3a94a;
-    --path-low: #4a3f12; --path-low-ink: #f6e7ad; --path-low-edge: #b39a3c;
+    --path-medium: #936e10; --path-medium-ink: #ffffff; --path-medium-edge: #e3a94a;
+    --path-low: #393518; --path-low-ink: #f6e7ad; --path-low-edge: #b39a3c;
     --path-unlikely: #1c2840; --path-unlikely-ink: #d3ddef; --path-unlikely-edge: #6e83a8;
     --m-cw: #8fc6ff; --m-cw-bg: #0d2342; --m-ft: #c2b5ff; --m-ft-bg: #1d1740; --m-rtty: #6fe0e6; --m-rtty-bg: #0a262b; --m-ssb: #ffd07a; --m-ssb-bg: #291f0d; --m-psk: #f5aee6; --m-psk-bg: #2e122b;
     --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 18px 44px -18px rgba(0, 0, 0, .85);
@@ -74,8 +74,8 @@
   --all-rate: #08704c; --all-paused: #7f5300;
   --medium: #3fd2c2; --warnbar: #ffc04d;
   --path-high: #ff9a52; --path-high-ink: #241000; --path-high-edge: #ffc495;
-  --path-medium: #b5791c; --path-medium-ink: #140b00; --path-medium-edge: #e3a94a;
-  --path-low: #4a3f12; --path-low-ink: #f6e7ad; --path-low-edge: #b39a3c;
+  --path-medium: #936e10; --path-medium-ink: #ffffff; --path-medium-edge: #e3a94a;
+  --path-low: #393518; --path-low-ink: #f6e7ad; --path-low-edge: #b39a3c;
   --path-unlikely: #1c2840; --path-unlikely-ink: #d3ddef; --path-unlikely-edge: #6e83a8;
   --m-cw: #8fc6ff; --m-cw-bg: #0d2342; --m-ft: #c2b5ff; --m-ft-bg: #1d1740; --m-rtty: #6fe0e6; --m-rtty-bg: #0a262b; --m-ssb: #ffd07a; --m-ssb-bg: #291f0d; --m-psk: #f5aee6; --m-psk-bg: #2e122b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 18px 44px -18px rgba(0, 0, 0, .85);

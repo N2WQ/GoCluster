@@ -240,7 +240,7 @@ Click **×3** to expand reports from three distinct spotter callsigns. **×1** m
 Click a DX callsign to open its spot card. On a live connection to a node that
 advertises outlooks, the path section shows the next 24 hours on that spot's
 band and mode, with an hour label every three hours. Each cell uses the path
-colors: deep orange for favorable, amber for workable, pale gold for weak,
+colors: deep orange for favorable, gold for workable, pale sand for weak,
 slate for poor and a dashed outline for closed. Hover a cell to see both
 directions, for example `14Z Workable · you hear them Weak · they hear you
 Workable`. The console asks the node once per selection, using the spot's grid
