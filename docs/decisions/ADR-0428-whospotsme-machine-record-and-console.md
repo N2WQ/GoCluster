@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - [ADR-0429](ADR-0429-console-band-map-retirement.md) supersedes only the horizontal map indicator.
+- [ADR-0440](ADR-0440-quiet-console-machinery.md) supersedes D8 only at zero countries: the chip shows the ear alone.
 - Date: 2026-12-17
 - Decision Origin: Design
 

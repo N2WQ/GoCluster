@@ -357,3 +357,39 @@ test("a malformed stored value shows both sections; a drawer auto-collapses the 
   await page.evaluate(() => set({ selSpot: null, drawer: null }));
   await page.locator(".heard-me").waitFor();
 });
+
+// ADR-0440 amends D8 at zero: the ear alone, grey; the words stay in the name.
+for (const width of [1400, 1000]) {
+  test(`at zero countries the chip is a grey ear with the words kept for hover and screen readers at ${width}px`, async t => {
+    const page = await livePage(t, { viewport: { width, height: 900 } });
+    await ready(page);
+    await page.evaluate(() => {
+      peer.reply = id => ["whospotsme", id, { call: "N2WQ", window: 600, labels: {}, bands: [] }];
+      cluster.whoSentAt = 0; cluster.whoTick();
+    });
+    const chip = page.locator(".who-chip");
+    await page.waitForFunction(() => document.querySelector(".who-chip")?.getAttribute("aria-label") === "Heard in 0 countries in the last 10 minutes");
+    assert.equal(await chip.getAttribute("title"), "Heard in 0 countries in the last 10 minutes");
+    assert.equal(await chip.locator(".wc-long, .wc-short").count(), 0);
+    assert.equal((await chip.innerText()).trim(), "");
+    assert.equal(await chip.locator(".ic").evaluate(el => getComputedStyle(el).color), "rgb(142, 160, 189)");
+    assert.ok(await chip.isVisible());
+    const top = await page.locator(".topbar").evaluate(el => [el.scrollWidth, el.clientWidth]);
+    assert.ok(top[0] <= top[1], `toolbar overflows: ${top}`);
+    // The popover still explains zero.
+    await chip.click();
+    await page.locator(".who-pop").getByText("No reports of your call in the last 10 minutes.", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    // Regression guard: a count brings back the words and the teal ear.
+    await page.evaluate(() => {
+      peer.reply = id => ["whospotsme", id, { call: "N2WQ", window: 600, labels: { 230: "DL" }, bands: [{ band: "20m", c: [[230, "EU", 1]] }] }];
+      cluster.whoSentAt = 0; cluster.whoTick();
+    });
+    await page.waitForFunction(() => document.querySelector(".who-chip")?.getAttribute("aria-label") === "Heard in 1 country · 1 band in the last 10 minutes");
+    // At 1100px and below the chip shows no words at any count today (the
+    // short count is hidden by a later rule), so only the wide layout has text.
+    if (width > 1100) assert.match(await chip.innerText(), /Heard in 1 country · 1 band/);
+    assert.equal(await chip.locator(".wc-long, .wc-short").count(), 2);
+    assert.equal(await chip.locator(".ic").evaluate(el => getComputedStyle(el).color), "rgb(126, 224, 195)");
+  });
+}

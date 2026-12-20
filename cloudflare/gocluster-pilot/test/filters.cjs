@@ -2799,7 +2799,7 @@ const repeatSpot = (call, seconds, snr = 10, freq = 14025, extraNs = 0n) => [
   },
 ];
 
-test("paired rails expire on an idle tick, including heat, tags and focused rows", async t => {
+test("paired rails expire on an idle tick, including tags and focused rows", async t => {
   const page = await repeatPage(t);
   const now = new Date("2026-12-09T12:00:00Z");
   await page.clock.setFixedTime(now);
@@ -2808,11 +2808,11 @@ test("paired rails expire on an idle tick, including heat, tags and focused rows
   await checkRail(page, 1);
   await page.locator(".op-tag").getByText("DL 1", { exact: true }).click();
   await waitForSpotCalls(page, ["DL1A"]);
-  assert.equal(await page.locator(".bm-heat-fill").count(), 1);
+  assert.equal(await page.locator(".bm-vspot").count(), 1);
   await page.clock.setFixedTime(new Date(+now + 1));
   await checkRail(page, 0);
   await waitForSpotCalls(page, []);
-  assert.equal(await page.locator(".bm-heat-fill, .bm-vspot, .op-tag").count(), 0);
+  assert.equal(await page.locator(".bm-vspot, .op-tag").count(), 0);
   await page.locator(".op-card.on").click();
   await page.locator(".bm-cont-pill").waitFor({ state: "detached" });
 });
@@ -3325,17 +3325,10 @@ test("crowded band keeps RTTY and SSB at their frequencies with every kHz ticked
   // The pile is stretched to 1 kHz ticks: every kHz 14001–14059 is labelled.
   const labelled = new Set(ticks.map(tk => tk.f));
   for (let f = 14001; f <= 14059; f++) assert.ok(labelled.has(f), "missing tick " + f);
-  // Heat follows the stretched scale: at the y of 14030 (inside the pile) the
-  // trace is wide, at the y of 14250 (one station) it is narrow. Heat drawn on
-  // the old even scale would put 14030's y near 14195 and read low there.
-  const heatAt = ys => page.locator(".bm-heat-edge").evaluate((el, ys) => {
-    const pts = el.getAttribute("d").replace(/^M /, "").split(" L ").map(p => p.split(" ").map(Number));
-    const base = Math.min(...pts.map(p => p[0]));
-    return ys.map(y => pts.reduce((best, p) => Math.abs(p[1] - y) < Math.abs(best[1] - y) ? p : best)[0] - base);
-  }, ys);
-  const tickY = f => ticks.find(tk => tk.f === f).y;
-  const [busy, quiet] = await heatAt([tickY(14030), tickY(14250)]);
-  assert.ok(busy > 4 && busy > 3 * quiet, `heat ${busy} at 14030 vs ${quiet} at 14250`);
+  // ADR-0440: the busy-stretch scale replaces the heat trace, its Heat
+  // button and the footer that held it.
+  assert.equal(await page.locator(".bm-rail [class*='bm-heat'], .bm-rail-foot").count(), 0);
+  assert.equal(await page.locator(".bm-rail").getByRole("button", { name: "Heat", exact: true }).count(), 0);
   // Turning CW off and on leaves RTTY at its frequency.
   await setMapChip(page, "CW", false);
   await page.waitForFunction(() => !document.querySelector('.bm-vspot[data-call^="K"]'));
@@ -3345,7 +3338,7 @@ test("crowded band keeps RTTY and SSB at their frequencies with every kHz ticked
   await check();
   // No band segment colours, legend or tick-step text remain.
   assert.equal(await page.locator(".bm-vseg, .bm-leg").count(), 0);
-  assert.doesNotMatch(await page.locator(".bm-rail-foot").innerText(), /kHz/);
+  assert.equal(await page.locator(".bm-rail-foot").count(), 0);
   // The Openings rail has no footer line.
   assert.equal(await page.locator(".op-rail .rail-foot").count(), 0);
   assert.ok(await page.locator(".op-rail .op-card").count() > 0);
@@ -4332,6 +4325,141 @@ test("the filter meter keeps reading the newest 4,000 reports and says so when c
   // The meter refreshes on a five-second cadence.
   await meter.getByText("of the newest 4,000 spots in the last 15 minutes would reach you", { exact: true }).waitFor({ timeout: 15000 });
   assert.match(await meter.locator(".big").textContent(), /of 4,000$/);
+});
+
+// ADR-0440. Live mode holds only spots the node already let through, so a
+// draft that can let in more shows a note instead of a "vs applied" delta.
+// Drafts that only narrow keep today's meter.
+const WIDEN_NOTE = "This draft can also let in spots your current filters block. The browser never received those, so they can't be counted until you apply.";
+async function meterState(page, dirty = true) {
+  const meter = page.getByRole("region", { name: "Rule preview", exact: true });
+  // A changed draft shows either the delta or the note once the meter renders.
+  if (dirty) await page.waitForFunction(() => document.querySelector(".meter .delta, .meter .widen-note"));
+  else await page.waitForFunction(() => !document.querySelector(".meter .delta, .meter .widen-note"));
+  return meter.evaluate(el => ({
+    note: el.querySelector(".widen-note")?.innerText.trim() || "",
+    delta: !!el.querySelector(".delta"),
+    label: el.querySelector(".meter-top .muted.small").innerText.trim(),
+  }));
+}
+async function draftCase(page, edit) {
+  // Wait for the clean meter first, so the next read cannot see the last case.
+  await page.evaluate(() => discardDraft());
+  await page.waitForFunction(() => document.querySelector(".meter") && !document.querySelector(".meter .delta, .meter .widen-note"));
+  await page.evaluate(edit);
+  return meterState(page);
+}
+
+test("the filter meter notes drafts that can let in more and keeps the delta for narrowing drafts", async t => {
+  const page = await editor(t, { rules: [rule(1, "MODE=CW,FT8"), rule(10, "DXDXCC=230", "reject")], include_beacons: false });
+  await feedReports(page, fill(20));
+  const meter = page.getByRole("region", { name: "Rule preview", exact: true });
+  await meter.getByText("recent spots would reach you (last 15 minutes)", { exact: true }).waitFor();
+  const widening = {
+    "add a Show rule": () => editDraft(d => { d.cards.push(RULES.cardFromRule({ slot: 2, action: "pass", expr: "MODE=FT4" })); }),
+    "widen a Show rule": () => editDraft(d => { d.cards = d.cards.map(c => c.slot === 1 ? RULES.cardFromRule({ slot: 1, action: "pass", expr: "MODE=CW,FT8,RTTY" }) : c); }),
+    "delete every Show rule": () => editDraft(d => { d.cards = d.cards.filter(c => c.action !== "pass"); }),
+    "remove a Hide rule": () => editDraft(d => { d.cards = d.cards.filter(c => c.slot !== 10); }),
+    "turn on beacons": () => editDraft(d => { d.switches.beacon = true; }),
+  };
+  for (const [name, edit] of Object.entries(widening)) {
+    const state = await draftCase(page, edit);
+    assert.equal(state.note, WIDEN_NOTE, name);
+    assert.equal(state.delta, false, name);
+    assert.equal(state.label, "of the recent spots you already receive would still reach you (last 15 minutes)", name);
+  }
+  // Regression guards: these only narrow, so the meter is as before.
+  const narrowing = {
+    "add a Hide rule": () => editDraft(d => { d.cards.push(RULES.cardFromRule({ slot: 11, action: "reject", expr: "MODE=RTTY" })); }),
+    "remove a value from a Show rule": () => editDraft(d => { d.cards = d.cards.map(c => c.slot === 1 ? RULES.cardFromRule({ slot: 1, action: "pass", expr: "MODE=CW" }) : c); }),
+    "turn off toxic spots": () => editDraft(d => { d.switches.toxic = false; }),
+    "Hide a country from a spot": () => hideFromSpot("DXDXCC", "291"),
+  };
+  for (const [name, edit] of Object.entries(narrowing)) {
+    const state = await draftCase(page, edit);
+    assert.equal(state.note, "", name);
+    assert.equal(state.delta, true, name);
+    assert.equal(state.label, "recent spots would reach you (last 15 minutes)", name);
+  }
+  // The spot shortcut added the country to the existing Hide rule.
+  assert.deepEqual(await page.evaluate(() => S.draft.cards.find(c => c.slot === 10).items[0].values), ["230", "291"]);
+  // A clean profile has neither.
+  await page.evaluate(() => discardDraft());
+  assert.deepEqual(await meterState(page, false), { note: "", delta: false, label: "recent spots would reach you (last 15 minutes)" });
+});
+
+test("the widen note compares canonical rules and skips profiles without Show rules", async t => {
+  // The node stores its own spelling; the browser compares canonical forms.
+  // "<>" rules have no conditions, so only canonical text equality covers them.
+  const spelled = await editor(t, { rules: [rule(1, "mode <> ft8"), rule(10, "dxdxcc <> 230", "reject")] });
+  await feedReports(spelled, fill(5));
+  const unrelated = await draftCase(spelled, () => editDraft(d => { d.cards.push(RULES.cardFromRule({ slot: 11, action: "reject", expr: "MODE=RTTY" })); }));
+  assert.deepEqual([unrelated.note, unrelated.delta], ["", true]);
+  // With no applied Show rule everything not hidden passes: a new Show rule only narrows.
+  const hideOnly = await editor(t, { rules: [rule(10, "DXDXCC=230", "reject")] });
+  await feedReports(hideOnly, fill(5));
+  const first = await draftCase(hideOnly, () => editDraft(d => { d.cards.push(RULES.cardFromRule({ slot: 1, action: "pass", expr: "MODE=CW" })); }));
+  assert.deepEqual([first.note, first.delta], ["", true]);
+  // A node running another dialect cannot be compared.
+  const cc = await editor(t, { rules: [cw] });
+  await cc.evaluate(async () => { peer.dialect = "cc"; await cluster.refreshConfig(); });
+  await feedReports(cc, fill(5));
+  const other = await draftCase(cc, () => editDraft(d => { d.cards.push(RULES.cardFromRule({ slot: 11, action: "reject", expr: "MODE=RTTY" })); }));
+  assert.deepEqual([other.note, other.delta], [WIDEN_NOTE, false]);
+});
+
+test("only plain = conditions and NEARBY become comparable conditions", async t => {
+  const page = await editor(t);
+  const conds = await page.evaluate(() => Object.fromEntries(
+    ["MODE<>FT8", "MODE=CW OR BAND=20M", "SNR>10", "NOT MODE=CW", "MODE=CW AND (BAND=20M OR BAND=40M)", "MODE=CW,FT8 AND NOT NEARBY"]
+      .map(expr => [expr, widenRule(RULES.checkCard(RULES.cardFromRule({ slot: 1, action: "pass", expr })).canonical).conds])));
+  for (const expr of ["MODE<>FT8", "MODE=CW OR BAND=20M", "SNR>10", "NOT MODE=CW", "MODE=CW AND (BAND=20M OR BAND=40M)"]) assert.equal(conds[expr], null, expr);
+  assert.deepEqual(conds["MODE=CW,FT8 AND NOT NEARBY"], [{ type: "cond", field: "MODE", op: "=", values: ["CW", "FT8"] }, { type: "pred", negate: true }]);
+  // End to end: a "<>" Show rule cannot be shown to cover a new "=" rule.
+  await page.evaluate(async () => { peer.filters.rules = [{ slot: 1, action: "pass", expr: "MODE<>FT8" }]; peer.revision++; await cluster.refreshConfig(); });
+  const state = await draftCase(page, () => editDraft(d => { d.cards = d.cards.map(c => c.slot === 1 ? RULES.cardFromRule({ slot: 1, action: "pass", expr: "MODE=CW" }) : c); }));
+  assert.deepEqual([state.note, state.delta], [WIDEN_NOTE, false]);
+});
+
+test("Replay keeps the plain meter for a new Show rule", async t => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(7000);
+  await page.goto(site);
+  await page.evaluate(records => {
+    cluster.startReplay(records.map(record => JSON.stringify(record)).join("\n"), "Local fixture");
+    showView("stream", { connectOpen: false });
+  }, capture);
+  await page.waitForFunction(() => S.snap.conn.mode === "replay" && cluster.sample.length > 0);
+  await page.evaluate(() => set({ drawer: "filters" }));
+  const state = await draftCase(page, () => editDraft(d => { d.cards.push(RULES.cardFromRule({ slot: 2, action: "pass", expr: "MODE=FT4" })); }));
+  assert.deepEqual([state.note, state.delta], ["", true]);
+});
+
+test("the Filters header and stale warning carry no revision code", async t => {
+  const page = await editor(t);
+  const head = page.locator(".drawer.left .dr-head .muted.small");
+  assert.equal(await head.innerText(), "Applied on GoCluster for TEST-1");
+  assert.equal(await head.getAttribute("title"), "Revision 1");
+  await page.evaluate(() => editDraft(d => { d.cards.push(RULES.cardFromRule({ slot: 2, action: "pass", expr: "MODE=FT4" })); }));
+  await revise(page, { rules: [rule(1, "MODE=FT8")] });
+  await button(page, "Keep my edits").waitFor();
+  const warning = page.locator(".lint.warn").filter({ hasText: "The profile changed after you started editing." });
+  assert.equal(await warning.locator("span").innerText(), "The profile changed after you started editing. Review your edits against the latest version.");
+  assert.equal(await head.getAttribute("title"), "Revision 2");
+  assert.doesNotMatch(await head.innerText(), /revision/i);
+});
+
+test("the folded console bar shows no request lines, the open log keeps them", async t => {
+  const page = await editor(t);
+  await page.evaluate(() => set({ drawer: null }));
+  assert.ok(await page.evaluate(() => S.lines.some(l => l.dir === "out" && /^GET YAML CONFIG SCHEMA 7 ID /.test(l.text))));
+  const bar = page.locator(".console .con-in");
+  assert.equal(await bar.locator(".last").count(), 0);
+  assert.doesNotMatch(await bar.innerText(), /GET YAML|SCHEMA 7|\bID\b/);
+  // Regression guard: the open log still lists the request.
+  await page.evaluate(() => set({ consoleOpen: true }));
+  await page.locator(".con-log").getByText(/^GET YAML CONFIG SCHEMA 7 ID /).first().waitFor();
 });
 
 test("five-digit band counts show whole thousands, fit desktop tiles and are no wider than four digits", async t => {

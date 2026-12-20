@@ -3902,6 +3902,57 @@ function ExpertEditor({ card, editing, check }) {
   </div>`;
 }
 
+// ---------------------------------------------------------------- widen check
+// ADR-0440. In Live mode the browser holds only spots the node already let
+// through, so a draft that lets in more cannot be counted. draftMayWiden never
+// reports "only narrows" for a draft that can pass a spot the applied filters
+// reject; it may flag an equivalent rewrite. Each side is resolved by
+// widenSide: rules as canonical text plus, for builder rules made only of "="
+// conditions and plain predicates, their conditions (otherwise null).
+function condImplied(xs, c) {
+  if (c.type === "pred") return xs.some(x => x.type === "pred" && x.negate === c.negate);
+  return c.op === "=" && xs.some(x => x.type === "cond" && x.op === "=" && x.field === c.field && x.values.every(v => c.values.includes(v)));
+}
+// True when every spot that matches rule x also matches rule y.
+function ruleImplies(x, y) {
+  if (x.canonical === y.canonical) return true;
+  return !!(x.conds && y.conds) && y.conds.every(c => condImplied(x.conds, c));
+}
+function draftMayWiden(applied, draft) {
+  if (!applied.loaded || applied.dialect !== "go" || applied.broken) return true;
+  if ((draft.beacon && !applied.beacon) || (draft.toxic && !applied.toxic) || (draft.self && !applied.self)) return true;
+  if (applied.show.length && (!draft.show.length || draft.show.some(d => !applied.show.some(a => ruleImplies(d, a))))) return true;
+  return applied.hide.some(a => !draft.hide.some(d => ruleImplies(a, d)));
+}
+const _widenConds = new Map();
+function widenRule(canonical) {
+  let conds = _widenConds.get(canonical);
+  if (conds === undefined) {
+    // Conditions come from the canonical text, so both sides share one spelling.
+    const items = RULES.exprToItems(canonical);
+    conds = items && items.every(it => it.type === "pred" || (it.type === "cond" && it.op === "="))
+      ? items.map(it => it.type === "pred" ? { type: "pred", negate: !!it.negate } : { type: "cond", field: it.field, op: "=", values: it.values.slice() })
+      : null;
+    if (_widenConds.size >= 128) _widenConds.clear();
+    _widenConds.set(canonical, conds);
+  }
+  return { canonical, conds };
+}
+function widenSide(cards, sw) {
+  const side = { show: [], hide: [], broken: false, beacon: switchOn(sw, "beacon"), toxic: switchOn(sw, "toxic"), self: switchOn(sw, "self") };
+  for (const c of cards) {
+    const r = RULES.checkCard(c);
+    if (!r.ok) { side.broken = true; continue; }
+    (c.action === "pass" ? side.show : side.hide).push(widenRule(r.canonical));
+  }
+  return side;
+}
+function previewMayWiden() {
+  const conn = S.snap.conn;
+  const applied = { ...widenSide(currentCards(), S.snap.switches), loaded: !!conn.configLoaded, dialect: conn.activeDialect };
+  return draftMayWiden(applied, widenSide(workingCards(), workingSwitches()));
+}
+
 // ---------------------------------------------------------------- preview meter
 function PreviewMeter({ stats }) {
   if (!stats) return null;
@@ -3909,13 +3960,20 @@ function PreviewMeter({ stats }) {
   const cur = stats.total ? stats.current / stats.total : 0;
   const dirty = isDirty();
   const delta = stats.pass - stats.current;
+  // Only a live session (connected or dropped) receives node-filtered spots.
+  // Replay has no applied profile: its meter counts the whole capture.
+  const widens = dirty && !stats.error && S.snap.conn.mode === "live" && previewMayWiden();
+  const label = widens
+    ? (stats.capped ? `of the newest ${RECENT_WINDOW_REPORTS.toLocaleString()} spots you already received in the last 15 minutes would still reach you` : "of the recent spots you already receive would still reach you (last 15 minutes)")
+    : (stats.capped ? `of the newest ${RECENT_WINDOW_REPORTS.toLocaleString()} spots in the last 15 minutes would reach you` : "recent spots would reach you (last 15 minutes)");
   return html`<section class="meter" aria-label="Rule preview">
     <div class="meter-top">
       <div><div class="big">${stats.error ? "—" : stats.pass.toLocaleString()}<span> of ${stats.total.toLocaleString()}</span></div>
-        <div class="muted small">${stats.capped ? `of the newest ${RECENT_WINDOW_REPORTS.toLocaleString()} spots in the last 15 minutes would reach you` : "recent spots would reach you (last 15 minutes)"}</div></div>
-      ${dirty && !stats.error ? html`<div class=${cls("delta", delta > 0 ? "up" : delta < 0 ? "down" : "")}>${delta > 0 ? "+" : ""}${delta.toLocaleString()}<span>vs applied</span></div>` : null}
+        <div class="muted small">${label}</div></div>
+      ${dirty && !stats.error && !widens ? html`<div class=${cls("delta", delta > 0 ? "up" : delta < 0 ? "down" : "")}>${delta > 0 ? "+" : ""}${delta.toLocaleString()}<span>vs applied</span></div>` : null}
     </div>
     <div class="bar"><i class="cur" style=${`width:${(cur * 100).toFixed(1)}%`}></i><i class="new" style=${`width:${(pct * 100).toFixed(1)}%`}></i></div>
+    ${widens ? html`<div class="lint info widen-note"><${Icon} name="info" size=${15} /><span>This draft can also let in spots your current filters block. The browser never received those, so they can't be counted until you apply.</span></div>` : null}
     ${stats.error ? html`<div class="lint error"><${Icon} name="error" size=${15} /><span>${stats.error}</span></div>` : null}
   </section>`;
 }
@@ -4123,7 +4181,7 @@ function ApplyBar() {
   return html`<div class=${cls("applybar", open && "open")}>
     ${reload ? html`<div class="lint warn">The profile could not be loaded. Your draft is still here.
       <button type="button" class="link sm" disabled=${!cluster.live || writing} onClick=${() => cluster.refreshConfig().catch(e => toast(e.message, "error"))}>Reload profile</button></div>` : null}
-    ${stale && !reload ? html`<div class="lint warn"><${Icon} name="warn" size=${15} /><span>The profile changed after you started editing. Review your edits against revision ${S.snap.revision || "unknown"}.</span><button type="button" class="link sm" disabled=${!S.snap.conn.configLoaded || writing} onClick=${rebaseDraft}>Keep my edits</button><button type="button" class="link sm" onClick=${discardDraft}>Start over</button></div>` : null}
+    ${stale && !reload ? html`<div class="lint warn"><${Icon} name="warn" size=${15} /><span>The profile changed after you started editing. Review your edits against the latest version.</span><button type="button" class="link sm" disabled=${!S.snap.conn.configLoaded || writing} onClick=${rebaseDraft}>Keep my edits</button><button type="button" class="link sm" onClick=${discardDraft}>Start over</button></div>` : null}
     ${conflicts && !stale && !reload ? html`<div class="lint warn">Re-enter ${plural(conflicts, "conflicting edit")} before applying.</div>` : null}
     ${open && !stale && !conflicts && !reload ? html`<div class="review">
       <ul class="chlist">${d.changes.map(ch => html`<li class=${ch.kind}><span class="chk">${ch.kind === "add" ? "Add" : ch.kind === "remove" ? "Remove" : "Change"}</span> rule ${ch.slot}: ${ch.kind === "remove" ? RULES.cardSentence(RULES.cardFromRule(ch.b)) : RULES.cardSentence(RULES.cardFromRule(ch.r))}</li>`)}
@@ -4149,7 +4207,7 @@ function FiltersDrawer() {
   const snap = S.snap;
   return html`<aside class="drawer left" role="dialog" aria-label="Filters">
     <header class="dr-head">
-      <div><h2>Filters</h2><div class="muted small">${snap.conn.configLoaded ? `Applied on ${snap.nodeCall} for ${snap.loginCall} · revision ${snap.revision}` : snap.conn.mode === "replay" ? "Replay carries no filter profile" : "Your rules load after you connect"}</div></div>
+      <div><h2>Filters</h2><div class="muted small" title=${snap.conn.configLoaded ? `Revision ${snap.revision}` : undefined}>${snap.conn.configLoaded ? `Applied on ${snap.nodeCall} for ${snap.loginCall}` : snap.conn.mode === "replay" ? "Replay carries no filter profile" : "Your rules load after you connect"}</div></div>
       <button type="button" class="icon-btn" aria-label="Close filters" onClick=${() => set({ drawer: null })}><${Icon} name="close" /></button>
     </header>
     <nav class="tabs" role="tablist">
@@ -4664,9 +4722,10 @@ function WhoChip() {
   const peak = Math.max(1, ...bands.map(([, b]) => b.total));
   const pick = b => { setOpen(false); location.hash = "stream"; showView("stream", { focusBand: b, focusCont: "", openingFocus: null }); };
   return html`<div class="who-chip-wrap" ref=${ref}>
-    <button type="button" class=${cls("who-chip", !w && "off")} aria-expanded=${open ? "true" : "false"} aria-controls="who-pop" aria-label=${label} title=${label} onClick=${() => setOpen(v => !v)}>
+    <button type="button" class=${cls("who-chip", !w && "off", w && !w.countries && "zero")} aria-expanded=${open ? "true" : "false"} aria-controls="who-pop" aria-label=${label} title=${label} onClick=${() => setOpen(v => !v)}>
       <${Icon} name="ear" size=${15} stroke=${2} />
       ${!w ? html`<span class="wc-long">Heard in —</span><span class="wc-short mono">—</span>`
+        : !w.countries ? null // ADR-0440: the ear alone at zero; the name and title keep the words.
         : html`<span class="wc-long">Heard in <b class="mono">${w.countries}</b> ${w.countries === 1 ? "country" : "countries"}${bands.length ? html` · <b class="mono">${bands.length}</b> ${bands.length === 1 ? "band" : "bands"}` : null}</span><span class="wc-short mono">${w.countries}</span>`}
     </button>
     ${open ? html`<div class="who-pop" id="who-pop" role="region" aria-label="Who spots you">
@@ -5743,13 +5802,11 @@ function railStations(band, range, bmModes, now) {
   };
   const anyModeOn = Object.values(bmModes).some(Boolean);
   const latest = new Map();
-  const heatSamples = [];
   for (const s of matches) {
     const age = now - s.t;
     if (!(age >= 0 && age < OPENINGS_WINDOW_MS) || s.band !== band || !inBandMapWindow(s, range)) continue;
     const b = bmBucket(s.mode);
     if (b === "UNK" ? !anyModeOn : !bmModes[b]) continue;
-    if (!focusCont || railContinent(s) === focusCont) heatSamples.push(s);
     const prev = latest.get(s.dxCall);
     if (!prev || s.t > prev.t || (s.t === prev.t && (s.timeNs === prev.timeNs || bandMapSpotTime(s) >= bandMapSpotTime(prev)))) {
       latest.set(s.dxCall, s);
@@ -5766,7 +5823,7 @@ function railStations(band, range, bmModes, now) {
     ordered.push(s);
   }
   ordered.sort((a, b) => a.freq - b.freq);
-  return { now, range, ordered, cells, heatSamples, error, stations };
+  return { now, range, ordered, cells, error, stations };
 }
 
 function SingleBandView({ band, preview }) {
@@ -5783,7 +5840,6 @@ function SingleBandView({ band, preview }) {
 
 function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes }) {
   const [zoom, setZoom] = useState(2);
-  const [showHeat, setShowHeat] = useState(true);
   const [tip, setTip] = useState(null);
   const scrollRef = useRef(null);
   const centerFreqRef = useRef(null);
@@ -5794,7 +5850,7 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
   useEffect(() => { setTip(null); centerFreqRef.current = null; }, [band]);
   const toggleBmMode = k => setBmModes(m => ({ ...m, [k]: !m[k] }));
 
-  const { now, range, ordered, heatSamples } = rail;
+  const { now, range, ordered } = rail;
   const focusCont = S.focusCont;
   const { lo, hi } = range;
   const scrollKey = band + "|" + lo;
@@ -5850,39 +5906,6 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
     if (crowded) setPage(Math.floor(port.scrollTop / pageHeight));
   };
 
-  let heatFillPath = "", heatEdgePath = "";
-  if (showHeat && heatSamples.length) {
-    const binKhz = span <= 80 ? 1 : span <= 200 ? 2 : 3;
-    const nBins = Math.max(4, Math.ceil((hi - lo) / binKhz) + 1);
-    const raw = new Float32Array(nBins);
-    for (const hs of heatSamples) {
-      const idx = Math.floor((hs.freq - lo) / binKhz);
-      if (idx >= 0 && idx < nBins) raw[idx] += 0.35 + 0.65 * (1 - (now - hs.t) / OPENINGS_WINDOW_MS);
-    }
-    const sm = new Float32Array(nBins);
-    let peak = 0;
-    for (let i = 0; i < nBins; i++) {
-      const v = (i > 0 ? raw[i - 1] * 0.25 : 0) + raw[i] * 0.5 + (i + 1 < nBins ? raw[i + 1] * 0.25 : 0);
-      sm[i] = v;
-      if (v > peak) peak = v;
-    }
-    if (peak > 0) {
-      const scale = Math.min(1, peak / 2.5);
-      const pts = [];
-      for (let i = 0; i < nBins; i++) {
-        // Bins stay in kHz; the stretched scale places them.
-        const y = layout.yOf(lo + (i + 0.5) * binKhz);
-        const norm = Math.pow(sm[i] / peak, 0.72) * scale;
-        const x = 52 + (norm > 0.01 ? 1.2 + norm * 14.3 : 0);
-        pts.push([x, y]);
-      }
-      const firstY = BM_TOP.toFixed(1);
-      const lastPtY = pts[pts.length - 1][1].toFixed(1);
-      const coords = pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`);
-      heatFillPath = `M 52 ${firstY} L ` + coords.join(" L ") + ` L 52 ${lastPtY} Z`;
-      heatEdgePath = `M ` + coords.join(" L ");
-    }
-  }
   const hoverText = (s, split, solar, az) => {
     const snr = s.snr != null ? `${fmtReport(s)} dB` : "—";
     const parts = [`${fmtFreq(s.freq)} kHz`, `DE ${s.deCall}`, snr, az || "—"];
@@ -5961,22 +5984,7 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
             ${breaks.map(y => html`<span class="bm-vbreak" key=${"b" + y.toFixed(1)} style=${`top:${y}px`} aria-hidden="true">≈</span>`)}
           </div>
           <svg class="bm-vsvg" height=${totalH} style=${`height:${totalH}px`} aria-hidden="true">
-            ${heatFillPath ? html`<defs>
-              <linearGradient id="bm-heat-fill" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity=".08" />
-                <stop offset="35%" stop-color="#22d3ee" stop-opacity=".36" />
-                <stop offset="70%" stop-color="#fbbf24" stop-opacity=".62" />
-                <stop offset="100%" stop-color="#f97316" stop-opacity=".88" />
-              </linearGradient>
-              <linearGradient id="bm-heat-edge" x1="52" y1="0" x2="67.5" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity=".25" />
-                <stop offset="45%" stop-color="#22d3ee" stop-opacity=".75" />
-                <stop offset="78%" stop-color="#fbbf24" stop-opacity=".95" />
-                <stop offset="100%" stop-color="#fb923c" stop-opacity="1" />
-              </linearGradient>
-            </defs>` : null}
             ${ticks.map(t => html`<line key=${"g" + t.f} class="bm-vgrid" x1="52" x2="100%" y1=${t.y.toFixed(1)} y2=${t.y.toFixed(1)} />`)}
-            ${heatFillPath ? html`<path class="bm-heat-fill" d=${heatFillPath} fill="url(#bm-heat-fill)" /><path class="bm-heat-edge" d=${heatEdgePath} fill="none" stroke="url(#bm-heat-edge)" stroke-width="1.25" stroke-linejoin="round" />` : null}
             ${visible.map(({ s, trueY, center }) => html`<path key=${s.id} d=${`M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke="var(--line-2)" stroke-width="1" opacity=".55" />`)}
           </svg>
           ${visible.map(({ s, pillY, stacked, split, az }) => {
@@ -6004,9 +6012,6 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
           })}
         </div>
       </div>
-    </div>
-    <div class="bm-rail-foot">
-      <div class="bm-foot-r"><button type="button" class=${cls("bm-heat-btn", showHeat && "on")} aria-pressed=${showHeat ? "true" : "false"} title="Toggle 15-minute spot activity heat ribbon" onClick=${() => setShowHeat(v => !v)}>Heat</button></div>
     </div>
     ${tip ? html`<div class="bm-tooltip show" role="tooltip" style=${`left:${tip.x}px;top:${tip.y}px`}>${tip.text}</div>` : null}
   </aside>`;
@@ -6441,7 +6446,6 @@ function ConsoleDock() {
           else if (e.key === "ArrowDown") { e.preventDefault(); h.i = Math.max(-1, h.i - 1); setVal(h.i < 0 ? "" : h.list[h.i]); }
           else if (e.key === "Escape") set({ consoleOpen: false });
         }} />
-      ${!S.consoleOpen && S.lines.length ? html`<span class="last mono muted">${S.lines[S.lines.length - 1].text.split("\n")[0].slice(0, 70)}</span>` : null}
       <button type="button" class="icon-btn sm" aria-label=${S.consoleOpen ? "Collapse console" : "Expand console"} onClick=${() => set({ consoleOpen: !S.consoleOpen })}><${Icon} name="chevronDown" size=${16} /></button>
     </form>
   </section>`;

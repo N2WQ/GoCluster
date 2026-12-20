@@ -77,3 +77,51 @@ test("Via lists each source with its count only when sources differ", () => {
   assert.equal(helpers.viaSummary([row(1, "RBN", "", "1"), row(2, "FT8", "", "2")]), null);
   assert.equal(helpers.viaSummary([row(1, "PSKREPORTER", "", "1"), row(2, "PSKREPORTER", "", "2")]), null);
 });
+
+// ADR-0440: the filter meter's widen check. Sides are already resolved: rule
+// canonical text, "=" conditions or null, switches after DEFAULT, dialect.
+test("draftMayWiden never reports narrowing for a draft that can let in more", () => {
+  const widen = vm.runInNewContext(
+    ["condImplied", "ruleImplies", "draftMayWiden"].map(functionSource).join("\n") + "\ndraftMayWiden;", {});
+  const cond = (field, ...values) => ({ type: "cond", field, op: "=", values });
+  const near = (negate = false) => ({ type: "pred", negate });
+  const r = (canonical, conds = null) => ({ canonical, conds });
+  const side = (show, hide, extra = {}) => ({ show, hide, broken: false, beacon: false, toxic: true, self: true, loaded: true, dialect: "go", ...extra });
+  const showCwSsb = r("MODE=CW,USB", [cond("MODE", "CW", "USB")]);
+  const hideDl = r("DXDXCC=230", [cond("DXDXCC", "230")]);
+  const applied = side([showCwSsb], [hideDl]);
+  const may = (draft, base = applied) => widen(base, draft);
+
+  // Narrowing or identical drafts.
+  assert.equal(may(side([showCwSsb], [hideDl])), false, "identical");
+  assert.equal(may(side([r("MODE=CW", [cond("MODE", "CW")])], [hideDl])), false, "fewer Show values");
+  assert.equal(may(side([r("MODE=CW,USB AND BAND=20M", [cond("MODE", "CW", "USB"), cond("BAND", "20M")])], [hideDl])), false, "extra Show condition");
+  assert.equal(may(side([showCwSsb], [r("DXDXCC=230,291", [cond("DXDXCC", "230", "291")])])), false, "more Hide values");
+  assert.equal(may(side([showCwSsb], [hideDl, r("MODE=RTTY", [cond("MODE", "RTTY")])])), false, "extra Hide rule");
+  assert.equal(may(side([showCwSsb], [hideDl], { toxic: false, self: false })), false, "switches off");
+  assert.equal(may(side([r("MODE=CW")], []), side([], [])), false, "first Show rule when none applied");
+  assert.equal(may(side([], []), side([], [])), false, "both empty");
+  const nearShow = r("NEARBY AND MODE=CW", [near(), cond("MODE", "CW")]);
+  assert.equal(may(side([nearShow], []), side([r("NEARBY", [near()])], [])), false, "predicate kept");
+
+  // Drafts that can let in more.
+  assert.equal(may(side([showCwSsb, r("MODE=FT8", [cond("MODE", "FT8")])], [hideDl])), true, "new Show rule");
+  assert.equal(may(side([r("MODE=CW,USB,RTTY", [cond("MODE", "CW", "USB", "RTTY")])], [hideDl])), true, "more Show values");
+  assert.equal(may(side([], [hideDl])), true, "no Show rules left");
+  assert.equal(may(side([showCwSsb], [])), true, "Hide rule removed");
+  assert.equal(may(side([showCwSsb], [r("DXDXCC=230 AND BAND=20M", [cond("DXDXCC", "230"), cond("BAND", "20M")])])), true, "narrower Hide rule");
+  assert.equal(may(side([showCwSsb], [hideDl], { beacon: true })), true, "beacons on");
+  assert.equal(may(side([showCwSsb], [hideDl]), side([showCwSsb], [hideDl], { toxic: false })), true, "toxic on");
+  assert.equal(may(side([showCwSsb], [hideDl]), side([showCwSsb], [hideDl], { self: false })), true, "self on");
+  assert.equal(may(side([showCwSsb], [hideDl]), { ...applied, dialect: "cc" }), true, "other dialect");
+  assert.equal(may(side([showCwSsb], [hideDl]), { ...applied, dialect: "" }), true, "dialect not known");
+  assert.equal(may(side([showCwSsb], [hideDl]), { ...applied, loaded: false }), true, "profile not loaded");
+  assert.equal(may(side([showCwSsb], [hideDl]), { ...applied, broken: true }), true, "applied rule does not compile");
+  assert.equal(may(side([r("NOT NEARBY", [near(true)])], []), side([r("NEARBY", [near()])], [])), true, "predicate negation differs");
+  // Cards with "<>" or "any" groups have no conditions, so only equal text covers them.
+  assert.equal(may(side([r("MODE=CW", [cond("MODE", "CW")])], []), side([r("MODE<>FT8")], [])), true, "applied Show with <>");
+  assert.equal(may(side([r("MODE=CW", [cond("MODE", "CW")])], []), side([r("MODE=CW OR BAND=20M")], [])), true, "applied Show with any group");
+  assert.equal(may(side([showCwSsb], [r("MODE<>FT8")])), true, "draft Hide with <>");
+  assert.equal(may(side([showCwSsb], [r("DXDXCC=230 OR BAND=20M")])), true, "draft Hide with any group");
+  assert.equal(may(side([r("MODE<>FT8")], []), side([r("MODE<>FT8")], [])), false, "equal text still covers");
+});

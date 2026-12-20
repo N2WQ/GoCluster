@@ -62,7 +62,13 @@ selection.
 A valid draft updates the summary and the band strip under **Previewing unapplied
 rules**. An invalid, stale, or conflicting draft leaves both on the last confirmed
 rules. The rule preview meter in **Filters** checks at most the newest 4,000
-reports from the last 15 minutes and says so when more arrived.
+reports from the last 15 minutes and says so when more arrived. On a live
+connection the browser holds only spots your applied filters let through, so
+when a draft can let in more (a new or wider Show rule, a removed or narrower
+Hide rule, or a switch turned on) the meter drops its "vs applied" change and
+says those spots can't be counted until you apply. Drafts that only narrow
+keep the change. Replay has no applied profile and compares against the whole
+capture. See [ADR-0440](../../docs/decisions/ADR-0440-quiet-console-machinery.md).
 
 During a valid draft preview, Spots automatically dims the received spots the
 draft would hide and labels each with the reason. Apply or discard the draft to
@@ -109,7 +115,7 @@ CW and SSB start enabled. Unknown modes appear when any mode is on.
 The total includes stations outside the visible scroll area. Antarctica
 and Unknown appear when needed so every station belongs to one badge.
 Click a badge to list its stations in Spots, subject to your row limit.
-Clear the continent filter with ×. The heat trace includes repeat reports.
+Clear the continent filter with ×.
 Fold the Openings section to one line with its eye button, and use the button
 again to show it. The browser remembers this for every band. The folded line
 counts the stations on every continent card. A continent you clicked stays in
@@ -246,7 +252,9 @@ weather update. Replay, older nodes and unsupported modes show no strip. See
 
 On a live connection to a node that advertises it, the console asks the node
 for its WHOSPOTSME summary once a minute while the page is visible. The
-toolbar chip reads, for example, **Heard in 7 countries · 2 bands**. Select it
+toolbar chip reads, for example, **Heard in 7 countries · 2 bands**. When
+nobody has reported your call it shows a grey ear alone; hover it or use a
+screen reader to hear **Heard in 0 countries**. Select it
 to list each band with its report count and leading continents; select a band
 to open it. Counts are reports of your call, not distinct spotters.
 
