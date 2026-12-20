@@ -54,6 +54,10 @@ func TestGeographyStartup(t *testing.T) {
 		cfg.CallCorrection.CustomSCP.StabilizerMinUniqueH3Cells = 2
 		cfg.CallCorrection.CustomSCP.SFloorMinUniqueSpottersExact = 2
 		cfg.CallCorrection.CustomSCP.SFloorMinUniqueH3CellsExact = 2
+		const ready = "GEOGRAPHY_READY"
+		if mode == "prediction_off" {
+			cfg.Telnet.LoginGreeting += "\n" + ready + "\n"
+		}
 		wantFiles := geographyStartupTables(t, cfg, mode)
 		r := newClusterRuntime(BuildInfo{Version: "geography-startup-test"}, cfg, configDir, config.LoadDiagnostics{})
 		defer r.close()
@@ -89,8 +93,14 @@ func TestGeographyStartup(t *testing.T) {
 			}
 			geographyCustomSCPControls(t, r)
 			geographyNearbyControls(t)
-			conn, reader := runtimeQualificationLogin(t, net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.Telnet.Port)), "", "DL1ABC")
-			defer conn.Close()
+			const call = "DL1ABC"
+			conn, reader := runtimeQualificationPrompt(t, net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.Telnet.Port)), "", call)
+			// Closing the socket can leave a profile save in flight. Wait for
+			// unregister before shutdown and restoration of the working directory.
+			defer abortDeliveryLogin(r.telnetServer, conn, call)
+			submitRuntimeLogin(t, r.telnetServer, conn, call, time.Duration(cfg.Telnet.PreloginTimeoutSeconds)*time.Second, func() {
+				readFCCSetupLines(t, reader, ready)
+			})
 			geographyCommand(t, conn, reader, "SET GRID FN31", "Grid set to FN31")
 			geographyCommand(t, conn, reader, "SHOW PROP IO91", "Path reliability is disabled.")
 			// The shipped new-user modes omit FT8. Select it explicitly so a
