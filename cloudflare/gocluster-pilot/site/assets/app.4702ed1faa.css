@@ -1464,6 +1464,10 @@ select.txt { appearance: auto; }
 .c-dx .ear-mark { margin-left: -2px; }
 .bt .bl { display: inline-flex; align-items: center; gap: 2px; }
 .bt .ear-mark { color: inherit; opacity: .85; }
+/* Best Club Log rank on a band badge (ADR-0438): a 12 px symbol so narrow badges keep their count. */
+.bt .bt-club { display: inline-flex; align-items: center; flex: none; }
+.bt .club-glyph { width: 12px; height: 12px; }
+.bt .club-glyph svg { width: 12px; height: 12px; }
 .sd-heard { display: inline-flex; align-items: center; gap: 6px; }
 .op-strip-ear { color: var(--accent); display: inline-flex; }
 .rail-btns { display: inline-flex; align-items: center; gap: 4px; flex: none; }

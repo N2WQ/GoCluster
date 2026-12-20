@@ -322,7 +322,8 @@ async function feedReports(page, reports, afterScrollPast) {
 }
 
 const bandNames = page => page.locator(".bandstrip .bl").allTextContents();
-const bandTile = (page, band) => page.locator(".bandstrip .bt").filter({ has: page.getByText(band, { exact: true }) });
+// By data-band, not text: a ranked badge adds hidden Club Log text to its label.
+const bandTile = (page, band) => page.locator(band === "All" ? ".bandstrip .bt.all" : `.bandstrip .bt[data-band="${band}"]`);
 
 const mapReport = (call, band, freq, { mode = "USB", age = 1000, timeNs } = {}) =>
   [call, band, mode, age, false, [], { freq, timeNs }];
@@ -2815,6 +2816,10 @@ test("band glide follows wheel detents and switches, landing on the first plotte
   await page.mouse.wheel(0, -120);
   await page.waitForTimeout(320);
   assert.ok(await mapPosition(page) < 148);
+  // Start the band switch from a fixed position, far from the landing point,
+  // so the glide's length does not depend on where the wheel glide stopped.
+  await port.evaluate(el => { el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); el.scrollTop = 600; });
+  await page.waitForTimeout(100);
   await traceMap(page);
   await bandTile(page, "40m").click();
   await page.waitForTimeout(650);
@@ -4316,4 +4321,148 @@ test("a band button that disappears while focused hands focus to All; focus else
   await advance(page, 6000);
   await bandTile(page, "15m").waitFor({ state: "detached" });
   assert.equal(await active(), "q");
+});
+
+// ------------------------------------------------ Club Log on band badges (ADR-0438)
+// The replay capture has no Club Log fields: set ranks on the fed reports,
+// then re-render explicitly.
+async function setRanks(page, ranks) {
+  await page.evaluate(ranks => {
+    for (const s of cluster.sample) if (ranks[s.dxCall]) { s.clubRank = ranks[s.dxCall][0]; s.clubScope = ranks[s.dxCall][1]; }
+    cluster.changed();
+  }, ranks);
+}
+const badge = (page, band) => page.locator(`.bandstrip .bt[data-band="${band}"]`);
+const badgeTier = (page, band) => badge(page, band).locator(".club-glyph").evaluateAll(els => els.map(el => el.className.replace("club-glyph ", "")));
+const ranked = (call, band, mode = "CW", age = 1000) => [call, band, mode, age, false, [], {}];
+
+test("band badges show the best Club Log rank among the spots they count", async t => {
+  const page = await editor(t);
+  await button(page, "Close filters").click();
+  await feedReports(page, [
+    ranked("A1EIGHT", "20m"), ranked("A1THIRTY", "20m"),
+    ranked("B1THIRTY", "17m"), ranked("B1EIGHT", "17m"),
+    ranked("C1HUNDRED", "15m"), ranked("D1OVER", "12m"),
+    ranked("E1HIDDEN", "40m", "FT8"), ranked("E1PLAIN", "40m"),
+    ranked("T1BAND", "30m"), ranked("T1WORLD", "30m"),
+    ranked("U1OLDER", "60m"), ranked("U1NEWER", "60m"),
+    ranked("V1WORLD", "80m"), ranked("V1BAND", "80m"),
+  ]);
+  await setRanks(page, {
+    A1EIGHT: [8, "world"], A1THIRTY: [37, "world"], B1THIRTY: [37, "world"], B1EIGHT: [8, "world"],
+    C1HUNDRED: [100, "world"], D1OVER: [101, "world"], E1HIDDEN: [5, "world"],
+    T1BAND: [8, "band_mode"], T1WORLD: [8, "world"], V1WORLD: [8, "world"], V1BAND: [8, "band_mode"], U1OLDER: [8, "band_mode"], U1NEWER: [8, "band_mode"],
+  });
+  await badge(page, "20m").locator(".club-glyph").waitFor();
+  // Lowest rank wins whatever the arrival order; 100 is in, 101 is out;
+  // a ranked report the rules hide does not count; All gets nothing.
+  assert.deepEqual(await badgeTier(page, "20m"), ["t10"]);
+  assert.deepEqual(await badgeTier(page, "17m"), ["t10"]);
+  assert.deepEqual(await badgeTier(page, "15m"), ["t100"]);
+  assert.deepEqual(await badgeTier(page, "12m"), []);
+  assert.deepEqual(await badgeTier(page, "40m"), []);
+  assert.equal(await badge(page, "40m").locator(".bc").textContent(), "1");
+  assert.equal(await page.locator(".bandstrip .bt.all .club-glyph").count(), 0);
+  // The symbol is hidden from assistive technology and has no tooltip of its
+  // own; the rank is in the badge's name and title.
+  assert.equal(await badge(page, "20m").locator(".bt-club").getAttribute("aria-hidden"), "true");
+  assert.equal(await badge(page, "20m").locator(".club-glyph").getAttribute("title"), null);
+  assert.equal(await page.getByRole("tab", { name: /^20m ?, best Club Log #8 \(Top 10\) 2$/ }).count(), 1);
+  assert.equal(await page.getByRole("tab", { name: /^15m ?, best Club Log #100 \(Top 100\) 1$/ }).count(), 1);
+  assert.match(await badge(page, "20m").getAttribute("title"), /^20m: 2 spots in 15 minutes · best Club Log #8 \(Top 10 · World list\)$/);
+  // Equal ranks prefer the World list, then the newer report.
+  assert.match(await badge(page, "30m").getAttribute("title"), /best Club Log #8 \(Top 10 · World list\)$/);
+  assert.match(await badge(page, "80m").getAttribute("title"), /best Club Log #8 \(Top 10 · World list\)$/);
+  assert.match(await badge(page, "60m").getAttribute("title"), /best Club Log #8 \(Top 10 · Band & mode\)$/);
+  // The symbol set preference applies to badges.
+  const pathA = await badge(page, "20m").locator(".club-glyph path").first().getAttribute("d");
+  await page.evaluate(() => setPrefs({ clubLogStyle: "C" }));
+  await page.waitForFunction(a => document.querySelector('.bandstrip .bt[data-band="20m"] .club-glyph path').getAttribute("d") !== a, pathA);
+  // With the heard-you ear the badge's name keeps both the ear and the rank.
+  await page.evaluate(() => {
+    cluster.whoView = () => ({ bands: new Map([["20m", { byAdif: new Map(), total: 3 }]]), labels: {}, windowMin: 10, countries: 1 });
+    cluster.changed();
+  });
+  await badge(page, "20m").locator(".ear-mark").waitFor();
+  assert.equal(await page.getByRole("tab", { name: /^20m Heard you on 20m: 3 reports in the last 10 minutes ?, best Club Log #8 \(Top 10\) 2$/ }).count(), 1);
+});
+
+test("band badge Club Log symbols follow drafts, age, the unknown profile and hidden bands", async t => {
+  const page = await editor(t);
+  await feedReports(page, [ranked("E1HIDDEN", "40m", "FT8"), ranked("E1PLAIN", "40m"), ranked("F1OLD", "10m", "CW", 960_000),
+    ranked("F1NEW", "10m"), ranked("G1ONLY", "6m", "FT8")]);
+  await setRanks(page, { E1HIDDEN: [5, "world"], F1OLD: [8, "world"], G1ONLY: [5, "world"] });
+  // A valid draft that lets FT8 through shows the count and symbol together.
+  await editRule(page, 1, "MODE=CW OR MODE=FT8");
+  await page.waitForFunction(() => document.querySelector('.bandstrip .bt[data-band="40m"] .bc')?.textContent === "2");
+  assert.deepEqual(await badgeTier(page, "40m"), ["t10"]);
+  await button(page, "Discard").click();
+  await page.waitForFunction(() => document.querySelector('.bandstrip .bt[data-band="40m"] .bc')?.textContent === "1");
+  assert.deepEqual(await badgeTier(page, "40m"), []);
+  await button(page, "Close filters").click();
+  // A ranked report older than 15 minutes does not count.
+  assert.equal(await badge(page, "10m").locator(".bc").textContent(), "1");
+  assert.deepEqual(await badgeTier(page, "10m"), []);
+  // A shown band with no counted spots never has a symbol, and hiding quiet
+  // bands never brings it back for a rank.
+  assert.equal(await badge(page, "6m").locator(".bc").textContent(), "");
+  assert.deepEqual(await badgeTier(page, "6m"), []);
+  await page.evaluate(() => setPrefs({ bandsWithSpotsOnly: true }));
+  await badge(page, "6m").waitFor({ state: "detached" });
+  await page.evaluate(() => setPrefs({ bandsWithSpotsOnly: false }));
+  // Without a usable GO profile there are no counts and no symbols; they
+  // return together when the profile settles.
+  await setRanks(page, { E1PLAIN: [8, "world"] });
+  await badge(page, "40m").locator(".club-glyph").waitFor();
+  await page.evaluate(async () => { peer.dialect = "cc"; await cluster.refreshConfig(); });
+  await page.waitForFunction(() => !document.querySelector(".bandstrip .club-glyph"));
+  assert.equal(await badge(page, "40m").locator(".bc").textContent(), "");
+  await page.evaluate(async () => { peer.dialect = "go"; await cluster.refreshConfig(); });
+  await badge(page, "40m").locator(".club-glyph.t10").waitFor();
+});
+
+test("band badge Club Log symbols follow buffer eviction and replay", async t => {
+  const page = await editor(t);
+  await button(page, "Close filters").click();
+  await feedReports(page, [usaCW("K1RANK", 1000, "15m")]);
+  await setRanks(page, { K1RANK: [8, "world"] });
+  await badge(page, "15m").locator(".club-glyph").waitFor();
+  await feedReports(page, [...fill(29_999), usaCW("K1KEEP", 1000, "15m")]);
+  assert.equal(await page.evaluate(() => cluster.sample.some(s => s.dxCall === "K1RANK")), false);
+  await page.waitForFunction(() => !document.querySelector('.bandstrip .bt[data-band="15m"] .club-glyph'));
+  assert.equal(await badge(page, "15m").locator(".bc").textContent(), "1");
+  // Replay counts every report, ranked ones included (the capture is old, so
+  // make the first report recent).
+  await page.evaluate(records => cluster.startReplay(records.map(record => JSON.stringify(record)).join("\n"), "Local fixture"), capture);
+  await page.waitForFunction(() => S.snap.conn.mode === "replay" && cluster.sample.length > 0);
+  const replayBand = await page.evaluate(() => cluster.sample[0].band);
+  await page.evaluate(() => { Object.assign(cluster.sample[0], { t: Date.now() - 1000, clubRank: 42, clubScope: "world" }); cluster.changed(); });
+  await badge(page, replayBand).locator(".club-glyph.t50").waitFor();
+});
+
+test("a band badge with the ear, a Club Log symbol and a large count fits every layout", async t => {
+  const page = await editor(t);
+  await button(page, "Close filters").click();
+  await feedReports(page, [ranked("K1TOP", "160m"), ...fill(1233, 1000, "160m")]);
+  await setRanks(page, { K1TOP: [3, "world"] });
+  await page.evaluate(() => {
+    cluster.whoView = () => ({ bands: new Map([["160m", { byAdif: new Map(), total: 3 }]]), labels: {}, windowMin: 10, countries: 1 });
+    cluster.changed();
+  });
+  await badge(page, "160m").locator(".ear-mark").waitFor();
+  await badge(page, "160m").locator(".club-glyph.t10").waitFor();
+  const fits = () => badge(page, "160m").evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const parts = [".bl", ".ear-mark", ".club-glyph", ".bc"].map(q => el.querySelector(q).getBoundingClientRect());
+    const inside = parts.every(p => p.width > 0 && p.left >= r.left - .5 && p.right <= r.right + .5 && p.top >= r.top - .5 && p.bottom <= r.bottom + .5);
+    const apart = parts[0].right <= parts[3].left + .5;
+    return { inside, apart, overflow: el.scrollWidth - el.clientWidth, count: el.querySelector(".bc").textContent };
+  });
+  for (const width of [1400, 761, 390]) for (const textSize of ["normal", "large", "xl"]) for (const tight of [false, true]) for (const contrast of ["normal", "high"]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(p => setPrefs(p), { textSize, tightSpotsHeader: tight, contrast });
+    await page.waitForTimeout(60);
+    const got = await fits();
+    assert.ok(got.inside && got.apart && got.overflow <= 0, JSON.stringify({ width, textSize, tight, contrast, ...got }));
+  }
 });

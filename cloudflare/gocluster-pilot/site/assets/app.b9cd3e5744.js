@@ -3240,12 +3240,18 @@ function ClubLogLogo({ size = 16 }) {
     <path d="M6.2 19.6c2.5 1.3 5.7 1.6 8.6.7 1.9-.6 3.5-1.6 4.6-2.8-1.4 2.4-4.2 4-7.4 4-2.2 0-4.3-.7-5.8-1.9Z" fill="currentColor" opacity=".68" />
   </svg>`;
 }
-function ClubGlyph({ rank, scope, style = "A" }) {
-  if (rank == null || rank > 100) return null;
+// Tier and wording for a Club Log rank up to 100, shared by every symbol.
+function clubTier(rank) {
   const tier = rank <= 10 ? "t10" : rank <= 50 ? "t50" : "t100";
-  const tierTxt = tier === "t10" ? "Top 10" : tier === "t50" ? "Top 50" : "Top 100";
-  const scopeTxt = scope === "world" ? "World list" : "Band & mode";
-  const title = `Club Log #${rank} (${tierTxt} · ${scopeTxt})`;
+  return { tier, text: tier === "t10" ? "Top 10" : tier === "t50" ? "Top 50" : "Top 100" };
+}
+const clubScopeText = scope => scope === "world" ? "World list" : "Band & mode";
+// `bare` drops the symbol's own tooltip and name where its container
+// already describes the rank (band badges).
+function ClubGlyph({ rank, scope, style = "A", bare = false }) {
+  if (rank == null || rank > 100) return null;
+  const { tier, text: tierTxt } = clubTier(rank);
+  const title = `Club Log #${rank} (${tierTxt} · ${clubScopeText(scope)})`;
   let svg;
   if (style === "C") {
     if (tier === "t10") svg = html`<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 L9.9 6.1 L15 8 L9.9 9.9 L8 15 L6.1 9.9 L1 8 L6.1 6.1 Z" fill="currentColor" /></svg>`;
@@ -3256,6 +3262,7 @@ function ClubGlyph({ rank, scope, style = "A" }) {
     else if (tier === "t50") svg = html`<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 L14.2 8 L8 14.2 L1.8 8 Z" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M8 5 L11 8 L8 11 L5 8 Z" fill="currentColor" /></svg>`;
     else svg = html`<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 L13.5 8 L8 13.5 L2.5 8 Z" fill="none" stroke="currentColor" stroke-width="1.7" /></svg>`;
   }
+  if (bare) return html`<span class=${"club-glyph " + tier}>${svg}</span>`;
   return html`<span class=${"club-glyph " + tier} title=${title} role="img" aria-label=${title}>${svg}</span>`;
 }
 function ClubCell({ rank, scope, display = "symbols", style = "A" }) {
@@ -4434,7 +4441,7 @@ function settledFor(slot, live) {
 function stripActivity(profile, bands, now) {
   if (profile.kind === "unknown") return null;
   const bins = 12, span = 15 * 60e3;
-  const byBand = new Map(bands.map(band => [band, { count: 0, hist: new Array(bins).fill(0) }]));
+  const byBand = new Map(bands.map(band => [band, { count: 0, hist: new Array(bins).fill(0), club: null }]));
   const rules = settledFor("strip", { kind: profile.kind, set: profile.set, switches: switchValues(profile.switches) });
   const passes = rules.kind === "replay" ? null : rulePasses(rules.set);
   const matches = passes ? spot => passesWith(passes, rules.switches, spot, false) : () => true;
@@ -4446,6 +4453,15 @@ function stripActivity(profile, bands, now) {
     peak = Math.max(peak, ++stat.hist[bin]);
     stat.count++;
     total++;
+    // Best Club Log rank among the counted reports (ADR-0438). Equal ranks
+    // prefer the World list, then the newer report (the sample is oldest-first).
+    const rank = spot.clubRank;
+    if (rank != null && rank <= 100) {
+      const best = stat.club;
+      if (!best || rank < best.rank || (rank === best.rank && (spot.clubScope === "world" || best.scope !== "world"))) {
+        stat.club = { rank, scope: spot.clubScope };
+      }
+    }
   }
   return { byBand, total, peak };
 }
@@ -4588,9 +4604,15 @@ function SubBar({ profile, preview, bands, focusBand }) {
       ${shown.map(b => {
         const stat = activity?.byBand.get(b);
         const heard = who && who.bands.get(b);
-        return html`<button type="button" role="tab" key=${b} data-band=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${stat ? `${b}: ${stat.count} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : `${b}: band count unavailable`}
+        // The rank joins the button's name through hidden text, so the
+        // heard-you ear keeps its own label; the symbol itself is hidden.
+        const club = stat?.club;
+        const clubTxt = club ? `best Club Log #${club.rank} (${clubTier(club.rank).text}` : "";
+        const title = (stat ? `${b}: ${stat.count} spots ${cov ? `in the last ${plural(cov, "minute")} (browser buffer full)` : "in 15 minutes"}` : `${b}: band count unavailable`)
+          + (club ? ` · ${clubTxt} · ${clubScopeText(club.scope)})` : "");
+        return html`<button type="button" role="tab" key=${b} data-band=${b} aria-selected=${focusBand === b ? "true" : "false"} title=${title}
             class=${cls("bt", focusBand === b && "on", !stat?.count && "quiet")} style=${`--bc:${BAND_COLOR[b]}`} onClick=${() => pickBand(b)}>
-          <span class="bt-top"><span class="bl">${b}${heard ? html`<${EarMark} size=${11} heard=${{ text: `Heard you on ${b}: ${plural(heard.total, "report")} in the last ${plural(who.windowMin, "minute")}` }} />` : null}</span><span class="bc mono">${stat?.count ? fmtCount(stat.count) : ""}</span></span>
+          <span class="bt-top"><span class="bl">${b}${heard ? html`<${EarMark} size=${11} heard=${{ text: `Heard you on ${b}: ${plural(heard.total, "report")} in the last ${plural(who.windowMin, "minute")}` }} />` : null}${club ? html`<span class="bt-club" aria-hidden="true"><${ClubGlyph} rank=${club.rank} scope=${club.scope} style=${S.prefs.clubLogStyle} bare=${true} /></span><span class="sr">, ${clubTxt})</span>` : null}</span><span class="bc mono">${stat?.count ? fmtCount(stat.count) : ""}</span></span>
           ${stat ? html`<span class="bt-bars" aria-hidden="true">${stat.hist.map(v => html`<i style=${`height:${v ? 12 + (v / activity.peak) * 88 : 6}%`} class=${v ? "" : "z"}></i>`)}</span>` : null}</button>`;
       })}
       </div>

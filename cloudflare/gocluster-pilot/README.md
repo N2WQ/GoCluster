@@ -44,6 +44,12 @@ last 15 minutes). The band you
 are viewing and bands showing the heard-you ear stay. **All bands**, the
 default, keeps every band your rules allow.
 
+A band button shows the Club Log symbol of the best-ranked station among the
+spots it counts, for ranks up to 100, in the same Top 10, Top 50 and Top 100
+shapes as Spots and the bandmap. Hover the button to see the rank. The symbol
+never keeps a band on the strip; only spots, the band you are viewing and the
+heard-you ear do.
+
 Choose **Small** under **Row density** for 28 px desktop Spots rows at Normal
 text size, including in Replay. **Text size** controls text and interface scale.
 At Normal, operational data uses 14 px in Spots, History rows, the band strip,
