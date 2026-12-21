@@ -1,0 +1,6 @@
+id: bandmap-cleanup-core
+title: Add behavioral bandmap cleanup core and offline calibration tool
+audience: [internal]
+summary: Adds the standalone zero-allocation internal/bandmapclean classifier package and cmd/bandmap_eval calibration CLI for RBN CW and RTTY without changing live runtime behavior.
+reason: Enables offline CW parity verification, quiet-band hysteresis calibration, and RTTY threshold tuning before live pipeline integration.
+operator_action: none
