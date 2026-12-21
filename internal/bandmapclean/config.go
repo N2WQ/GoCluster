@@ -160,10 +160,12 @@ type ModeConfig struct {
 	CorroborationTolHz       uint32
 	CorroborationMinSkimmers int
 
-	OwnerTolHz       uint32
-	OwnerIntervalSec int64
-	OwnerQSYDwellSec int64
-	OwnerExpirySec   int64
+	OwnerTolHz           uint32
+	OwnerIntervalSec     int64
+	OwnerQSYDwellSec     int64
+	OwnerExpirySec       int64
+	OwnerQSYConfirmSpots int
+	OwnerQSYTimeoutSec   int64
 
 	HoppingWindowSec int64
 	HoppingTolHz     uint32
@@ -206,6 +208,8 @@ func DefaultCWModeConfig() ModeConfig {
 		OwnerIntervalSec:         90,
 		OwnerQSYDwellSec:         180,
 		OwnerExpirySec:           360,
+		OwnerQSYConfirmSpots:     2,
+		OwnerQSYTimeoutSec:       30,
 		HoppingWindowSec:         900,
 		HoppingTolHz:             250,
 		HoppingMinBins:           4,
@@ -233,6 +237,8 @@ func DefaultRTTYModeConfig() ModeConfig {
 		OwnerIntervalSec:         120,
 		OwnerQSYDwellSec:         240,
 		OwnerExpirySec:           480,
+		OwnerQSYConfirmSpots:     2,
+		OwnerQSYTimeoutSec:       30,
 		HoppingWindowSec:         900,
 		HoppingTolHz:             350,
 		HoppingMinBins:           4,
@@ -314,6 +320,12 @@ func validateModeConfig(name string, m ModeConfig) error {
 	}
 	if m.OwnerExpirySec < m.OwnerQSYDwellSec {
 		return fmt.Errorf("bandmapclean: %s owner_expiry_sec (%d) must be >= owner_qsy_dwell_sec (%d)", name, m.OwnerExpirySec, m.OwnerQSYDwellSec)
+	}
+	if m.OwnerQSYConfirmSpots < 1 || m.OwnerQSYConfirmSpots > corrobRingSize {
+		return fmt.Errorf("bandmapclean: %s owner_qsy_confirm_spots %d out of range [1..%d]", name, m.OwnerQSYConfirmSpots, corrobRingSize)
+	}
+	if m.OwnerQSYTimeoutSec < 0 || m.OwnerQSYTimeoutSec > m.OwnerExpirySec {
+		return fmt.Errorf("bandmapclean: %s owner_qsy_timeout_sec %d out of range [0..%d]", name, m.OwnerQSYTimeoutSec, m.OwnerExpirySec)
 	}
 	if m.HoppingWindowSec <= 0 {
 		return fmt.Errorf("bandmapclean: %s hopping_window_sec must be > 0", name)

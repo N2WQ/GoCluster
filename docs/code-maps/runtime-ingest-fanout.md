@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `dbe8efbc35c577fb`
+- Source fingerprint: `d8e960e272c7112f`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 242 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 243 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 92 |
 | `dxcluster/telnet` | `telnet` | 97 | 211 |
@@ -53,6 +53,7 @@
 | `dxcluster/internal/cluster` | `dxcluster/floodcontrol` |
 | `dxcluster/internal/cluster` | `dxcluster/gridstore` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/asynclog` |
+| `dxcluster/internal/cluster` | `dxcluster/internal/bandmapclean` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/clublog` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/correctionflow` |
 | `dxcluster/internal/cluster` | `dxcluster/internal/linebuffer` |
@@ -241,6 +242,7 @@ Test files:
 - `internal/cluster/async_v6_files_test.go`
 - `internal/cluster/async_v6_runtime_test.go`
 - `internal/cluster/async_v7_identity_test.go`
+- `internal/cluster/bandmap_cleanup_delivery_test.go`
 - `internal/cluster/boolean_defaults_test.go`
 - `internal/cluster/bulletin_ingress_test.go`
 - `internal/cluster/call_correction_qualification_assets_windows_test.go`

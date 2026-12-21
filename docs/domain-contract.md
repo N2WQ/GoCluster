@@ -1371,3 +1371,23 @@ or oversized stored rules fail without truncation or protected-record rewrite.
 historical pre-v5 saved-list behavior; the explicit archive phrase grammar and
 its ownership remain unchanged. See
 [telnet comments](../telnet/README.md#comment-filters-and-searches).
+
+## Behavioral bandmap cleanup
+
+- When `bandmap_cleanup.enabled` is true in `pipeline.yaml`, `outputPipeline`
+  evaluates causal `(MultiSkim || FreqOwner) && !Hopping` classification solely
+  for non-beacon `SourceRBN` CW and RTTY spots on the single `outputPipeline.run()`
+  goroutine, using live local receipt timestamps (`Spot.RBNReceivedAt`) rather
+  than minute-resolution RBN wire clocks.
+- Evaluation runs after `prepareFanoutSpot` (preserving SondaML/H3
+  `pathPredictor`, `pathReport`, and `propCapture` ingestion) and before
+  `deliverSpot`. When enforced (`shadow_mode: false`), suppressed spots skip
+  `telnetStabilizer`, `RingBuffer`, `Archive`, Telnet broadcast, peer publish,
+  and grid writeback, while recording `WHOSPOTSME` and `CustomSCP` (`V`-only)
+  on fresh spots without writing uncorroborated `?` spots to legacy
+  `recentBandStore`.
+- All state is bounded in a fixed pointer-free slab (`max_tracked_calls`) plus
+  a fixed per-`(band, mode)` physical-skimmer density table with Schmitt-trigger
+  quiet-band hysteresis and configurable WARC bypass (`30m/17m/12m`). Telemetry
+  is exported through lock-free `stats.Tracker` atomics. See
+  [ADR-0444](decisions/ADR-0444-native-behavioral-bandmap-cleanup.md).

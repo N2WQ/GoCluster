@@ -1008,6 +1008,14 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		shadowReporter.report(now, secondaryPolicyEngines{secondaryFast, secondaryMed, secondarySlow}, func(line string) { log.Print(line) })
 		// Use the shared system logger in both headless and console UI modes.
 		log.Printf("Telnet CW retention recovered offers: %d cumulative", tracker.CWRetentionRecoveredOffers())
+		if bm := tracker.BandmapCleanupSnapshot(); bm.SlabCapacity > 0 {
+			log.Printf("Bandmap cleanup: cw(eval=%d pass=%d supp=%d shad_pass=%d shad_supp=%d quiet=%d warc=%d) rtty(eval=%d pass=%d supp=%d shad_pass=%d shad_supp=%d) slab=%d/%d evict=%d",
+				bm.CW.Evaluated, bm.CW.PassedMultiSkim+bm.CW.PassedOwnerRescue, bm.CW.SuppressedSingleSkim+bm.CW.SuppressedHopping,
+				bm.CW.ShadowPass, bm.CW.ShadowWouldSuppress, bm.CW.BypassQuiet, bm.CW.BypassWARC,
+				bm.RTTY.Evaluated, bm.RTTY.PassedMultiSkim+bm.RTTY.PassedOwnerRescue, bm.RTTY.SuppressedSingleSkim+bm.RTTY.SuppressedHopping,
+				bm.RTTY.ShadowPass, bm.RTTY.ShadowWouldSuppress,
+				bm.ActiveEntries, bm.SlabCapacity, bm.LiveEvictions)
+		}
 		gridCounts := spotGridCells.counts()
 		if gridCounts != (pathGridLookupCounts{}) {
 			log.Printf("H3 grid lookup: slots=%d hits=%d misses=%d bypasses=%d cumulative",

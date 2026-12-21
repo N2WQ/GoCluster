@@ -882,3 +882,19 @@ Source ownership: [FCC refresh](../../uls/downloader.go),
 [ISED record framing](../../uls/ised_import.go). Existing qualification evidence
 is in [FCC validation](../../docs/fcc-state-validation.md) and
 [Canadian validation](../../docs/canadian-state-validation.md).
+
+## Behavioral bandmap cleanup
+
+`bandmap_cleanup` in `pipeline.yaml` configures native causal Run-vs-S&P
+suppression for RBN CW and RBN RTTY spots (`internal/bandmapclean`). Omitting
+the block in an existing private deployment leaves cleanup disabled with zero
+runtime impact. When present, all sub-fields are required and validated at
+startup; `entry_ttl_sec: 0`, `owner_qsy_timeout_sec: 0`, and
+`exit_active_max_skimmers: 0` are legal `0` sentinels, `bypass_bands: []`
+disables WARC bypass, and `null` values are rejected.
+
+The shipped configuration enables `cw` in `shadow_mode: true` (dark-launch
+telemetry only, zero spot suppression) and leaves `rtty` disabled
+(`enabled: false`, `shadow_mode: true`). Periodic system logs emit a
+`Bandmap cleanup:` summary line backed by lock-free `stats.Tracker` atomics.
+See [ADR-0444](../../docs/decisions/ADR-0444-native-behavioral-bandmap-cleanup.md).

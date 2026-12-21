@@ -36,6 +36,10 @@ func TestConfigValidation(t *testing.T) {
 		{"min_skimmers_too_high", func(c *Config) { c.CW.CorroborationMinSkimmers = corrobRingSize + 1 }},
 		{"qsy_below_interval", func(c *Config) { c.CW.OwnerQSYDwellSec = 60 }},
 		{"expiry_below_qsy", func(c *Config) { c.CW.OwnerExpirySec = 100 }},
+		{"qsy_confirm_zero", func(c *Config) { c.CW.OwnerQSYConfirmSpots = 0 }},
+		{"qsy_confirm_overflow", func(c *Config) { c.CW.OwnerQSYConfirmSpots = corrobRingSize + 1 }},
+		{"qsy_timeout_negative", func(c *Config) { c.CW.OwnerQSYTimeoutSec = -1 }},
+		{"qsy_timeout_exceeds_expiry", func(c *Config) { c.CW.OwnerQSYTimeoutSec = c.CW.OwnerExpirySec + 1 }},
 		{"hopping_min_bins_low", func(c *Config) { c.CW.HoppingMinBins = 1 }},
 		{"hopping_min_bins_high", func(c *Config) { c.CW.HoppingMinBins = hopRingSize + 1 }},
 		{"quiet_enter_zero", func(c *Config) { c.CW.QuietBand.EnterActiveMinSkimmers = 0 }},
@@ -270,6 +274,80 @@ func TestGoldenVectors(t *testing.T) {
 		dWARC := c.Classify(SpotInput{DXCall: "K9WARC", DECall: "K1SK", Band: "30m", Mode: ModeCW, FreqHz: 10115000, TimestampSec: 2125})
 		if dWARC.Suppress || dWARC.Action != ActionBypassWARC {
 			t.Fatalf("GV-13 expected WARC bypass: %+v", dWARC)
+		}
+	})
+}
+
+func TestFreqOwnerTwoSpotQSYConfirmation(t *testing.T) {
+	establishOwner := func(t *testing.T, confirm int, timeout int64) *Classifier {
+		t.Helper()
+		cfg := activeCWConfig()
+		cfg.CW.OwnerQSYConfirmSpots = confirm
+		cfg.CW.OwnerQSYTimeoutSec = timeout
+		c, err := New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "JA4ZRK", Band: "20m", Mode: ModeCW, FreqHz: 14025000, TimestampSec: 1000})
+		d := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "JA4ZRK", Band: "20m", Mode: ModeCW, FreqHz: 14025000, TimestampSec: 1090})
+		if d.Suppress || !d.FreqOwner {
+			t.Fatalf("failed to establish FreqOwner: %+v", d)
+		}
+		return c
+	}
+
+	t.Run("LegacyConfirmOneImmediateQSY", func(t *testing.T) {
+		c := establishOwner(t, 1, 30)
+		d := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "W3LPL", Band: "20m", Mode: ModeCW, FreqHz: 14026000, TimestampSec: 1100})
+		if !d.QSYReset || d.FreqOwner {
+			t.Fatalf("expected immediate QSY for confirm=1: %+v", d)
+		}
+	})
+
+	t.Run("SingleOutlierAt29sRetainsOwnerWithoutRescuingOutlier", func(t *testing.T) {
+		c := establishOwner(t, 2, 30)
+		// Outlier at dt=29s (<30s) must NOT rescue the outlier AND must NOT wipe FreqOwner.
+		dOut := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "W9BAD", Band: "20m", Mode: ModeCW, FreqHz: 14025500, TimestampSec: 1119})
+		if dOut.QSYReset || dOut.FreqOwner || !dOut.Suppress {
+			t.Fatalf("single outlier at dt=29s should be suppressed without QSYReset: %+v", dOut)
+		}
+		// Intervening on-frequency spot clears pending QSY and keeps FreqOwner=true.
+		dOn := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "JA4ZRK", Band: "20m", Mode: ModeCW, FreqHz: 14025000, TimestampSec: 1125})
+		if dOn.Suppress || !dOn.FreqOwner || dOn.QSYReset {
+			t.Fatalf("on-freq spot should retain FreqOwner after single outlier: %+v", dOn)
+		}
+		// Another single outlier at dt=10s after cleared pending must again NOT reset.
+		dOut2 := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "W9BAD", Band: "20m", Mode: ModeCW, FreqHz: 14025500, TimestampSec: 1135})
+		if dOut2.QSYReset || dOut2.FreqOwner {
+			t.Fatalf("pending QSY was not cleared by intervening on-freq spot: %+v", dOut2)
+		}
+	})
+
+	t.Run("ThirdFreqOutlierDoesNotConfirmQSY_SameNewFreqDoes", func(t *testing.T) {
+		c := establishOwner(t, 2, 30)
+		// 1st outlier at 14025.5, 2nd outlier at 14026.5 (different 3rd freq) -> replaces pending, no QSY.
+		d1 := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "W1SK", Band: "20m", Mode: ModeCW, FreqHz: 14025500, TimestampSec: 1100})
+		d2 := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "W2SK", Band: "20m", Mode: ModeCW, FreqHz: 14026500, TimestampSec: 1105})
+		if d1.QSYReset || d2.QSYReset {
+			t.Fatalf("two outliers on different freqs must not confirm QSY: d1=%+v d2=%+v", d1, d2)
+		}
+		// 2nd spot matching 14026.5 (within ±125 Hz) at t=1110 confirms QSY with anchorStartSec=1105!
+		d3 := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "W3SK", Band: "20m", Mode: ModeCW, FreqHz: 14026550, TimestampSec: 1110})
+		if !d3.QSYReset || d3.FreqOwner {
+			t.Fatalf("2nd matching off-freq spot should confirm QSY: %+v", d3)
+		}
+		// Post-QSY dwell (180s) measured from pendingQSYFirstSec (1105) -> 1105+180=1285 passes!
+		dDwell := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "JA4ZRK", Band: "20m", Mode: ModeCW, FreqHz: 14026500, TimestampSec: 1285})
+		if dDwell.Suppress || !dDwell.FreqOwner {
+			t.Fatalf("expected post-QSY dwell from pendingQSYFirstSec=1105 to pass at 1285: %+v", dDwell)
+		}
+	})
+
+	t.Run("TimeoutFallbackAt30sConfirmsQSY", func(t *testing.T) {
+		c := establishOwner(t, 2, 30)
+		d := c.Classify(SpotInput{DXCall: "JA1RUN", DECall: "JA4ZRK", Band: "20m", Mode: ModeCW, FreqHz: 14026000, TimestampSec: 1120})
+		if !d.QSYReset || d.FreqOwner {
+			t.Fatalf("expected timeout fallback QSY at dt=30s: %+v", d)
 		}
 	})
 }

@@ -46,7 +46,7 @@ func runCLI(args []string) error {
 		eventTolHz    = fs.Int64("event-tol-hz", 300, "Deduped bandmap event frequency tolerance (Hz)")
 		clusterGapSec = fs.Int64("cluster-gap-sec", 360, "Cabrillo cluster max inter-QSO gap (seconds, default 6m)")
 		spMaxQSOs     = fs.Int("sp-max-qsos", 1, "Max QSOs in an S&P cluster (default 1; 2 = Ambiguous)")
-		sweepMode     = fs.String("sweep", "default", "Arm preset: default | quiet | rtty")
+		sweepMode     = fs.String("sweep", "default", "Arm preset: default | quiet | rtty | qsy")
 	)
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -62,9 +62,9 @@ func runCLI(args []string) error {
 		return fmt.Errorf("unsupported --assisted %q (want all or non-assisted)", *assisted)
 	}
 	switch *sweepMode {
-	case "default", "quiet", "rtty":
+	case "default", "quiet", "rtty", "qsy":
 	default:
-		return fmt.Errorf("unsupported --sweep %q (want default, quiet, or rtty)", *sweepMode)
+		return fmt.Errorf("unsupported --sweep %q (want default, quiet, rtty, or qsy)", *sweepMode)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -175,6 +175,31 @@ func buildEvalArms(mode bandmapclean.Mode, sweep string) []EvalArm {
 		c.CW.ShadowMode = false
 		c.RTTY.ShadowMode = false
 		return c
+	}
+
+	if sweep == "qsy" {
+		arms := make([]EvalArm, 0, 5)
+		arms = append(arms, EvalArm{Name: "no_filter", NoFilter: true})
+		for _, q := range []struct {
+			name    string
+			confirm int
+			timeout int64
+			ownTol  uint32
+			quietOn bool
+		}{
+			{"cw_legacy_125", 1, 0, 125, false},
+			{"cw_qsy2_30s_125", 2, 30, 125, false},
+			{"cw_qsy2_30s_150", 2, 30, 150, false},
+			{"cw_qsy2_30s_125_q15_10", 2, 30, 125, true},
+		} {
+			c := baseCfg()
+			c.CW.OwnerQSYConfirmSpots = q.confirm
+			c.CW.OwnerQSYTimeoutSec = q.timeout
+			c.CW.OwnerTolHz = q.ownTol
+			c.CW.QuietBand.Enabled = q.quietOn
+			arms = append(arms, EvalArm{Name: q.name, Config: c})
+		}
+		return arms
 	}
 
 	if mode == bandmapclean.ModeRTTY || sweep == "rtty" {

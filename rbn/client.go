@@ -1100,6 +1100,9 @@ func (c *Client) parseSpotAt(line string, receivedAt time.Time) {
 	}
 
 	s := spot.NewSpotNormalized(dxCall, deCall, freq, mode)
+	if !c.minimalParse && (mode == "CW" || mode == "RTTY") {
+		s.RBNReceivedAt = receivedAt
+	}
 	if spotClass == SpotClassCQ && mode == "CW" {
 		s.RBNCQReceivedAt = receivedAt
 		s.RBNCQRawKHz = rawFreq

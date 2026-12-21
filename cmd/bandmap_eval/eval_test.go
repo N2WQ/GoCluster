@@ -55,6 +55,7 @@ func TestParseCabrilloCWAndRTTYAndNonCATAndSO2R(t *testing.T) {
 	// CQ WW RTTY uses mode token RY + extra State/Province column.
 	rttyLog := strings.Join([]string{
 		"START-OF-LOG: 3.0",
+		"CONTEST: CQ-WW-RTTY",
 		"CALLSIGN: N2WQ",
 		"CATEGORY-OPERATOR: SINGLE-OP",
 		"CATEGORY-BAND: ALL",
@@ -66,6 +67,24 @@ func TestParseCabrilloCWAndRTTYAndNonCATAndSO2R(t *testing.T) {
 	parsedRTTY := ParseCabrillo(strings.NewReader(rttyLog), "n2wq.log", "RTTY")
 	if len(parsedRTTY.QSOs) != 3 || parsedRTTY.QSOs[0].Mode != "RTTY" {
 		t.Fatalf("RTTY Cabrillo parse failed: %+v", parsedRTTY)
+	}
+
+	// CQ WPX CW and CQ WPX RTTY use serial-number exchanges (11 base fields, txID at field 12).
+	wpxRTTY := strings.Join([]string{
+		"START-OF-LOG: 3.0",
+		"CONTEST: CQ-WPX-RTTY",
+		"CALLSIGN: K1WPX",
+		"CATEGORY-OPERATOR: SINGLE-OP",
+		"CATEGORY-BAND: ALL",
+		"QSO: 14085 RY 2025-02-08 0000 K1WPX 599 001 DL1ABC 599 042 0",
+		"QSO: 14085 RY 2025-02-08 0002 K1WPX 599 002 K3LR   599 105 0",
+		"QSO:  7045 RY 2025-02-08 0003 K1WPX 599 003 W3LPL  599 019 1",
+		"QSO: 14085 RY 2025-02-08 0004 K1WPX 599 004 N2WQ   599 088 0",
+		"END-OF-LOG:",
+	}, "\n")
+	parsedWPX := ParseCabrillo(strings.NewReader(wpxRTTY), "k1wpx.log", "RTTY")
+	if len(parsedWPX.QSOs) != 4 || parsedWPX.QSOs[2].TxID != "1" || parsedWPX.QSOs[0].TxID != "0" {
+		t.Fatalf("WPX RTTY Cabrillo parse failed: %+v", parsedWPX)
 	}
 
 	// Non-CAT band-edge log must be detected and excluded.

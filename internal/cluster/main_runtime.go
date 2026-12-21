@@ -34,6 +34,7 @@ import (
 	"dxcluster/filter"
 	"dxcluster/floodcontrol"
 	"dxcluster/gridstore"
+	"dxcluster/internal/bandmapclean"
 	"dxcluster/internal/clublog"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/internal/peerdiag"
@@ -145,6 +146,7 @@ type clusterRuntime struct {
 
 	freqAverager     *spot.FrequencyAverager
 	harmonicDetector *spot.HarmonicDetector
+	bandmapCleaner   *bandmapclean.Classifier
 
 	deduplicator    *dedup.Deduplicator
 	floodController *floodcontrol.Controller
@@ -1472,6 +1474,20 @@ func (r *clusterRuntime) startOutputPipeline() {
 	if r.ingestValidator != nil {
 		r.outputPipeline.cwBursts = r.ingestValidator.cwBursts
 	}
+	if r.cfg.BandmapCleanup != nil && r.cfg.BandmapCleanup.Enabled {
+		bmCfg, err := r.cfg.BandmapCleanup.ToClassifierConfig()
+		if err != nil {
+			log.Printf("Bandmap cleanup disabled due to invalid config: %v", err)
+		} else if clf, err := bandmapclean.New(bmCfg); err != nil {
+			log.Printf("Bandmap cleanup init failed: %v", err)
+		} else {
+			r.bandmapCleaner = clf
+			if r.statsTracker != nil {
+				r.statsTracker.ObserveBandmapCleanup(clf.Counters())
+			}
+		}
+	}
+	r.outputPipeline.bandmapCleaner = r.bandmapCleaner
 	r.outputPipeline.propCapture = r.propCapture
 	if r.clubLog != nil {
 		r.outputPipeline.clubLogRank = r.clubLog.Rank

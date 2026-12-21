@@ -252,8 +252,10 @@ func (p *outputPipeline) deliverSpot(ctx *outputSpotContext) {
 }
 
 // recordAcceptedObservation is called once by the path that resolves core
-// acceptance, before secondary/output gates. Pending, reheld, suppressed and
-// discarded work returns before this point. Each store retains its own admission
+// acceptance, before secondary/output gates. Pending, reheld, and discarded
+// work returns before this point; behavioral bandmap-cleanup suppressions
+// separately record WHOSPOTSME and CustomSCP V-only in applyBandmapCleanupStage
+// before returning prior to deliverSpot. Each store retains its own admission
 // rules, including CustomSCP V-only; family display witnesses remain lane-owned.
 func (p *outputPipeline) recordAcceptedObservation(s *spot.Spot) {
 	now := time.Now().UTC()

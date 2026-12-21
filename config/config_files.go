@@ -308,6 +308,11 @@ var runtimeAllowZeroSettings = map[string]struct{}{
 	"call_correction.bayes_bonus.prior_log_min_milli":                          {},
 	"call_correction.bayes_bonus.advantage_min_weighted_delta_distance1_milli": {},
 	"call_correction.bayes_bonus.advantage_min_weighted_delta_distance2_milli": {},
+	"bandmap_cleanup.entry_ttl_sec":                                            {},
+	"bandmap_cleanup.cw.owner_qsy_timeout_sec":                                 {},
+	"bandmap_cleanup.rtty.owner_qsy_timeout_sec":                               {},
+	"bandmap_cleanup.cw.quiet_band.exit_active_max_skimmers":                   {},
+	"bandmap_cleanup.rtty.quiet_band.exit_active_max_skimmers":                 {},
 	"call_correction.bayes_bonus.advantage_extra_confidence_distance1":         {},
 	"call_correction.bayes_bonus.advantage_extra_confidence_distance2":         {},
 	"call_correction.temporal_decoder.min_score":                               {},
@@ -455,7 +460,8 @@ func collectStructPresenceDiagnostics(raw map[string]any, t reflect.Type, prefix
 		// These settings can be absent on older deployments. Supplied
 		// sections still require their complete operator contract.
 		if !present && (joined == "web" || joined == "rbn_node_locations" || joined == "logging.flood_events" ||
-			joined == "peering.advertise_external_ip" || joined == "server.discover_public_ipv4") {
+			joined == "peering.advertise_external_ip" || joined == "server.discover_public_ipv4" ||
+			joined == "bandmap_cleanup") {
 			continue
 		}
 		if !present {
@@ -482,6 +488,11 @@ func validateConfiguredRuntimeValues(cfg Config) error {
 	}
 	if cfg.Web != nil {
 		if err := cfg.Web.Validate(); err != nil {
+			return err
+		}
+	}
+	if cfg.BandmapCleanup != nil {
+		if err := cfg.BandmapCleanup.Validate(); err != nil {
 			return err
 		}
 	}
@@ -524,7 +535,7 @@ func validateValueTree(value reflect.Value, t reflect.Type, prefix []string) err
 			continue
 		}
 		fieldValue := value.Field(i)
-		if joined == "web" && fieldValue.IsNil() {
+		if (joined == "web" || joined == "bandmap_cleanup") && fieldValue.IsNil() {
 			continue
 		}
 		fieldType := field.Type

@@ -54,6 +54,7 @@ type CabrilloQSO struct {
 // CabrilloLog holds parsed header metadata and QSOs for one contest log.
 type CabrilloLog struct {
 	Path       string
+	Contest    string
 	Callsign   string
 	Continent  string
 	SingleOp   bool
@@ -133,8 +134,10 @@ func ParseCabrillo(r io.Reader, path string, targetMode string) CabrilloLog {
 		switch {
 		case strings.HasPrefix(upper, "X-QSO:"):
 			out.SkippedX++
+		case strings.HasPrefix(upper, "CONTEST:"):
+			out.Contest = strings.ToUpper(strings.TrimSpace(line[len("CONTEST:"):]))
 		case strings.HasPrefix(upper, "QSO:"):
-			qso, ok := parseCabrilloQSOLine(line, targetMode)
+			qso, ok := parseCabrilloQSOLine(line, targetMode, out.Contest)
 			if !ok {
 				out.SkippedBad++
 				continue
@@ -173,7 +176,7 @@ func ParseCabrillo(r io.Reader, path string, targetMode string) CabrilloLog {
 	return out
 }
 
-func parseCabrilloQSOLine(line string, targetMode string) (CabrilloQSO, bool) {
+func parseCabrilloQSOLine(line string, targetMode string, contest string) (CabrilloQSO, bool) {
 	fields := strings.Fields(line)
 	// Minimum Cabrillo QSO line: QSO: freq mode date time mycall ...
 	if len(fields) < 9 {
@@ -203,13 +206,18 @@ func parseCabrilloQSOLine(line string, targetMode string) (CabrilloQSO, bool) {
 		return CabrilloQSO{}, false
 	}
 
-	// Optional trailing transmitter ID ("0" or "1") on CW (>=12 fields) or RTTY (>=14 fields).
+	// Optional trailing transmitter ID ("0" or "1"):
+	// - CQ WW CW and CQ WPX CW/RTTY have 11 base fields -> trailing txID at >= 12 fields.
+	// - CQ WW RTTY adds State/Province columns (13 base fields) -> trailing txID at >= 14 fields.
 	txID := "0"
 	last := fields[len(fields)-1]
-	if (mode == "CW" && len(fields) >= 12) || (mode == "RTTY" && len(fields) >= 14) {
-		if last == "0" || last == "1" {
-			txID = last
-		}
+	isWPX := strings.Contains(contest, "WPX")
+	minTxFields := 12
+	if mode == "RTTY" && !isWPX {
+		minTxFields = 14
+	}
+	if len(fields) >= minTxFields && (last == "0" || last == "1") {
+		txID = last
 	}
 
 	return CabrilloQSO{

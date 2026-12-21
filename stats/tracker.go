@@ -70,6 +70,8 @@ type Tracker struct {
 	temporalBypass          atomic.Uint64
 	temporalPathSwitches    atomic.Uint64
 	temporalLatency         sync.Map // string(bucket) -> *atomic.Uint64
+
+	bandmapCleanup bandmapCleanupAtomics
 }
 
 // NewTracker creates a new stats tracker with a start timestamp.

@@ -268,11 +268,17 @@ func updateFreqOwner(st *callState, freqHz uint32, tsSec int64, cfg *ModeConfig)
 		st.ownerLastSec = tsSec
 		st.postQSY = false
 		st.freqOwner = false
+		st.pendingQSYFirstSec = 0
+		st.pendingQSYFreqHz = 0
+		st.pendingQSYCount = 0
 		return false, false, true
 	}
 
 	if absDiffUint32(freqHz, st.anchorFreqHz) <= cfg.OwnerTolHz {
 		st.ownerLastSec = tsSec
+		st.pendingQSYFirstSec = 0
+		st.pendingQSYFreqHz = 0
+		st.pendingQSYCount = 0
 		required := cfg.OwnerIntervalSec
 		if st.postQSY {
 			required = cfg.OwnerQSYDwellSec
@@ -281,13 +287,47 @@ func updateFreqOwner(st *callState, freqHz uint32, tsSec int64, cfg *ModeConfig)
 		return st.freqOwner, false, false
 	}
 
-	// QSY outside ±OwnerTolHz.
-	st.anchorFreqHz = freqHz
-	st.anchorStartSec = tsSec
-	st.ownerLastSec = tsSec
-	st.postQSY = true
-	st.freqOwner = false
-	return false, true, false
+	// Off-frequency spot outside ±OwnerTolHz.
+	// Pre-owner resets anchor immediately; established owner requires either
+	// OwnerQSYConfirmSpots matching off-freq spots or OwnerQSYTimeoutSec silence.
+	if !st.freqOwner || cfg.OwnerQSYConfirmSpots <= 1 || (cfg.OwnerQSYTimeoutSec > 0 && tsSec-st.ownerLastSec >= cfg.OwnerQSYTimeoutSec) {
+		st.anchorFreqHz = freqHz
+		st.anchorStartSec = tsSec
+		st.ownerLastSec = tsSec
+		st.postQSY = true
+		st.freqOwner = false
+		st.pendingQSYFirstSec = 0
+		st.pendingQSYFreqHz = 0
+		st.pendingQSYCount = 0
+		return false, true, false
+	}
+
+	// Established FreqOwner: accumulate confirmation on the candidate new frequency.
+	// A 3rd frequency replaces the pending target so differently skewed outlier
+	// skimmers cannot falsely confirm a QSY.
+	if st.pendingQSYCount > 0 && absDiffUint32(freqHz, st.pendingQSYFreqHz) <= cfg.OwnerTolHz {
+		st.pendingQSYCount++
+		if tsSec < st.pendingQSYFirstSec {
+			st.pendingQSYFirstSec = tsSec
+		}
+		if int(st.pendingQSYCount) >= cfg.OwnerQSYConfirmSpots {
+			st.anchorFreqHz = st.pendingQSYFreqHz
+			st.anchorStartSec = min(st.pendingQSYFirstSec, tsSec)
+			st.ownerLastSec = max(st.pendingQSYFirstSec, tsSec)
+			st.postQSY = true
+			st.freqOwner = false
+			st.pendingQSYFirstSec = 0
+			st.pendingQSYFreqHz = 0
+			st.pendingQSYCount = 0
+			return false, true, false
+		}
+		return false, false, false
+	}
+
+	st.pendingQSYFreqHz = freqHz
+	st.pendingQSYFirstSec = tsSec
+	st.pendingQSYCount = 1
+	return false, false, false
 }
 
 // updateHopping maintains a 16-slot compressed frequency-transition ring and
@@ -393,6 +433,26 @@ func absDiffUint32(a, b uint32) uint32 {
 		return a - b
 	}
 	return b - a
+}
+
+// Counters returns a zero-allocation snapshot of per-mode decisions and
+// retained-state cardinality (omitting the per-band density slice).
+func (c *Classifier) Counters() StatsSnapshot {
+	if c == nil {
+		return StatsSnapshot{}
+	}
+	return StatsSnapshot{
+		CW:               c.cwStats,
+		RTTY:             c.rttyStats,
+		BypassInvalid:    c.bypassInvalid,
+		BypassBeacon:     c.bypassBeacon,
+		ActiveEntries:    c.table.active,
+		SlabCapacity:     len(c.table.entries),
+		LiveEvictions:    c.table.liveEvictions,
+		ExpiredReclaims:  c.table.expiredReclaims,
+		TTLResets:        c.table.ttlResets,
+		DensityOverflows: c.densityOverflows,
+	}
 }
 
 // Stats returns a snapshot of bounded retained-state cardinality and mode telemetry.

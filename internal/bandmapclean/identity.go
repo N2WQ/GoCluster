@@ -81,6 +81,23 @@ func encodeDXCall(raw string) ([maxDXCallBytes]byte, uint8, bool) {
 	return out, uint8(len(s)), true
 }
 
+// SkimmerFamilyHash hashes the physical base-station identity of a skimmer
+// without allocating. Returns 0 for empty, invalid, or >64-byte inputs.
+func SkimmerFamilyHash(raw string) uint64 {
+	return skimmerFamilyHash(raw)
+}
+
+// NormalizeSkimmerFamily returns the canonical physical base-station callsign
+// for a skimmer, matching internal/correctionflow.CWReceiverFamily.
+func NormalizeSkimmerFamily(raw string) (string, bool) {
+	var buf [maxSkimmerRawBytes]byte
+	n, ok := normalizeSkimmerFamilyBytes(raw, &buf)
+	if !ok || n == 0 {
+		return "", false
+	}
+	return string(buf[:n]), true
+}
+
 // skimmerFamilyHash hashes the physical base-station identity of a skimmer
 // without allocating. It mirrors internal/correctionflow.CWReceiverFamily
 // (which normalizes via spot.NormalizeCallsign, cuts at the first '-', validates

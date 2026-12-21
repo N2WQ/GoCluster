@@ -71,6 +71,7 @@ type Spot struct {
 	Report              int            // Signal report in dB (SNR for digital modes, signal strength for CW)
 	Time                time.Time      // When the spot was created
 	RBNCQReceivedAt     time.Time      `json:"-"` // Live read time of an RBN CW CQ line, independent of its minute-resolution wire clock.
+	RBNReceivedAt       time.Time      `json:"-"` // Live read time of an RBN CW or RTTY line for behavioral bandmap cleanup.
 	RBNCQRawKHz         float64        `json:"-"` // Same line's frequency before skimmer skew correction.
 	CWBurstFocal        CWBurstFocal   `json:"-"` // Original admission in the branch-local CW history, preserved across holds.
 	Comment             string         // User comment or additional info
@@ -590,6 +591,7 @@ func (s *Spot) CloneWithComment(comment string) *Spot {
 		Report:              s.Report,
 		Time:                s.Time,
 		RBNCQReceivedAt:     s.RBNCQReceivedAt,
+		RBNReceivedAt:       s.RBNReceivedAt,
 		RBNCQRawKHz:         s.RBNCQRawKHz,
 		CWBurstFocal:        s.CWBurstFocal,
 		Comment:             comment,

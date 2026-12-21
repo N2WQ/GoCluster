@@ -61,12 +61,15 @@ type callState struct {
 	corrobCount uint8
 
 	// Frequency ownership state.
-	anchorStartSec int64
-	ownerLastSec   int64
-	anchorFreqHz   uint32
-	hasAnchor      bool
-	postQSY        bool
-	freqOwner      bool
+	anchorStartSec     int64
+	ownerLastSec       int64
+	anchorFreqHz       uint32
+	hasAnchor          bool
+	postQSY            bool
+	freqOwner          bool
+	pendingQSYFirstSec int64
+	pendingQSYFreqHz   uint32
+	pendingQSYCount    uint8
 
 	// Hopping compressed transition ring (chronological order, 0 = oldest, hopCount-1 = newest).
 	hops                 [hopRingSize]hopTransition
@@ -84,6 +87,9 @@ func (s *callState) resetSignals() {
 	s.hasAnchor = false
 	s.postQSY = false
 	s.freqOwner = false
+	s.pendingQSYFirstSec = 0
+	s.pendingQSYFreqHz = 0
+	s.pendingQSYCount = 0
 	s.hops = [hopRingSize]hopTransition{}
 	s.hopCount = 0
 	s.lastRevisitOriginSec = 0

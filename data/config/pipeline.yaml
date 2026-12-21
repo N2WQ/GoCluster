@@ -357,6 +357,64 @@ harmonics:
 
 
 ################################################################################
+# BEHAVIORAL BANDMAP CLEANUP (RBN CW & RBN RTTY)
+# Purpose: Suppress S&P / DE clutter on RBN CW and RBN RTTY using causal
+#          multi-skimmer corroboration, anchor-relative frequency ownership
+#          with 2-spot QSY confirmation, zero-revisit hopping detection, and
+#          per-(band, mode) quiet-band hysteresis.
+################################################################################
+bandmap_cleanup:
+  enabled: true                       # Master switch for behavioral bandmap cleanup
+  max_tracked_calls: 65536            # Shared pointer-free slab cap across (DXCall, band, mode)
+  entry_ttl_sec: 0                    # 0 = auto (max active mode window, 900s)
+  bypass_bands: ["30m", "17m", "12m"] # Warm state without suppressing on WARC bands
+  cw:
+    enabled: true                     # Evaluate RBN CW spots
+    shadow_mode: true                 # Dark-launch telemetry only (set false after live shadow verification)
+    corroboration_window_sec: 120     # Look-back window for distinct physical skimmers
+    corroboration_tol_hz: 300         # Max frequency delta for multi-skimmer corroboration
+    corroboration_min_skimmers: 2     # Minimum distinct physical skimmers for MultiSkim
+    owner_tol_hz: 150                 # Calibrated CW frequency ownership tolerance (Hz)
+    owner_interval_sec: 90            # Initial continuous dwell before FreqOwner rescue
+    owner_qsy_dwell_sec: 180          # Post-QSY continuous dwell (pileup-caller guard)
+    owner_expiry_sec: 360             # Silence gap that resets anchor and clears post-QSY penalty
+    owner_qsy_confirm_spots: 2        # Off-frequency spots required to reset established FreqOwner
+    owner_qsy_timeout_sec: 30         # Single-spot QSY fallback after this silence without on-freq spots
+    hopping_window_sec: 900           # Rolling window for zero-revisit frequency hopping
+    hopping_tol_hz: 250               # Frequency bin matching tolerance for hopping transitions
+    hopping_min_bins: 4               # Distinct non-revisited bins required to flag Hopping
+    quiet_band:
+      enabled: true                   # Per-(band, mode) automatic quiet-band bypass
+      density_window_sec: 600         # Rolling window for active distinct physical skimmers
+      eval_interval_sec: 60           # Hysteresis evaluation cadence (seconds)
+      enter_active_min_skimmers: 15   # Transition quiet -> active at >= 15 skimmers
+      exit_active_max_skimmers: 10    # Transition active -> quiet at <= 10 skimmers
+      hysteresis_eval_intervals: 2    # Consecutive intervals required to commit transition
+  rtty:
+    enabled: false                    # Disabled until RTTY-specific enforcement strategy is approved
+    shadow_mode: true                 # Dark-launch telemetry only when enabled
+    corroboration_window_sec: 180
+    corroboration_tol_hz: 400
+    corroboration_min_skimmers: 2
+    owner_tol_hz: 200
+    owner_interval_sec: 120
+    owner_qsy_dwell_sec: 240
+    owner_expiry_sec: 480
+    owner_qsy_confirm_spots: 2
+    owner_qsy_timeout_sec: 30
+    hopping_window_sec: 900
+    hopping_tol_hz: 350
+    hopping_min_bins: 4
+    quiet_band:
+      enabled: true
+      density_window_sec: 600
+      eval_interval_sec: 60
+      enter_active_min_skimmers: 6
+      exit_active_max_skimmers: 4
+      hysteresis_eval_intervals: 2
+
+
+################################################################################
 # SPOT POLICY
 # Purpose: Generic post-protection sanity gates and frequency averaging behavior.
 ################################################################################

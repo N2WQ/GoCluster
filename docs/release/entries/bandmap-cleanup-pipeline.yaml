@@ -1,0 +1,15 @@
+id: bandmap-cleanup-pipeline
+title: Wire behavioral bandmap cleanup into the output pipeline in shadow mode
+audience: [configuration, server]
+summary: Adds the optional bandmap_cleanup section to data/config/pipeline.yaml, captures live RBN CW/RTTY receipt timestamps, and runs calibrated CW behavioral cleanup in shadow_mode with atomic stats telemetry while keeping RTTY disabled.
+reason: Enables dark-launch verification of S&P suppression telemetry and slab bounds in production without altering live bandmap output, SondaML/H3 path learning, WHOSPOTSME, or CustomSCP.
+operator_action: none
+references:
+  - ADR-0444
+configuration:
+  - file: pipeline.yaml
+    setting: bandmap_cleanup
+    change: added optional behavioral bandmap cleanup section for RBN CW and RBN RTTY
+    shipped: enabled with cw in shadow_mode (150 Hz owner, 2-spot/30s QSY confirmation, 250 Hz hopping, 15/10 quiet-band hysteresis, WARC bypass) and rtty disabled
+    omitted: disabled with zero runtime behavior change for older private deployments
+    activation: restart

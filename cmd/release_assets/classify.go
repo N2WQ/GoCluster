@@ -43,7 +43,7 @@ var publicTextSettings = map[string]string{
 	"peering.yaml": `peering.legacy_version peering.local_callsign
 		peering.peers.direction peering.peers.family peering.peers.host peering.peers.login_callsign
 		peering.peers.password peering.peers.remote_callsign peering.telnet_transport`,
-	"pipeline.yaml": `call_correction.adaptive_min_reports.groups.bands call_correction.adaptive_min_reports.groups.name
+	"pipeline.yaml": `bandmap_cleanup.bypass_bands call_correction.adaptive_min_reports.groups.bands call_correction.adaptive_min_reports.groups.name
 		call_correction.distance_model_cw call_correction.distance_model_rtty call_correction.invalid_action
 		call_correction.stabilizer_timeout_action call_correction.temporal_decoder.overflow_action
 		call_correction.temporal_decoder.scope`,

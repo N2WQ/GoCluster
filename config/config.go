@@ -158,6 +158,7 @@ type Config struct {
 	CallCorrection      CallCorrectionConfig  `yaml:"call_correction"`
 	CallCache           CallCacheConfig       `yaml:"call_cache"`
 	Harmonics           HarmonicConfig        `yaml:"harmonics"`
+	BandmapCleanup      *BandmapCleanupConfig `yaml:"bandmap_cleanup,omitempty" json:"-"` // Behavioral bandmap cleanup does not alter replay fingerprints.
 	SpotPolicy          SpotPolicy            `yaml:"spot_policy"`
 	ModeInference       ModeInferenceConfig   `yaml:"mode_inference"`
 	CTY                 CTYConfig             `yaml:"cty"`

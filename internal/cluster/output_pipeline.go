@@ -18,6 +18,7 @@ import (
 	"dxcluster/config"
 	"dxcluster/cty"
 	"dxcluster/dedup"
+	"dxcluster/internal/bandmapclean"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/internal/qualificationstage"
 	"dxcluster/internal/toxicity"
@@ -53,6 +54,7 @@ type outputPipeline struct {
 	metaCache              *callMetaCache
 	harmonicDetector       *spot.HarmonicDetector
 	harmonicCfg            config.HarmonicConfig
+	bandmapCleaner         *bandmapclean.Classifier
 	freqAvg                *spot.FrequencyAverager
 	spotPolicy             config.SpotPolicy
 	outputAgeNow           func() time.Time // Optional instance clock for final age boundaries; nil uses UTC now.
@@ -352,7 +354,78 @@ func (p *outputPipeline) processSpotBody(s *spot.Spot, temporalRelease *runtimeT
 	if !p.prepareFanoutSpot(&ctx) {
 		return
 	}
+	if !p.applyBandmapCleanupStage(&ctx) {
+		return
+	}
 	p.deliverSpot(&ctx)
+}
+
+// applyBandmapCleanupStage evaluates causal Run-vs-S&P behavioral cleanup for
+// RBN CW and RBN RTTY after SondaML/H3 path ingestion (prepareFanoutSpot) and
+// before stabilizer/bandmap fan-out (deliverSpot). Single-goroutine owned by
+// outputPipeline.run() with zero hot-path locks.
+func (p *outputPipeline) applyBandmapCleanupStage(ctx *outputSpotContext) bool {
+	if p == nil || p.bandmapCleaner == nil || ctx == nil || ctx.spot == nil {
+		return true
+	}
+	s := ctx.spot
+	if s.SourceType != spot.SourceRBN || s.IsBeacon {
+		return true
+	}
+	modeStr := ctx.modeUpper
+	if modeStr == "" {
+		modeStr = s.ModeNorm
+		if modeStr == "" {
+			modeStr = s.Mode
+		}
+	}
+	mode := bandmapclean.ParseMode(modeStr)
+	if mode == bandmapclean.ModeUnknown {
+		return true
+	}
+	obsAt := s.RBNReceivedAt
+	if obsAt.IsZero() {
+		obsAt = time.Now().UTC()
+	}
+	dx := s.DXCallNorm
+	if dx == "" {
+		dx = s.DXCall
+	}
+	de := s.DECallNorm
+	if de == "" {
+		de = s.DECall
+	}
+	band := s.BandNorm
+	if band == "" {
+		band = s.Band
+	}
+	dec := p.bandmapCleaner.Classify(bandmapclean.SpotInput{
+		DXCall:       dx,
+		DECall:       de,
+		Band:         band,
+		Mode:         mode,
+		FreqHz:       bandmapclean.FreqKHzToHz(s.Frequency),
+		TimestampSec: obsAt.Unix(),
+		IsBeacon:     s.IsBeacon,
+	})
+	if p.tracker != nil {
+		p.tracker.ObserveBandmapCleanup(p.bandmapCleaner.Counters())
+	}
+	if !dec.Suppress {
+		return true
+	}
+	// Suppressed early-return branch: preserve WHOSPOTSME and CustomSCP V-only
+	// learning on fresh spots without feeding uncorroborated '?' spots into
+	// legacy recentBandStore or entering stabilizer/ring/archive/telnet fan-out.
+	if p.rejectExpiredOutput(ctx) {
+		return false
+	}
+	now := time.Now().UTC()
+	recordWhoSpotsMeObservation(s, p.whoSpotsMeStore, now)
+	if p.customSCPStore != nil && p.correctionCfg.CustomSCP.Enabled {
+		p.customSCPStore.RecordSpot(s)
+	}
+	return false
 }
 
 // stopTemporalTimer clears both the timer and exposed channel so the main
