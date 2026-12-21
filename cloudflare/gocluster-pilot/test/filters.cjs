@@ -1523,7 +1523,7 @@ test("in Replay an unreadable draft shows the cue where no status pill appears",
   assert.equal(await page.locator(".status-line .pill.draft").count(), 0);
 });
 
-// Colour roles (ADR-0439): the path ramp rises with openness and never uses red, Closed is an
+// Colour roles (ADR-0439, ADR-0443): path colours follow VOACAP order and never use red, Closed is an
 // outline, "?" is a quiet outline while "B" stays red, rows carry no band colour and mode is plain text.
 // Measurements use computed styles on their real surfaces, in all four themes.
 const COLOR_FNS = `
@@ -1642,17 +1642,14 @@ async function pathFixture(t) {
   return page;
 }
 
-// Ramp order, Closed outline and no red, measured on the plain glyphs of the Spots list.
+// No red, Closed outline and Not rated dotted, measured on the plain glyphs of the Spots list.
+// ADR-0443 retired ADR-0439's rule that each level gains contrast against the card: VOACAP order
+// tells levels apart by hue, not lightness.
 const rampCheck = () => {
   const glyph = c => document.querySelector(`.stream .row:not(.sel) .pathg.p-${c}`);
-  const surf = parseColor(getComputedStyle(document.querySelector(".stream")).backgroundColor);
   const out = [];
-  let prev = 0;
   for (const c of ["unlikely", "low", "medium", "high"]) {
     const g = glyph(c), s = getComputedStyle(g);
-    const ratio = cr(blend(parseColor(s.backgroundColor), surf), surf);
-    if (prev && ratio < prev * 1.10) out.push(`step:${c}:${(ratio / prev).toFixed(3)}`);
-    prev = ratio;
     const colours = [s.backgroundColor, s.borderTopColor, ...[...g.querySelectorAll("i")].map(i => getComputedStyle(i).backgroundColor)];
     for (const col of colours) if (isRed(parseColor(col))) out.push(`red:${c}:${col}`);
   }
@@ -1688,7 +1685,7 @@ const ratingCheck = (fills, reds) => {
   return out;
 };
 
-test("path ramp meets contrast on every row state, chips, Openings and the bandmap, rises with openness and never uses red", async t => {
+test("path ramp meets contrast on every row state, chips, Openings and the bandmap and never uses red", async t => {
   const page = await pathFixture(t);
   await openRule(page, 1);
   for (const mode of THEMES) {
@@ -1864,7 +1861,7 @@ test("wide-gamut dark screens keep the same path ramp", async t => {
   // The P3 block still applies (its accent is oklch), but no longer touches the path ramp.
   assert.equal(state.p3, true);
   assert.match(state.accent, /^oklch\(/);
-  assert.equal(state.high, "#ff9a52");
+  assert.equal(state.high, "#ff7700");
   await page.locator(".stream .row").first().waitFor();
   assert.deepEqual(await page.evaluate(({ fn, check }) => { eval(fn); return eval(`(${check})`)(); }, { fn: COLOR_FNS, check: rampCheck.toString() }), []);
 });
@@ -1905,6 +1902,61 @@ test("path rating levels stay distinct, warmer and fuller, and clear of fault re
     }, { fn: COLOR_FNS, check: ratingCheck.toString() });
     assert.equal(res.found, 4, `Found all 4 rated Openings tags in ${mode.name}`);
     assert.deepEqual(res.out, [], `Rating levels failed in ${mode.name}`);
+  }
+});
+
+// ADR-0443: rated fills follow VOACAP's reliability order (Poor pale blue, Weak blue, Workable green,
+// Favorable orange) in every theme, and stay at least 15 CIEDE2000 from that theme's blue "C" badge,
+// which the owner kept blue. Text and edge colours are covered by the contrast tests above.
+const VOACAP_FILLS = {
+  "light": ["#bdeeff", "#0099ff", "#22bb33", "#ff7700"],
+  "dark": ["#2e6b7a", "#0099ff", "#22bb33", "#ff7700"],
+  "hc-light": ["#bdeeff", "#33adff", "#22bb33", "#ff7700"],
+  "hc-dark": ["#1e5050", "#33adff", "#22bb33", "#ff7700"],
+};
+const correctedCheck = (fills, corrected) => {
+  const names = ["poor", "weak", "workable", "favorable"];
+  const c = parseColor(corrected);
+  if (!c) return ["unparsed"];
+  return fills.flatMap((fill, i) => {
+    const f = parseColor(fill);
+    if (!f) return ["unparsed"];
+    const d = de2000(toLab(f), toLab(c));
+    return d >= 15 ? [] : [`corrected:${names[i]}:${d.toFixed(1)}`];
+  });
+};
+
+test("the C-badge check catches a path fill near the corrected-call blue", () => {
+  const run = (fills, corrected) => { eval(COLOR_FNS); return eval(`(${correctedCheck.toString()})`)(fills, corrected); };
+  assert.deepEqual(run(["#bdeeff", "#185aaf", "#22bb33", "#ff7700"], "#185aaf"), ["corrected:weak:0.0"]);
+  // The first high-contrast dark Poor drafted for ADR-0443, 14.5 from its theme's badge.
+  assert.deepEqual(run(["#1f4f5e", "#33adff", "#22bb33", "#ff7700"], "#134b94"), ["corrected:poor:14.5"]);
+  assert.deepEqual(run(VOACAP_FILLS["dark"], "#185aaf"), []);
+  assert.deepEqual(run(VOACAP_FILLS["hc-dark"], "#134b94"), []);
+  assert.deepEqual(run(["nonsense"], "#185aaf"), ["unparsed"]);
+});
+
+test("path colours follow the VOACAP order in every theme", async t => {
+  const page = await pathFixture(t);
+  await button(page, "Close filters").click();
+  await openOpenings(page);
+  for (const mode of THEMES) {
+    await setTheme(page, mode);
+    await page.locator(".op-table .op-tag.p-high").first().waitFor();
+    const res = await page.evaluate(({ fn, check }) => {
+      eval(fn);
+      const fills = ["unlikely", "low", "medium", "high"].map(c => {
+        const tag = document.querySelector(`.op-table .op-tag.p-${c}`);
+        return tag && getComputedStyle(tag).backgroundColor;
+      });
+      const hex = c => "#" + parseColor(c).slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+      const corrected = getComputedStyle(document.documentElement).getPropertyValue("--conf-corrected-fill").trim();
+      return fills.every(Boolean)
+        ? { fills: fills.map(hex), out: eval(`(${check})`)(fills, corrected) }
+        : { fills, out: ["missing"] };
+    }, { fn: COLOR_FNS, check: correctedCheck.toString() });
+    assert.deepEqual(res.fills, VOACAP_FILLS[mode.name], `VOACAP fills in ${mode.name}`);
+    assert.deepEqual(res.out, [], `C badge distance in ${mode.name}`);
   }
 });
 

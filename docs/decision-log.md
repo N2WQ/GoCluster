@@ -27,10 +27,11 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0443 | Path colours follow VOACAP | Accepted | 2026-12-20 | console, ui | ADR-0439 step rule; ADR-0441 colour table | none | [ADR-0443](decisions/ADR-0443-path-colours-follow-voacap.md) |
 | ADR-0442 | Phone band panes and two-row header | Accepted | 2026-12-20 | console, ui, WHOSPOTSME | ADR-0428 narrow collapsed-rail row | none | [ADR-0442](decisions/ADR-0442-phone-band-panes.md) |
-| ADR-0441 | Path rating levels stay distinct | Accepted | 2026-12-20 | console, ui | none | none | [ADR-0441](decisions/ADR-0441-path-rating-levels-distinct.md) |
+| ADR-0441 | Path rating levels stay distinct | Accepted | 2026-12-20 | console, ui | none | ADR-0443 colour table | [ADR-0441](decisions/ADR-0441-path-rating-levels-distinct.md) |
 | ADR-0440 | Quiet console machinery and an honest filter preview | Accepted | 2026-12-20 | console, filters, WHOSPOTSME, ui | ADR-0428 D8 at zero countries | none | [ADR-0440](decisions/ADR-0440-quiet-console-machinery.md) |
-| ADR-0439 | Console colour roles | Accepted | 2026-12-19 | console, ui | none | none | [ADR-0439](decisions/ADR-0439-console-colour-roles.md) |
+| ADR-0439 | Console colour roles | Accepted | 2026-12-19 | console, ui | none | ADR-0443 step rule | [ADR-0439](decisions/ADR-0439-console-colour-roles.md) |
 | ADR-0438 | Show the best Club Log rank on band buttons | Accepted | 2026-12-19 | console, clublog, ui | none | none | [ADR-0438](decisions/ADR-0438-band-badge-club-log.md) |
 | ADR-0437 | Stretch busy stretches of the console bandmap | Accepted | 2026-12-19 | console, bandmap, ui | none | none | [ADR-0437](decisions/ADR-0437-console-stretched-band-map.md) |
 | ADR-0436 | Separate enriched propagation captures | Accepted | 2026-12-19 | propagation, capture, operations | none | none | [ADR-0436](decisions/ADR-0436-enriched-propagation-capture.md) |

@@ -22,11 +22,11 @@
   --pass: #08704c; --pass-soft: #ddf3e8; --reject: #b0243a; --reject-soft: #fbe6e9; --warn: #7f5300; --warn-soft: #fdf0cf;
   --all-rate: #5cf2b8; --all-paused: #ffd27a;
   --medium: #0b7a6f; --warnbar: #c98a00;
-  /* Path ramp (ADR-0439): more ink means more open; Closed is an outline only and red never means a good path. */
-  --path-high: #e2671a; --path-high-ink: #1f0b00; --path-high-edge: #9a3c04;
-  --path-medium: #c2970a; --path-medium-ink: #1f0b00; --path-medium-edge: #7a5e00;
-  --path-low: #f5daa3; --path-low-ink: #3d2e00; --path-low-edge: #8f7414;
-  --path-unlikely: #eaeff5; --path-unlikely-ink: #26364f; --path-unlikely-edge: #6c7c95;
+  /* Path colours (ADR-0443): VOACAP order, pale blue, blue, green, orange as the path opens; Closed is an outline only and red never means a good path. */
+  --path-high: #ff7700; --path-high-ink: #1f0b00; --path-high-edge: #a84f00;
+  --path-medium: #22bb33; --path-medium-ink: #001f08; --path-medium-edge: #137a20;
+  --path-low: #0099ff; --path-low-ink: #001a33; --path-low-edge: #0062a8;
+  --path-unlikely: #bdeeff; --path-unlikely-ink: #0b2a40; --path-unlikely-edge: #2d7aa6;
   --path-closed: transparent; --path-closed-ink: var(--text); --path-closed-edge: var(--soft);
   /* Not rated: dotted and lighter than Closed, yet 3:1 on hovered and selected rows. */
   --path-unrated-edge: color-mix(in srgb, var(--line-2) 85%, var(--text));
@@ -54,10 +54,10 @@
     --pass: #3fe0a5; --pass-soft: #09261d; --reject: #ff8593; --reject-soft: #31121d; --warn: #ffc04d; --warn-soft: #2b200b;
     --all-rate: #08704c; --all-paused: #7f5300;
     --medium: #3fd2c2; --warnbar: #ffc04d;
-    --path-high: #ff9a52; --path-high-ink: #241000; --path-high-edge: #ffc495;
-    --path-medium: #936e10; --path-medium-ink: #ffffff; --path-medium-edge: #e3a94a;
-    --path-low: #393518; --path-low-ink: #f6e7ad; --path-low-edge: #b39a3c;
-    --path-unlikely: #1c2840; --path-unlikely-ink: #d3ddef; --path-unlikely-edge: #6e83a8;
+    --path-high: #ff7700; --path-high-ink: #1f0b00; --path-high-edge: #ffb27a;
+    --path-medium: #22bb33; --path-medium-ink: #001f08; --path-medium-edge: #7ee08a;
+    --path-low: #0099ff; --path-low-ink: #001a33; --path-low-edge: #7cc4ff;
+    --path-unlikely: #2e6b7a; --path-unlikely-ink: #e6f6ff; --path-unlikely-edge: #8fd0e6;
     --m-cw: #8fc6ff; --m-cw-bg: #0d2342; --m-ft: #c2b5ff; --m-ft-bg: #1d1740; --m-rtty: #6fe0e6; --m-rtty-bg: #0a262b; --m-ssb: #ffd07a; --m-ssb-bg: #291f0d; --m-psk: #f5aee6; --m-psk-bg: #2e122b;
     --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 18px 44px -18px rgba(0, 0, 0, .85);
     --row-hover: #0e172a; --row-sel: #122442; --row-line: #141f35;
@@ -73,10 +73,10 @@
   --pass: #3fe0a5; --pass-soft: #09261d; --reject: #ff8593; --reject-soft: #31121d; --warn: #ffc04d; --warn-soft: #2b200b;
   --all-rate: #08704c; --all-paused: #7f5300;
   --medium: #3fd2c2; --warnbar: #ffc04d;
-  --path-high: #ff9a52; --path-high-ink: #241000; --path-high-edge: #ffc495;
-  --path-medium: #936e10; --path-medium-ink: #ffffff; --path-medium-edge: #e3a94a;
-  --path-low: #393518; --path-low-ink: #f6e7ad; --path-low-edge: #b39a3c;
-  --path-unlikely: #1c2840; --path-unlikely-ink: #d3ddef; --path-unlikely-edge: #6e83a8;
+  --path-high: #ff7700; --path-high-ink: #1f0b00; --path-high-edge: #ffb27a;
+  --path-medium: #22bb33; --path-medium-ink: #001f08; --path-medium-edge: #7ee08a;
+  --path-low: #0099ff; --path-low-ink: #001a33; --path-low-edge: #7cc4ff;
+  --path-unlikely: #2e6b7a; --path-unlikely-ink: #e6f6ff; --path-unlikely-edge: #8fd0e6;
   --m-cw: #8fc6ff; --m-cw-bg: #0d2342; --m-ft: #c2b5ff; --m-ft-bg: #1d1740; --m-rtty: #6fe0e6; --m-rtty-bg: #0a262b; --m-ssb: #ffd07a; --m-ssb-bg: #291f0d; --m-psk: #f5aee6; --m-psk-bg: #2e122b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 18px 44px -18px rgba(0, 0, 0, .85);
   --row-hover: #0e172a; --row-sel: #122442; --row-line: #141f35;
@@ -1002,18 +1002,18 @@ select.txt { appearance: auto; }
 :root[data-contrast="high"] {
   --badge-bg: #ffffff; --badge-ink: #000000; --badge-line: #222936;
   --rare-top10: #7a4400; --rare-top50: #000000; --rare-top100: #263040;
-  --path-high: #8f3c00; --path-high-ink: #ffffff; --path-high-edge: #000000;
-  --path-medium: #f2ac35; --path-medium-ink: #000000; --path-medium-edge: #000000;
-  --path-low: #f7e2a0; --path-low-ink: #000000; --path-low-edge: #3c4555;
-  --path-unlikely: #eef2f6; --path-unlikely-ink: #000000; --path-unlikely-edge: #3c4555;
+  --path-high: #ff7700; --path-high-ink: #000000; --path-high-edge: #000000;
+  --path-medium: #22bb33; --path-medium-ink: #000000; --path-medium-edge: #000000;
+  --path-low: #33adff; --path-low-ink: #000000; --path-low-edge: #000000;
+  --path-unlikely: #bdeeff; --path-unlikely-ink: #000000; --path-unlikely-edge: #3c4555;
 }
 :root[data-contrast="high"][data-ui="dark"] {
   --badge-bg: #000000; --badge-ink: #ffffff; --badge-line: #cbd4e3;
   --rare-top10: #ffd27a; --rare-top50: #ffffff; --rare-top100: #cbd4e3;
-  --path-high: #ffb886; --path-high-ink: #000000; --path-high-edge: #ffffff;
-  --path-medium: #c98a2a; --path-medium-ink: #000000; --path-medium-edge: #ffd27a;
-  --path-low: #574612; --path-low-ink: #ffffff; --path-low-edge: #d9c27a;
-  --path-unlikely: #26334a; --path-unlikely-ink: #ffffff; --path-unlikely-edge: #aab4c6;
+  --path-high: #ff7700; --path-high-ink: #000000; --path-high-edge: #ffffff;
+  --path-medium: #22bb33; --path-medium-ink: #000000; --path-medium-edge: #ffffff;
+  --path-low: #33adff; --path-low-ink: #000000; --path-low-edge: #ffffff;
+  --path-unlikely: #1e5050; --path-unlikely-ink: #ffffff; --path-unlikely-edge: #aab4c6;
 }
 
 /* Reserve color for path reliability, active selection, and exceptions (B red, C blue); "?" is a quiet dashed outline. */

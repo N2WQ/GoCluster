@@ -171,8 +171,9 @@ Each cell shows up to five rated tags, ordered best-rated first and then by
 distinct station count (zone tags then by zone number), with `+N` when more
 rated groups exist. Each tag's color uses the best path rating reached by at
 least two of its rated stations (or the single station's rating when only one
-is rated), in the same path colours as the Spots path tiles: warmer and fuller
-as the path opens, with Closed as a dashed outline (ADR-0439).
+is rated), in the same path colours as the Spots path tiles: in VOACAP order, pale blue,
+blue, green, orange as the path opens, with Closed as a dashed outline
+(ADR-0443).
 Unrated stations appear in the `N not rated` footnote rather than as tags. A
 rated station with no known zone, or no known country in Country mode, counts
 in the main number without a tag.
@@ -242,8 +243,8 @@ Click **×3** to expand reports from three distinct spotter callsigns. **×1** m
 Click a DX callsign to open its spot card. On a live connection to a node that
 advertises outlooks, the path section shows the next 24 hours on that spot's
 band and mode, with an hour label every three hours. Each cell uses the path
-colors: deep orange for favorable, gold for workable, pale sand for weak,
-slate for poor and a dashed outline for closed. Hover a cell to see both
+colors: orange for favorable, green for workable, blue for weak, pale blue for
+poor and a dashed outline for closed. Hover a cell to see both
 directions, for example `14Z Workable · you hear them Weak · they hear you
 Workable`. The console asks the node once per selection, using the spot's grid
 or else its callsign, and reuses the answer until the next :00 or :30 UTC
