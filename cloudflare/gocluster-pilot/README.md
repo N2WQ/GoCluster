@@ -108,7 +108,9 @@ current clock.
 ## Read the Band Map
 
 In **Spots**, select one band to see the vertical bandmap and Openings
-side by side. Both use the latest qualifying report per callsign from
+side by side on wider screens. On a phone (760 px wide or narrower) a
+**Spots · Bandmap · Openings** switch under the band buttons shows one of them
+at a time, and the browser remembers your choice. Both use the latest qualifying report per callsign from
 the last 15 minutes, within the newest 30,000 reports across all bands.
 Your rules, search, range and map mode buttons apply to both panels.
 CW and SSB start enabled. Unknown modes appear when any mode is on.
@@ -120,8 +122,8 @@ Fold the Openings section to one line with its eye button, and use the button
 again to show it. The browser remembers this for every band. The folded line
 counts the stations on every continent card. A continent you clicked stays in
 effect and its dot stays on the folded line; clear it with ×
-in the bandmap header or the status line. The rail's ‹ button still collapses
-the whole rail.
+in the bandmap header or the status line. On wider screens the rail's ‹ button
+still collapses the whole rail.
 
 Every station sits at its own frequency. Where stations are close together the
 scale stretches to give each row room, and empty stretches get shorter; the

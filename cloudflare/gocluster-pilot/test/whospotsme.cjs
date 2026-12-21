@@ -386,9 +386,8 @@ for (const width of [1400, 1000]) {
       cluster.whoSentAt = 0; cluster.whoTick();
     });
     await page.waitForFunction(() => document.querySelector(".who-chip")?.getAttribute("aria-label") === "Heard in 1 country · 1 band in the last 10 minutes");
-    // At 1100px and below the chip shows no words at any count today (the
-    // short count is hidden by a later rule), so only the wide layout has text.
     if (width > 1100) assert.match(await chip.innerText(), /Heard in 1 country · 1 band/);
+    else assert.equal(await chip.locator(".wc-short").innerText(), "1");
     assert.equal(await chip.locator(".wc-long, .wc-short").count(), 2);
     assert.equal(await chip.locator(".ic").evaluate(el => getComputedStyle(el).color), "rgb(126, 224, 195)");
   });

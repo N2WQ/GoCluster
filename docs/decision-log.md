@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0442 | Phone band panes and two-row header | Accepted | 2026-12-20 | console, ui, WHOSPOTSME | ADR-0428 narrow collapsed-rail row | none | [ADR-0442](decisions/ADR-0442-phone-band-panes.md) |
 | ADR-0441 | Path rating levels stay distinct | Accepted | 2026-12-20 | console, ui | none | none | [ADR-0441](decisions/ADR-0441-path-rating-levels-distinct.md) |
 | ADR-0440 | Quiet console machinery and an honest filter preview | Accepted | 2026-12-20 | console, filters, WHOSPOTSME, ui | ADR-0428 D8 at zero countries | none | [ADR-0440](decisions/ADR-0440-quiet-console-machinery.md) |
 | ADR-0439 | Console colour roles | Accepted | 2026-12-19 | console, ui | none | none | [ADR-0439](decisions/ADR-0439-console-colour-roles.md) |
@@ -40,7 +41,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0431 | Answer DXSpider password prompts during outbound startup | Accepted | 2026-12-18 | peer | ADR-0417 | none | [ADR-0431](decisions/ADR-0431-dxspider-password.md) |
 | ADR-0430 | Keep the Openings continent across band changes | Accepted | 2026-12-18 | Browser console navigation | none | none | [ADR-0430](decisions/ADR-0430-openings-continent-focus.md) |
 | ADR-0429 | Retire the standalone console Band Map | Accepted | 2026-12-17 | Browser console | ADR-0397, ADR-0428 horizontal map indicator | none | [ADR-0429](decisions/ADR-0429-console-band-map-retirement.md) |
-| ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | ADR-0429 horizontal map indicator; ADR-0440 D8 at zero countries | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
+| ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | ADR-0429 horizontal map indicator; ADR-0440 D8 at zero countries; ADR-0442 narrow collapsed-rail row | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
 | ADR-0427 | SHOW PROP grid output and machine outlook record | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | ADR-0187; ADR-0172 glyph-column and REL clauses | none | [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md) |
 | ADR-0426 | SHOW PROP per-input space-weather projection | Accepted | 2026-12-17 | path reliability, SHOW PROP, SondaML | ADR-0393 SHOW PROP request-time weather clause | none | [ADR-0426](decisions/ADR-0426-show-prop-projected-space-weather.md) |
 | ADR-0425 | Bounded flood event summaries | Accepted | 2026-12-16 | shared ingest, logging | none | none | [ADR-0425](decisions/ADR-0425-flood-event-log.md) |

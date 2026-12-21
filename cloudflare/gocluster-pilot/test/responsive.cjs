@@ -1023,6 +1023,8 @@ test("short landscape scrolls the page and keeps the three views operable", asyn
 
   await view(page, "Spots").click();
   await page.locator(".bandstrip .bt").filter({ has: page.getByText("20m", { exact: true }) }).click();
+  // Phones show one band pane at a time (ADR-0442).
+  await page.getByRole("radio", { name: "Bandmap", exact: true }).click();
   await page.locator(".bm-vspot").first().click();
   const details = page.getByRole("dialog", { name: /Spot details for/ });
   await details.waitFor();
@@ -1203,6 +1205,10 @@ for (const [name, viewport, touch] of [["desktop", { width: 1440, height: 900 },
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     assert.deepEqual(await noOverflow(page, ".stream .row .c-dx"), []);
     await page.evaluate(() => { location.hash = "stream"; showView("stream", { focusBand: "20m", focusCont: "", openingFocus: null }); });
+    // Phones show the rail as the Openings pane (ADR-0442).
+    const narrow = viewport.width <= 760;
+    const openings = page.getByRole("radio", { name: "Openings, heard on 20m", exact: true });
+    if (narrow) await openings.click();
     const block = page.locator(".op-rail .rail-scroll > .heard-me");
     await block.waitFor();
     await block.scrollIntoViewIfNeeded();
@@ -1220,11 +1226,391 @@ for (const [name, viewport, touch] of [["desktop", { width: 1440, height: 900 },
     assert.deepEqual(await noOverflow(page, ".op-rail .rail-title, .op-rail .heard-me .hm-head, .op-hidden-label, .op-rail .hm-title"), []);
     await inViewport(button(page, "Show Openings section"));
     await inViewport(button(page, "Show Heard me section"));
-    await button(page, "Collapse Openings rail").click();
-    const strip = button(page, "Expand Openings rail, heard on 20m");
-    await strip.waitFor();
-    await strip.locator(".op-strip-ear").waitFor();
-    await inViewport(strip.locator(".op-strip-ear"));
+    if (narrow) {
+      // The Openings segment carries the ear; the rail has no collapse button.
+      assert.equal(await button(page, "Collapse Openings rail").count(), 0);
+      await inViewport(openings.locator(".pane-ear"));
+    } else {
+      await button(page, "Collapse Openings rail").click();
+      const strip = button(page, "Expand Openings rail, heard on 20m");
+      await strip.waitFor();
+      await strip.locator(".op-strip-ear").waitFor();
+      await inViewport(strip.locator(".op-strip-ear"));
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   });
 }
+
+// Phone band panes (ADR-0442): with a band focused at 760px and narrower, a
+// switch under the band strip shows Spots, Bandmap or Openings one at a time.
+// Hidden panes stay laid out under visibility: hidden, so "shown" here means
+// visible to Playwright, a non-zero box and not visibility: hidden.
+const phone = { width: 375, height: 812 };
+const pane = (page, name) => page.getByRole("radio", { name, exact: true });
+const shownPanes = page => page.locator(".band-panes > *").evaluateAll(list => list.filter(el => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+}).map(el => el.classList[0]));
+async function expectPane(page, cls) {
+  await page.waitForFunction(cls => {
+    const shown = [...document.querySelectorAll(".band-panes > *")].filter(el => getComputedStyle(el).visibility !== "hidden" && el.getBoundingClientRect().height > 0);
+    return shown.length === 1 && shown[0].classList.contains(cls);
+  }, cls);
+  assert.deepEqual(await shownPanes(page), [cls]);
+  assert.ok(await page.locator(".band-panes > ." + cls).isVisible());
+}
+const focus20m = page => page.evaluate(() => { location.hash = "stream"; showView("stream", { focusBand: "20m", focusCont: "", openingFocus: null }); });
+const checkedPane = page => page.evaluate(() => {
+  const el = document.activeElement;
+  return el?.closest(".pane-switch") && el.getAttribute("aria-checked") === "true" ? el.textContent.trim() : null;
+});
+// Stations on a band: [band, first kHz, step kHz, count, call prefix].
+async function feedStations(page, plan, firstId = 1000) {
+  await page.evaluate(({ records, plan, firstId }) => {
+    const sample = records.find(record => record[0] === "s");
+    let id = firstId;
+    for (const [band, lo, step, n, prefix] of plan) for (let i = 0; i < n; i++) {
+      const record = [...sample];
+      record[1] = id++;
+      record[2] = String(BigInt(Date.now() - 1000) * 1000000n);
+      record[3] = lo + i * step;
+      record[5] = band;
+      record[6] = "CW";
+      record[18] = [prefix + i, ...sample[18].slice(1)];
+      cluster.session.onJsonLine(JSON.stringify(record));
+    }
+  }, { records: capture, plan, firstId });
+}
+// Wait for the fed rows, then for the map to settle as the reproductions did.
+async function settledMap(page, rows) {
+  await page.waitForFunction(rows => document.querySelectorAll(".bm-vspot").length >= rows, rows);
+  await page.waitForTimeout(400);
+}
+const topMapRow = page => page.evaluate(() => {
+  const port = document.querySelector(".bm-vscroll").getBoundingClientRect();
+  return [...document.querySelectorAll(".bm-vspot")].map(el => [el.dataset.call || el.textContent.trim().split(/\s/)[0], Math.round(el.getBoundingClientRect().top - port.top)])
+    .filter(([, top]) => top >= -1).sort((a, b) => a[1] - b[1])[0];
+});
+const mapRowsInView = page => page.evaluate(() => {
+  const port = document.querySelector(".bm-vscroll").getBoundingClientRect();
+  return [...document.querySelectorAll(".bm-vspot")].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > port.top && r.top < port.bottom; }).length;
+});
+
+test("phone band focus shows one pane at a time", async t => {
+  const page = await openPage(t, phone);
+  await simulatedNode(page);
+  await focus20m(page);
+  await expectPane(page, "stream");
+  const first = await page.locator(".stream .row").first().boundingBox();
+  assert.ok(first.y <= 300, `first spot at ${first.y}`);
+  assert.equal(await pane(page, "Spots").getAttribute("aria-checked"), "true");
+
+  await pane(page, "Bandmap").click();
+  await expectPane(page, "bm-rail");
+  assert.equal(await page.evaluate(() => S.prefs.phonePane), "bandmap");
+  await page.locator(".bm-vspot").first().click();
+  const details = page.getByRole("dialog", { name: /Spot details for/ });
+  await details.waitFor();
+  await button(details, "Close").click();
+
+  await page.evaluate(() => setPrefs({ opCollapsed: true }));
+  await pane(page, "Openings").click();
+  await expectPane(page, "op-rail");
+  assert.equal(await page.locator(".op-rail.collapsed").count(), 0);
+  assert.equal(await button(page, "Collapse Openings rail").count(), 0);
+  assert.equal(await page.evaluate(() => S.prefs.opCollapsed), true);
+
+  // Selecting a continent shows its spots and moves focus to the switch.
+  await page.locator(".op-card").filter({ hasText: "North America" }).click();
+  await expectPane(page, "stream");
+  assert.deepEqual(await page.evaluate(() => [S.focusCont, S.prefs.phonePane]), ["NA", "spots"]);
+  assert.equal(await checkedPane(page), "Spots");
+  // Clearing the active continent stays on Openings.
+  await pane(page, "Openings").click();
+  await page.locator(".op-card.on").click();
+  await expectPane(page, "op-rail");
+  assert.equal(await page.evaluate(() => S.focusCont), "");
+
+  // Band strip taps and ] keep the saved pane.
+  await pane(page, "Bandmap").click();
+  await page.locator(".bandstrip .bt").filter({ has: page.getByText("40m", { exact: true }) }).click();
+  await expectPane(page, "bm-rail");
+  assert.equal(await page.evaluate(() => S.focusBand), "40m");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("]");
+  await page.waitForFunction(() => S.focusBand !== "40m");
+  await expectPane(page, "bm-rail");
+
+  // Openings-view controls show the pane they name.
+  await view(page, "Openings").click();
+  await page.locator(".op-table").waitFor();
+  await button(page, "20m to North America: 70 stations. 70 not rated").click();
+  await expectPane(page, "stream");
+  assert.equal(await page.evaluate(() => S.prefs.phonePane), "spots");
+  await page.waitForFunction(() => document.activeElement?.closest(".pane-switch"));
+  assert.equal(await checkedPane(page), "Spots");
+  await view(page, "Openings").click();
+  await page.locator('.op-band-btn[title="Open 20m bandmap"]').click();
+  await expectPane(page, "bm-rail");
+
+  // The saved pane survives a reload; an unknown value means Spots.
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gcui.prefs")).phonePane), "bandmap");
+  await page.reload();
+  await page.getByRole("dialog", { name: "Connect to GoCluster" }).waitFor();
+  await simulatedNode(page);
+  await focus20m(page);
+  await expectPane(page, "bm-rail");
+  await page.evaluate(() => setPrefs({ phonePane: "x" }));
+  await expectPane(page, "stream");
+  assert.equal(await pane(page, "Spots").getAttribute("aria-checked"), "true");
+
+  // Forget clears it.
+  await page.evaluate(() => setPrefs({ phonePane: "openings" }));
+  await button(page, "Settings").click();
+  const forget = button(page, "Forget this browser's display settings");
+  await forget.scrollIntoViewIfNeeded();
+  await Promise.all([page.waitForEvent("load"), forget.click()]);
+  assert.equal(await page.evaluate(() => [localStorage.getItem("gcui.prefs"), S.prefs.phonePane].join()), ",spots");
+});
+
+test("phone band panes keep the list, bandmap and rail state while hidden", async t => {
+  const page = await openPage(t, phone);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await simulatedNode(page);
+  await focus20m(page);
+  await expectPane(page, "stream");
+
+  // A paused list keeps its pause and offset, and the switch says so.
+  const spots = page.locator(".spot-scroll");
+  await spots.evaluate(el => { el.scrollTop = 480; });
+  await page.waitForFunction(() => S.freezeId === 70);
+  await pane(page, "Spots, paused").waitFor();
+  assert.equal(await pane(page, "Spots, paused").locator(".pane-dot").count(), 1);
+  await pane(page, "Bandmap").click();
+  await expectPane(page, "bm-rail");
+  await page.evaluate(() => window.feedSpots(71, 72));
+  await pane(page, "Spots, paused").click();
+  await expectPane(page, "stream");
+  assert.equal(await spots.evaluate(el => el.scrollTop), 480);
+  assert.equal(await page.evaluate(() => S.freezeId), 70);
+  await button(page, "2 newer spots").click();
+  await pane(page, "Spots").waitFor();
+  assert.equal(await page.locator(".pane-dot").count(), 0);
+
+  // A rebuilt list is live: pause at 20m, then All, then 20m (review V1).
+  await spots.evaluate(el => { el.scrollTop = 480; });
+  await pane(page, "Spots, paused").waitFor();
+  await page.locator(".bandstrip .bt.all").click();
+  await page.locator(".bandstrip .bt").filter({ has: page.getByText("20m", { exact: true }) }).click();
+  await pane(page, "Spots").waitFor();
+  assert.ok(await page.evaluate(() => S.freezeId !== 0), "the global freeze outlives the rebuilt list");
+
+  // A data reset unpauses the list without a scroll event (review R1).
+  await page.locator(".spot-scroll").evaluate(el => { el.scrollTop = 480; });
+  await pane(page, "Spots, paused").waitFor();
+  await page.evaluate(records => cluster.startReplay(records.map(record => JSON.stringify(record)).join("\n"), "Local fixture"), capture);
+  await pane(page, "Spots").waitFor();
+
+  // The bandmap keeps its zoom across a round trip.
+  await page.reload();
+  await page.getByRole("dialog", { name: "Connect to GoCluster" }).waitFor();
+  await simulatedNode(page);
+  await focus20m(page);
+  await pane(page, "Bandmap").click();
+  await button(page, "Zoom in").click();
+  await page.waitForFunction(() => document.querySelector(".bm-zoom span").textContent !== "2×");
+  const zoom = await page.locator(".bm-zoom span").innerText();
+  await pane(page, "Spots").click();
+  await expectPane(page, "stream");
+  await pane(page, "Bandmap").click();
+  await expectPane(page, "bm-rail");
+  assert.equal(await page.locator(".bm-zoom span").innerText(), zoom);
+
+  // So does the 10m range.
+  await feedStations(page, [["10m", 28010, 5, 4, "K10A"], ["10m", 28800, 5, 4, "K10U"]]);
+  await page.evaluate(() => set({ focusBand: "10m" }));
+  await expectPane(page, "bm-rail");
+  await button(page, "Upper").click();
+  await pane(page, "Openings").click();
+  await expectPane(page, "op-rail");
+  await pane(page, "Bandmap").click();
+  await expectPane(page, "bm-rail");
+  assert.match(await button(page, "Upper").getAttribute("class"), /\bon\b/);
+});
+
+for (const [name, run] of [
+  // (a) A band change while Spots shows lands the map once it is shown.
+  ["lands at the first row after a band change", async page => {
+    await feedStations(page, [["20m", 14005, 7, 45, "K20A"], ["40m", 7020, 4, 40, "K40A"]]);
+    await settledMap(page, 46);
+    await page.locator(".bm-vscroll").evaluate(el => { el.scrollTop = 1500; });
+    await page.waitForTimeout(200);
+    await pane(page, "Spots").click();
+    await page.locator(".bandstrip .bt").filter({ has: page.getByText("40m", { exact: true }) }).click();
+    await page.waitForTimeout(400);
+    await pane(page, "Bandmap").click();
+    await expectPane(page, "bm-rail");
+    const landed = await page.evaluate(() => {
+      const port = document.querySelector(".bm-vscroll");
+      const first = Math.min(...[...document.querySelectorAll(".bm-vspot")].map(el => el.getBoundingClientRect().top - port.getBoundingClientRect().top + port.scrollTop));
+      return { top: port.scrollTop, first: Math.round(first) };
+    });
+    assert.equal(landed.top, landed.first - 24, JSON.stringify(landed));
+  }],
+  // (b) Rows that arrive while Spots shows keep the top row in place.
+  ["keeps the top row as rows arrive", async page => {
+    await feedStations(page, [["20m", 14005, 7, 45, "K20A"]]);
+    await settledMap(page, 46);
+    await page.locator(".bm-vscroll").evaluate(el => { el.scrollTop = 900; });
+    await page.waitForTimeout(300);
+    const before = await topMapRow(page);
+    await pane(page, "Spots").click();
+    await feedStations(page, [["20m", 14006, 0.3, 12, "N0NEW"]], 2000);
+    await page.waitForTimeout(1500);
+    await pane(page, "Bandmap").click();
+    await expectPane(page, "bm-rail");
+    await page.waitForTimeout(300);
+    // Anchoring settles within half a pixel, so the offset may round by 1.
+    const after = await topMapRow(page);
+    assert.equal(after[0], before[0]);
+    assert.ok(Math.abs(after[1] - before[1]) <= 1, JSON.stringify({ before, after }));
+  }],
+  // (c) A crowded band scrolled to its end still pages rows into view.
+  ["pages a crowded band", async page => {
+    await feedStations(page, [["20m", 14001, 1.1, 300, "K20C"]]);
+    await settledMap(page, 1);
+    await page.locator(".bm-vscroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await page.waitForTimeout(300);
+    await pane(page, "Spots").click();
+    await page.waitForTimeout(1500);
+    await pane(page, "Bandmap").click();
+    await expectPane(page, "bm-rail");
+    await page.waitForTimeout(300);
+    assert.ok(await mapRowsInView(page) > 0);
+  }],
+]) {
+  test(`phone Bandmap pane ${name} while hidden`, async t => {
+    const page = await openPage(t, phone);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await simulatedNode(page, 1);
+    await page.evaluate(() => setPrefs({ phonePane: "bandmap" }));
+    await focus20m(page);
+    await expectPane(page, "bm-rail");
+    await run(page);
+  });
+}
+
+test("phone band panes move focus, show the ear and leave wide screens alone", async t => {
+  const page = await openPage(t, { width: 1440, height: 900 }, false);
+  await whoSpotsMeNode(page);
+  await page.evaluate(() => setPrefs({ opCollapsed: true }));
+  await focus20m(page);
+  await page.locator(".bm-rail").waitFor();
+  // Wide: no switch, three panes side by side, and the saved collapse applies.
+  assert.equal(await page.locator(".pane-switch").isVisible(), false);
+  assert.deepEqual((await shownPanes(page)).sort(), ["bm-rail", "op-rail", "stream"]);
+  await page.locator(".op-rail.collapsed").waitFor();
+
+  // Focus in a pane that hides on the way to a phone moves to the switch.
+  await button(page, "Zoom in").focus();
+  await page.setViewportSize(phone);
+  await expectPane(page, "stream");
+  await page.waitForFunction(() => document.activeElement?.closest(".pane-switch") && document.activeElement.getAttribute("aria-checked") === "true");
+  assert.equal(await checkedPane(page), "Spots");
+
+  // Heard on the focused band: the Openings segment carries the ear.
+  const openings = pane(page, "Openings, heard on 20m");
+  await openings.locator(".pane-ear").waitFor();
+  await openings.click();
+  await expectPane(page, "op-rail");
+  assert.equal(await page.locator(".op-rail.collapsed").count(), 0);
+
+  // A Heard-in row opens the Bandmap pane.
+  await page.locator(".who-chip").click();
+  await page.getByRole("button", { name: /Open the 20m band map$/ }).click();
+  await expectPane(page, "bm-rail");
+
+  // Forced colours: the checked segment keeps a visible border.
+  await page.emulateMedia({ forcedColors: "active" });
+  const borders = await page.locator(".pane-switch button").evaluateAll(list => {
+    const probe = document.createElement("i");
+    probe.style.color = "Canvas";
+    document.body.append(probe);
+    const canvas = getComputedStyle(probe).color;
+    probe.remove();
+    return list.map(el => ({ on: el.getAttribute("aria-checked") === "true", visible: getComputedStyle(el).borderTopColor !== canvas && getComputedStyle(el).borderTopStyle !== "none" }));
+  });
+  assert.deepEqual(borders.map(b => b.visible), borders.map(b => b.on));
+  await page.emulateMedia({ forcedColors: "none" });
+
+  // Back on a wide screen the saved pane is kept for the next phone visit.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator(".op-rail.collapsed").waitFor();
+  assert.deepEqual((await shownPanes(page)).sort(), ["bm-rail", "op-rail", "stream"]);
+  await page.setViewportSize(phone);
+  await expectPane(page, "bm-rail");
+
+  // Phones remove the Openings collapse controls; focus on them moves to the switch too.
+  for (const [control, saved, checked] of [["Expand Openings rail, heard on 20m", "bandmap", "Bandmap"], ["Collapse Openings rail", "openings", "Openings"]]) {
+    await page.evaluate(([collapsed, saved]) => setPrefs({ opCollapsed: collapsed, phonePane: saved }), [control.startsWith("Expand"), saved]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await button(page, control).focus();
+    await page.setViewportSize(phone);
+    await page.waitForFunction(() => document.activeElement?.closest(".pane-switch"));
+    assert.equal(await checkedPane(page), checked, control);
+  }
+});
+
+// The phone header puts search beside the view buttons (ADR-0442). Heights
+// are the measured layouts with the Heard-in chip at each country count.
+test("phone header puts search beside the view buttons", async t => {
+  const page = await openPage(t, phone);
+  await whoSpotsMeNode(page);
+  await page.evaluate(() => document.fonts.ready);
+  const limits = { 320: { 7: 202, 25: 202, 123: 202 }, 360: { 7: 116, 25: 116, 123: 156 }, 375: { 7: 116, 25: 116, 123: 116 } };
+  for (const countries of [7, 25, 123]) {
+    await page.evaluate(n => {
+      const original = cluster.whoView;
+      cluster.whoView = now => ({ ...original.call(cluster, now), countries: n });
+      cluster.changed?.();
+      notify(true);
+    }, countries);
+    await page.locator(".who-chip .wc-short").getByText(String(countries), { exact: true }).waitFor();
+    for (const width of [320, 360, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      const m = await page.evaluate(() => {
+        const box = el => el.getBoundingClientRect();
+        const header = box(document.querySelector(".topbar"));
+        const search = box(document.querySelector(".topbar .search"));
+        const views = box(document.querySelector(".topbar .views"));
+        return { height: Math.round(header.height), search: search.y + search.height / 2, views: views.y + views.height / 2, last: search.bottom >= Math.max(...[...document.querySelector(".topbar").children].map(el => box(el).bottom)) - 1, overflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.ok(m.height <= limits[width][countries], `${width}px, ${countries} countries: ${m.height}`);
+      assert.equal(m.overflow, 0, `${width}px overflows`);
+      if (width === 375 || (width === 360 && countries === 25)) {
+        assert.ok(Math.abs(m.search - m.views) <= 4, `${width}px: search is not beside the view buttons`);
+        assert.ok(m.height <= 120, `${width}px: ${m.height}`);
+      }
+      if (width === 320) assert.ok(m.last, "search is not on the last row at 320px");
+    }
+  }
+});
+
+test("Heard-in chip shows its count at 1100px and narrower", async t => {
+  const page = await openPage(t, { width: 1000, height: 800 }, false);
+  await whoSpotsMeNode(page);
+  const chip = page.locator(".who-chip");
+  for (const [width, short] of [[1000, true], [390, true], [1440, false]]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(await chip.locator(".wc-short").isVisible(), short, `${width}px short`);
+    assert.equal(await chip.locator(".wc-long").isVisible(), !short, `${width}px long`);
+    if (short) assert.equal(await chip.locator(".wc-short").innerText(), "7");
+  }
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.evaluate(() => { cluster.whoView = () => null; notify(true); });
+  await chip.locator(".wc-short").getByText("—").waitFor();
+  assert.ok(await chip.locator(".wc-short").isVisible());
+  await page.evaluate(() => { cluster.whoView = now => ({ call: "TEST", windowMin: 10, countries: 0, bands: new Map() }); notify(true); });
+  await page.locator(".who-chip.zero").waitFor();
+  assert.equal(await chip.locator(".wc-short, .wc-long").count(), 0);
+});

@@ -3028,7 +3028,7 @@ const DEFAULT_PREFS = {
   groupRepeats: true, showFilterSummary: true, tightSpotsHeader: false, smallSpotRows: false, bandsWithSpotsOnly: false,
   distanceUnit: "km", colOrder: [], colShow: {}, colWidths: {}, openingsTags: "country",
   bandmapClubLog: true, clubLogStyle: "A", clubLogDisplay: "symbols", opCollapsed: false,
-  heardMeHidden: false, openingsRailHidden: false,
+  heardMeHidden: false, openingsRailHidden: false, phonePane: "spots",
 };
 
 // ---------------------------------------------------------------- the store
@@ -3037,7 +3037,7 @@ const S = {
   view: "stream", focusBand: "ALL", focusCont: "", openingFocus: null, search: "",
   drawer: null, consoleOpen: false, selSpot: null, postOpen: false,
   draft: null, filterTab: "rules", editing: null, connectOpen: false,
-  freezeId: 0, prefs: { ...DEFAULT_PREFS, ...LS.get("gcui.prefs", {}) },
+  freezeId: 0, listPaused: false, prefs: { ...DEFAULT_PREFS, ...LS.get("gcui.prefs", {}) },
   toasts: [], rate: null, now: Date.now(),
 };
 if (S.prefs.cols) { // v1 visibility keys
@@ -3363,9 +3363,9 @@ function SolarIcon({ state, size = 12 }) {
 function Toggle({ on, onChange, label, id, disabled }) {
   return html`<button type="button" id=${id} class=${cls("toggle", on && "on")} role="switch" aria-checked=${on ? "true" : "false"} aria-label=${label} disabled=${disabled} onClick=${() => onChange(!on)}><i></i></button>`;
 }
-function Seg({ options, value, onChange, label, small }) {
-  return html`<div class=${cls("seg", small && "small")} role="radiogroup" aria-label=${label}>
-    ${options.map(([v, l, title]) => html`<button type="button" role="radio" aria-checked=${value === v ? "true" : "false"} class=${value === v ? "on" : ""} title=${title || ""} onClick=${() => onChange(v)}>${l}</button>`)}
+function Seg({ options, value, onChange, label, small, className }) {
+  return html`<div class=${cls("seg", small && "small", className)} role="radiogroup" aria-label=${label}>
+    ${options.map(([v, l, title, name]) => html`<button type="button" role="radio" aria-checked=${value === v ? "true" : "false"} class=${value === v ? "on" : ""} title=${title || ""} aria-label=${name} onClick=${() => onChange(v)}>${l}</button>`)}
   </div>`;
 }
 
@@ -4720,7 +4720,7 @@ function WhoChip() {
     : bands.length ? `Heard in ${plural(w.countries, "country", "countries")} · ${plural(bands.length, "band")} in the last ${plural(w.windowMin, "minute")}`
     : `Heard in 0 countries in the last ${plural(w.windowMin, "minute")}`;
   const peak = Math.max(1, ...bands.map(([, b]) => b.total));
-  const pick = b => { setOpen(false); location.hash = "stream"; showView("stream", { focusBand: b, focusCont: "", openingFocus: null }); };
+  const pick = b => { setOpen(false); choosePhonePane("bandmap"); location.hash = "stream"; showView("stream", { focusBand: b, focusCont: "", openingFocus: null }); };
   return html`<div class="who-chip-wrap" ref=${ref}>
     <button type="button" class=${cls("who-chip", !w && "off", w && !w.countries && "zero")} aria-expanded=${open ? "true" : "false"} aria-controls="who-pop" aria-label=${label} title=${label} onClick=${() => setOpen(v => !v)}>
       <${Icon} name="ear" size=${15} stroke=${2} />
@@ -5240,6 +5240,10 @@ function StreamView({ focusBand, preview, rail }) {
   const repeatIndex = useRef(null);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { setScrolled(false); }, [S.spots]);
+  // The phone band-pane switch shows this list's own pause (ADR-0442).
+  // S.freezeId outlives a rebuilt list, so it cannot carry the cue.
+  useEffect(() => { if (S.listPaused !== scrolled) set({ listPaused: scrolled }); }, [scrolled]);
+  useEffect(() => () => { if (S.listPaused) set({ listPaused: false }); }, []);
   const [w, setW] = useState(1400);
   const [drag, setDrag] = useState(null);
   useEffect(() => {
@@ -5493,7 +5497,7 @@ function OpeningsView({ bands }) {
       <span class="op-note muted">${gridNote}${draftCue ? html` · <span class="op-cue">${draftCue}</span>` : null}</span></div>
     <div class="op-scroll">${bands.length ? html`<table class="op-table"><colgroup><col class="bandcol" />${conts.map(() => html`<col />`)}</colgroup>
       <thead><tr><th></th>${conts.map(c => html`<th scope="col">${DATA.CONT_NAME[c]}</th>`)}</tr></thead>
-      <tbody>${bands.map(b => html`<tr><th scope="row"><button type="button" class="op-band-btn" title=${`Open ${b} bandmap`} onClick=${() => { location.hash = "stream"; showView("stream", { focusBand: b, focusCont: "", openingFocus: null }); }}><span class="bdot" style=${`--bc:${BAND_COLOR[b]}`}></span>${b}</button></th>${conts.map(c => {
+      <tbody>${bands.map(b => html`<tr><th scope="row"><button type="button" class="op-band-btn" title=${`Open ${b} bandmap`} onClick=${() => { choosePhonePane("bandmap"); location.hash = "stream"; showView("stream", { focusBand: b, focusCont: "", openingFocus: null }); }}><span class="bdot" style=${`--bc:${BAND_COLOR[b]}`}></span>${b}</button></th>${conts.map(c => {
         const summary = summarizeOpeningsCell(cells.get(b + "|" + c), mode);
         const parts = [`${b} to ${DATA.CONT_NAME[c]}: ${plural(summary.n, "station")}`];
         if (summary.tags.length) {
@@ -5503,7 +5507,7 @@ function OpeningsView({ bands }) {
         if (summary.unrated) parts.push(`${summary.unrated} not rated`);
         const label = parts.join(". ");
         return html`<td><button type="button" class=${cls("cell", !summary.n && "zero")} disabled=${!summary.n}
-          aria-label=${label} onClick=${() => { location.hash = "stream"; showView("stream", { focusBand: b, focusCont: c, openingFocus: { band: b, cont: c } }); }}>
+          aria-label=${label} onClick=${() => { choosePhonePane("spots"); focusSwitchOnMount = matchMedia(PHONE_QUERY).matches; location.hash = "stream"; showView("stream", { focusBand: b, focusCont: c, openingFocus: { band: b, cont: c } }); }}>
           <span class="n">${summary.n || "·"}</span>
           ${summary.tags.length ? html`<span class="op-tags">${summary.tags.map(t => html`<span class=${"op-tag p-" + t.cls.toLowerCase()} title=${`${t.label}: ${t.word} (${plural(t.count, "station")})`}>${t.label} ${t.count}</span>`)}${summary.more ? html`<span class="op-more">+${summary.more}</span>` : null}</span>` : null}
           ${summary.unrated ? html`<span class="op-unrated">${summary.unrated} not rated</span>` : null}</button></td>`;
@@ -5514,10 +5518,12 @@ function OpeningsView({ bands }) {
 }
 
 // ---------------------------------------------------------------- contextual single-band rails
-function VerticalOpeningsRail({ band, rail }) {
+function VerticalOpeningsRail({ band, rail, phone, onPickCont }) {
   const [drawerOverride, setDrawerOverride] = useState(false);
   useEffect(() => { if (!S.drawer) setDrawerOverride(false); }, [S.drawer]);
-  const collapsed = S.prefs.opCollapsed === true || (!!S.drawer && !drawerOverride);
+  // Phones show this rail as its own pane, always expanded (ADR-0442); the
+  // saved collapse stays for wider screens.
+  const collapsed = !phone && (S.prefs.opCollapsed === true || (!!S.drawer && !drawerOverride));
   const toggleCollapse = () => {
     if (S.drawer) setDrawerOverride(v => !v);
     else setPrefs({ opCollapsed: !S.prefs.opCollapsed });
@@ -5537,7 +5543,7 @@ function VerticalOpeningsRail({ band, rail }) {
   const { cells } = rail;
   const continents = OPENINGS_CONTS.concat(["AN", "?"].filter(c => cells.has(c)));
   const mode = openingsTagMode();
-  const collapseBtn = html`<button type="button" class="op-collapse-btn" title="Collapse Openings rail" aria-label="Collapse Openings rail" onClick=${toggleCollapse}>‹</button>`;
+  const collapseBtn = phone ? null : html`<button type="button" class="op-collapse-btn" title="Collapse Openings rail" aria-label="Collapse Openings rail" onClick=${toggleCollapse}>‹</button>`;
   // Hiding the Openings section folds its controls and cards to one
   // row. Any continent focus stays in effect and keeps its cue, but the count
   // is every card's stations, as if no focus were set (ADR-0428).
@@ -5562,7 +5568,7 @@ function VerticalOpeningsRail({ band, rail }) {
         const sum = summarizeOpeningsCell(cells.get(c), mode, 12);
         const active = S.focusCont === c;
         return html`<button type="button" key=${c} class=${cls("op-card", !sum.n && "zero", active && "on")} disabled=${!sum.n && !active}
-          onClick=${() => set({ focusCont: active ? "" : c, openingFocus: active ? null : { band, cont: c, rail: true } })}>
+          onClick=${() => { if (!active) onPickCont(); set({ focusCont: active ? "" : c, openingFocus: active ? null : { band, cont: c, rail: true } }); }}>
           <div class="op-card-top">
             <span class="op-cname"><span class="mono">${c}</span><span>${continentLabel(c)}</span></span>
             <span class="n">${sum.n || "·"}</span>
@@ -5826,15 +5832,85 @@ function railStations(band, range, bmModes, now) {
   return { now, range, ordered, cells, error, stations };
 }
 
+// Phones (ADR-0442) show one band pane at a time. Hidden panes stay mounted
+// and laid out under visibility: hidden, so the list keeps its pause and the
+// bandmap keeps its landing, anchoring and paging.
+const PHONE_QUERY = "(max-width: 760px)";
+const PHONE_PANES = ["spots", "bandmap", "openings"];
+function phonePane() { return PHONE_PANES.includes(S.prefs.phonePane) ? S.prefs.phonePane : "spots"; }
+// Controls that open a band show the pane they name, only on phones.
+function choosePhonePane(pane) {
+  if (matchMedia(PHONE_QUERY).matches && S.prefs.phonePane !== pane) setPrefs({ phonePane: pane });
+}
+function usePhone() {
+  const [phone, setPhone] = useState(() => matchMedia(PHONE_QUERY).matches);
+  useEffect(() => {
+    const query = matchMedia(PHONE_QUERY);
+    const update = () => setPhone(query.matches);
+    query.addEventListener("change", update);
+    update();
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return phone;
+}
+// Edge moves focus to the page body as soon as its pane is hidden, and a
+// narrow screen removes the Openings collapse controls, so the last focused
+// element and its pane are recorded when focus arrives.
+let lastFocused = null, lastPane = null;
+document.addEventListener("focusin", e => { lastFocused = e.target; lastPane = e.target.closest?.(".band-panes > *") || null; });
+// An Openings-grid tap opens the band view; the switch takes focus once shown.
+let focusSwitchOnMount = false;
+
 function SingleBandView({ band, preview }) {
   const [upper, setUpper] = useState(false);
   const [bmModes, setBmModes] = useState({ CW: true, SSB: true, RTTY: false, DIGI: false });
+  const phone = usePhone();
+  const panesRef = useRef(null);
+  const switchRef = useRef(null);
   useEffect(() => { setUpper(false); }, [band]);
+  useEffect(() => {
+    const query = matchMedia(PHONE_QUERY);
+    const focusSwitch = () => switchRef.current?.querySelector('[aria-checked="true"]')?.focus();
+    // Checked after the re-render that removes the collapse controls.
+    const check = () => {
+      if (!query.matches || !panesRef.current) return;
+      const active = document.activeElement;
+      const lost = !active || active === document.body;
+      const was = lost ? lastFocused : active;
+      const pane = lost ? lastPane : active.closest(".band-panes > *");
+      if (!was || !pane || !panesRef.current.contains(pane)) return;
+      if (!was.isConnected || getComputedStyle(pane).visibility === "hidden") focusSwitch();
+    };
+    const rescue = () => requestAnimationFrame(check);
+    query.addEventListener("change", rescue);
+    if (focusSwitchOnMount) {
+      focusSwitchOnMount = false;
+      if (query.matches) focusSwitch();
+    }
+    return () => query.removeEventListener("change", rescue);
+  }, []);
   const rail = railStations(band, bandMapWindow(band, band === "10m" && upper), bmModes, Date.now());
+  const pane = phonePane();
+  const heard = cluster.whoView(S.now)?.bands.has(band);
+  const dot = S.listPaused ? html`<span class="pane-dot" aria-hidden="true"></span>` : null;
+  const ear = heard ? html`<span class="pane-ear" aria-hidden="true"><${Icon} name="ear" size=${14} stroke=${2} /></span>` : null;
+  // Selecting a continent card shows its spots; focus leaves the card first.
+  const pickCont = () => {
+    if (!matchMedia(PHONE_QUERY).matches) return;
+    choosePhonePane("spots");
+    switchRef.current?.querySelector('[role="radio"]')?.focus();
+  };
   return html`<div class="split-single-band" style=${`--bc:${BAND_COLOR[band] || "var(--accent)"}`}>
-    <${VerticalOpeningsRail} band=${band} rail=${rail} />
-    <${VerticalBandMapRail} band=${band} rail=${rail} upper=${upper} setUpper=${setUpper} bmModes=${bmModes} setBmModes=${setBmModes} />
-    <${StreamView} focusBand=${band} preview=${preview} rail=${rail} />
+    <div class="pane-switch-row" ref=${switchRef}><${Seg} className="pane-switch" label="Band pane" value=${pane} onChange=${v => setPrefs({ phonePane: v })} options=${[
+      ["spots", html`Spots${dot}`, "", S.listPaused ? "Spots, paused" : "Spots"],
+      ["bandmap", "Bandmap", "", "Bandmap"],
+      ["openings", html`Openings${ear}`, "", heard ? "Openings, heard on " + band : "Openings"],
+    ]} /></div>
+    <div class="band-panes" data-pane=${pane} ref=${panesRef}>
+      <${VerticalOpeningsRail} band=${band} rail=${rail} phone=${phone} onPickCont=${pickCont} />
+      <${VerticalBandMapRail} band=${band} rail=${rail} upper=${upper} setUpper=${setUpper} bmModes=${bmModes} setBmModes=${setBmModes} />
+      <${StreamView} focusBand=${band} preview=${preview} rail=${rail} />
+    </div>
   </div>`;
 }
 

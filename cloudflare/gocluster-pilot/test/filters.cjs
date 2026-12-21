@@ -3052,6 +3052,8 @@ test("paired rails keep 30000 distinct stations reachable with bounded labels", 
   await checkRail(page, 30000);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 700 });
+    // Phones show one band pane at a time (ADR-0442).
+    if (width <= 760) await page.getByRole("radio", { name: "Bandmap", exact: true }).click();
     for (const i of [0, 29999]) {
       await page.locator(".bm-vscroll").evaluate((el, end) => { el.scrollTop = end ? el.scrollHeight : 0; }, i);
       const label = page.locator('.bm-vspot[data-call="K' + i + '"]');
@@ -3699,6 +3701,8 @@ test("overview strip drags the map on a phone and blocks page panning", async t 
   const page = await repeatPage(t, 390);
   await feedReports(page, pile("K", "20m", 14000.5, .4, 150, "CW"));
   await bandTile(page, "20m").click();
+  // Phones show one band pane at a time (ADR-0442).
+  await page.getByRole("radio", { name: "Bandmap", exact: true }).click();
   await page.locator('.bm-vspot[data-call="K0AA"]').waitFor();
   await page.waitForTimeout(650);
   assert.equal(await page.locator(".bm-overview").evaluate(el => getComputedStyle(el).touchAction), "none");
@@ -4098,18 +4102,36 @@ test("operational text stays uniform across densities, map labels and Openings",
   ]);
   await bandTile(page, "20m").click();
   await page.locator(".bm-vsplit").waitFor();
+  // Each selector needs a shown match (a box and not visibility: hidden), so
+  // a hidden phone pane cannot pass.
   const checkSizes = async selectors => {
     const mismatches = await page.evaluate(list => list.filter(selector => {
       const items = [...document.querySelectorAll(selector)];
-      return !items.length || items.some(el => getComputedStyle(el).fontSize !== "14px");
+      const shown = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+      return !items.some(shown) || items.some(el => getComputedStyle(el).fontSize !== "14px");
     }), selectors.split(", "));
     assert.deepEqual(mismatches, []);
+  };
+  const spotText = ".bt .bc, .bt-rate, .c-dx b, .c-time, .c-freq, .freq-dec, .row .mode, .c-where .ent";
+  const mapText = ".bm-vcall, .bm-vtick, .bm-vmode, .bm-vsplit";
+  const railText = ".op-card .n, .op-tag";
+  const phonePane = async (name, pane) => {
+    await page.getByRole("radio", { name, exact: true }).click();
+    await page.waitForFunction(pane => getComputedStyle(document.querySelector(".band-panes > ." + pane)).visibility === "visible", pane);
   };
   for (const [width, density, height] of [[1440, "comfortable", 44], [960, "compact", 32], [1280, "small", 28], [320, "compact", null]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(d => setPrefs({ density: d === "small" ? "comfortable" : d, smallSpotRows: d === "small" }), density);
     if (height) await page.waitForFunction(h => document.querySelector(".stream .row").offsetHeight === h, height);
-    await checkSizes(".bt .bc, .bt-rate, .c-dx b, .c-time, .c-freq, .freq-dec, .row .mode, .c-where .ent, .op-card .n, .op-tag, .bm-vcall, .bm-vtick, .bm-vmode, .bm-vsplit");
+    if (width > 760) await checkSizes([spotText, railText, mapText].join(", "));
+    else {
+      // Phones show one band pane at a time (ADR-0442).
+      await checkSizes(spotText);
+      await phonePane("Openings", "op-rail");
+      await checkSizes(railText);
+      await phonePane("Bandmap", "bm-rail");
+      await checkSizes(mapText);
+    }
     if (height) await checkSizes(".c-rep .mono, .split-tag");
     const bounds = await page.locator(".bm-vspot").evaluateAll(items => items.map(el => {
       const rect = el.getBoundingClientRect();

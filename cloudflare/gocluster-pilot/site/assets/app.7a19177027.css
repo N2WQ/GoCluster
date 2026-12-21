@@ -803,13 +803,13 @@ select.txt { appearance: auto; }
   .c-cmt { display: none; }
 }
 @media (max-width: 760px) {
-  .topbar { gap: 8px; padding: 8px 10px; }
+  .topbar { gap: 8px; padding: 8px; }
   .bwords { display: none; }
   .workspace { padding: 0 6px 6px; } .console { margin: 0 6px 6px; } .subbar { padding: 8px 6px; }
   .bt { min-width: 58px; flex-basis: 58px; height: 48px; }
   .bt.all { min-width: 92px; flex-basis: auto; }
   .c-time .age { display: none; }
-  .search { order: 5; flex-basis: 100%; max-width: none; }
+  .search { flex: 1 1 150px; max-width: none; }
   .actions { gap: 2px; }
   .spot-tools .tool-btn:first-child > .tool-tip { left: 0; transform: none; }
   .summary { flex-wrap: wrap; gap: 4px 12px; }
@@ -840,6 +840,8 @@ select.txt { appearance: auto; }
   .recipe-grid { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr; }
 }
+/* Search shares the view buttons' row on phones; the narrowest keep it last (ADR-0442). */
+@media (max-width: 348px) { .search { order: 5; flex-basis: 100%; } }
 
 /* ---------------------------------------------------------------- live connection (JSON v1 wiring) */
 .pathg.p-none { width: 22px; height: 14px; padding: 0; border: 0; border-radius: 0; background: transparent; border-bottom: 2px dotted var(--line-2); opacity: .6; }
@@ -1110,10 +1112,31 @@ select.txt { appearance: auto; }
   .bm-chip { padding-inline: 3px; }
   .bm-vspot { right: 4px; gap: 2px; padding-inline: 3px; }
 }
+/* Phones show one band pane at a time (ADR-0442). The panes share one box
+   with the Spots list's height. Inactive panes keep their layout under
+   visibility: hidden, so the list keeps its pause and the bandmap its landing,
+   anchoring and paging. Wider screens keep the side-by-side rails. */
+.pane-switch-row { display: none; }
+.band-panes { display: contents; }
+.pane-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); flex: none; }
+.pane-ear { display: inline-flex; color: var(--accent); }
 @media (max-width: 760px) {
   .split-single-band { flex-direction: column; }
-  .op-rail, .bm-rail { width: 100%; max-height: 220px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .op-rail.collapsed { width: 100%; max-height: 36px; }
+  .pane-switch-row { display: block; flex: none; padding: 6px 6px 0; }
+  .pane-switch { display: flex; width: 100%; }
+  .pane-switch button { flex: 1 1 0; height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; }
+  .pane-switch button.on { border-color: var(--line-2); }
+  .band-panes { display: block; position: relative; flex: 1 0 auto; height: clamp(10rem, 43vh, 28rem); height: clamp(10rem, 43dvh, 28rem); overflow: hidden; }
+  .band-panes > :is(.op-rail, .bm-rail, .stream) { position: absolute; inset: 0; width: auto; max-height: none; border-right: 0; border-bottom: 0; }
+  .band-panes > .stream .spot-scroll { flex: 1 1 0; height: auto; min-height: 0; }
+  .band-panes[data-pane="spots"] > :is(.op-rail, .bm-rail),
+  .band-panes[data-pane="bandmap"] > :is(.op-rail, .stream),
+  .band-panes[data-pane="openings"] > :is(.bm-rail, .stream) { visibility: hidden; }
+}
+@media (forced-colors: active) {
+  .pane-switch button { border-color: Canvas; }
+  .pane-switch button.on { border-color: CanvasText; }
+  .pane-dot { forced-color-adjust: none; background: CanvasText; }
 }
 
 /* ---------- instrument polish: gridlines, decay, hover link, VFO freq, slim scrollbars, DX card ---------- */
@@ -1410,7 +1433,8 @@ select.txt { appearance: auto; }
 .who-chip .ic { color: #7ee0c3; flex: none; }
 .who-chip.off .ic, .who-chip.zero .ic { color: #8ea0bd; }
 .who-chip b { font-weight: 700; }
-.who-chip .wc-short { display: none; }
+@media (width > 1100px) { .who-chip .wc-short { display: none; } }
+@media (max-width: 760px) { .who-chip { padding: 0 6px; gap: 4px; } }
 :root[data-contrast="high"] .who-chip { border: 2px solid #c9d3e3; background: #000; }
 .who-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(340px, calc(100vw - 20px)); padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); box-shadow: 0 12px 32px rgba(0, 0, 0, .22); font-size: 13px; }
 .wp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
@@ -1467,13 +1491,6 @@ select.txt { appearance: auto; }
 .hm-dr { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: baseline; }
 .hm-dr-h { font-size: 11px; }
 .hm-df { font-size: 11px; line-height: 1.35; }
-/* Narrow screens stack the rails: the collapsed Openings rail is a full-width
-   36 px row, so its label runs horizontally and the ear stays visible. */
-@media (max-width: 760px) {
-  .op-rail.collapsed { width: 100%; max-height: 36px; }
-  .op-expand-strip { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 0 12px; min-height: 36px; }
-  .op-vert-label { writing-mode: horizontal-tb; transform: none; }
-}
 
 /* Windows high contrast (ADR-0439): keep path level readable by filled-bar count and Closed/"?" by dashed edges. */
 @media (forced-colors: active) {
