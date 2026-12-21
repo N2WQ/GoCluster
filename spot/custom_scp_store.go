@@ -278,7 +278,19 @@ func (i *customSCPInterner) distinct() int {
 // OpenCustomSCPStore opens (or creates) the Pebble-backed custom SCP store and
 // rebuilds bounded in-memory indexes before the runtime starts using evidence.
 // Startup fails rather than running with a partially loaded correction memory.
+// Load-time horizon cutoffs use the process wall clock.
 func OpenCustomSCPStore(opts CustomSCPOptions) (*CustomSCPStore, error) {
+	return OpenCustomSCPStoreAt(opts, time.Now().UTC())
+}
+
+// OpenCustomSCPStoreAt is OpenCustomSCPStore with an explicit load instant for
+// the observation and static horizon cutoffs applied while rebuilding memory.
+// Offline replay passes its evaluation time so historical evidence survives
+// load (ADR-0445); a zero loadAt means the process wall clock.
+func OpenCustomSCPStoreAt(opts CustomSCPOptions, loadAt time.Time) (*CustomSCPStore, error) {
+	if loadAt.IsZero() {
+		loadAt = time.Now().UTC()
+	}
 	opts = sanitizeCustomSCPOptions(opts)
 	if strings.TrimSpace(opts.Path) == "" {
 		return nil, errors.New("custom_scp: path is empty")
@@ -322,7 +334,7 @@ func OpenCustomSCPStore(opts CustomSCPOptions) (*CustomSCPStore, error) {
 		staticExpiry: newCustomSCPStaticExpiryQueue(1024),
 		db:           db,
 	}
-	if err := store.loadFromDB(); err != nil {
+	if err := store.loadFromDB(loadAt.UTC()); err != nil {
 		_ = store.Close()
 		return nil, err
 	}
@@ -481,11 +493,25 @@ func verifyCustomSCPDB(ctx context.Context, db *pebble.DB, maxDuration time.Dura
 
 // RecordSpot records one accepted V-confidence spot into custom SCP runtime
 // evidence. The V-only gate prevents the learned SCP memory from reinforcing
-// uncertain or SCP-promoted outputs.
+// uncertain or SCP-promoted outputs. Horizon admission uses the process wall
+// clock.
 func (s *CustomSCPStore) RecordSpot(sp *Spot) {
+	s.RecordSpotAt(sp, time.Now().UTC())
+}
+
+// RecordSpotAt is RecordSpot with an explicit admission instant: the
+// observation horizon is measured back from now, and a spot without a
+// timestamp is recorded at now. It adds no admission rule beyond RecordSpot's.
+// Offline replay passes its evaluation time (ADR-0445); a zero now means the
+// process wall clock.
+func (s *CustomSCPStore) RecordSpotAt(sp *Spot, now time.Time) {
 	if s == nil || sp == nil || sp.IsBeacon {
 		return
 	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	now = now.UTC()
 	// Admission is intentionally limited to strongest-confidence output to avoid
 	// self-reinforcement loops where SCP-backed S/C outputs feed SCP evidence.
 	if strutil.NormalizeUpper(sp.Confidence) != "V" {
@@ -523,8 +549,8 @@ func (s *CustomSCPStore) RecordSpot(sp *Spot) {
 		return
 	}
 	seenAt := sp.Time.UTC()
-	if seenAt.IsZero() {
-		seenAt = time.Now().UTC()
+	if sp.Time.IsZero() {
+		seenAt = now
 	}
 	cell := uint16(0)
 	grid := strings.TrimSpace(sp.DEGridNorm)
@@ -550,10 +576,10 @@ func (s *CustomSCPStore) RecordSpot(sp *Spot) {
 	defer s.diskMu.Unlock()
 	var batch *pebble.Batch
 	if key != "" {
-		s.recordObservationWithDiskLocked(key, band, mode, spotter, cell, sp.Report, sp.HasReport, seenAt, &batch)
+		s.recordObservationWithDiskLocked(key, band, mode, spotter, cell, sp.Report, sp.HasReport, seenAt, now, &batch)
 	}
 	if baseKey != "" {
-		s.recordObservationWithDiskLocked(baseKey, band, mode, spotter, cell, sp.Report, sp.HasReport, seenAt, &batch)
+		s.recordObservationWithDiskLocked(baseKey, band, mode, spotter, cell, sp.Report, sp.HasReport, seenAt, now, &batch)
 	}
 	s.commitAndCloseBatchLocked(batch)
 }
@@ -570,14 +596,15 @@ func (s *CustomSCPStore) recordObservation(call, band, mode, spotter string, cel
 	s.diskMu.Lock()
 	defer s.diskMu.Unlock()
 	var batch *pebble.Batch
-	s.recordObservationWithDiskLocked(call, band, mode, spotter, cellRes1, report, hasReport, seenAt, &batch)
+	s.recordObservationWithDiskLocked(call, band, mode, spotter, cellRes1, report, hasReport, seenAt, time.Now().UTC(), &batch)
 	s.commitAndCloseBatchLocked(batch)
 }
 
 // Callers hold dbMu and diskMu, including for memory-only stores after Close.
 // In-memory state mutates under s.mu; all Pebble staging happens after s.mu is
 // released while diskMu still serializes persistence against cleanup.
-func (s *CustomSCPStore) recordObservationWithDiskLocked(call, band, mode, spotter string, cellRes1 uint16, report int, hasReport bool, seenAt time.Time, batch **pebble.Batch) {
+// now is the admission instant that anchors the horizon cutoffs.
+func (s *CustomSCPStore) recordObservationWithDiskLocked(call, band, mode, spotter string, cellRes1 uint16, report int, hasReport bool, seenAt, now time.Time, batch **pebble.Batch) {
 	call = NormalizeCallsign(call)
 	band = NormalizeBand(band)
 	bucket, ok := customSCPBucketForMode(mode)
@@ -587,7 +614,6 @@ func (s *CustomSCPStore) recordObservationWithDiskLocked(call, band, mode, spott
 	if !s.snrPasses(bucket, report, hasReport) {
 		return
 	}
-	now := time.Now().UTC()
 	seenUnix := seenAt.UTC().Unix()
 	if seenUnix <= 0 {
 		seenUnix = now.Unix()
@@ -984,7 +1010,7 @@ func (s *CustomSCPStore) snapshotForNormalizedCall(call, band, mode string, now 
 	return eligibleCustomSCPSnapshot(entry, now.UTC().Unix(), minScore)
 }
 
-func (s *CustomSCPStore) loadFromDB() error {
+func (s *CustomSCPStore) loadFromDB(loadAt time.Time) error {
 	if s == nil || s.db == nil {
 		return nil
 	}
@@ -993,8 +1019,8 @@ func (s *CustomSCPStore) loadFromDB() error {
 		return fmt.Errorf("custom_scp: load iterator: %w", err)
 	}
 	defer iter.Close()
-	observationCutoff := s.observationHorizonCutoffUnix(time.Now().UTC())
-	staticCutoff := s.staticHorizonCutoffUnix(time.Now().UTC())
+	observationCutoff := s.observationHorizonCutoffUnix(loadAt)
+	staticCutoff := s.staticHorizonCutoffUnix(loadAt)
 	batch := s.db.NewBatch()
 	defer batch.Close()
 	pendingDeletes := 0

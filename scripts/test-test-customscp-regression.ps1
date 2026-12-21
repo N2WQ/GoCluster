@@ -36,6 +36,7 @@ $script:currentSources = @{
     'custom_scp_store_test.go' = "package spot`n// Current store tests must remain unchanged."
     'bounded_store_bench_test.go' = "package spot`n// Current benchmarks must remain unchanged."
     'custom_scp_freshness_test.go' = "package spot`n// Current freshness tests must remain unchanged."
+    'custom_scp_replay_clock_test.go' = "package spot`n// Current replay-clock tests must remain unchanged."
 }
 
 function Assert-CustomSCPFixture([bool]$Condition, [string]$Message) {
@@ -192,7 +193,7 @@ func exerciseCustomSCPFixture(t *testing.T, s *CustomSCPStore, now time.Time, re
         $contents = @(Get-Content -LiteralPath $overlay.Replace[(Join-Path $fixtureRepository "spot/$name")])
         Assert-CustomSCPFixture (($contents -join "`n") -ceq ($historicalTests[$name] -join "`n")) "Baseline did not preserve the exact historical source for $name."
     }
-    $emptySources = @('custom_scp_cleanup.go', 'custom_scp_cleanup_test.go', 'custom_scp_lifecycle_test.go', 'custom_scp_cleanup_helpers_test.go', 'custom_scp_persistence_bench_test.go', 'custom_scp_freshness_test.go')
+    $emptySources = @('custom_scp_cleanup.go', 'custom_scp_cleanup_test.go', 'custom_scp_lifecycle_test.go', 'custom_scp_cleanup_helpers_test.go', 'custom_scp_persistence_bench_test.go', 'custom_scp_freshness_test.go', 'custom_scp_replay_clock_test.go')
     $expectedSources = @('custom_scp_store.go', 'custom_scp_fixture_test.go', 'custom_scp_store_test.go', 'bounded_store_bench_test.go') + $emptySources
     Assert-CustomSCPFixture ($overlay.Replace.Count -eq $expectedSources.Count) 'Baseline overlay exceeded its exact compatibility boundary.'
     foreach ($name in $expectedSources) {

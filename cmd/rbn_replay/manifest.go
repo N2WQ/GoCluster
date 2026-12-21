@@ -31,7 +31,15 @@ type replayManifest struct {
 		ThresholdHitsCSV  string `json:"threshold_hits_csv"`
 		GatesJSON         string `json:"gates_json"`
 		ManifestJSON      string `json:"manifest_json"`
+		PerSpotJSONL      string `json:"per_spot_jsonl,omitempty"`
 	} `json:"outputs"`
+
+	// InputHashes identifies config, model assets and executable.
+	InputHashes *replayInputHashes `json:"input_hashes,omitempty"`
+	// CustomSCPSeed is present when -custom-scp-seed copied prior history.
+	CustomSCPSeed *replayCustomSCPSeed `json:"custom_scp_seed,omitempty"`
+	// CustomSCP is present when the replay owns a Custom SCP store.
+	CustomSCP *replayCustomSCPSummary `json:"custom_scp,omitempty"`
 
 	Results struct {
 		Drops struct {
@@ -44,4 +52,17 @@ type replayManifest struct {
 		Stability replayStabilitySummary `json:"stability"`
 		ABMetrics replayABMetrics        `json:"ab_metrics"`
 	} `json:"results"`
+}
+
+// replayCustomSCPSummary records the replay-owned Custom SCP clock and the
+// retained history at load and at end of day (ADR-0445). Counts let operators
+// confirm that historical dates actually accumulated support evidence.
+type replayCustomSCPSummary struct {
+	ClockMode              string `json:"clock_mode"`
+	LoadAtUTC              string `json:"load_at_utc"`
+	LoadedObservationKeys  int    `json:"loaded_observation_keys"`
+	LoadedStaticCalls      int    `json:"loaded_static_calls"`
+	EndObservationKeys     int    `json:"end_observation_keys"`
+	EndObservationSpotters int    `json:"end_observation_spotters"`
+	EndStaticCalls         int    `json:"end_static_calls"`
 }

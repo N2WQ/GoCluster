@@ -14,6 +14,7 @@ import (
 
 	"dxcluster/cty"
 	"dxcluster/internal/bandmapclean"
+	"dxcluster/internal/cabrillo"
 	"dxcluster/skew"
 )
 
@@ -85,7 +86,7 @@ func runCLI(args []string) error {
 		skewStore.Set(tbl)
 	}
 
-	oracleCfg := DefaultOracleConfig()
+	oracleCfg := cabrillo.DefaultOracleConfig()
 	oracleCfg.ClusterMaxGapSec = *clusterGapSec
 	oracleCfg.SPMaxQSOs = *spMaxQSOs
 
@@ -99,14 +100,14 @@ func runCLI(args []string) error {
 		fmt.Printf("Fetched/cached %d Cabrillo logs into %s\n", n, logDir)
 	}
 
-	var intervals []GroundTruthInterval
-	var sampleSummary SampleSummary
+	var intervals []cabrillo.GroundTruthInterval
+	var sampleSummary cabrillo.SampleSummary
 	if logDir != "" {
 		ctyDB, err := cty.LoadCTYDatabase(*ctyPath)
 		if err != nil {
 			return fmt.Errorf("load CTY %s: %w", *ctyPath, err)
 		}
-		intervals, sampleSummary, err = LoadAndSampleCabrilloDir(logDir, mode.String(), ctyDB, *assisted, *samplePct, *seed, oracleCfg)
+		intervals, sampleSummary, err = cabrillo.LoadAndSampleCabrilloDir(logDir, mode.String(), ctyDB, *assisted, *samplePct, *seed, oracleCfg)
 		if err != nil {
 			return err
 		}
@@ -206,16 +207,16 @@ func buildEvalArms(mode bandmapclean.Mode, sweep string) []EvalArm {
 		arms := make([]EvalArm, 0, 6)
 		arms = append(arms, EvalArm{Name: "no_filter", NoFilter: true})
 		for _, tol := range []struct {
-			name     string
-			corrTol  uint32
-			corrWin  int64
-			ownTol   uint32
-			ownInt   int64
-			ownQSY   int64
-			hopTol   uint32
-			quietOn  bool
-			qEnter   int
-			qExit    int
+			name    string
+			corrTol uint32
+			corrWin int64
+			ownTol  uint32
+			ownInt  int64
+			ownQSY  int64
+			hopTol  uint32
+			quietOn bool
+			qEnter  int
+			qExit   int
 		}{
 			{"rtty_cw_defaults", 300, 120, 125, 90, 180, 250, false, 6, 4},
 			{"rtty_400_200_180s", 400, 180, 200, 120, 240, 350, false, 6, 4},

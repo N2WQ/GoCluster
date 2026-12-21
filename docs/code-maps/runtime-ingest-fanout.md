@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `d8e960e272c7112f`
+- Source fingerprint: `a208afb2934eed91`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -14,7 +14,7 @@
 | `dxcluster/commands` | `commands` | 16 | 28 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 68 | 243 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
-| `dxcluster/spot` | `spot` | 50 | 92 |
+| `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 211 |
 
 ## In-Scope Package Edges
@@ -783,6 +783,7 @@ Test files:
 - `spot/custom_scp_freshness_test.go`
 - `spot/custom_scp_lifecycle_test.go`
 - `spot/custom_scp_persistence_bench_test.go`
+- `spot/custom_scp_replay_clock_test.go`
 - `spot/custom_scp_store_test.go`
 - `spot/cw_speed_display_test.go`
 - `spot/dedupe_key_test.go`
@@ -1155,6 +1156,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0445](../decisions/ADR-0445-custom-scp-replay-clock.md) | Accepted | 2026-12-21 | replay, call-correction | `path:spot` |
 | [ADR-0436](../decisions/ADR-0436-enriched-propagation-capture.md) | Accepted | 2026-12-19 | propagation, capture, operations | `path:internal/cluster` |
 | [ADR-0435](../decisions/ADR-0435-secondary-frequency-changes-on.md) | Accepted | 2026-12-19 | dedup, config, operations | `path:internal/cluster` |
 | [ADR-0431](../decisions/ADR-0431-dxspider-password.md) | Accepted | 2026-12-18 | peer | `area:peer, path:peer` |

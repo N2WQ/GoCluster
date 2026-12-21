@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"math"
 	"os"
@@ -37,6 +38,8 @@ type replayRequest struct {
 	configDir                 string
 	archiveDir                string
 	forceDownload             bool
+	perSpotOutput             bool   // Write per_spot.jsonl (off by default).
+	customSCPSeed             string // Previous day's completed replay output directory.
 }
 
 // replayRunner owns one deterministic day replay. The fields mirror the
@@ -64,6 +67,10 @@ type replayRunner struct {
 	ownsLicenseInputs  bool
 	adaptiveMinReports *spot.AdaptiveMinReports
 	recentBandStore    spot.RecentSupportStore
+	customSCPSummary   *replayCustomSCPSummary
+	customSCPSeed      *replayCustomSCPSeed
+	inputHashes        replayInputHashes
+	perSpot            *perSpotWriter
 	cleanupRecentBand  func()
 	nextLegacyCleanup  time.Time // Sole replay owner; no wall-time cleanup worker.
 	temporalDecoder    *correctionflow.TemporalDecoder
@@ -133,6 +140,13 @@ func (r *replayRunner) run() error {
 	if err := r.configureExternalDependencies(); err != nil {
 		return err
 	}
+	// Input hashes precede runtime construction: the Custom SCP seed compares
+	// them before replacing scratch history.
+	hashes, err := computeReplayInputHashes(r.configDir, r.cfg)
+	if err != nil {
+		return err
+	}
+	r.inputHashes = hashes
 	if err := r.buildReplayRuntime(); err != nil {
 		return err
 	}
@@ -165,6 +179,10 @@ func (r *replayRunner) closeWithError() error {
 	if r.runbookSamplesFile != nil {
 		errs = append(errs, r.runbookSamplesFile.Close())
 		r.runbookSamplesFile = nil
+	}
+	if r.perSpot != nil {
+		errs = append(errs, r.perSpot.close())
+		r.perSpot = nil
 	}
 	if r.cleanupRecentBand != nil {
 		r.cleanupRecentBand()
@@ -373,10 +391,32 @@ func (r *replayRunner) openRecentBandStore() error {
 		r.observeStudyScratch("correction_disabled", "", 0, 0)
 		return nil
 	}
+	seedSource := strings.TrimSpace(r.request.customSCPSeed)
+	if seedSource != "" && !cfg.CallCorrection.CustomSCP.Enabled {
+		return errors.New("custom SCP seed requires call_correction.custom_scp.enabled=true")
+	}
 	if cfg.CallCorrection.CustomSCP.Enabled {
+		if seedSource != "" {
+			if err := validateCustomSCPSeedSource(seedSource, r.dayStart, r.inputHashes); err != nil {
+				return err
+			}
+		}
 		replayCustomSCPPath := filepath.Join(r.outDir, "custom_scp_runtime")
+		// A completed earlier run's manifest must not vouch for the store
+		// this run is about to replace (custom SCP seed validation trusts it).
+		if err := os.Remove(filepath.Join(r.outDir, "manifest.json")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove previous replay manifest: %w", err)
+		}
 		if err := os.RemoveAll(replayCustomSCPPath); err != nil {
 			return fmt.Errorf("remove replay custom SCP path %s: %w", replayCustomSCPPath, err)
+		}
+		if seedSource != "" {
+			seed, err := copyCustomSCPSeed(seedSource, replayCustomSCPPath)
+			if err != nil {
+				return err
+			}
+			seed.SourceDateUTC = r.dayStart.Add(-24 * time.Hour).Format("2006-01-02")
+			r.customSCPSeed = &seed
 		}
 		customOpts := spot.CustomSCPOptions{
 			Path:                   replayCustomSCPPath,
@@ -398,11 +438,25 @@ func (r *replayRunner) openRecentBandStore() error {
 			MinSNRDBCW:             cfg.CallCorrection.CustomSCP.MinSNRDBCW,
 			MinSNRDBRTTY:           cfg.CallCorrection.CustomSCP.MinSNRDBRTTY,
 		}
-		customSCPStore, err := spot.OpenCustomSCPStore(customOpts)
+		// ADR-0445: replay owns the CustomSCP clock. Load cutoffs use the
+		// replay day start (zero dayStart falls back to the wall clock), and no
+		// cleanup worker runs: a machine-wall sweep would delete old-date
+		// history, while a replay-time sweep finds nothing due within a run.
+		customSCPStore, err := spot.OpenCustomSCPStoreAt(customOpts, r.dayStart)
 		if err != nil {
 			return err
 		}
-		customSCPStore.StartCleanup()
+		loaded := customSCPStore.StatsSnapshot()
+		clockMode, loadAt := "replay", r.dayStart.UTC().Format(time.RFC3339)
+		if r.dayStart.IsZero() {
+			clockMode, loadAt = "wall", ""
+		}
+		r.customSCPSummary = &replayCustomSCPSummary{
+			ClockMode:             clockMode,
+			LoadAtUTC:             loadAt,
+			LoadedObservationKeys: loaded.ObservationKeys,
+			LoadedStaticCalls:     loaded.StaticCalls,
+		}
 		r.recentBandStore = customSCPStore
 		r.cleanupRecentBand = func() {
 			customSCPStore.Close()
@@ -453,6 +507,25 @@ func (r *replayRunner) openReplayOutputs() error {
 	r.runbookSamplesFile = runbookSamplesFile
 	r.manifest = buildReplayManifest(r.startedAt, r.dayStart, r.cfg, r.archiveDir, r.outDir, r.zipPath, r.zipResult.Meta, r.runbookSamplesPath)
 	r.manifest.LicenseInputs = r.licenseInputs
+	if r.inputHashes.ConfigDir != "" {
+		hashes := r.inputHashes
+		r.manifest.InputHashes = &hashes
+	}
+	r.manifest.CustomSCPSeed = r.customSCPSeed
+	perSpotPath := filepath.Join(r.outDir, perSpotOutputName)
+	if !r.request.perSpotOutput {
+		// Never leave an earlier run's complete file beside this run's outputs.
+		if err := os.Remove(perSpotPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove stale per-spot output: %w", err)
+		}
+	} else {
+		writer, err := openPerSpotWriter(perSpotPath, r.dayStart.Format("2006-01-02"))
+		if err != nil {
+			return err
+		}
+		r.perSpot = writer
+		r.manifest.Outputs.PerSpotJSONL = perSpotPath
+	}
 
 	csvParser, err := openRBNHistoryCSV(r.zipPath, r.dayCompact+".csv")
 	if err != nil {
@@ -576,8 +649,10 @@ func (r *replayRunner) processCSVRow(row rbnHistoryRow, ok bool) error {
 	r.driver.Step(now)
 
 	spotEntry := newReplaySpot(row)
+	r.perSpot.begin(spotEntry, row, r.recordsTotal)
 	if spotEntry.IsBeacon {
-		return nil
+		r.perSpot.finishBeacon(spotEntry)
+		return r.perSpot.Err()
 	}
 	if r.study != nil {
 		if err := r.study.begin(spotEntry, r.recordsTotal); err != nil {
@@ -646,6 +721,7 @@ func (r *replayRunner) maybeHoldTemporal(
 		if r.study != nil {
 			r.study.noteTemporal(spotEntry, "held")
 		}
+		r.perSpot.noteTemporal(spotEntry, "held")
 		r.temporalPending[id] = replayTemporalPending{
 			id:                  id,
 			spot:                spotEntry,
@@ -686,6 +762,7 @@ func (r *replayRunner) maybeHoldTemporal(
 	if r.study != nil {
 		r.study.noteTemporal(spotEntry, string(overflowDecision.Action))
 	}
+	r.perSpot.noteTemporal(spotEntry, "overflow:"+string(overflowDecision.Action))
 	outcome := r.temporalReleaseOutcome(spotEntry, resolverEvidence, hasResolverEvidence, overflowDecision, now)
 	r.processOutcome(spotEntry, outcome, now)
 	r.driver.Step(now)
@@ -732,6 +809,10 @@ func (r *replayRunner) processOutcome(spotEntry *spot.Spot, outcome replayResolv
 	}
 	if r.study != nil {
 		defer func() { r.study.finishWithDiagnostics(spotEntry, outcome, now, terminalStatus, r, execution) }()
+	}
+	stabilizerStatus := ""
+	if r.perSpot != nil {
+		defer func() { r.perSpot.finish(spotEntry, outcome, terminalStatus, stabilizerStatus) }()
 	}
 	if outcome.Suppress {
 		terminalStatus = "suppressed"
@@ -790,6 +871,10 @@ func (r *replayRunner) processOutcome(spotEntry *spot.Spot, outcome replayResolv
 			r.study.noteStabilizer(spotEntry, delayDecision)
 		}
 		r.abMetrics.StabilizerDelayProxy.Observe(delayDecision)
+		stabilizerStatus = "pass"
+		if delayDecision.ShouldDelay {
+			stabilizerStatus = "delay:" + delayDecision.Reason.String()
+		}
 	}
 
 	if execution != nil {
@@ -834,6 +919,7 @@ func (r *replayRunner) drainTemporal(now time.Time, force bool) {
 		if r.study != nil {
 			r.study.noteTemporal(pending.spot, string(decision.Action))
 		}
+		r.perSpot.noteTemporal(pending.spot, "held:"+string(decision.Action))
 
 		outcome := r.temporalReleaseOutcomeMethod(pending.spot, pending.evidence, pending.hasEvidence, decision, now, &pending.frequencyLifecycles, true)
 		r.processOutcome(pending.spot, outcome, now)
@@ -925,6 +1011,21 @@ func (r *replayRunner) finalize() error {
 	r.manifest.Results.Drops.MaxReporters = last.DropMaxReporters
 	r.manifest.Results.Stability = stabilitySummary
 	r.manifest.Results.ABMetrics = r.abMetrics
+	if store, ok := r.recentBandStore.(*spot.CustomSCPStore); ok && r.customSCPSummary != nil {
+		end := store.StatsSnapshot()
+		r.customSCPSummary.EndObservationKeys = end.ObservationKeys
+		r.customSCPSummary.EndObservationSpotters = end.ObservationSpotters
+		r.customSCPSummary.EndStaticCalls = end.StaticCalls
+		r.manifest.CustomSCP = r.customSCPSummary
+		// Close before the manifest marks the run complete: a later
+		// -custom-scp-seed copies this store only when the manifest exists.
+		if err := store.Close(); err != nil {
+			return fmt.Errorf("close replay custom SCP store: %w", err)
+		}
+	}
+	if err := r.perSpot.complete(r.recordsProcessed); err != nil {
+		return err
+	}
 
 	r.manifest.FinishedAtUTC = time.Now().UTC().Format(time.RFC3339Nano)
 	if err := r.writeReplayJSON(r.manifest.Outputs.ManifestJSON, r.manifest); err != nil {

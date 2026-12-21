@@ -124,7 +124,9 @@ func (r *replayRunner) selectTemporalRelease(s *spot.Spot, key spot.ResolverSign
 
 func (r *replayRunner) diagnosticBoundary() error {
 	if owner := r.diagnosticArtifacts(); owner != nil {
-		return owner.Err()
+		if err := owner.Err(); err != nil {
+			return err
+		}
 	}
-	return nil
+	return r.perSpot.Err()
 }

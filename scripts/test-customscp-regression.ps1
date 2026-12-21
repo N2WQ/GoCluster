@@ -138,7 +138,7 @@ func exerciseCustomSCPFixture(t *testing.T, s *CustomSCPStore, now time.Time, re
         Set-Content -LiteralPath $testPath -Value ($testSource.Lines -join "`n") -Encoding utf8
         $replacements[(Join-Path $RepositoryRoot "spot/$name")] = $testPath
     }
-    foreach ($name in @('custom_scp_cleanup.go', 'custom_scp_cleanup_test.go', 'custom_scp_lifecycle_test.go', 'custom_scp_cleanup_helpers_test.go', 'custom_scp_persistence_bench_test.go', 'custom_scp_freshness_test.go')) {
+    foreach ($name in @('custom_scp_cleanup.go', 'custom_scp_cleanup_test.go', 'custom_scp_lifecycle_test.go', 'custom_scp_cleanup_helpers_test.go', 'custom_scp_persistence_bench_test.go', 'custom_scp_freshness_test.go', 'custom_scp_replay_clock_test.go')) {
         $path = Join-Path $RepositoryRoot "spot/$name"
         if (Test-Path -LiteralPath $path -PathType Leaf) { $replacements[$path] = $emptyPath }
     }

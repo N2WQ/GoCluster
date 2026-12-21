@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"dxcluster/internal/bandmapclean"
+	"dxcluster/internal/cabrillo"
 	"dxcluster/skew"
 )
 
@@ -50,14 +51,14 @@ type ArmReport struct {
 
 // EvalReport is the top-level JSON/Markdown calibration artifact.
 type EvalReport struct {
-	Dataset        string         `json:"dataset"`
-	Mode           string         `json:"mode"`
-	WarmupSec      int64          `json:"warmup_sec"`
-	EventWindowSec int64          `json:"event_window_sec"`
-	EventTolHz     int64          `json:"event_tol_hz"`
-	StreamStats    RBNStreamStats `json:"stream_stats"`
-	CabrilloSample SampleSummary  `json:"cabrillo_sample"`
-	Arms           []ArmReport    `json:"arms"`
+	Dataset        string                 `json:"dataset"`
+	Mode           string                 `json:"mode"`
+	WarmupSec      int64                  `json:"warmup_sec"`
+	EventWindowSec int64                  `json:"event_window_sec"`
+	EventTolHz     int64                  `json:"event_tol_hz"`
+	StreamStats    RBNStreamStats         `json:"stream_stats"`
+	CabrilloSample cabrillo.SampleSummary `json:"cabrillo_sample"`
+	Arms           []ArmReport            `json:"arms"`
 }
 
 type gtIndexKey struct {
@@ -67,13 +68,13 @@ type gtIndexKey struct {
 }
 
 type groundTruthIndex struct {
-	byKey map[gtIndexKey][]GroundTruthInterval
-	cfg   OracleConfig
+	byKey map[gtIndexKey][]cabrillo.GroundTruthInterval
+	cfg   cabrillo.OracleConfig
 }
 
-func newGroundTruthIndex(intervals []GroundTruthInterval, cfg OracleConfig) *groundTruthIndex {
+func newGroundTruthIndex(intervals []cabrillo.GroundTruthInterval, cfg cabrillo.OracleConfig) *groundTruthIndex {
 	idx := &groundTruthIndex{
-		byKey: make(map[gtIndexKey][]GroundTruthInterval, len(intervals)/2+1),
+		byKey: make(map[gtIndexKey][]cabrillo.GroundTruthInterval, len(intervals)/2+1),
 		cfg:   cfg,
 	}
 	for _, iv := range intervals {
@@ -85,13 +86,13 @@ func newGroundTruthIndex(intervals []GroundTruthInterval, cfg OracleConfig) *gro
 
 // lookup matches an RBN spot to a unique ground-truth label. If a spot matches
 // both a Run and an S&P interval (ambiguous overlap), returns LabelAmbiguous.
-func (g *groundTruthIndex) lookup(call, band, mode string, freqKHz float64, tsSec int64) (GroundTruthLabel, string, bool) {
+func (g *groundTruthIndex) lookup(call, band, mode string, freqKHz float64, tsSec int64) (cabrillo.GroundTruthLabel, string, bool) {
 	if g == nil || len(g.byKey) == 0 {
-		return LabelUnknown, "", false
+		return cabrillo.LabelUnknown, "", false
 	}
 	list := g.byKey[gtIndexKey{call: call, band: band, mode: mode}]
 	if len(list) == 0 {
-		return LabelUnknown, "", false
+		return cabrillo.LabelUnknown, "", false
 	}
 	var matched labelSet
 	cont := ""
@@ -113,32 +114,32 @@ func (g *groundTruthIndex) lookup(call, band, mode string, freqKHz float64, tsSe
 
 type labelSet uint8
 
-func (s *labelSet) add(l GroundTruthLabel) { *s |= 1 << l }
+func (s *labelSet) add(l cabrillo.GroundTruthLabel) { *s |= 1 << l }
 
-func (s labelSet) resolve() (GroundTruthLabel, bool) {
+func (s labelSet) resolve() (cabrillo.GroundTruthLabel, bool) {
 	if s == 0 {
-		return LabelUnknown, false
+		return cabrillo.LabelUnknown, false
 	}
-	hasLong := s&(1<<LabelLongRun) != 0
-	hasShort := s&(1<<LabelShortRun) != 0
-	hasSP := s&(1<<LabelSP) != 0
-	hasAmb := s&(1<<LabelAmbiguous) != 0
+	hasLong := s&(1<<cabrillo.LabelLongRun) != 0
+	hasShort := s&(1<<cabrillo.LabelShortRun) != 0
+	hasSP := s&(1<<cabrillo.LabelSP) != 0
+	hasAmb := s&(1<<cabrillo.LabelAmbiguous) != 0
 	if (hasLong || hasShort) && hasSP {
-		return LabelAmbiguous, true
+		return cabrillo.LabelAmbiguous, true
 	}
 	if hasLong {
-		return LabelLongRun, true
+		return cabrillo.LabelLongRun, true
 	}
 	if hasShort {
-		return LabelShortRun, true
+		return cabrillo.LabelShortRun, true
 	}
 	if hasSP {
-		return LabelSP, true
+		return cabrillo.LabelSP, true
 	}
 	if hasAmb {
-		return LabelAmbiguous, true
+		return cabrillo.LabelAmbiguous, true
 	}
-	return LabelUnknown, false
+	return cabrillo.LabelUnknown, false
 }
 
 type eventKey struct {
@@ -148,7 +149,7 @@ type eventKey struct {
 }
 
 type dedupEvent struct {
-	label       GroundTruthLabel
+	label       cabrillo.GroundTruthLabel
 	continent   string
 	freqHz      int64
 	firstRawSec int64
@@ -173,9 +174,9 @@ func RunEvaluation(
 	mode bandmapclean.Mode,
 	rbnPaths []string,
 	skewStore *skew.Store,
-	gtIntervals []GroundTruthInterval,
-	sampleSummary SampleSummary,
-	oracleCfg OracleConfig,
+	gtIntervals []cabrillo.GroundTruthInterval,
+	sampleSummary cabrillo.SampleSummary,
+	oracleCfg cabrillo.OracleConfig,
 	warmupSec int64,
 	eventWindowSec int64,
 	eventTolHz int64,
@@ -206,7 +207,7 @@ func RunEvaluation(
 			firstTimeSec = rec.Input.TimestampSec
 		}
 		inWarmup := warmupSec > 0 && (rec.Input.TimestampSec-firstTimeSec) < warmupSec
-		lbl, cont, hasGT := LabelUnknown, "", false
+		lbl, cont, hasGT := cabrillo.LabelUnknown, "", false
 		if !inWarmup && !rec.Input.IsBeacon {
 			lbl, cont, hasGT = gtIdx.lookup(rec.Input.DXCall, rec.Input.Band, rec.Input.Mode.String(), rec.FreqKHz, rec.Input.TimestampSec)
 		}
@@ -227,7 +228,7 @@ func RunEvaluation(
 			} else {
 				st.spotsPass++
 			}
-			if hasGT && (lbl == LabelLongRun || lbl == LabelShortRun) && dec.QSYReset && !dec.MultiSkim {
+			if hasGT && (lbl == cabrillo.LabelLongRun || lbl == cabrillo.LabelShortRun) && dec.QSYReset && !dec.MultiSkim {
 				st.sparseRunQSYResets++
 			}
 			if hasGT {
@@ -258,7 +259,7 @@ func RunEvaluation(
 
 func (a *armState) recordEvent(
 	in bandmapclean.SpotInput,
-	label GroundTruthLabel,
+	label cabrillo.GroundTruthLabel,
 	cont string,
 	passed bool,
 	windowSec int64,
@@ -322,7 +323,7 @@ func (a *armState) finalize() ArmReport {
 
 	for _, ev := range a.completedEvents {
 		switch ev.label {
-		case LabelLongRun:
+		case cabrillo.LabelLongRun:
 			rep.LongRunEvents++
 			if _, ok := regTot[ev.continent]; ok {
 				regTot[ev.continent]++
@@ -338,7 +339,7 @@ func (a *armState) finalize() ArmReport {
 				}
 				waits = append(waits, w)
 			}
-		case LabelShortRun:
+		case cabrillo.LabelShortRun:
 			rep.ShortRunEvents++
 			if ev.passed {
 				rep.ShortRunPassed++
@@ -348,12 +349,12 @@ func (a *armState) finalize() ArmReport {
 				}
 				waits = append(waits, w)
 			}
-		case LabelSP:
+		case cabrillo.LabelSP:
 			rep.SPEvents++
 			if !ev.passed {
 				rep.SPRejected++
 			}
-		case LabelAmbiguous:
+		case cabrillo.LabelAmbiguous:
 			rep.AmbiguousEvents++
 		}
 	}

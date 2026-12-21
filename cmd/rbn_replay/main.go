@@ -24,6 +24,8 @@ func main() {
 		configDirFlag       = flag.String("config", "", "Cluster config directory override (defaults to replay config, DXC_CONFIG_PATH, or data/config)")
 		archiveDirFlag      = flag.String("archive-dir", "", "Archive directory override (defaults to replay config)")
 		forceDownload       = flag.Bool("force-download", false, "Force re-download of the RBN history zip (overrides replay config)")
+		perSpotOutput       = flag.Bool("per-spot-output", false, "Write per_spot.jsonl with one decision record per accepted CW/RTTY row")
+		customSCPSeed       = flag.String("custom-scp-seed", "", "Output directory of a completed replay of the previous UTC day whose Custom SCP history seeds this run")
 		studyPlan           = flag.String("study-plan", "", "Frozen CCv2 study JSON (local archives only)")
 		studyFreeze         = flag.String("study-freeze", "", "SHA256 of the already frozen study plan")
 		studyArm            = flag.String("study-arm", "", "Study arm: shipped, repaired_off, or repaired_on")
@@ -175,6 +177,8 @@ func main() {
 		configDir:        *configDirFlag,
 		archiveDir:       *archiveDirFlag,
 		forceDownload:    *forceDownload,
+		perSpotOutput:    *perSpotOutput,
+		customSCPSeed:    *customSCPSeed,
 	}))
 }
 

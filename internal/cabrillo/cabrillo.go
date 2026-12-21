@@ -1,12 +1,15 @@
-// File role: Cabrillo v2/v3 log parser, non-CAT/band-edge filter, SOAB
-// continent-balanced sampler, and per-(call, band, txID) Run-vs-S&P ground-truth
-// labeler for CW and CQ WW RTTY logs.
-// Crawler notes: Start here for the Slice 0 ground-truth labeling contract.
-// Defaults align with the 798-log study: 1-QSO clusters = S&P, 2-QSO = Ambiguous
-// (excluded from Run/S&P denominators), 3..9 = Short-Run, >=10 (or >=15m & >=5) =
-// Long-Run, cluster gap <= 6m, ±1 kHz frequency clustering.
-// Related tests: cmd/bandmap_eval/eval_test.go.
-package main
+// Package cabrillo parses Cabrillo v2/v3 contest logs, filters non-CAT logs,
+// draws the SOAB continent-balanced sample, and labels per-(call, band, txID)
+// Run-vs-S&P ground truth for CW and RTTY logs.
+//
+// Crawler notes: Start here for the Slice 0 ground-truth labeling contract used
+// by cmd/bandmap_eval and the contest-log call-correction scorer
+// (cmd/callcorr_truth). Defaults align with the 798-log study: 1-QSO clusters =
+// S&P, 2-QSO = Ambiguous (excluded from Run/S&P denominators), 3..9 =
+// Short-Run, >=10 (or >=15m & >=5) = Long-Run, cluster gap <= 6m, ±1 kHz
+// frequency clustering.
+// Related tests: internal/cabrillo/cabrillo_test.go.
+package cabrillo
 
 import (
 	"bufio"
@@ -41,18 +44,21 @@ const (
 	LabelSP
 )
 
-// CabrilloQSO holds one parsed QSO line from a Cabrillo log.
-type CabrilloQSO struct {
+// QSO holds one parsed QSO line from a Cabrillo log.
+type QSO struct {
 	FreqKHz float64
 	Band    string
 	Mode    string // Canonical "CW" or "RTTY"
 	TimeSec int64
 	MyCall  string
 	TxID    string
+	// WorkedCall is the normalized call of the station worked; empty when the
+	// line is too short to carry it. Labeling ignores it.
+	WorkedCall string
 }
 
-// CabrilloLog holds parsed header metadata and QSOs for one contest log.
-type CabrilloLog struct {
+// Log holds parsed header metadata and QSOs for one contest log.
+type Log struct {
 	Path       string
 	Contest    string
 	Callsign   string
@@ -62,7 +68,7 @@ type CabrilloLog struct {
 	Assisted   bool
 	NonCAT     bool
 	NonCATWhy  string
-	QSOs       []CabrilloQSO
+	QSOs       []QSO
 	SkippedX   int
 	SkippedBad int
 }
@@ -119,8 +125,8 @@ var bandEdgeFreqsKHz = map[int]bool{
 }
 
 // ParseCabrillo reads a Cabrillo v2/v3 log stream for CW or RTTY.
-func ParseCabrillo(r io.Reader, path string, targetMode string) CabrilloLog {
-	out := CabrilloLog{Path: path}
+func ParseCabrillo(r io.Reader, path string, targetMode string) Log {
+	out := Log{Path: path}
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
 
@@ -176,34 +182,34 @@ func ParseCabrillo(r io.Reader, path string, targetMode string) CabrilloLog {
 	return out
 }
 
-func parseCabrilloQSOLine(line string, targetMode string, contest string) (CabrilloQSO, bool) {
+func parseCabrilloQSOLine(line string, targetMode string, contest string) (QSO, bool) {
 	fields := strings.Fields(line)
 	// Minimum Cabrillo QSO line: QSO: freq mode date time mycall ...
 	if len(fields) < 9 {
-		return CabrilloQSO{}, false
+		return QSO{}, false
 	}
 	freqVal, err := strconv.ParseFloat(fields[1], 64)
 	if err != nil || freqVal <= 0 || math.IsNaN(freqVal) || math.IsInf(freqVal, 0) {
-		return CabrilloQSO{}, false
+		return QSO{}, false
 	}
 	mode := canonicalCabrilloMode(fields[2])
 	if mode == "" {
-		return CabrilloQSO{}, false
+		return QSO{}, false
 	}
 	if targetMode != "" && mode != targetMode {
-		return CabrilloQSO{}, false
+		return QSO{}, false
 	}
 	ts, err := time.ParseInLocation("2006-01-02 1504", fields[3]+" "+fields[4], time.UTC)
 	if err != nil {
-		return CabrilloQSO{}, false
+		return QSO{}, false
 	}
 	myCall := spot.NormalizeSpotDXCallsign(fields[5])
 	if myCall == "" {
-		return CabrilloQSO{}, false
+		return QSO{}, false
 	}
 	band := spot.NormalizeBand(spot.FreqToBand(freqVal))
 	if band == "" || band == "???" {
-		return CabrilloQSO{}, false
+		return QSO{}, false
 	}
 
 	// Optional trailing transmitter ID ("0" or "1"):
@@ -220,13 +226,26 @@ func parseCabrilloQSOLine(line string, targetMode string, contest string) (Cabri
 		txID = last
 	}
 
-	return CabrilloQSO{
-		FreqKHz: freqVal,
-		Band:    band,
-		Mode:    mode,
-		TimeSec: ts.Unix(),
-		MyCall:  myCall,
-		TxID:    txID,
+	// Worked call follows the sent exchange: QSO freq mode date time mycall
+	// rst exch call ... (CQ WW CW, CQ WPX CW/RTTY), with one extra sent
+	// state/province column in CQ WW RTTY.
+	workedIdx := 8
+	if mode == "RTTY" && !isWPX {
+		workedIdx = 9
+	}
+	workedCall := ""
+	if workedIdx < len(fields) {
+		workedCall = spot.NormalizeSpotDXCallsign(fields[workedIdx])
+	}
+
+	return QSO{
+		FreqKHz:    freqVal,
+		Band:       band,
+		Mode:       mode,
+		TimeSec:    ts.Unix(),
+		MyCall:     myCall,
+		TxID:       txID,
+		WorkedCall: workedCall,
 	}, true
 }
 
@@ -241,7 +260,7 @@ func canonicalCabrilloMode(raw string) string {
 	}
 }
 
-func detectNonCATLog(qsos []CabrilloQSO) (bool, string) {
+func detectNonCATLog(qsos []QSO) (bool, string) {
 	if len(qsos) < 10 {
 		return false, ""
 	}
@@ -284,7 +303,7 @@ func detectNonCATLog(qsos []CabrilloQSO) (bool, string) {
 
 // LabelCabrilloLog partitions QSOs by (band, txID) and classifies each
 // frequency/time cluster as LongRun, ShortRun, Ambiguous (2-QSO), or S&P (1-QSO).
-func LabelCabrilloLog(log CabrilloLog, cfg OracleConfig) []GroundTruthInterval {
+func LabelCabrilloLog(log Log, cfg OracleConfig) []GroundTruthInterval {
 	if log.NonCAT || len(log.QSOs) == 0 || log.Callsign == "" {
 		return nil
 	}
@@ -293,7 +312,7 @@ func LabelCabrilloLog(log CabrilloLog, cfg OracleConfig) []GroundTruthInterval {
 		mode string
 		txID string
 	}
-	parts := make(map[partKey][]CabrilloQSO, 8)
+	parts := make(map[partKey][]QSO, 8)
 	for _, q := range log.QSOs {
 		k := partKey{band: q.Band, mode: q.Mode, txID: q.TxID}
 		parts[k] = append(parts[k], q)
@@ -386,7 +405,7 @@ func LoadAndSampleCabrilloDir(
 		IntervalsByType: map[string]int{"long_run": 0, "short_run": 0, "ambiguous": 0, "sp": 0},
 	}
 
-	byCont := map[string][]CabrilloLog{"NA": nil, "EU": nil, "AS": nil}
+	byCont := map[string][]Log{"NA": nil, "EU": nil, "AS": nil}
 	for _, e := range entries {
 		if e.IsDir() {
 			continue

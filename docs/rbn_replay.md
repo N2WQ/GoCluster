@@ -17,6 +17,12 @@ Flags:
 - `-config`: override cluster config directory
 - `-archive-dir`: override archive root
 - `-force-download`: force RBN ZIP re-download
+- `-per-spot-output`: also write `per_spot.jsonl`, one decision record per
+  accepted CW/RTTY row (see [Per-spot output](#per-spot-output))
+- `-custom-scp-seed <dir>`: start CustomSCP from the history of a completed
+  replay of the previous UTC day (see [CustomSCP replay clock](#customscp-replay-clock))
+
+Study modes refuse both options.
 
 Replay config:
 - `cmd/rbn_replay/replay.yaml`
@@ -52,7 +58,8 @@ Replay config:
   replacing valid evidence. Legacy cleanup is synchronous at the existing
   interval, with one deadline and one sweep when due, including sampling/gaps
   and terminal temporal evaluation. It starts no machine-wall cleanup worker.
-  CustomSCP retains its separate historical clock/maintenance contract.
+  CustomSCP uses the replay clock too; see
+  [CustomSCP replay clock](#customscp-replay-clock).
 - Replay fails fast on timestamp regressions, out-of-day records, resolver enqueue failures, and resolver hard-drop counters.
 
 These guarantees concern fixed ordered replay input and evaluation clocks.
@@ -73,8 +80,31 @@ timestamps. At 10 minutes without owner-admitted evidence a loss-affected
 generation loses authority, even if sweeping is delayed; a paused offline job
 can therefore begin a new retained population when it resumes. Temporal hold
 and evidence windows remain event-time based. Deterministic tests can select the
-driver's manual process clock before its first owner-admitted receipt. This does
-not redesign historical CustomSCP query clocks.
+driver's manual process clock before its first owner-admitted receipt. CustomSCP
+queries already took an explicit evaluation time; its record and load clocks
+are covered below.
+
+### CustomSCP replay clock
+
+Replay and study modes open the CustomSCP store at the replay day's start and
+record every spot at the replay evaluation time, never the machine's clock
+([ADR-0445](decisions/ADR-0445-custom-scp-replay-clock.md)). Replay starts no
+CustomSCP cleanup worker and runs no replay-time cleanup; the store's key and
+spotter caps bound one day. Because nothing expires during replay, seed
+chains covering more than the 60-day observation horizon are not supported.
+A day therefore gets the same CustomSCP history
+whenever it is replayed. Before this, days older than the 60-day observation
+horizon replayed with an empty store. Ordinary replay has no receiver
+locations, so the shipped CustomSCP gates (at least two receiver cells) never
+pass and its outputs are unchanged; study runs with derived receiver grids can
+differ from runs made before ADR-0445.
+
+`-custom-scp-seed <dir>` copies `custom_scp_runtime` from a completed replay of
+the previous UTC day into the new run before it starts. The source manifest must
+be complete, use the replay clock and record the same input hashes (config
+files, reliability, CTY and confusion assets, executable); otherwise the run
+refuses to start. The manifest records the seed source and the CustomSCP clock
+mode, load instant, loaded keys and end-of-day statistics.
 
 Actual legacy owner requirements must fit its 64-receiver capacity before
 resolver/history construction or scratch replacement. Replay consumes stabilizer
@@ -394,6 +424,19 @@ Outputs:
 - `<archive_dir>/rbn_replay/<YYYY-MM-DD>/resolver_threshold_hits.csv`
 - `<archive_dir>/rbn_replay/<YYYY-MM-DD>/gates.json`
 - `<archive_dir>/rbn_replay/<YYYY-MM-DD>/manifest.json`
+- `<archive_dir>/rbn_replay/<YYYY-MM-DD>/per_spot.jsonl` (only with `-per-spot-output`)
+
+### Per-spot output
+
+`per_spot.jsonl` holds one JSON record per accepted CW/RTTY row, written in
+decision order (a held row is written when it is released; `ord` gives input
+order): date, ordinal, time, spotter, raw call, frequency, SNR, mode, beacon
+flag, emitted call, glyph, whether a correction applied, resolver winner and
+support, gate decision, temporal and stabilizer outcomes, and the terminal path
+(`output`, `suppressed`, `license_rejected` or `beacon`). The last line is a
+footer with the record count; the run fails if any accepted row has no record.
+A file without its footer is incomplete. `cmd/callcorr_truth` scores these
+records against contest logs.
 
 Run history:
 - `<archive_dir>/rbn_replay_history/runs.jsonl`

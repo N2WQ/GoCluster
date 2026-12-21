@@ -498,7 +498,7 @@ func recordRecentBandObservation(s *spot.Spot, store spot.RecentSupportStore, cf
 		return
 	}
 	if customStore, ok := store.(*spot.CustomSCPStore); ok && cfg.CustomSCP.Enabled {
-		customStore.RecordSpot(s)
+		customStore.RecordSpotAt(s, now)
 		return
 	}
 	legacyStore, ok := store.(*spot.RecentBandStore)

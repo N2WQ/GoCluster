@@ -22,5 +22,9 @@ reusable calibration tool for CW, RTTY, and Phase 2 PSKReporter evaluation.
   - `S&P`: `1` isolated QSO.
 - **Non-CAT exclusion:** Logs with `>= 50%` QSOs on band-edge frequencies or
   zero intra-band frequency variance across `>= 10` QSOs are excluded and counted.
+- **Parser:** Cabrillo parsing lives in `internal/cabrillo`, shared with
+  `cmd/callcorr_truth`. A differential test there checks that parsed QSOs and
+  run intervals for the cached CQ WW CW and CQ WPX CW 2026 logs match the
+  pre-move parser (it skips when the cache is absent).
 - **Cache & output:** Defaults to gitignored `.tmp/bandmap_eval/` (existing
   archives in `data/rbn/` are read read-only when present).
