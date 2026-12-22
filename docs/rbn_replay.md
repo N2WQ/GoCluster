@@ -22,8 +22,8 @@ Flags:
 - `-custom-scp-seed <dir>`: start CustomSCP from the history of a completed
   replay of the previous UTC day (see [CustomSCP replay clock](#customscp-replay-clock))
 - Replay-only CW retention experiments (see [CW retention safeguards](#cw-retention-safeguards)):
-  `-cw-burst-all-families`, `-own-support-guard K`, and
-  `-own-support-gap-hz G` with `-own-support-gap-k K2`
+  `-cw-burst-all-families`, and the own-support overrides `-own-support-guard K`,
+  `-own-support-gap-hz G` and `-own-support-gap-k K2`
 
 Study modes refuse all of these options.
 
@@ -113,13 +113,15 @@ mode, load instant, loaded keys and end-of-day statistics.
 
 Ordinary replay runs the live RBN CW call-retention safeguards when the
 configuration enables them (`call_correction.cw_frequency_separation_enabled`,
-`call_correction.cw_burst_wpm_enabled`), through the same shared code as the
-live cluster ([ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md)). It
+`call_correction.cw_burst_wpm_enabled`, `call_correction.cw_own_support_enabled`),
+through the same shared code as the live cluster
+([ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md),
+[ADR-0447](decisions/ADR-0447-cw-own-support-retention.md)). It
 reads the archive `speed` column and treats each CQ-class CW row as a skimmer
 report that arrived at its archive time with its archive frequency and speed.
 The burst history keeps live's 50% receiver-family split. A retained call is
-emitted unchanged and is final: no later replay method may rename it. With both
-keys false ordinary replay decides as before. Study modes never run them.
+emitted unchanged and is final: no later replay method may rename it. With all
+three keys false ordinary replay decides as before. Study modes never run them.
 
 Every retention read happens 1 ms after the row's archive second, because
 replay steps its resolver at whole seconds and a read at the same instant would
@@ -127,33 +129,36 @@ see every publication as evidence loss. Remaining differences from live (full
 list in ADR-0446): burst timing uses archive seconds, not arrival time; the
 focal report is not yet in the resolver at the immediate decision and the
 staleness abort never fires; stabilizer-delayed delivery is not simulated (the
-V-only rule applies whenever the stabilizer is configured); separation uses the
-raw archive frequency (no skew correction); live's earlier validation, spotter
+V-only rule applies whenever the stabilizer is configured, and the delayed
+recheck that can still rename a held call is not run); separation and the
+own-support gap rule use the raw archive frequency (no skew correction); live's earlier validation, spotter
 checks, flood control and dedup, and its family suppressor, are absent; and
 licensing uses today's data and replay's own DX license rule.
 
-Experiment flags, recorded in the manifest and applied after the live
-safeguards at the immediate, temporal-release and overflow decisions. They
-cover the same reports as the live safeguards (RBN skimmer CQ CW) and never
-keep an original that fails licensing:
+Experiment flags, recorded in the manifest and applied at the immediate,
+temporal-release and overflow decisions:
 
 - `-cw-burst-all-families`: the burst history admits every receiver family.
   Needs `cw_burst_wpm_enabled`.
-- `-own-support-guard K`: keep the original when at least K receivers other
-  than the reporting one currently support it in the decision bucket or its
-  configured neighbors.
-- `-own-support-gap-hz G -own-support-gap-k K2`: keep the original when at
-  least K2 such receivers have a known frequency and their median latest
-  frequency is at least G Hz from the median latest known frequency of the
-  winner's receivers (any receiver, the reporting one included). It abstains
-  when no winner frequency is known. An even count uses the mean of the middle
-  two. G must be finite.
+- `-own-support-guard K`: the own-support count rule (shipped: 8 other
+  receivers).
+- `-own-support-gap-hz G -own-support-gap-k K2`: the own-support gap rule
+  (shipped: 150 Hz with 3 known frequencies). G must be finite.
 
-Either own-support guard retaining keeps the original; both abstain when a read
-bucket reports evidence loss. The manifest's `cw_retention` record holds the
-switches, experiment, retentions by reason, decay-confirmation outcomes split by
-whether a neighboring bucket held evidence, and burst-history size and
-evictions. It is absent when nothing ran.
+Own support itself is the live safeguard (rules in
+[ADR-0447](decisions/ADR-0447-cw-own-support-retention.md)). Without these
+flags replay uses its shipped rules when `cw_own_support_enabled` is true. Any
+of the three flags replaces the whole rule set, whatever the switch: a rule
+whose flag is omitted is off, and `-own-support-guard 0` alone turns the guard
+off. Reasons are `cw_own_support_retained` and `cw_own_support_gap_retained`
+(before ADR-0447: `own_support_retained`, `own_support_gap_retained`).
+
+The manifest's `cw_retention` record holds the switches, experiment, the
+own-support rule set that ran and whether it came from configuration or flags,
+retentions by reason, decay-confirmation outcomes split by whether a
+neighboring bucket held evidence, and burst-history size and evictions. It is
+absent when nothing ran. A `-custom-scp-seed` source must record the same, so
+a seed written before ADR-0447 with own-support flags no longer qualifies.
 
 Actual legacy owner requirements must fit its 64-receiver capacity before
 resolver/history construction or scratch replacement. Replay consumes stabilizer

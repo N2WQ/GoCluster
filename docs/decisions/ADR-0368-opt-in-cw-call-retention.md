@@ -5,7 +5,8 @@
 - Decision origin: Approved Scope Ledger v2 for the CW trial
 
 [ADR-0369](ADR-0369-cw-call-retention-shipped-defaults.md) supersedes the
-shipped-default decision below.
+shipped-default decision below. [ADR-0447](ADR-0447-cw-own-support-retention.md)
+adds a third safeguard, own support, after these two.
 
 ## Decision
 

@@ -19,9 +19,12 @@ GoCluster also exposes independently switchable RBN CW safeguards after an
 ordinary rename has qualified. Retaining the incoming call preserves the
 ordinary authority for downstream licensing and output processing. The burst
 safeguard uses local arrival time. Each switch accepts explicit YAML booleans
-and treats omission as disabled. The supplied configuration enables both.
-Both require ordinary correction. Burst/WPM also requires selective rescue
-to be disabled. See [what the safeguards do](cw-call-correction-branch.md#what-the-safeguards-do).
+and treats omission as disabled. The supplied configuration enables all three
+(`cw_frequency_separation_enabled`, `cw_burst_wpm_enabled`,
+`cw_own_support_enabled`). All require ordinary correction. Burst/WPM also
+requires selective rescue to be disabled. Own support runs only when the other
+two decline and abstains on lost or newer-than-decision evidence
+([ADR-0447](decisions/ADR-0447-cw-own-support-retention.md)). See [what the safeguards do](cw-call-correction-branch.md#what-the-safeguards-do).
 
 - `call_correction.selective_rescue_enabled` is an optional boolean shipping
   false. Present null/nonboolean is invalid. It adds only current-supported CW
@@ -663,8 +666,8 @@ These rules must be explicit, deterministic, and testable.
   normalized callsign loses hiding authority for that output attempt only.
   Each lane still evaluates its own stored literal and every other qualifying
   rival. A hold or re-hold requires a fresh veto at release. Frequency
-  separation can qualify on temporal or stabilizer release, while burst/WPM
-  qualifies only on immediate evaluation. The cumulative `Telnet CW retention
+  separation and own support can qualify on temporal or stabilizer release,
+  while burst/WPM qualifies only on immediate evaluation. The cumulative `Telnet CW retention
   recovered offers` system-log count increments once per accepted broadcast
   offer that gained at least one ordinary lane after secondary dedupe. It is
   reported on the stats cadence with or without the console UI and starts over

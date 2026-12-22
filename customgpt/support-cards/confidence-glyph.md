@@ -101,7 +101,23 @@ not infer meanings from other cluster software.
   Only the exact rejected spelling loses its ability to hide that original,
   for the current Telnet offer. Each policy lane uses its own stored spelling,
   so another alias or rival can still hide it. A hold or retry needs a fresh
-  frequency-separation veto. Burst/WPM applies on immediate evaluation only.
+  frequency-separation or own-support veto. Burst/WPM applies on immediate
+  evaluation only.
+- Own support keeps an RBN CW original that at least 8 other skimmers report,
+  or 3 report 150 Hz or more from the proposed replacement. It does not change
+  the glyph rule for the call shown, checked in order: `?` when the resolver
+  snapshot is missing or lost evidence; `P` when the resolver is split or
+  uncertain with two or more reporters; otherwise `?` when the kept call has
+  no support share (common for frequency-gap keeps) or at most one reporter,
+  `P` below 51% and `V` at 51% or more. A kept call is often
+  `P` or `?`, and with the stabilizer on it can wait up to 60 seconds before
+  delivery; the recheck at release can still rename it. With a private
+  `stabilizer_timeout_action: suppress`, a kept call that never gains recent
+  support is dropped instead of delivered. Each kept call logs a
+  `Call decision` line with `outcome=retained` and reason
+  `cw_own_support_retained` or `cw_own_support_gap_retained`. Switch:
+  `call_correction.cw_own_support_enabled` (shipped on; omitted means off;
+  restart to apply). See [ADR-0447](../../docs/decisions/ADR-0447-cw-own-support-retention.md).
   `Telnet CW retention recovered offers` in the system log counts one accepted
   broadcast-queue offer per spot that gained at least one FAST, MED, or SLOW
   lane. It is cumulative for the process and logged at the stats cadence in

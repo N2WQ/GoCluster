@@ -212,14 +212,17 @@ and the [correction contract](../../spot/README.md#bounded-historical-bonuses).
 
 ### Selective CW rescue
 
-The two optional original-call safeguards use
-`call_correction.cw_frequency_separation_enabled` and
-`call_correction.cw_burst_wpm_enabled`. Both are optional booleans in
-`pipeline.yaml`. The supplied configuration enables both. An omitted key
-disables its safeguard. In an active private configuration, set either key to
+The three optional original-call safeguards use
+`call_correction.cw_frequency_separation_enabled`,
+`call_correction.cw_burst_wpm_enabled` and
+`call_correction.cw_own_support_enabled`. All are optional booleans in
+`pipeline.yaml`. The supplied configuration enables all three. An omitted key
+disables its safeguard. In an active private configuration, set a key to
 `true` to enable it or `false` to disable it, then restart. Ordinary correction
-must be enabled for either safeguard. Burst/WPM also requires selective rescue
-to be disabled. See the
+must be enabled for any safeguard. Burst/WPM also requires selective rescue
+to be disabled. Own support keeps an RBN CW callsign that at least 8 other
+skimmers report, or 3 report 150 Hz or more from the proposed replacement
+([ADR-0447](../../docs/decisions/ADR-0447-cw-own-support-retention.md)). See the
 [CW call-retention guide](../../docs/cw-call-correction-branch.md).
 
 `pipeline.yaml` owns optional `call_correction.selective_rescue_enabled`.

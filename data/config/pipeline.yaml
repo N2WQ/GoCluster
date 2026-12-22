@@ -33,6 +33,11 @@ call_correction:
   # and a separate 60-second decay check support keeping it at delivery.
   # Requires selective_rescue_enabled to be false.
   cw_burst_wpm_enabled: true
+
+  # Keep the reported CW callsign when at least 8 other skimmers report it, or
+  # at least 3 of them have a known frequency whose median is 150 Hz or more
+  # from the proposed replacement's. Omitting the key turns this safeguard off.
+  cw_own_support_enabled: true
   # ---------------------------------------------------------------------------
   # 1) Enablement
   # Purpose: Turn resolver-primary correction on/off.

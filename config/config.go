@@ -936,6 +936,9 @@ type CallCorrectionConfig struct {
 	// Omitted keys preserve the behavior of existing operator configurations.
 	CWFrequencySeparationEnabled bool `yaml:"cw_frequency_separation_enabled" json:"CWFrequencySeparationEnabled,omitempty"`
 	CWBurstWPMEnabled            bool `yaml:"cw_burst_wpm_enabled" json:"CWBurstWPMEnabled,omitempty"`
+	// CWOwnSupportEnabled keeps an RBN CW original that enough other
+	// receivers report (ADR-0447). Omitted means off.
+	CWOwnSupportEnabled bool `yaml:"cw_own_support_enabled" json:"CWOwnSupportEnabled,omitempty"`
 	// BandStateOverrides allows per-band, per-activity-state tuning of frequency tolerance.
 	// Values fall back to the global defaults when omitted.
 	BandStateOverrides []BandStateOverride `yaml:"band_state_overrides"`

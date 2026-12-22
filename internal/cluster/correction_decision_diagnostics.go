@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 
+	"dxcluster/internal/correctionflow"
 	"dxcluster/spot"
 	"dxcluster/ui"
 )
@@ -21,7 +22,7 @@ func emitResolverDecision(dash ui.Surface, entry *spot.Spot, snapshot spot.Resol
 	if snapshot.EvidenceLoss {
 		outcome, basis = "retained", "unavailable_loss"
 	} else {
-		if reason == cwFrequencyRetained || reason == cwBurstRetained {
+		if correctionflow.IsCWRetentionReason(reason) {
 			outcome = "retained"
 		} else if spot.CorrectionVoteKey(call) != spot.CorrectionVoteKey(input) {
 			outcome = "corrected"

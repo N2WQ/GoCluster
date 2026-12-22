@@ -43,6 +43,7 @@ type replayRequest struct {
 	customSCPSeed             string // Previous day's completed replay output directory.
 	study                     bool   // Set only by the study entry; ordinary-only features stay off.
 	cwExperiment              replayCWExperiment
+	ownSupportGiven           bool // An own-support flag was given: the flags replace the shipped rules.
 }
 
 // replayRunner owns one deterministic day replay. The fields mirror the

@@ -1,9 +1,9 @@
 // File role: The shared RBN CW call-retention decision at the ordinary
-// mutation boundary. Live output and offline replay both call it, so the two
-// safeguards (frequency separation and burst/WPM with decay confirmation)
-// run one implementation. Callers own clocks, license lookups and confidence
+// mutation boundary. Live output and offline replay both call it, so the three
+// safeguards (frequency separation, burst/WPM with decay confirmation, and
+// own support) run one implementation. Callers own clocks, license lookups and confidence
 // side effects through the input's facts and callbacks.
-// Related docs: docs/cw-call-correction-branch.md, ADR-0368, ADR-0369.
+// Related docs: docs/cw-call-correction-branch.md, ADR-0368, ADR-0369, ADR-0447.
 // Related tests: internal/correctionflow/cw_retention_test.go,
 // internal/cluster/cw_retention_differential_test.go.
 package correctionflow
@@ -14,6 +14,7 @@ import (
 	"dxcluster/config"
 	"dxcluster/cty"
 	"dxcluster/spot"
+	"dxcluster/strutil"
 )
 
 // Retention reasons recorded by callers as terminal, non-mutating decisions.
@@ -74,6 +75,9 @@ type CWRetentionInput struct {
 	// SetConfidence applies a resolver confidence to a spot. Required when
 	// the burst safeguard can run.
 	SetConfidence func(s *spot.Spot, snapshot spot.ResolverSnapshot, snapshotOK bool, call string)
+	// OwnSupportOverride replaces the own-support rule set; nil follows
+	// Config.CWOwnSupportEnabled. Replay experiments only.
+	OwnSupportOverride *CWOwnSupportThresholds
 }
 
 // CWBurstComparisonEnabled reports whether burst history and the decay
@@ -86,29 +90,50 @@ func CWBurstComparisonEnabled(cfg *config.CallCorrectionConfig) bool {
 // CWRetentionCandidate is the cheap entry filter: only an RBN CQ skimmer CW
 // decision with a safeguard enabled can be retained.
 func CWRetentionCandidate(cfg *config.CallCorrectionConfig, s *spot.Spot, key spot.ResolverSignalKey) bool {
-	return cfg != nil && s != nil && key.Mode == "CW" && (cfg.CWFrequencySeparationEnabled || cfg.CWBurstWPMEnabled) &&
+	return cwRetentionCandidate(cfg, s, key, cfg != nil && cfg.CWOwnSupportEnabled)
+}
+
+func cwRetentionCandidate(cfg *config.CallCorrectionConfig, s *spot.Spot, key spot.ResolverSignalKey, ownSupport bool) bool {
+	return cfg != nil && s != nil && key.Mode == "CW" && (cfg.CWFrequencySeparationEnabled || cfg.CWBurstWPMEnabled || ownSupport) &&
 		s.SourceType == spot.SourceRBN && !s.RBNCQReceivedAt.IsZero() && !s.IsHuman && !s.IsBeacon
+}
+
+// cwOwnSupportThresholds returns the rule set for this decision.
+func cwOwnSupportThresholds(in *CWRetentionInput) CWOwnSupportThresholds {
+	if in.OwnSupportOverride != nil {
+		return *in.OwnSupportOverride
+	}
+	if in.Config != nil && in.Config.CWOwnSupportEnabled {
+		return ShippedCWOwnSupport()
+	}
+	return CWOwnSupportThresholds{}
 }
 
 // EvaluateCWRetention returns the retention reason, or "" to let the ordinary
 // rename proceed, and the decay outcome for observability. Frequency
-// separation is checked first.
+// separation is checked first, then burst/WPM, then own support.
 func EvaluateCWRetention(in CWRetentionInput) (string, CWDecayOutcome) {
 	cfg, s := in.Config, in.Spot
-	if !CWRetentionCandidate(cfg, s, in.Key) {
+	own := cwOwnSupportThresholds(&in)
+	if !cwRetentionCandidate(cfg, s, in.Key, own.Active()) {
 		return "", CWDecayNotEvaluated
 	}
-	if cfg.CWFrequencySeparationEnabled {
-		sources := ReadFrequencySources(in.Resolver, in.Key, *cfg, in.At)
+	// One read at the decision time serves separation and own support.
+	var sources [5]FrequencySource
+	current := false
+	if cfg.CWFrequencySeparationEnabled || own.Active() {
+		sources = ReadFrequencySources(in.Resolver, in.Key, *cfg, in.At)
 		// These independent read-only publications can overlap an owner update.
-		// A newer read cannot establish separation for an earlier release.
-		current := true
+		// A newer read cannot establish a retention for an earlier release.
+		current = true
 		for i := range sources {
 			if sources[i].Present && sources[i].Snapshot.EvaluatedAt.After(in.At) {
 				current = false
 				break
 			}
 		}
+	}
+	if cfg.CWFrequencySeparationEnabled {
 		if current && OrdinaryCWSeparation(OrdinaryCWSeparationInput{
 			Key: in.Key, Config: *cfg, Sources: sources, Original: in.Original, Winner: in.Winner,
 			FocalKHz: s.Frequency, At: in.At, FocalFamily: CWReceiverFamily(s.DECall),
@@ -117,18 +142,42 @@ func EvaluateCWRetention(in CWRetentionInput) (string, CWDecayOutcome) {
 			return CWFrequencySeparationRetained, CWDecayNotEvaluated
 		}
 	}
-	if !cfg.CWBurstWPMEnabled || !in.Immediate || in.Original != s.CWBurstFocal.Original ||
-		!in.Bursts.Retain(s.CWBurstFocal, in.Winner) {
-		return "", CWDecayNotEvaluated
+	outcome := CWDecayNotEvaluated
+	if cfg.CWBurstWPMEnabled && in.Immediate && in.Original == s.CWBurstFocal.Original &&
+		in.Bursts.Retain(s.CWBurstFocal, in.Winner) {
+		var snapshot spot.ResolverSnapshot
+		snapshot, outcome = CWDecayRetainsImmediate(in, in.AdmittedAt)
+		if outcome == CWDecayRetained {
+			if in.SetConfidence != nil {
+				in.SetConfidence(s, snapshot, true, in.Original)
+			}
+			return CWBurstWPMDecayRetained, outcome
+		}
 	}
-	snapshot, outcome := CWDecayRetainsImmediate(in, in.AdmittedAt)
-	if outcome != CWDecayRetained {
-		return "", outcome
+	if own.Active() && current && cwSourcesIntact(&sources) &&
+		(in.OriginalLicenseRejected == nil || !in.OriginalLicenseRejected(in.LicenseDB, in.LicenseContext, s, in.Original)) {
+		return cwOwnSupportReason(&sources, cwFocalReceiver(s), in.Original, in.Winner, own), outcome
 	}
-	if in.SetConfidence != nil {
-		in.SetConfidence(s, snapshot, true, in.Original)
+	return "", outcome
+}
+
+// cwSourcesIntact reports whether no present slot lost evidence.
+func cwSourcesIntact(sources *[5]FrequencySource) bool {
+	for i := range sources {
+		if sources[i].Present && sources[i].Snapshot.EvidenceLoss {
+			return false
+		}
 	}
-	return CWBurstWPMDecayRetained, outcome
+	return true
+}
+
+// cwFocalReceiver is the normalized reporting receiver.
+func cwFocalReceiver(s *spot.Spot) string {
+	focal := s.DECallNorm
+	if focal == "" {
+		focal = s.DECall
+	}
+	return strutil.NormalizeUpper(focal)
 }
 
 // CWDecayRetainsImmediate uses a sufficient subset of the native terminal

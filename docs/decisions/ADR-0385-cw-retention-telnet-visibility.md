@@ -21,7 +21,9 @@ Successful ordinary offers still record the offered lanes under ADR-0295.
 
 Hold and re-hold ownership discard the current exception. On an eligible
 temporal or stabilizer release, reevaluation can supply a fresh
-frequency-separation veto. Burst/WPM remains immediate-only.
+frequency-separation or own-support veto
+([ADR-0447](ADR-0447-cw-own-support-retention.md)). Burst/WPM remains
+immediate-only.
 
 Use one fresh evidence selection and the same per-lane witnesses to determine
 whether ordinary arbitration would have hidden a lane the exception leaves

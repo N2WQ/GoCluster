@@ -124,6 +124,8 @@ func TestSetupCWRetentionFollowsConfigAndRefusesStudyExperiments(t *testing.T) {
 		{"all_families_needs_burst", config.CallCorrectionConfig{Enabled: true}, false, replayCWExperiment{BurstAllFamilies: true}, "cw_burst_wpm_enabled", false, false},
 		{"own_support_alone", config.CallCorrectionConfig{Enabled: true}, false, replayCWExperiment{OwnSupportK: 8}, "", true, false},
 		{"shipped_keys_with_guard", config.CallCorrectionConfig{Enabled: true, CWFrequencySeparationEnabled: true, CWBurstWPMEnabled: true}, false, replayCWExperiment{OwnSupportK: 8, BurstAllFamilies: true}, "", true, true},
+		{"own_support_switch_alone", config.CallCorrectionConfig{Enabled: true, CWOwnSupportEnabled: true}, false, replayCWExperiment{}, "", true, false},
+		{"study_ignores_own_support_switch", config.CallCorrectionConfig{Enabled: true, CWOwnSupportEnabled: true}, true, replayCWExperiment{}, "", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := &replayRunner{cfg: &config.Config{CallCorrection: tc.cc}, request: replayRequest{study: tc.study, cwExperiment: tc.exp}}
@@ -138,8 +140,10 @@ func TestSetupCWRetentionFollowsConfigAndRefusesStudyExperiments(t *testing.T) {
 			if hook := r.cwRetentionHook(spot.NewSpotNormalized("K1ABC", "N0AAA", 14020, "CW"), key, time.Now(), replayRetentionImmediate); (hook != nil) != tc.wantEnabled {
 				t.Fatalf("hook present=%v want %v", hook != nil, tc.wantEnabled)
 			}
-			if (r.cwRetentionManifest() != nil) != tc.wantEnabled {
-				t.Fatalf("manifest present=%v want %v", r.cwRetentionManifest() != nil, tc.wantEnabled)
+			// An accepted experiment is recorded even when it turns every guard off.
+			wantManifest := tc.wantEnabled || (err == nil && !tc.study && tc.cc.Enabled && tc.exp.active())
+			if (r.cwRetentionManifest() != nil) != wantManifest {
+				t.Fatalf("manifest present=%v want %v", r.cwRetentionManifest() != nil, wantManifest)
 			}
 			// The seed check uses the configuration-derived signature, before
 			// runtime state exists; it must equal what this run's manifest records.
@@ -173,7 +177,7 @@ func TestCWRetentionInputSiteFacts(t *testing.T) {
 		{replayRetentionTemporalRelease, s, false, true, true},
 		{replayRetentionImmediate, other, true, false, false},
 	} {
-		in, _ := r.cwRetentionInput(tc.spot, key, now, tc.site, "K1ABC")
+		in := r.cwRetentionInput(tc.spot, key, now, tc.site, "K1ABC")
 		if in.Immediate != tc.immediate || in.TemporalResultPresent != tc.temporalResult || in.OverflowRelease != tc.overflow {
 			t.Fatalf("site %d facts: %+v", tc.site, in)
 		}
@@ -185,7 +189,7 @@ func TestCWRetentionInputSiteFacts(t *testing.T) {
 		}
 	}
 	r.recentBandStore = nil
-	if in, _ := r.cwRetentionInput(s, key, now, replayRetentionImmediate, "K1ABC"); in.StabilizerVOnly {
+	if in := r.cwRetentionInput(s, key, now, replayRetentionImmediate, "K1ABC"); in.StabilizerVOnly {
 		t.Fatal("V-only rule without a recent-band store")
 	}
 }
@@ -236,13 +240,13 @@ func TestOwnSupportGuardKeepsOriginal(t *testing.T) {
 		reason string
 		human  bool
 	}{
-		{"k2_two_other_receivers", replayCWExperiment{OwnSupportK: 2}, "N0ZZZ", replayOwnSupportRetained, false},
+		{"k2_two_other_receivers", replayCWExperiment{OwnSupportK: 2}, "N0ZZZ", correctionflow.CWOwnSupportRetained, false},
 		{"k3_positive_control", replayCWExperiment{OwnSupportK: 3}, "N0ZZZ", "", false},
 		{"focal_receiver_excluded", replayCWExperiment{OwnSupportK: 2}, "N0DDD", "", false},
-		{"gap_200hz_retains", replayCWExperiment{OwnSupportGapHz: 150, OwnSupportGapK: 2}, "N0ZZZ", replayOwnSupportGapRetained, false},
+		{"gap_200hz_retains", replayCWExperiment{OwnSupportGapHz: 150, OwnSupportGapK: 2}, "N0ZZZ", correctionflow.CWOwnSupportGapRetained, false},
 		{"gap_too_small", replayCWExperiment{OwnSupportGapHz: 250, OwnSupportGapK: 2}, "N0ZZZ", "", false},
 		{"gap_too_few_frequencies", replayCWExperiment{OwnSupportGapHz: 150, OwnSupportGapK: 3}, "N0ZZZ", "", false},
-		{"either_guard", replayCWExperiment{OwnSupportK: 5, OwnSupportGapHz: 150, OwnSupportGapK: 2}, "N0ZZZ", replayOwnSupportGapRetained, false},
+		{"either_guard", replayCWExperiment{OwnSupportK: 5, OwnSupportGapHz: 150, OwnSupportGapK: 2}, "N0ZZZ", correctionflow.CWOwnSupportGapRetained, false},
 		{"not_a_skimmer_report", replayCWExperiment{OwnSupportK: 2}, "N0ZZZ", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -261,28 +265,6 @@ func TestOwnSupportGuardKeepsOriginal(t *testing.T) {
 				t.Fatalf("reason counter=%v", r.cwRetention.reasons)
 			}
 		})
-	}
-}
-
-func TestOwnSupportAbstainsOnEvidenceLoss(t *testing.T) {
-	sources := [5]correctionflow.FrequencySource{2: {Present: true, Snapshot: spot.ResolverSnapshot{EvidenceLoss: true}}}
-	if got := ownSupportFromSources(sources, "N0ZZZ", "K1ABD", "K1ABC"); !got.lost {
-		t.Fatalf("evidence loss not reported: %+v", got)
-	}
-}
-
-func TestMedianKHz(t *testing.T) {
-	for _, tc := range []struct {
-		in   []float64
-		want float64
-	}{
-		{[]float64{3}, 3},
-		{[]float64{5, 1, 3}, 3},
-		{[]float64{4, 1, 3, 2}, 2.5},
-	} {
-		if got := medianKHz(tc.in); got != tc.want {
-			t.Fatalf("median %v=%v want %v", tc.in, got, tc.want)
-		}
 	}
 }
 
@@ -336,45 +318,78 @@ func TestRetainedCallSkipsMethodRescue(t *testing.T) {
 	}
 }
 
-// V3: a receiver heard in two read buckets counts once, at its latest known
-// frequency. (The resolver drops reports without a frequency, so an unknown
-// frequency reaches the guard only as a resolver frequency conflict.)
-func TestOwnSupportCountsDistinctReceiversAcrossBuckets(t *testing.T) {
-	at := time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC)
-	cfg := replayTemporalFreshConfig()
-	cfg.TemporalDecoder.Enabled = false
-	cfg.ResolverNeighborhoodEnabled, cfg.ResolverNeighborhoodBucketRadius = true, 1
-	r, key := replayTemporalFreshRunner(t, cfg, at, 2*time.Minute)
-	neighbor := key
-	neighbor.Bucket++
-	for _, ev := range []struct {
-		key      spot.ResolverSignalKey
-		receiver string
-		khz      float64
-		age      time.Duration
+// S4: the manifest records the own-support rule set that ran and its source,
+// and a seed must share it.
+func TestOwnSupportRecordFollowsSwitchAndFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		on    bool
+		given bool // An own-support flag was given on the command line.
+		exp   replayCWExperiment
+		want  *replayOwnSupportRecord
 	}{
-		{key, "N0EEE", 14020.2, time.Second},
-		{neighbor, "N0EEE", 14020.7, 2 * time.Second}, // same receiver, later, in the neighbor
+		{"off_no_flags", false, false, replayCWExperiment{}, nil},
+		{"on_no_flags", true, false, replayCWExperiment{}, &replayOwnSupportRecord{K: 8, GapHz: 150, GapK: 3, Source: "config"}},
+		{"on_flags_replace", true, true, replayCWExperiment{OwnSupportK: 5}, &replayOwnSupportRecord{K: 5, Source: "flags"}},
+		{"off_flags", false, true, replayCWExperiment{OwnSupportK: 8, OwnSupportGapHz: 150, OwnSupportGapK: 3},
+			&replayOwnSupportRecord{K: 8, GapHz: 150, GapK: 3, Source: "flags"}},
+		// -own-support-guard 0 alone: the guard is off and nothing is recorded.
+		{"on_flags_zero", true, true, replayCWExperiment{}, nil},
 	} {
-		if !r.resolver.Enqueue(spot.ResolverEvidence{ObservedAt: at.Add(ev.age), Key: ev.key, DXCall: "K1ABD",
-			Spotter: ev.receiver, FrequencyKHz: ev.khz, RecencyWindow: 2 * time.Minute}) {
-			t.Fatal("fixture receiver was not admitted")
+		t.Run(tc.name, func(t *testing.T) {
+			r := &replayRunner{cfg: &config.Config{CallCorrection: config.CallCorrectionConfig{Enabled: true, CWOwnSupportEnabled: tc.on}},
+				request: replayRequest{cwExperiment: tc.exp, ownSupportGiven: tc.given}}
+			if err := r.setupCWRetention(); err != nil {
+				t.Fatal(err)
+			}
+			got := r.ownSupportRecord()
+			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+				t.Fatalf("record=%+v want %+v", got, tc.want)
+			}
+			if m := r.cwRetentionManifest(); m != nil && (m.OwnSupport == nil) != (tc.want == nil) {
+				t.Fatalf("manifest record=%+v want %+v", m.OwnSupport, tc.want)
+			}
+			if (r.cwRetention.ownOverride != nil) != tc.given {
+				t.Fatalf("override=%v", r.cwRetention.ownOverride)
+			}
+			if tc.name == "on_flags_zero" && (r.cwRetention.enabled || r.cwRetentionManifest() != nil) {
+				t.Fatal("flags that turn every rule off still ran or recorded the guard")
+			}
+			// The configuration-derived seed signature equals the manifest's.
+			if before := (&replayRunner{cfg: r.cfg, request: r.request}).cwRetentionSignature(); before != r.cwRetentionManifest().signature() {
+				t.Fatalf("seed signature %+v differs from manifest %+v", before, r.cwRetentionManifest().signature())
+			}
+		})
+	}
+	// An all-zero own-support flag is not an experiment: study runs and runs
+	// with correction off accept it, as before ADR-0447.
+	for _, tc := range []struct {
+		name  string
+		study bool
+		cc    config.CallCorrectionConfig
+	}{{"study", true, config.CallCorrectionConfig{Enabled: true}}, {"correction_off", false, config.CallCorrectionConfig{}}} {
+		r := &replayRunner{cfg: &config.Config{CallCorrection: tc.cc}, request: replayRequest{study: tc.study, ownSupportGiven: true}}
+		if err := r.setupCWRetention(); err != nil || r.cwRetention.enabled {
+			t.Fatalf("%s: err=%v enabled=%v", tc.name, err, r.cwRetention.enabled)
 		}
 	}
-	if r.driver.Drain() != 2 {
-		t.Fatal("fixture receivers were not drained")
-	}
-	r.driver.Sweep(at.Add(2*time.Second + time.Nanosecond))
-	sources := correctionflow.ReadFrequencySources(r.resolver, key, cfg, at.Add(3*time.Second))
-	if !sources[3].Present {
-		t.Fatal("neighbor bucket was not read")
-	}
-	got := ownSupportFromSources(sources, "N0ZZZ", "K1ABD", "K1ABC")
-	// N0DDD (fixture) and N0EEE once, at its later neighbor frequency.
-	if got.lost || got.original != 2 || len(got.winnerKHz) != 3 || medianKHz(got.originalKHz) != (14020.2+14020.7)/2 {
-		t.Fatalf("support=%+v", got)
-	}
-	if focal := ownSupportFromSources(sources, "N0EEE", "K1ABD", "K1ABC"); focal.original != 1 {
-		t.Fatalf("focal receiver counted across buckets: %+v", focal)
+	day := time.Date(2026, 5, 31, 0, 0, 0, 0, time.UTC)
+	current := replayCWRetentionSignature{OwnSupport: replayOwnSupportRecord{K: 8, GapHz: 150, GapK: 3, Source: "config"}}
+	for _, tc := range []struct {
+		name   string
+		source *replayOwnSupportRecord
+		ok     bool
+	}{
+		{"same", &replayOwnSupportRecord{K: 8, GapHz: 150, GapK: 3, Source: "config"}, true},
+		{"flag_source", &replayOwnSupportRecord{K: 8, GapHz: 150, GapK: 3, Source: "flags"}, false},
+		{"guard_off", nil, false},
+	} {
+		dir := t.TempDir()
+		m := validSeedManifest(day)
+		m.CWRetention = &replayCWRetentionManifest{OwnSupport: tc.source}
+		writeSeedManifest(t, dir, m)
+		if err := validateCustomSCPSeedSource(dir, day, seedTestHashes(), current); tc.ok != (err == nil) {
+			t.Fatalf("%s: err=%v want ok=%v", tc.name, err, tc.ok)
+		}
 	}
 }

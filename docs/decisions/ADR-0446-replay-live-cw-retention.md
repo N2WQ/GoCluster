@@ -4,6 +4,10 @@
 - Date: 2026-12-21
 - Decision Origin: Design
 
+[ADR-0447](ADR-0447-cw-own-support-retention.md) supersedes decisions 4 and 5:
+unchanged replay needs all three safeguard switches off, and the own-support
+flags now override the shipped own-support safeguard.
+
 ## Context
 
 The live cluster ships two RBN CW call-retention safeguards that can keep an
@@ -138,7 +142,7 @@ calls the live safeguards would keep.
 - Related docs: [rbn_replay](../rbn_replay.md),
   [CW branch inventory](../cw-call-correction-branch.md),
   [callcorr_truth](../../cmd/callcorr_truth/README.md)
-- Related ADRs: ADR-0367, ADR-0368, ADR-0369, ADR-0445
+- Related ADRs: ADR-0367, ADR-0368, ADR-0369, ADR-0445, ADR-0447
 - Supersedes: ADR-0445's statement that ordinary replay outputs are unchanged
 
 ## Release impact
@@ -150,6 +154,6 @@ audience: [internal]
 summary: Offline RBN replay now keeps the CW calls that the live frequency-separation and burst/WPM safeguards keep, and can measure extra replay-only guards.
 reason: Replay scoring left out safeguards the live cluster ships, so it could not measure them or anything added on top.
 operator_action: none
-impact: Ordinary replay results change when the configuration enables the safeguards; with both off they are unchanged. The live cluster is unchanged.
-references: [ADR-0446, ADR-0445, ADR-0367, ADR-0368, ADR-0369]
+impact: Ordinary replay results change when the configuration enables the safeguards; with all three off they are unchanged. The live cluster is unchanged.
+references: [ADR-0446, ADR-0445, ADR-0367, ADR-0368, ADR-0369, ADR-0447]
 ```

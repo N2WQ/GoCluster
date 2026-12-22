@@ -165,7 +165,9 @@ counted as a bust.
   bandmap suppressor), so these are replay outcomes. Replay runs the live CW
   retention safeguards when its configuration enables them. The report's
   first note reads each per-spot file's `manifest.json` and states whether
-  they ran; a manifest without a `cw_retention` record means they did not,
-  which is true of runs made before replay supported them.
+  they ran, including the own-support rules (from the record's `own_support`
+  entry, or the experiment flags of runs made before ADR-0447); a manifest
+  without a `cw_retention` record means they did not, which is true of runs
+  made before replay supported them.
 - If the spotter priors were trained on a contest's dates, its results may be
   in-sample.

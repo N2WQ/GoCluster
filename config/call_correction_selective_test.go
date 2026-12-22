@@ -18,9 +18,10 @@ func TestCWSafeguardsYAMLOptionalBooleans(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !cfg.CallCorrection.CWFrequencySeparationEnabled || !cfg.CallCorrection.CWBurstWPMEnabled {
-			t.Fatalf("both CW call retention safeguards must ship enabled: frequency=%t burst/WPM=%t",
-				cfg.CallCorrection.CWFrequencySeparationEnabled, cfg.CallCorrection.CWBurstWPMEnabled)
+		cc := cfg.CallCorrection
+		if !cc.CWFrequencySeparationEnabled || !cc.CWBurstWPMEnabled || !cc.CWOwnSupportEnabled {
+			t.Fatalf("all three CW call retention safeguards must ship enabled: frequency=%t burst/WPM=%t own support=%t",
+				cc.CWFrequencySeparationEnabled, cc.CWBurstWPMEnabled, cc.CWOwnSupportEnabled)
 		}
 	})
 	t.Run("frequency", func(t *testing.T) {
@@ -28,6 +29,9 @@ func TestCWSafeguardsYAMLOptionalBooleans(t *testing.T) {
 	})
 	t.Run("burst", func(t *testing.T) {
 		testOptionalCorrectionBoolean(t, "cw_burst_wpm_enabled", "CWBurstWPMEnabled")
+	})
+	t.Run("own_support", func(t *testing.T) {
+		testOptionalCorrectionBoolean(t, "cw_own_support_enabled", "CWOwnSupportEnabled")
 	})
 }
 

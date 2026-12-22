@@ -35,6 +35,8 @@ safeguard, set its switch to `false` in the active configuration and restart.
 ## Links
 
 - Supersedes the shipped defaults in [ADR-0368](ADR-0368-opt-in-cw-call-retention.md).
+- [ADR-0447](ADR-0447-cw-own-support-retention.md) ships a third switch,
+  `call_correction.cw_own_support_enabled`, under the same optional-boolean rules.
 - [Supplied configuration](../../data/config/pipeline.yaml)
 - [Configuration and rollback](../cw-call-correction-branch.md)
 - [Shipped and optional-key tests](../../config/call_correction_selective_test.go)

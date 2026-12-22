@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `79d5f9f531b5334b`
+- Source fingerprint: `80fca9ed20878a70`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 245 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 246 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 211 |
@@ -289,6 +289,7 @@ Test files:
 - `internal/cluster/custom_scp_static_future_delivery_test.go`
 - `internal/cluster/cw_agreement_test.go`
 - `internal/cluster/cw_decay_retention_test.go`
+- `internal/cluster/cw_own_support_delivery_test.go`
 - `internal/cluster/cw_retention_delivery_test.go`
 - `internal/cluster/cw_retention_differential_test.go`
 - `internal/cluster/cw_retention_legacy_test.go`
@@ -1158,6 +1159,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0447](../decisions/ADR-0447-cw-own-support-retention.md) | Accepted | 2026-12-22 | call-correction, config, replay | `path:internal/cluster` |
 | [ADR-0446](../decisions/ADR-0446-replay-live-cw-retention.md) | Accepted | 2026-12-21 | replay, call-correction | `path:internal/cluster` |
 | [ADR-0445](../decisions/ADR-0445-custom-scp-replay-clock.md) | Accepted | 2026-12-21 | replay, call-correction | `path:spot` |
 | [ADR-0436](../decisions/ADR-0436-enriched-propagation-capture.md) | Accepted | 2026-12-19 | propagation, capture, operations | `path:internal/cluster` |

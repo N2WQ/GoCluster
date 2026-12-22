@@ -1,21 +1,19 @@
 // File role: Ordinary replay's use of the live RBN CW call-retention
 // safeguards (correctionflow.EvaluateCWRetention) and the replay-only
-// residual-guard experiment flags. Study modes never construct this state.
+// experiment flags that override them. Study modes never construct this state.
 // Related docs: docs/rbn_replay.md (CW retention in ordinary replay),
-// docs/decisions/ADR-0446-replay-live-cw-retention.md.
+// docs/decisions/ADR-0446-replay-live-cw-retention.md, ADR-0447.
 // Related tests: cmd/rbn_replay/cw_retention_test.go.
 package main
 
 import (
 	"errors"
 	"math"
-	"sort"
 	"time"
 
 	"dxcluster/cty"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/spot"
-	"dxcluster/strutil"
 )
 
 // replayRetentionClockOffset places every retention read strictly after the
@@ -25,12 +23,6 @@ import (
 // evidence loss.
 const replayRetentionClockOffset = time.Millisecond
 
-// Experiment retention reasons (replay only).
-const (
-	replayOwnSupportRetained    = "own_support_retained"
-	replayOwnSupportGapRetained = "own_support_gap_retained"
-)
-
 type replayRetentionSite uint8
 
 const (
@@ -39,7 +31,9 @@ const (
 	replayRetentionOverflow
 )
 
-// replayCWExperiment holds the replay-only experiment flags.
+// replayCWExperiment holds the replay-only experiment flags. Any own-support
+// flag (see replayRequest.ownSupportGiven) replaces the shipped own-support
+// rule set; a rule whose flag is omitted is off.
 type replayCWExperiment struct {
 	BurstAllFamilies bool    `json:"burst_all_families,omitempty"`
 	OwnSupportK      int     `json:"own_support_k,omitempty"`
@@ -47,8 +41,25 @@ type replayCWExperiment struct {
 	OwnSupportGapK   int     `json:"own_support_gap_k,omitempty"`
 }
 
+// active reports whether an experiment can change a decision. Own-support
+// flags that are all zero only turn the guard off, so they are not one.
 func (e replayCWExperiment) active() bool {
 	return e.BurstAllFamilies || e.OwnSupportK > 0 || e.OwnSupportGapHz > 0
+}
+
+// ownSupportOverride reports whether the flags replace the shipped rules.
+func (r *replayRunner) ownSupportOverride() bool {
+	e := r.request.cwExperiment
+	return r.request.ownSupportGiven || e.OwnSupportK > 0 || e.OwnSupportGapHz > 0 || e.OwnSupportGapK > 0
+}
+
+// replayOwnSupportRecord is the own-support rule set that ran and where it
+// came from: "config" (the shipped switch) or "flags".
+type replayOwnSupportRecord struct {
+	K      int     `json:"k"`
+	GapHz  float64 `json:"gap_hz"`
+	GapK   int     `json:"gap_k"`
+	Source string  `json:"source"`
 }
 
 func (e replayCWExperiment) validate() error {
@@ -66,13 +77,14 @@ func (e replayCWExperiment) validate() error {
 
 // replayCWRetention is owned by the single replay goroutine.
 type replayCWRetention struct {
-	enabled    bool // Live safeguards or experiment guards can run.
-	experiment replayCWExperiment
-	bursts     *correctionflow.CWBurstHistory
-	prior      spot.CWDecayPrior // Captured for the current immediate decision only.
-	priorSpot  *spot.Spot
-	reasons    map[string]int64
-	decay      map[string]int64 // "<outcome>/<neighbor evidence yes|no>"
+	enabled     bool // Live safeguards or experiment guards can run.
+	experiment  replayCWExperiment
+	ownOverride *correctionflow.CWOwnSupportThresholds // Non-nil when flags replace the shipped rules.
+	bursts      *correctionflow.CWBurstHistory
+	prior       spot.CWDecayPrior // Captured for the current immediate decision only.
+	priorSpot   *spot.Spot
+	reasons     map[string]int64
+	decay       map[string]int64 // "<outcome>/<neighbor evidence yes|no>"
 }
 
 // replayCWRetentionManifest records what ran. It is omitted when nothing ran.
@@ -80,17 +92,20 @@ type replayCWRetentionManifest struct {
 	FrequencySeparation bool               `json:"frequency_separation"`
 	BurstWPM            bool               `json:"burst_wpm"`
 	Experiment          replayCWExperiment `json:"experiment"`
-	ClockOffsetMillis   int64              `json:"decision_clock_offset_ms"`
-	Retained            map[string]int64   `json:"retained"`
-	DecayOutcomes       map[string]int64   `json:"decay_outcomes"`
-	BurstHistoryRows    int                `json:"burst_history_rows"`
-	BurstEvictions      uint64             `json:"burst_history_evictions"`
+	// OwnSupport is the own-support rule set that ran; omitted when off.
+	OwnSupport        *replayOwnSupportRecord `json:"own_support,omitempty"`
+	ClockOffsetMillis int64                   `json:"decision_clock_offset_ms"`
+	Retained          map[string]int64        `json:"retained"`
+	DecayOutcomes     map[string]int64        `json:"decay_outcomes"`
+	BurstHistoryRows  int                     `json:"burst_history_rows"`
+	BurstEvictions    uint64                  `json:"burst_history_evictions"`
 }
 
 // replayCWRetentionSignature is what a seeded day must share with its seed.
 type replayCWRetentionSignature struct {
 	FrequencySeparation, BurstWPM bool
 	Experiment                    replayCWExperiment
+	OwnSupport                    replayOwnSupportRecord
 }
 
 // signature of a nil manifest is the zero value: nothing ran.
@@ -98,7 +113,33 @@ func (m *replayCWRetentionManifest) signature() replayCWRetentionSignature {
 	if m == nil {
 		return replayCWRetentionSignature{}
 	}
-	return replayCWRetentionSignature{FrequencySeparation: m.FrequencySeparation, BurstWPM: m.BurstWPM, Experiment: m.Experiment}
+	sig := replayCWRetentionSignature{FrequencySeparation: m.FrequencySeparation, BurstWPM: m.BurstWPM, Experiment: m.Experiment}
+	if m.OwnSupport != nil {
+		sig.OwnSupport = *m.OwnSupport
+	}
+	return sig
+}
+
+// ownSupportRules returns the own-support rule set this run uses and its
+// source, derived from configuration and flags alone.
+func (r *replayRunner) ownSupportRules() (correctionflow.CWOwnSupportThresholds, string) {
+	if exp := r.request.cwExperiment; r.ownSupportOverride() {
+		return correctionflow.CWOwnSupportThresholds{K: exp.OwnSupportK, GapHz: exp.OwnSupportGapHz, GapK: exp.OwnSupportGapK}, "flags"
+	}
+	if r.cfg.CallCorrection.CWOwnSupportEnabled {
+		return correctionflow.ShippedCWOwnSupport(), "config"
+	}
+	return correctionflow.CWOwnSupportThresholds{}, ""
+}
+
+// ownSupportRecord is the manifest record of the rule set; nil when off.
+func (r *replayRunner) ownSupportRecord() *replayOwnSupportRecord {
+	cc := &r.cfg.CallCorrection
+	rules, source := r.ownSupportRules()
+	if r.request.study || !cc.Enabled || !rules.Active() {
+		return nil
+	}
+	return &replayOwnSupportRecord{K: rules.K, GapHz: rules.GapHz, GapK: rules.GapK, Source: source}
 }
 
 // cwRetentionSignature is derived from configuration and flags alone, so the
@@ -109,8 +150,12 @@ func (r *replayRunner) cwRetentionSignature() replayCWRetentionSignature {
 	if r.request.study || !cc.Enabled {
 		return replayCWRetentionSignature{}
 	}
-	return replayCWRetentionSignature{FrequencySeparation: cc.CWFrequencySeparationEnabled,
+	sig := replayCWRetentionSignature{FrequencySeparation: cc.CWFrequencySeparationEnabled,
 		BurstWPM: correctionflow.CWBurstComparisonEnabled(cc), Experiment: r.request.cwExperiment}
+	if rec := r.ownSupportRecord(); rec != nil {
+		sig.OwnSupport = *rec
+	}
+	return sig
 }
 
 // setupCWRetention decides, before the resolver is built, whether ordinary
@@ -128,7 +173,11 @@ func (r *replayRunner) setupCWRetention() error {
 		return nil
 	}
 	r.cwRetention.experiment = exp
-	r.cwRetention.enabled = cc.CWFrequencySeparationEnabled || cc.CWBurstWPMEnabled || exp.OwnSupportK > 0 || exp.OwnSupportGapHz > 0
+	rules, _ := r.ownSupportRules()
+	if r.ownSupportOverride() {
+		r.cwRetention.ownOverride = &rules
+	}
+	r.cwRetention.enabled = cc.CWFrequencySeparationEnabled || cc.CWBurstWPMEnabled || rules.Active()
 	if correctionflow.CWBurstComparisonEnabled(cc) {
 		if exp.BurstAllFamilies {
 			r.cwRetention.bursts = correctionflow.NewCWBurstHistoryAllFamilies()
@@ -168,16 +217,10 @@ func (r *replayRunner) cwRetentionHook(s *spot.Spot, key spot.ResolverSignalKey,
 		return nil
 	}
 	return func(winner string) string {
-		in, licenseRejected := r.cwRetentionInput(s, key, now, site, winner)
+		in := r.cwRetentionInput(s, key, now, site, winner)
 		reason, outcome := correctionflow.EvaluateCWRetention(in)
 		if outcome != correctionflow.CWDecayNotEvaluated {
 			r.cwRetention.decay[cwDecayOutcomeName(outcome)+"/"+r.neighborEvidence(key, in.At)]++
-		}
-		// The experiment covers the live safeguards' population: RBN skimmer
-		// CQ CW reports. Like separation, it never keeps an unlicensed original.
-		if exp := r.cwRetention.experiment; reason == "" && (exp.OwnSupportK > 0 || exp.OwnSupportGapHz > 0) &&
-			s.SourceType == spot.SourceRBN && !s.RBNCQReceivedAt.IsZero() && !s.IsHuman && !s.IsBeacon && !licenseRejected(in.Original) {
-			reason = r.ownSupportRetention(s, key, in.Original, winner, in.At)
 		}
 		if reason != "" {
 			r.cwRetention.reasons[reason]++
@@ -189,7 +232,7 @@ func (r *replayRunner) cwRetentionHook(s *spot.Spot, key spot.ResolverSignalKey,
 // cwRetentionInput builds the live safeguard input for one decision site.
 // Every read uses the row time plus replayRetentionClockOffset.
 func (r *replayRunner) cwRetentionInput(s *spot.Spot, key spot.ResolverSignalKey, now time.Time, site replayRetentionSite,
-	winner string) (correctionflow.CWRetentionInput, func(string) bool) {
+	winner string) correctionflow.CWRetentionInput {
 	at := now.Add(replayRetentionClockOffset)
 	original := normalizedDXCall(s)
 	cc := &r.cfg.CallCorrection
@@ -204,6 +247,8 @@ func (r *replayRunner) cwRetentionInput(s *spot.Spot, key spot.ResolverSignalKey
 		Resolver:        r.resolver,
 		Bursts:          r.cwRetention.bursts,
 		SetConfidence:   setReplayResolverConfidence,
+		// Flags replace the shipped rule set; nil follows the config switch.
+		OwnSupportOverride: r.cwRetention.ownOverride,
 	}
 	if site == replayRetentionImmediate && r.cwRetention.priorSpot == s {
 		in.DecayPrior = r.cwRetention.prior
@@ -211,16 +256,13 @@ func (r *replayRunner) cwRetentionInput(s *spot.Spot, key spot.ResolverSignalKey
 	if r.temporalDecoder != nil && r.temporalDecoder.Enabled() {
 		in.TemporalHold = r.temporalDecoder
 	}
-	licenseRejected := func(call string) bool {
-		return rejectReplayDXLicense(r.ctyDB, call, s.IsBeacon || spot.IsBeaconCall(call), now)
-	}
 	if r.ctyDB != nil {
 		// Replay licensing is historical: the context carries the row time.
 		in.LicenseDB, in.LicenseContext = r.ctyDB, now
 		in.OriginalLicenseRejected = replayOriginalLicenseRejected
 		in.ProbeLicenseRejected = replayProbeLicenseRejected
 	}
-	return in, licenseRejected
+	return in
 }
 
 // replayLicenseTime recovers the row time set by cwRetentionInput.
@@ -249,117 +291,6 @@ func (r *replayRunner) neighborEvidence(key spot.ResolverSignalKey, at time.Time
 		}
 	}
 	return "neighbor_no"
-}
-
-// ownSupportRetention applies the replay-only C2/C3 guards. Own support is
-// the number of distinct receivers, other than the focal receiver, whose
-// current positively weighted evidence reports the original call in the
-// decision bucket or its neighbors. Lost evidence in any read bucket abstains.
-func (r *replayRunner) ownSupportRetention(s *spot.Spot, key spot.ResolverSignalKey, original, winner string, at time.Time) string {
-	exp := r.cwRetention.experiment
-	if exp.OwnSupportK <= 0 && exp.OwnSupportGapHz <= 0 {
-		return ""
-	}
-	sources := correctionflow.ReadFrequencySources(r.resolver, key, r.cfg.CallCorrection, at)
-	focal := s.DECallNorm
-	if focal == "" {
-		focal = s.DECall
-	}
-	support := ownSupportFromSources(sources, strutil.NormalizeUpper(focal), original, winner)
-	if support.lost {
-		return ""
-	}
-	if exp.OwnSupportK > 0 && support.original >= exp.OwnSupportK {
-		return replayOwnSupportRetained
-	}
-	if exp.OwnSupportGapHz > 0 && support.original >= exp.OwnSupportGapK && len(support.originalKHz) >= exp.OwnSupportGapK &&
-		len(support.winnerKHz) > 0 && absFloat(medianKHz(support.originalKHz)-medianKHz(support.winnerKHz))*1000 >= exp.OwnSupportGapHz {
-		return replayOwnSupportGapRetained
-	}
-	return ""
-}
-
-type ownSupportCounts struct {
-	lost                   bool
-	original               int
-	originalKHz, winnerKHz []float64 // Latest known frequency per receiver.
-}
-
-func ownSupportFromSources(sources [5]correctionflow.FrequencySource, focal, original, winner string) ownSupportCounts {
-	type latest struct {
-		at  time.Time
-		khz float64
-		ok  bool
-	}
-	originalKey, winnerKey := spot.CorrectionVoteKey(original), spot.CorrectionVoteKey(winner)
-	orig, win := map[string]latest{}, map[string]latest{}
-	var out ownSupportCounts
-	for slot := range sources {
-		src := &sources[slot]
-		if !src.Present {
-			continue
-		}
-		if src.Snapshot.EvidenceLoss {
-			out.lost = true
-			return out
-		}
-		src.Evidence.Range(func(call string, o spot.ResolverReceiverObservation) bool {
-			if o.WeightMilli <= 0 {
-				return true
-			}
-			var into map[string]latest
-			switch spot.CorrectionVoteKey(call) {
-			case originalKey:
-				if o.Receiver == focal {
-					return true
-				}
-				into = orig
-			case winnerKey:
-				into = win
-			default:
-				return true
-			}
-			known := !o.FrequencyConflict && o.FrequencyKHz > 0
-			prev, seen := into[o.Receiver]
-			switch {
-			case !seen:
-				into[o.Receiver] = latest{at: o.ObservedAt, khz: o.FrequencyKHz, ok: known}
-			case known && (!prev.ok || o.ObservedAt.After(prev.at)):
-				into[o.Receiver] = latest{at: o.ObservedAt, khz: o.FrequencyKHz, ok: true}
-			}
-			return true
-		})
-	}
-	out.original = len(orig)
-	for _, v := range orig {
-		if v.ok {
-			out.originalKHz = append(out.originalKHz, v.khz)
-		}
-	}
-	for _, v := range win {
-		if v.ok {
-			out.winnerKHz = append(out.winnerKHz, v.khz)
-		}
-	}
-	return out
-}
-
-// medianKHz returns the median; an even count uses the mean of the middle two.
-func medianKHz(values []float64) float64 {
-	sorted := append([]float64(nil), values...)
-	sort.Float64s(sorted)
-	n := len(sorted)
-	if n%2 == 1 {
-		return sorted[n/2]
-	}
-	return (sorted[n/2-1] + sorted[n/2]) / 2
-}
-
-func absFloat(v float64) float64 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 // setReplayResolverConfidence applies a resolver confidence the way live's
@@ -410,6 +341,7 @@ func (r *replayRunner) cwRetentionManifest() *replayCWRetentionManifest {
 		FrequencySeparation: cc.CWFrequencySeparationEnabled,
 		BurstWPM:            correctionflow.CWBurstComparisonEnabled(&cc),
 		Experiment:          r.cwRetention.experiment,
+		OwnSupport:          r.ownSupportRecord(),
 		ClockOffsetMillis:   replayRetentionClockOffset.Milliseconds(),
 		Retained:            r.cwRetention.reasons,
 		DecayOutcomes:       r.cwRetention.decay,
