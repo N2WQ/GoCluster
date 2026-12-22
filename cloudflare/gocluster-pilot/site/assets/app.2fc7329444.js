@@ -2314,7 +2314,7 @@ const CONN = (() => {
           mode: this.mode, phase: this.phase, error: this.error, stale: this.stale, accessExpired: this.accessExpired,
           retryAt: this.retry.timer ? this.retry.at : 0, attempt: this.retry.attempt, maxAttempts: RETRY_DELAYS.length,
           configLoaded: !!c, cfgError: this.cfgError, activeDialect: c ? c.activeDialect : "", writing: this.writing, needsReview: this.needsReview,
-          replay: this.replay ? { name: this.replay.name, madeUp: this.replay.madeUp, total: this.replay.total, done: this.replay.done } : null,
+          replay: this.replay ? { name: this.replay.name, generated: this.replay.generated, total: this.replay.total, done: this.replay.done } : null,
           socketUrl: socketUrl(), canWrite: this.canWrite, hello: this.hello, buildVersion: this.buildVersion, visitorIP: this.visitorIP,
           loggerConnected: this.loggerConnected,
         },
@@ -2963,8 +2963,8 @@ const CONN = (() => {
       } catch (e) { throw new Error(`Could not load the bundled capture (${e.message}). Choose the .jsonl file instead.`); }
       this.startReplay(text, this.deploy.replayUrl.split("/").pop(), true);
     }
-    // madeUp marks the site's own generated capture (ADR-0452).
-    startReplay(text, name, madeUp = false) {
+    // generated marks the site's own generated capture (ADR-0452).
+    startReplay(text, name, generated = false) {
       this.cancelRetry();
       if (this.ws) { this.manual = true; this.closeSocket(); }
       this.stopReplay();
@@ -2978,7 +2978,7 @@ const CONN = (() => {
         parseYaml: t => jsyaml.load(t, { schema: jsyaml.CORE_SCHEMA }),
       });
       session.startInJson(); // captures start after the JSON ON 1 acknowledgement
-      this.replay = { name: name || "capture", madeUp, total: records.length, done: 0, timer: null };
+      this.replay = { name: name || "capture", generated, total: records.length, done: 0, timer: null };
       this.line("sys", `Replaying ${this.replay.name}: ${records.length} records. Nothing is sent to a cluster.`);
       this.setPhase("replaying");
       const step = () => {
@@ -6695,7 +6695,7 @@ function ConnectionBanner() {
   let kind = "info", body = null, acts = [];
   if (c.mode === "replay") {
     kind = "replay";
-    body = html`<b>Replay</b> of <span class="mono">${c.replay ? c.replay.name : "a capture"}</span>: ${c.replay?.madeUp ? "made-up spots" : "recorded data"}, not live.${c.replay ? ` ${c.replay.done} of ${c.replay.total} records${c.phase === "replay-done" ? ", finished" : ""}.` : ""}`;
+    body = html`<b>Replay</b> of <span class="mono">${c.replay ? c.replay.name : "a capture"}</span>: ${c.replay?.generated ? "generated spots" : "recorded data"}, not live.${c.replay ? ` ${c.replay.done} of ${c.replay.total} records${c.phase === "replay-done" ? ", finished" : ""}.` : ""}`;
     acts = [["Connect Live", openPanel], ["Stop replay", () => cluster.disconnect()]];
   } else if (c.accessExpired) {
     kind = "error";

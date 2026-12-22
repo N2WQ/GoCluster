@@ -42,7 +42,7 @@ test("Replay fills the list, band counts, Openings and bandmap, and Live keeps r
   await page.getByRole("button", { name: /Replay the pilot capture/ }).click();
   await page.waitForFunction(() => cluster.replay);
   const banner = page.getByText(/^Replay of /);
-  assert.match(await banner.innerText(), /^Replay of session\.jsonl: made-up spots, not live\./);
+  assert.match(await banner.innerText(), /^Replay of session\.jsonl: generated spots, not live\./);
   // 350 ms a record. A 40 s stop on the way shows the list aging.
   await page.clock.runFor(40000);
   assert.match(await page.locator(".stream .c-time").first().innerText(), /^[0-2]s$/);

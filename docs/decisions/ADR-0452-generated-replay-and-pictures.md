@@ -28,7 +28,7 @@ needs no login.
    spot's details, as raw nanoseconds in the Time tooltip. Live keeps reported
    times. Going from Replay to Live clears Replay's spots, including any still
    waiting to be shown.
-   The banner says "made-up spots" for the bundled capture and "recorded data"
+   The banner says "generated spots" for the bundled capture and "recorded data"
    for a file someone loads.
 4. **Pictures.** `scripts/guide-pictures.cjs` takes the 16 guide and 2 home page
    pictures from the shipped console with the same traffic and a simulated node.
