@@ -41,6 +41,8 @@ test("Replay fills the list, band counts, Openings and bandmap, and Live keeps r
   await page.goto("http://console.test/");
   await page.getByRole("button", { name: /Replay the pilot capture/ }).click();
   await page.waitForFunction(() => cluster.replay);
+  const banner = page.getByText(/^Replay of /);
+  assert.match(await banner.innerText(), /^Replay of session\.jsonl: made-up spots, not live\./);
   // 350 ms a record. A 40 s stop on the way shows the list aging.
   await page.clock.runFor(40000);
   assert.match(await page.locator(".stream .c-time").first().innerText(), /^[0-2]s$/);
@@ -66,6 +68,11 @@ test("Replay fills the list, band counts, Openings and bandmap, and Live keeps r
   await page.clock.runFor(1500);
   assert.equal(await page.locator(".hist .row").count(), history.length);
   assert.match(await page.locator(".hist .c-time").first().innerText(), /^1[23]:\d\dZ$/, "history keeps its recorded time");
+
+  // A file someone loads is their own recording.
+  await page.evaluate(text => cluster.startReplay(text, "mine.jsonl"), records.map(r => JSON.stringify(r)).join("\n"));
+  await page.clock.runFor(1500);
+  assert.match(await banner.innerText(), /^Replay of mine\.jsonl: recorded data, not live\./);
 
   // The same page, now live: a report delayed at its source keeps its own time.
   const live = await page.evaluate(({ spot, headers }) => {
