@@ -30,12 +30,6 @@ func deliveryRegistration(srv *telnet.Server, call string) (ready, registered bo
 	return true, false, len(clients)
 }
 
-// The server owns the real deadline from accept. This independent hang
-// guard starts after the prompt, never renews, and cannot grant admission.
-func awaitDeliveryRegistration(srv *telnet.Server, call string, sole bool) error {
-	return awaitDeliveryRegistrationWithin(srv, call, sole, 15*time.Second)
-}
-
 func awaitDeliveryRegistrationWithin(srv *telnet.Server, call string, sole bool, limit time.Duration) error {
 	start := time.Now()
 	for {

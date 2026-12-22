@@ -1,3 +1,5 @@
+//go:build !qualification
+
 // File role: Frozen pre-move copy of the live CW retention glue (before it
 // moved to correctionflow.EvaluateCWRetention). Test-only oracle for the
 // differential test in cw_retention_differential_test.go. Do not edit.

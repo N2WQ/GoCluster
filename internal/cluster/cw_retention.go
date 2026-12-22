@@ -17,11 +17,6 @@ func cwBurstComparisonEnabled(cfg *config.CallCorrectionConfig) bool {
 	return correctionflow.CWBurstComparisonEnabled(cfg)
 }
 
-const (
-	cwFrequencyRetained = correctionflow.CWFrequencySeparationRetained
-	cwBurstRetained     = correctionflow.CWBurstWPMDecayRetained
-)
-
 type cwRetentionRequest struct {
 	pipeline   *outputPipeline
 	context    *outputSpotContext

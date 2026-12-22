@@ -11,10 +11,10 @@ func TestShippedExactOnlyPrefixContract(t *testing.T) {
 		call string
 		adif int
 	}{
-		{"K1D", 202}, {"K1DW", 291}, {"K1DG", 291}, {"K7DX", 291},
+		{"K1DW", 291}, {"K1DG", 291}, {"K7DX", 291},
 		{"G4XYZ", 223}, {"G0XYZ", 223}, {"4U1AX", 248},
 		{"K1", 291}, {"C7A", 206}, {"C7AX", 0},
-		{"N2WQ/VE3", 1}, {"VE3/N2WQ", 1}, {"K1D/B", 202},
+		{"N2WQ/VE3", 1}, {"VE3/N2WQ", 1},
 	} {
 		t.Run(tc.call, func(t *testing.T) {
 			info, ok := db.LookupCallsignPortable(tc.call)
@@ -36,6 +36,25 @@ func TestShippedExactOnlyPrefixContract(t *testing.T) {
 	// Exact keys remain available to full-key lookup and canonical inventory.
 	if len(db.Keys) != len(db.Data) || !db.Data["C7A"].ExactCallsign {
 		t.Fatal("exact-key inventory was removed or changed")
+	}
+}
+
+// Exact entries for short US special-event calls come and go upstream, so the
+// case uses a fixed table instead of the shipped file.
+const exactOnlyPLIST = `<plist version="1.0"><dict>
+<key>K1</key><dict><key>Country</key><string>United States</string><key>ADIF</key><integer>291</integer></dict>
+<key>K1D</key><dict><key>Country</key><string>Puerto Rico</string><key>ADIF</key><integer>202</integer><key>ExactCallsign</key><true/></dict>
+</dict></plist>`
+
+func TestExactOnlyEntryDoesNotClassifyLongerCalls(t *testing.T) {
+	db, err := LoadCTYDatabaseFromReader(strings.NewReader(exactOnlyPLIST))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for call, adif := range map[string]int{"K1D": 202, "K1D/B": 202, "K1DG": 291} {
+		if info, ok := db.LookupCallsignPortable(call); !ok || info.ADIF != adif {
+			t.Fatalf("%s = %+v/%v, want ADIF %d", call, info, ok, adif)
+		}
 	}
 }
 

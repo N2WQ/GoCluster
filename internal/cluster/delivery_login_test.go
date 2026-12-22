@@ -79,3 +79,9 @@ func deliveryExchange(conn net.Conn, reader *bufio.Reader, command, want string)
 	}
 	return fmt.Errorf("missing %q in 16 lines", want)
 }
+
+// The server owns the real deadline from accept. This independent hang
+// guard starts after the prompt, never renews, and cannot grant admission.
+func awaitDeliveryRegistration(srv *telnet.Server, call string, sole bool) error {
+	return awaitDeliveryRegistrationWithin(srv, call, sole, 15*time.Second)
+}

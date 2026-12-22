@@ -13,6 +13,11 @@ import (
 
 const cwRetentionTCPBarrier = "K1BAR"
 
+const (
+	cwFrequencyRetained = correctionflow.CWFrequencySeparationRetained
+	cwBurstRetained     = correctionflow.CWBurstWPMDecayRetained
+)
+
 // Exercise a genuine eligible ordinary rename through the real TCP output.
 // The same two nonfocal receivers hear the original and winner 300 Hz apart.
 func TestCWFrequencyRetentionDelivery(t *testing.T) {

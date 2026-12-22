@@ -15,8 +15,9 @@ With the audited file, K1ABC -> FN42, W6ABC -> DM05, JA1ABC -> PM95, VE3 -> FN03
 not verified station locations. ExactCallsign concerns matching, not accuracy.
 
 Exact-only keys retain full-key matching but cannot classify longer unrelated
-calls. K1D remains Puerto Rico; K1DW keeps its exception; K1DG falls back to the
-ordinary US entry. Correct classification can change country filters and route
+calls. If the file lists K1D as an exact Puerto Rico entry, K1D matches it and
+K1DG still falls back to the ordinary US entry. Such short special-event entries
+come and go with upstream updates. Correct classification can change country filters and route
 login through the existing US license check.
 
 Disk records supply locator/provenance, never runtime CTY classification. Current

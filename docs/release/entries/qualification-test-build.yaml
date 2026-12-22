@@ -1,0 +1,7 @@
+id: qualification-test-build
+title: Qualification tests build again
+audience: [internal]
+summary: Restored the qualification test build and made the country data tests independent of temporary special-event callsigns.
+reason: Missing build tags stopped the qualification tests from compiling, and a country data update removed an exception the tests relied on.
+operator_action: none
+impact: Program behavior is unchanged.
