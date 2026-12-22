@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0448 | Single stabilizer check for resolver-ambiguous spots | Accepted | 2026-12-22 | call-correction, config, stabilizer | none | none | [ADR-0448](decisions/ADR-0448-stabilizer-ambiguous-single-check.md) |
 | ADR-0447 | CW own-support call retention ships enabled | Accepted | 2026-12-22 | call-correction, config, replay | ADR-0446 decisions 4 and 5; amends ADR-0385 release rule | none | [ADR-0447](decisions/ADR-0447-cw-own-support-retention.md) |
 | ADR-0446 | Ordinary replay runs the live CW retention safeguards | Accepted | 2026-12-21 | replay, call-correction | ADR-0445 "ordinary replay outputs unchanged" statement | none | [ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md) |
 | ADR-0445 | CustomSCP uses the replay clock in offline replay | Accepted | 2026-12-21 | replay, call-correction | none | none | [ADR-0445](decisions/ADR-0445-custom-scp-replay-clock.md) |

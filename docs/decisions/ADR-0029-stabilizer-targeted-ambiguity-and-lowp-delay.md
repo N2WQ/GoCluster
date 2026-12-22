@@ -76,3 +76,5 @@ Decision Origin: Design
 - Partial supersession:
   - ADR-0148 supersedes the archive/peer unchanged clause. Reason-scoped
     stabilizer delay policy remains accepted.
+- Refined by [ADR-0448](ADR-0448-stabilizer-ambiguous-single-check.md):
+  the shipped ambiguity budget is one check.

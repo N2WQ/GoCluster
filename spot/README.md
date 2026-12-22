@@ -388,8 +388,11 @@ An accepted replacement has `C` and its own support percentage. The original
 call's retained letter does not cross to the replacement.
 
 Completed checks never reset. Each recheck retains the current reason-based
-budget, so a low-P hold can extend to the longer unknown/ambiguity allowance
-when evidence weakens. A successful `C` correction ends the hold. Check counts
+budget, so a low-P hold can extend to a longer unknown allowance when evidence
+weakens. A hold that turns ambiguous continues only to the configured ambiguity
+allowance; with the shipped one check it ends at that check
+([ADR-0448](../docs/decisions/ADR-0448-stabilizer-ambiguous-single-check.md);
+0 falls back to `stabilizer_max_checks`). A successful `C` correction ends the hold. Check counts
 exclude queueing time and do not promise a wall-clock deadline.
 
 After an accepted literal call correction, a completed lookup for the new call

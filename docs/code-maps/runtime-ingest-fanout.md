@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `80fca9ed20878a70`
+- Source fingerprint: `e25d8dcac1bfe6ad`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 246 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 247 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 211 |
@@ -439,6 +439,7 @@ Test files:
 - `internal/cluster/selective_rescue_rails_test.go`
 - `internal/cluster/selective_rescue_temporal_test.go`
 - `internal/cluster/short_portable_license_test.go`
+- `internal/cluster/stabilizer_ambiguity_single_check_test.go`
 - `internal/cluster/stabilizer_confidence_test.go`
 - `internal/cluster/stabilizer_matrix_test.go`
 - `internal/cluster/stabilizer_retirement_bench_test.go`
@@ -1159,6 +1160,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0448](../decisions/ADR-0448-stabilizer-ambiguous-single-check.md) | Accepted | 2026-12-22 | call-correction, config, stabilizer | `path:internal/cluster, path:spot` |
 | [ADR-0447](../decisions/ADR-0447-cw-own-support-retention.md) | Accepted | 2026-12-22 | call-correction, config, replay | `path:internal/cluster` |
 | [ADR-0446](../decisions/ADR-0446-replay-live-cw-retention.md) | Accepted | 2026-12-21 | replay, call-correction | `path:internal/cluster` |
 | [ADR-0445](../decisions/ADR-0445-custom-scp-replay-clock.md) | Accepted | 2026-12-21 | replay, call-correction | `path:spot` |

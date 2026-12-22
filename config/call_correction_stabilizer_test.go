@@ -39,8 +39,8 @@ func TestLoadCallCorrectionStabilizerDefaults(t *testing.T) {
 	if cfg.CallCorrection.StabilizerPDelayMaxChecks != 3 {
 		t.Fatalf("expected stabilizer P-delay max checks 3 from shipped YAML, got %d", cfg.CallCorrection.StabilizerPDelayMaxChecks)
 	}
-	if cfg.CallCorrection.StabilizerAmbiguousMaxChecks != 0 {
-		t.Fatalf("expected stabilizer ambiguous max checks default 0, got %d", cfg.CallCorrection.StabilizerAmbiguousMaxChecks)
+	if cfg.CallCorrection.StabilizerAmbiguousMaxChecks != 1 {
+		t.Fatalf("expected stabilizer ambiguous max checks 1 from shipped YAML, got %d", cfg.CallCorrection.StabilizerAmbiguousMaxChecks)
 	}
 	if !cfg.CallCorrection.StabilizerEditNeighborEnabled {
 		t.Fatalf("expected stabilizer edit-neighbor delay enabled from shipped YAML")

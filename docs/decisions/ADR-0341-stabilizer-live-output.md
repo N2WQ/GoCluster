@@ -101,3 +101,6 @@ empirical RF/correction accuracy remain separate work.
 - Supersedes: none; earlier decisions retain their historical scope.
 - Superseded in part by [ADR-0343](ADR-0343-corrected-grid-precedence.md): grid
   retention/provenance only, plus one additional missing-grid output counter.
+- Refined by [ADR-0448](ADR-0448-stabilizer-ambiguous-single-check.md): with
+  the shipped one-check ambiguity budget, a hold that weakens to ambiguous
+  ends at that check instead of extending.

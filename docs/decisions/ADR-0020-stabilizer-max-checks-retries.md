@@ -61,3 +61,5 @@ Decision Origin: Design
 - Partial supersession:
   - ADR-0148 supersedes the archive/peer unchanged clause. Stabilizer retry
     bounds and timeout-action behavior remain accepted.
+- Refined by [ADR-0448](ADR-0448-stabilizer-ambiguous-single-check.md):
+  the shipped ambiguity budget is one check.

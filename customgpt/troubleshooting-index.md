@@ -82,6 +82,10 @@ For lower ordinary terminal letters, a retained P with weaker/missing DIAG CONF,
 corrected-call grids, or stale held output, use the
 [live contract](../spot/README.md#live-stabilizer-output) and
 [TSR-0127](../docs/troubleshooting/TSR-0127-stabilizer-live-output.md).
+Split or uncertain spots get one stabilizer check after the temporal hold, so
+they are delivered after about 20 seconds; neighbour-bucket-only splits keep
+the longer path. See
+[ADR-0448](../docs/decisions/ADR-0448-stabilizer-ambiguous-single-check.md).
 The matrix uses retained letters; `retained letter` counts terminal weakening
 and `age drops` counts held expiry. Neither proves RF accuracy or client receipt.
 Missing/incomplete replacement lookups clear the old call's grid without direct
