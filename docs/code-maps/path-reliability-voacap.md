@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `217486b258bb2203`
+- Source fingerprint: `29b4de68512d0273`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -14,7 +14,7 @@
 | `dxcluster/internal/propprior` | `internal/propprior` | 4 | 6 |
 | `dxcluster/internal/propprior/feed` | `internal/propprior/feed` | 5 | 4 |
 | `dxcluster/internal/solarpath` | `internal/solarpath` | 3 | 1 |
-| `dxcluster/pathreliability` | `pathreliability` | 32 | 63 |
+| `dxcluster/pathreliability` | `pathreliability` | 33 | 64 |
 | `dxcluster/solarweather` | `solarweather` | 9 | 8 |
 
 ## In-Scope Package Edges
@@ -90,6 +90,7 @@ Source files:
 - `pathreliability/band.go`
 - `pathreliability/candidate_query.go`
 - `pathreliability/config.go`
+- `pathreliability/cw160_blend.go`
 - `pathreliability/cw_calibration.go`
 - `pathreliability/cw_history.go`
 - `pathreliability/cw_prediction.go`
@@ -133,6 +134,7 @@ Test files:
 - `pathreliability/compaction_contract_test.go`
 - `pathreliability/compaction_heap_test.go`
 - `pathreliability/config_test.go`
+- `pathreliability/cw160_blend_test.go`
 - `pathreliability/cw_agreement_test.go`
 - `pathreliability/grid_test.go`
 - `pathreliability/h3map_test.go`
@@ -211,6 +213,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0453](../decisions/ADR-0453-160m-cw-sparse-blend.md) | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | `area:pathreliability, path:pathreliability` |
 | [ADR-0443](../decisions/ADR-0443-path-colours-follow-voacap.md) | Accepted | 2026-12-20 | console, ui | `path:pathreliability` |
 | [ADR-0426](../decisions/ADR-0426-show-prop-projected-space-weather.md) | Accepted | 2026-12-17 | path reliability, SHOW PROP, SondaML | `path:internal/propprior, path:pathreliability` |
 | [ADR-0423](../decisions/ADR-0423-cw-agreement.md) | Accepted | 2026-12-16 | path reliability, cluster, telnet | `path:pathreliability` |

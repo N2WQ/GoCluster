@@ -325,6 +325,7 @@ type Server struct {
 	pathPredBeaconRXVOACAPAligned       atomic.Uint64                            // Beacon predictions filled by receive-leg VOACAP-aligned sparse p50
 	pathPredBeaconRXVOACAPSparseUpgrade atomic.Uint64                            // Beacon predictions upgraded one tier by receive-leg VOACAP
 	pathPredBeaconRXVOACAPOpen          atomic.Uint64                            // Beacon predictions filled by receive-leg open VOACAP
+	pathPredCW160Blend                  atomic.Uint64                            // Sparse 160m CW predictions blended with the 160m model
 	pathPredBeaconRXBayesianFused       atomic.Uint64                            // Beacon sparse p50 predictions fused with receive-leg prior into an open class
 	pathPredBeaconRXBayesianClosed      atomic.Uint64                            // Beacon sparse p50 predictions fused with receive-leg prior into CLOSED
 	vStageClosed                        atomic.Int64                             // Cached VOACAP forecasts classified as closed before final result emission
@@ -3302,6 +3303,7 @@ type pathPredictionStats struct {
 	VOACAPOpen                         uint64
 	BayesianFused                      uint64
 	BayesianClosed                     uint64
+	CW160Blend                         uint64
 	Native160Closed                    uint64
 	Native160Low                       uint64
 	Native160Unlikely                  uint64
@@ -3530,7 +3532,9 @@ func (s *Server) recordPathPrediction(res pathreliability.Result, userDerived, d
 			s.pathPredBeaconRXVOACAPOpen.Add(1)
 		}
 	case pathreliability.SourceBayesianFused:
-		if res.Class == filter.PathClassClosed {
+		if res.CW160Blend {
+			s.pathPredCW160Blend.Add(1)
+		} else if res.Class == filter.PathClassClosed {
 			s.pathPredBayesianClosed.Add(1)
 			if res.BeaconRX {
 				s.pathPredBeaconRXBayesianClosed.Add(1)
@@ -3704,6 +3708,7 @@ func (s *Server) PathPredictionStatsSnapshot() pathPredictionStats {
 		VOACAPOpen:                         s.pathPredVOACAPOpen.Swap(0),
 		BayesianFused:                      s.pathPredBayesianFused.Swap(0),
 		BayesianClosed:                     s.pathPredBayesianClosed.Swap(0),
+		CW160Blend:                         s.pathPredCW160Blend.Swap(0),
 		Native160Closed:                    s.pathPredNative160Closed.Swap(0),
 		Native160Low:                       s.pathPredNative160Low.Swap(0),
 		Native160Unlikely:                  s.pathPredNative160Unlikely.Swap(0),
@@ -5102,6 +5107,13 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 		}
 		return pathreliability.Native160FallbackResult(res, cfg, req, now), trace
 	}
+	if blended, ok := s.pathResultWithCW160Blend(res, req, cfg, now); ok {
+		if trace.Active {
+			trace.Status = pathreliability.VOACAPForecastCheckReady
+			trace.Outcome = sparseP50VOACAPOutcomeBayesianFused
+		}
+		return blended, trace
+	}
 	if trace.Active {
 		trace.Status = pathreliability.VOACAPForecastCheckUnavailable
 	}
@@ -5217,6 +5229,23 @@ func (s *Server) pathResultWithClosedFallbackTrace(res pathreliability.Result, r
 		trace.Outcome = sparseP50VOACAPOutcomeNotClosed
 	}
 	return res, trace
+}
+
+// pathResultWithCW160Blend rates eligible sparse 160m CW evidence. Any missing
+// input leaves the caller on the existing 160m sunlight rule.
+func (s *Server) pathResultWithCW160Blend(res pathreliability.Result, req pathreliability.VOACAPClosedRequest, cfg pathreliability.Config, now time.Time) (pathreliability.Result, bool) {
+	if !pathreliability.CW160BlendEligible(res, cfg, req) {
+		return res, false
+	}
+	provider, ok := s.pathClosedFallback.(pathreliability.CW160ForecastProvider)
+	if !ok {
+		return res, false
+	}
+	check := provider.CheckCW160Forecast(req, now)
+	if check.Status != pathreliability.VOACAPForecastCheckReady {
+		return res, false
+	}
+	return pathreliability.CW160BlendResult(res, cfg, req, check.Forecast)
 }
 
 func (s *Server) checkVOACAPForecast(req pathreliability.VOACAPClosedRequest, now time.Time) pathreliability.VOACAPForecastCheck {
@@ -5675,6 +5704,9 @@ func diagPathTag(prediction pathPrediction, havePrediction bool) string {
 		post := strconv.FormatFloat(math.Round(res.PosteriorDB), 'f', 0, 64)
 		p50 := strconv.FormatFloat(math.Round(res.P50DB), 'f', 0, 64)
 		prefix := "ppbay"
+		if res.CW160Blend {
+			prefix = "cw160"
+		}
 		if res.Class == filter.PathClassClosed {
 			prefix = "ppbayc"
 		}

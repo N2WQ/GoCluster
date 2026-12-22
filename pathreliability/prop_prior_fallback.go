@@ -233,6 +233,7 @@ type PropPriorFallback struct {
 	model            *propprior.Model
 	weather          *propprior.SpaceWeatherStore
 	cache            *propPriorReciprocalCache
+	cw160Cache       *propPriorReciprocalCache // nil unless the 160m CW blend is enabled
 	modeCalibrations []propPriorModeCalibration
 
 	bandEnabled [propPriorBandCount]bool
@@ -283,6 +284,9 @@ func NewPropPriorFallback(cfg Config, model *propprior.Model, weather *propprior
 		modeCalibrations: buildPropPriorModeCalibrations(cfg, fbCfg),
 		bucketSec:        int64(fbCfg.CacheBucketSeconds),
 	}
+	if cfg.CW160BlendEnabled() {
+		f.cw160Cache = newPropPriorReciprocalCache(cw160CacheCapacity)
+	}
 	for _, freq := range fbCfg.CenterFrequenciesMHz {
 		idx, ok := propPriorBandIndex(bandForMHz(freq))
 		if !ok {
@@ -317,14 +321,19 @@ func (f *PropPriorFallback) CheckForecastDetailed(req VOACAPClosedRequest, now t
 			InvalidReason: reason,
 		}
 	}
+	return f.evaluateLive(f.cache, bandIdx, freqMHz, tx, rx, req, now)
+}
 
+// evaluateLive answers one validated live request from the supplied cache or
+// the model. Each cache holds only results for its own band set.
+func (f *PropPriorFallback) evaluateLive(cache *propPriorReciprocalCache, bandIdx uint8, freqMHz float64, tx, rx propPriorEndpoint, req VOACAPClosedRequest, now time.Time) VOACAPForecastCheck {
 	utc := now.UTC()
 	if utc.IsZero() {
 		utc = time.Now().UTC()
 	}
 	key := makePropPriorCacheKey(rx.gridID, tx.gridID, bandIdx, utc, f.bucketSec)
 	gen := f.weather.Generation()
-	if snr, sigma, hit := f.cache.lookup(key, gen); hit {
+	if snr, sigma, hit := cache.lookup(key, gen); hit {
 		f.statsCacheHit.Add(1)
 		f.totalHits.Add(1)
 		return VOACAPForecastCheck{
@@ -351,7 +360,7 @@ func (f *PropPriorFallback) CheckForecastDetailed(req VOACAPClosedRequest, now t
 			CacheMiss: true,
 		}
 	}
-	f.cache.store(key, sw.Generation, pred.SnrTotal, pred.SigmaTotal, pred.LPEvaluated)
+	cache.store(key, sw.Generation, pred.SnrTotal, pred.SigmaTotal, pred.LPEvaluated)
 	f.statsRunSuccess.Add(1)
 	f.totalMisses.Add(1)
 	return VOACAPForecastCheck{
@@ -475,12 +484,18 @@ func (f *PropPriorFallback) Snapshot(now time.Time) PropPriorFallbackSnapshot {
 		utc = time.Now().UTC()
 	}
 	sw := f.weather.Evaluate(utc)
+	entries, capacity, evictions := f.cache.totalEntries.Load(), f.cache.capacity, f.cache.evictions.Load()
+	if f.cw160Cache != nil {
+		entries += f.cw160Cache.totalEntries.Load()
+		capacity += f.cw160Cache.capacity
+		evictions += f.cw160Cache.evictions.Load()
+	}
 	return PropPriorFallbackSnapshot{
-		CacheEntries:    int(f.cache.totalEntries.Load()),
-		CacheCapacity:   f.cache.capacity,
+		CacheEntries:    int(entries),
+		CacheCapacity:   capacity,
 		CacheHits:       f.totalHits.Load(),
 		CacheMisses:     f.totalMisses.Load(),
-		CacheEvictions:  f.cache.evictions.Load(),
+		CacheEvictions:  evictions,
 		InvalidRequests: f.totalInvalid.Load(),
 		NonFiniteErrors: f.totalNonFinite.Load(),
 		SpaceWeatherGen: sw.Generation,
@@ -516,21 +531,30 @@ func (f *PropPriorFallback) validateRequest(req VOACAPClosedRequest) (bandIdx ui
 	if !f.bandEnabled[idx] {
 		return 0, 0, empty, empty, VOACAPInvalidUnsupportedBand
 	}
-	if req.UserCell == InvalidCell {
-		return 0, 0, empty, empty, VOACAPInvalidUserCell
-	}
-	if req.DXCell == InvalidCell {
-		return 0, 0, empty, empty, VOACAPInvalidDXCell
-	}
-	rx, ok = parsePropPriorEndpoint(req.UserGrid)
-	if !ok {
-		return 0, 0, empty, empty, VOACAPInvalidUserGrid
-	}
-	tx, ok = parsePropPriorEndpoint(req.DXGrid)
-	if !ok {
-		return 0, 0, empty, empty, VOACAPInvalidDXGrid
+	tx, rx, reason = parsePropPriorEndpoints(req)
+	if reason != VOACAPInvalidRequestReasonNone {
+		return 0, 0, empty, empty, reason
 	}
 	return idx, f.bandFreqMHz[idx], tx, rx, VOACAPInvalidRequestReasonNone
+}
+
+// parsePropPriorEndpoints validates both cells and grids in the established
+// diagnostic order.
+func parsePropPriorEndpoints(req VOACAPClosedRequest) (tx, rx propPriorEndpoint, reason VOACAPInvalidRequestReason) {
+	if req.UserCell == InvalidCell {
+		return tx, rx, VOACAPInvalidUserCell
+	}
+	if req.DXCell == InvalidCell {
+		return tx, rx, VOACAPInvalidDXCell
+	}
+	var ok bool
+	if rx, ok = parsePropPriorEndpoint(req.UserGrid); !ok {
+		return tx, rx, VOACAPInvalidUserGrid
+	}
+	if tx, ok = parsePropPriorEndpoint(req.DXGrid); !ok {
+		return tx, rx, VOACAPInvalidDXGrid
+	}
+	return tx, rx, VOACAPInvalidRequestReasonNone
 }
 
 func buildPropPriorModeCalibrations(cfg Config, fbCfg PropPriorFallbackConfig) []propPriorModeCalibration {

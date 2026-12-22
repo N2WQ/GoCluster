@@ -354,6 +354,13 @@ See [ADR-0402](../docs/decisions/ADR-0402-sondaml-mode-offsets-and-option-r3-rel
 The native 160m fallback remains a solar-darkness opportunity proxy and does
 not predict SNR or emit HIGH or MEDIUM.
 
+`cw160_blend.go` rates ordinary 160m CW paths before that fallback when the
+selected evidence is below the shared floor, has a usable median and holds a
+recent CW report. Each bucket records the time of its newest CW report whose
+level entered the active distribution. The blend has its own observation spread
+and a fixed 4,096-entry model cache, so SHOW PROP and HF ratings are unaffected.
+See [ADR-0453](../docs/decisions/ADR-0453-160m-cw-sparse-blend.md).
+
 The outlook prints a band x hour grid of merged classes with `.` for closed
 hours. With one band, `Hear` is the DX-to-user receive leg after the user's
 noise penalty, `Heard` is user-to-DX and `Both` is the configured
@@ -372,8 +379,8 @@ darkness details; beacon receive-only variants start with `b`.
 Prior-only diagnostics use `ppcap`, `ppaln`, `ppup`, and `ppop` for closed,
 aligned, gated sparse upgrade, and gated no-p50 open results; beacon variants
 start with `b`. The `Path predictions (5m)` counters retain `voacap_*` names
-for report compatibility and additionally record `bayesian_fused` and
-`bayesian_closed`. Existing `Sparse p50 VOACAP (5m)` and `VOACAP p50 compare
+for report compatibility and additionally record `bayesian_fused`,
+`bayesian_closed` and `cw160_blend`. Existing `Sparse p50 VOACAP (5m)` and `VOACAP p50 compare
 (5m)` names are diagnostic labels, not evidence that runtime VOACAP is active.
 The p50 comparison checks an exact live-cache entry; SHOW PROP does not fill it.
 `Native 160m fallback (5m)` separately reports candidates and emitted classes,

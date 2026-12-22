@@ -28,6 +28,7 @@ import (
 func main() {
 	var (
 		cwComparison   = flag.Bool("cw-comparison", false, "Compare CW at -start UTC hour (:10 warm-up, :40-:50 scoring), offline only")
+		cw160          = flag.Bool("cw160", false, "Replay 160m CW with every receiver fold withheld in turn, offline only")
 		captureDir     = flag.String("capture-dir", "data/prop_capture", "Directory containing spots-*.csv.gz and spaceweather-*.jsonl")
 		configDir      = flag.String("config", "data/config", "Cluster config directory (path_reliability.yaml, h3_table_path, etc.)")
 		outDir         = flag.String("out-dir", "data/prop_loro_out", "Output directory for scorecard.json and scorecard.md")
@@ -51,6 +52,7 @@ func main() {
 
 	if err := runCLI(cliOptions{
 		cwComparison:   *cwComparison,
+		cw160:          *cw160,
 		captureDir:     *captureDir,
 		configDir:      *configDir,
 		outDir:         *outDir,
@@ -73,6 +75,7 @@ func main() {
 
 type cliOptions struct {
 	cwComparison   bool
+	cw160          bool
 	captureDir     string
 	configDir      string
 	outDir         string
@@ -134,6 +137,9 @@ func runCLI(opts cliOptions) error {
 		}
 	}
 
+	if opts.cw160 {
+		return runCW160(opts, startUnix, endUnix, cfg.PathReliability, model)
+	}
 	if opts.cwComparison {
 		return runCW(opts, startUnix, cfg.PathReliability, model)
 	}

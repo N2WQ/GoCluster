@@ -725,6 +725,9 @@ Beacon RX-only decisions add `brx|` to bucket diagnostics.
   seconds; `m` and `h` mean minutes and hours. Prediction freshness applies
   before layer selection; excluded old fine evidence cannot age a fresh
   selected coarse population.
+- `cw160|blend|p50/model` means a 160m CW path with recent reports, but too few
+  for a live rating, was blended with SondaML. The values are FT8-equivalent dB.
+  The `cw160_blend` counter in `Path predictions (5m)` counts these ratings.
 - `n160c|uD|dNN` means native 160m fallback classified an insufficient 160m
   result as `CLOSED` because the user endpoint was in daylight. `xD` means DX
   endpoint daylight and `bD` means both endpoints. This is a solar-darkness

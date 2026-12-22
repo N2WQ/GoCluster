@@ -247,7 +247,16 @@ slightly when a feed is minutes to an hour late, by several dB during storms
 or when a feed is hours stale. See
 [ADR-0426](../../docs/decisions/ADR-0426-show-prop-projected-space-weather.md).
 
-For insufficient 160m evidence, native fallback uses a civil-darkness proxy:
+160m CW paths with recent reports, but too few for a live rating, blend those
+reports with SondaML (`prop_prior_fallback.cw_160m`). At least one report must
+be recent CW. The rating runs from UNLIKELY to HIGH and is never CLOSED, because
+somebody just heard CW on that path. A Workable or Favorable 160m CW rating can reflect recent reception between your
+surrounding area and the DX region. It may incorporate reports from other modes
+and the reverse direction. Actual reception depends on your station, local
+noise, antennas and the individual DX station.
+See [ADR-0453](../../docs/decisions/ADR-0453-160m-cw-sparse-blend.md).
+
+For other insufficient 160m evidence, native fallback uses a civil-darkness proxy:
 endpoint daylight produces CLOSED, civil twilight produces UNLIKELY, and a
 sufficiently dark path can produce LOW. Unknown geometry remains insufficient.
 It is not a signal-strength prediction and cannot produce HIGH or MEDIUM.
@@ -256,7 +265,8 @@ It is not a signal-strength prediction and cannot produce HIGH or MEDIUM.
 
 `SET DIAG PATH` may show `ppcap`, `ppaln`, `ppup` or `ppop` for prior-only
 closed, sparse-aligned, gated sparse-upgrade or no-p50 open results, alongside
-`ppbay` / `ppbayc` for fusion; beacon receive-only forms use a `b` prefix.
+`ppbay` / `ppbayc` for fusion and `cw160` for the 160m CW blend; beacon
+receive-only forms use a `b` prefix.
 Existing propagation log names and `voacap_*` counters can remain for report
 compatibility despite retirement of the VOACAP runtime. `Native 160m fallback
 (5m)` records endpoint and darkness outcomes.
@@ -347,6 +357,8 @@ The system is highly configurable (see [path_reliability.yaml](path_reliability.
 - **Minimum weight**: How much data is needed before showing a prediction
 - **Receiver contribution caps**: Whether capped receiver evidence is off, shadowed, or enforced, how many receiver slots are tracked in fine/coarse buckets, and how many decayed effective observations one receiver can contribute per bucket
 - **Sparse-path Bayesian fusion** (`prop_prior_fallback.bayesian_fusion`): When live evidence is fresh but below the live sample floor (including below a user's `SET PATHSAMPLES` override and on sparse beacon RX-only paths), fuses the SondaML prior `(SNR, sigma)` with the sparse live median (`p50`) weighted by receiver diversity (using admitted support in enforce mode, raw usable support in off/shadow). Well-observed live paths remain 100% pure live; empty or stale paths remain on the prior-only rules. `SET DIAG PATH` tags fused paths as `ppbay|post|p50/prior` (or `ppbayc|...` when posterior is closed; prefixed with `b` for beacon RX). Setting `bayesian_fusion.enabled: false` restores the discrete fallback after restart; configuration is loaded at startup.
+
+- **160m CW blend** (`prop_prior_fallback.cw_160m`): `sparse_blend_enabled` turns it on, `obs_sigma_db` sets how much live reports count against the model (smaller trusts reports more), and `center_frequency_mhz` is the 160m model frequency. It uses the receiver correlation and prior limits from `bayesian_fusion`. Turning off `bayesian_fusion` or `prop_prior_fallback` also turns it off. `SET DIAG PATH` shows `cw160|blend|p50/model`. Omit the block or set `sparse_blend_enabled: false`, then restart, to return to the sunlight rule.
 
 ## The Bottom Line
 

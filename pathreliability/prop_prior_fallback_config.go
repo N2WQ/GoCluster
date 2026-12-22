@@ -56,27 +56,38 @@ func DefaultPropPriorBayesianConfig() PropPriorBayesianConfig {
 	}
 }
 
+// PropPriorCW160Config owns the sparse-evidence 160m CW blend. It reuses the
+// bayesian_fusion receiver correlation and prior bounds, but trusts live reports
+// more strongly through its own observation spread. Omitting cw_160m, or turning
+// off prop_prior_fallback or bayesian_fusion, keeps the native 160m sunlight rule.
+type PropPriorCW160Config struct {
+	SparseBlendEnabled bool    `yaml:"sparse_blend_enabled"`
+	ObsSigmaDB         float64 `yaml:"obs_sigma_db"`
+	CenterFrequencyMHz float64 `yaml:"center_frequency_mhz"`
+}
+
 // PropPriorFallbackConfig owns the pure-Go internal/propprior sparse-path HF
 // skywave fallback and SHOW PROP outlook settings. Omitting the section in YAML
 // keeps it disabled for backward compatibility with existing private configs.
 type PropPriorFallbackConfig struct {
-	Enabled                                bool               `yaml:"enabled"`
-	CacheBucketSeconds                     int                `yaml:"cache_bucket_seconds"`
-	CacheCapacity                          int                `yaml:"cache_capacity"`
-	ReqSNRDB                               float64            `yaml:"req_snr_db"`
-	SNROffsetDB                            float64            `yaml:"snr_offset_db"`
-	ModeSNROffsetsDB                       map[string]float64 `yaml:"mode_snr_offsets_db"`
-	BeaconSNROffsetDB                      float64            `yaml:"beacon_snr_offset_db"`
-	ForecastHours                          int                `yaml:"forecast_hours"`
-	CenterFrequenciesMHz                   []float64          `yaml:"center_frequencies_mhz"`
-	ReliabilityGatedOpenEnabled            bool               `yaml:"reliability_gated_open_enabled"`
-	ReliabilitySparseUpgradeEnabled        bool               `yaml:"reliability_sparse_upgrade_enabled"`
-	ReliabilityMinHigh                     float64            `yaml:"reliability_min_high"`
-	ReliabilityMinMedium                   float64            `yaml:"reliability_min_medium"`
-	ReliabilityMinLow                      float64            `yaml:"reliability_min_low"`
+	Enabled                                bool                     `yaml:"enabled"`
+	CacheBucketSeconds                     int                      `yaml:"cache_bucket_seconds"`
+	CacheCapacity                          int                      `yaml:"cache_capacity"`
+	ReqSNRDB                               float64                  `yaml:"req_snr_db"`
+	SNROffsetDB                            float64                  `yaml:"snr_offset_db"`
+	ModeSNROffsetsDB                       map[string]float64       `yaml:"mode_snr_offsets_db"`
+	BeaconSNROffsetDB                      float64                  `yaml:"beacon_snr_offset_db"`
+	ForecastHours                          int                      `yaml:"forecast_hours"`
+	CenterFrequenciesMHz                   []float64                `yaml:"center_frequencies_mhz"`
+	ReliabilityGatedOpenEnabled            bool                     `yaml:"reliability_gated_open_enabled"`
+	ReliabilitySparseUpgradeEnabled        bool                     `yaml:"reliability_sparse_upgrade_enabled"`
+	ReliabilityMinHigh                     float64                  `yaml:"reliability_min_high"`
+	ReliabilityMinMedium                   float64                  `yaml:"reliability_min_medium"`
+	ReliabilityMinLow                      float64                  `yaml:"reliability_min_low"`
 	ReliabilityMinUnlikely                 float64                  `yaml:"reliability_min_unlikely"`
 	SparseP50DiagnosticMaxObservationCount int                      `yaml:"sparse_p50_diagnostic_max_observation_count"`
 	BayesianFusion                         *PropPriorBayesianConfig `yaml:"bayesian_fusion,omitempty"`
+	CW160                                  *PropPriorCW160Config    `yaml:"cw_160m,omitempty"`
 }
 
 // DefaultPropPriorFallbackConfig returns the shipped Phase 2B defaults.
@@ -117,6 +128,12 @@ var propPriorBayesianRequiredPaths = []yamlconfig.Path{
 	{"prop_prior_fallback", "bayesian_fusion", "receiver_corr"},
 	{"prop_prior_fallback", "bayesian_fusion", "prior_sigma_floor_db"},
 	{"prop_prior_fallback", "bayesian_fusion", "prior_sigma_ceil_db"},
+}
+
+var propPriorCW160RequiredPaths = []yamlconfig.Path{
+	{"prop_prior_fallback", "cw_160m", "sparse_blend_enabled"},
+	{"prop_prior_fallback", "cw_160m", "obs_sigma_db"},
+	{"prop_prior_fallback", "cw_160m", "center_frequency_mhz"},
 }
 
 var propPriorFallbackRequiredPaths = []yamlconfig.Path{
@@ -268,6 +285,24 @@ func propPriorFallbackPresenceDiagnostics(source string, bs []byte) ([]yamlconfi
 		diags = append(diags, bayesDiags...)
 		break
 	}
+	for i := 0; i+1 < len(section.Content); i += 2 {
+		if strings.TrimSpace(section.Content[i].Value) != "cw_160m" {
+			continue
+		}
+		if section.Content[i+1].Kind != yaml.MappingNode {
+			return append(diags, yamlconfig.Diagnostic{
+				Severity: yamlconfig.DiagnosticError,
+				Source:   source,
+				Path:     "prop_prior_fallback.cw_160m",
+				Message:  `invalid YAML setting "prop_prior_fallback.cw_160m": must be a mapping`,
+			}), nil
+		}
+		blendDiags, err := yamlconfig.RequiredPathDiagnostics(source, bs, propPriorCW160RequiredPaths)
+		if err != nil {
+			return nil, err
+		}
+		return append(diags, blendDiags...), nil
+	}
 	return diags, nil
 }
 
@@ -355,6 +390,20 @@ func (c *PropPriorFallbackConfig) finalize() error {
 		if err := c.BayesianFusion.finalize(); err != nil {
 			return err
 		}
+	}
+	return c.finalizeCW160()
+}
+
+func (c *PropPriorFallbackConfig) finalizeCW160() error {
+	blend := c.CW160
+	if blend == nil {
+		return nil
+	}
+	if math.IsNaN(blend.ObsSigmaDB) || blend.ObsSigmaDB < propPriorMinBayesObsSigmaDB || blend.ObsSigmaDB > propPriorMaxBayesObsSigmaDB {
+		return fmt.Errorf("prop_prior_fallback.cw_160m.obs_sigma_db must be between %.0f and %.0f", propPriorMinBayesObsSigmaDB, propPriorMaxBayesObsSigmaDB)
+	}
+	if bandForMHz(blend.CenterFrequencyMHz) != "160m" {
+		return fmt.Errorf("prop_prior_fallback.cw_160m.center_frequency_mhz must be a 160m frequency")
 	}
 	return nil
 }

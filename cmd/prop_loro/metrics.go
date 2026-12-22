@@ -259,18 +259,18 @@ type relCalibSummary struct {
 }
 
 type relCalibAccum struct {
-	posBins        [relAUCBins + 1]uint64
-	negBins        [relAUCBins + 1]uint64
-	posCount       uint64
-	negCount       uint64
-	sumPosRel      float64
-	sumNegRel      float64
-	sumBrier       float64
-	negGE50        uint64
-	negGE70        uint64
-	calibCount     [relCalibBins]uint64
-	calibPos       [relCalibBins]uint64
-	calibSumPred   [relCalibBins]float64
+	posBins      [relAUCBins + 1]uint64
+	negBins      [relAUCBins + 1]uint64
+	posCount     uint64
+	negCount     uint64
+	sumPosRel    float64
+	sumNegRel    float64
+	sumBrier     float64
+	negGE50      uint64
+	negGE70      uint64
+	calibCount   [relCalibBins]uint64
+	calibPos     [relCalibBins]uint64
+	calibSumPred [relCalibBins]float64
 }
 
 func (r *relCalibAccum) add(rel float64, positive bool) {
@@ -391,6 +391,7 @@ type native160Summary struct {
 	EmittedUnlk  uint64 `json:"native160_unlikely"`
 	EmittedClose uint64 `json:"native160_closed_false_closed"`
 	Insufficient uint64 `json:"insufficient"`
+	CWBlend      uint64 `json:"cw160_blend"`
 }
 
 func medianFloat64(vals []float64) float64 {

@@ -47,8 +47,12 @@ func newCWHistory(cfg Config, idx BandIndex) *cwHistory {
 // UpdateModeWithReceiverHash retains the original mode before BucketForIngest
 // collapses it. Report the pooled admission once, irrespective of CW state.
 func (p *Predictor) UpdateModeWithReceiverHash(mode string, bucket BucketClass, rx, tx, crx, ctx CellID, band string, db, weight float64, times ObservationTimes, beacon bool, receiver uint64) ReportAdmission {
-	a := p.UpdateWithReceiverHash(bucket, rx, tx, crx, ctx, band, db, weight, times, beacon, receiver)
-	if p == nil || p.cw == nil || !a.Accepted() || !cwBand(band) || receiver == 0 || math.IsNaN(db) || math.IsInf(db, 0) || math.Abs(db) > 1000 {
+	if p == nil {
+		return ReportAdmission{}
+	}
+	markCW := p.cw160 && !beacon && normalizeMode(mode) == "CW" && normalizeBand(band) == "160m"
+	a := p.combined.updateReport(rx, tx, crx, ctx, band, db, weight, &times, receiver, beacon, bucket, markCW)
+	if p.cw == nil || !a.Accepted() || !cwBand(band) || receiver == 0 || math.IsNaN(db) || math.IsInf(db, 0) || math.Abs(db) > 1000 {
 		return a
 	}
 	idx, ok := p.combined.bandIndex.Lookup(band)
@@ -82,7 +86,7 @@ func (p *Predictor) UpdateModeWithReceiverHash(mode string, bucket BucketClass, 
 			h.reset(bin)
 			return a
 		}
-		h.store.updateReport(rx, tx, crx, ctx, band, db, weight, &times, receiver, beacon, bucket)
+		h.store.updateReport(rx, tx, crx, ctx, band, db, weight, &times, receiver, beacon, bucket, false)
 	}
 	return a
 }

@@ -94,7 +94,7 @@ prop_prior_fallback:
   beacon_snr_offset_db: 0.0
   # Rolling hourly horizon for SHOW PROP outlooks (1..24).
   forecast_hours: 24
-  # Supported HF skywave bands (80m-10m). 160m stays owned by native_160m_fallback.
+  # Supported HF skywave bands (80m-10m). 160m uses cw_160m below, then native_160m_fallback.
   center_frequencies_mhz:
     - 3.75
     - 5.37
@@ -124,6 +124,15 @@ prop_prior_fallback:
     receiver_corr: 0.5
     prior_sigma_floor_db: 4.0
     prior_sigma_ceil_db: 30.0
+  # 160m CW ratings with some live reports but fewer than min_observation_count.
+  # The path needs a recent CW report. Ratings run from UNLIKELY to HIGH, never CLOSED.
+  # All other 160m paths keep their existing rules. Changes need a restart.
+  # Remove this block or set sparse_blend_enabled: false to return to the sunlight rule.
+  cw_160m:
+    sparse_blend_enabled: true
+    # Assumed spread (dB) of live reports. Smaller values trust live reports more (5..60).
+    obs_sigma_db: 10.0
+    center_frequency_mhz: 1.836
 
 # Live space-weather feed pollers for internal/propprior's causal
 # SpaceWeatherStore (GFZ Hp30/Fobs + NOAA F10.7/Kp/RTSW/Kyoto/Geospace).

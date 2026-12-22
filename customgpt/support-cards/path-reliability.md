@@ -105,11 +105,18 @@ inspect user-visible diagnostics:
   open/closed results; beacon receive-only forms have a `b` prefix. `ppcap`,
   `ppaln`, `ppup`, and `ppop` identify prior-only closed, sparse alignment,
   one-tier upgrade and no-p50 open decisions. They are not QSO probabilities.
+- `cw160|blend|p50/model` identifies a 160m CW path with recent CW reports below
+  the live floor, blended with SondaML when `prop_prior_fallback.cw_160m` is
+  enabled. It runs from UNLIKELY to HIGH and is never CLOSED. A Workable or Favorable 160m CW rating can reflect recent reception between your
+  surrounding area and the DX region. It may incorporate
+  reports from other modes and the reverse direction. Actual reception depends on
+  your station, local noise, antennas and the individual DX station.
+  Private configurations without the block keep the sunlight rule.
 - `brx` identifies beacon receive-only prediction: it uses the DX-to-user leg
   and the user's noise penalty. PATH filtering and display use that same result.
 - `Path predictions (5m)` retains `voacap_*` counter names for compatibility
   even though the current prior is SondaML; it also reports `bayesian_fused`,
-  `bayesian_closed`, native 160m and beacon counters. The `Sparse p50 VOACAP
+  `bayesian_closed`, `cw160_blend`, native 160m and beacon counters. The `Sparse p50 VOACAP
   (5m)` and `VOACAP p50 compare (5m)` names remain diagnostic log names, not
   proof that the removed VOACAP runtime is active.
 - `very_low_count` in the sparse trace is selected by

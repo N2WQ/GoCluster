@@ -18,6 +18,17 @@ The command writes `scorecard.json` and `scorecard.md`. Review the manifest, inp
 - `-max-neg-per-band-hour` caps sampled non-heard pairs. `-adj-res2` enables the adjacent-res-2 comparison; `-exact-res2-only` evaluates unstarved exact res-2 without neighbor pooling.
 - `-cw-comparison` runs a separate one-hour protocol. See [CW comparison](CW.md) for its constraints and output. The CW route does not apply `-exact-res2-only`; do not interpret the combined flags as that experiment.
 
+## 160m CW replay
+
+`-cw160` replays 160m CW only. It withholds each of five receiver groups in its
+own run, rates held-out reports and inferred-silent paths with the production
+code, and writes `cw160_rows.csv.gz` and `cw160_summary.json`. The rows contain
+callsigns and coordinates. Score them with
+`python scripts/research/cw160/evaluate.py ROWS OUT.json` (NumPy and Polars).
+Add `--baseline-from DEV_ROWS` to fit the distance-and-sunlight comparison on
+development rows; captures from 2026-12-13 onward require it.
+An inferred-silent path is not proof that the band was closed.
+
 Run `go run ./cmd/prop_loro -h` for the current defaults and flag descriptions.
 
 ## Cohorts and interpretation

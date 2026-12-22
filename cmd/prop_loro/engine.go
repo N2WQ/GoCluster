@@ -596,8 +596,14 @@ func (e *loroEngine) processSpot(rec capturedSpot) error {
 		// Train fold: feed production Predictor identically to live GoCluster.
 		bucket := pathreliability.BucketForIngest(rec.mode)
 		if bucket != pathreliability.BucketNone {
-			adm := e.predictor.UpdateWithReceiverHash(
-				bucket, deFine, dxFine, deCoarse, dxCoarse, rec.band, rec.ft8DB, 1.0,
+			// The 160m CW blend needs the original mode. Other bands keep the
+			// established mode-free scorecard input.
+			trainMode := ""
+			if rec.band == "160m" {
+				trainMode = rec.mode
+			}
+			adm := e.predictor.UpdateModeWithReceiverHash(
+				trainMode, bucket, deFine, dxFine, deCoarse, dxCoarse, rec.band, rec.ft8DB, 1.0,
 				pathreliability.ObservationTimes{ObservedAt: obsTime, ArrivedAt: arrTime},
 				rec.isBeacon, rec.deHash,
 			)
@@ -664,6 +670,15 @@ func (e *loroEngine) processSpot(rec capturedSpot) error {
 	}
 	todayFinal := applyFinalClassDecision(todayBase, req, ppForecast, hasForecast, e.ppCfg, arrTime)
 	res1Final := applyFinalClassDecision(res1Base, req, ppForecast, hasForecast, e.ppCfg, arrTime)
+	// The adjacent-cell store keeps no CW provenance, so that comparison leaves
+	// the blend out of every arm.
+	if e.shadowFine == nil && hasSW && rec.band == "160m" && e.ppCfg.CW160BlendEnabled() && rec.mode == "CW" && !rec.isBeacon {
+		if fc, _, ok := e.evalPropPrior(deEP, dxEP, cw160ReplayBand, rec.mode, false, arrTime, sw); ok {
+			ppForecast = fc // diagnostics only; hasForecast keeps its HF meaning
+			todayFinal = finalCW160Decision(todayBase, req, fc, true, e.ppCfg, arrTime)
+			res1Final = finalCW160Decision(res1Base, req, fc, true, e.ppCfg, arrTime)
+		}
+	}
 
 	obsClass := pathreliability.ClassForDB(rec.ft8DB, rec.mode, e.pathCfg)
 	todayClass := finalClassFromResult(todayFinal)
@@ -953,6 +968,10 @@ func (e *loroEngine) recordRetained160m(base, final pathreliability.Result) {
 		e.native160.LiveCombined++
 		return
 	}
+	if final.CW160Blend {
+		e.native160.CWBlend++
+		return
+	}
 	if final.Source != pathreliability.SourceNative160 {
 		e.native160.Insufficient++
 		return
@@ -984,7 +1003,14 @@ func (e *loroEngine) evalPropPrior(
 	utc time.Time,
 	sw swSnapshot,
 ) (pathreliability.VOACAPCachedForecast, float64, bool) {
-	freqMHz := e.ppBandFreq[bandIdx]
+	freqMHz := 0.0
+	if bandIdx == cw160ReplayBand {
+		if e.ppFB.CW160 != nil {
+			freqMHz = e.ppFB.CW160.CenterFrequencyMHz
+		}
+	} else {
+		freqMHz = e.ppBandFreq[bandIdx]
+	}
 	if freqMHz <= 0 || e.ppModel == nil {
 		return pathreliability.VOACAPCachedForecast{}, 0, false
 	}

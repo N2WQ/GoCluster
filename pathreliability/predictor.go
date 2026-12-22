@@ -11,6 +11,7 @@ import "time"
 // Predictor coordinates store access and presentation mapping.
 type Predictor struct {
 	cw       *cwHistory
+	cw160    bool
 	combined *Store
 	cfg      Config
 }
@@ -21,6 +22,7 @@ func NewPredictor(cfg Config, bands []string) *Predictor {
 	p := &Predictor{
 		combined: NewStore(cfg, bands),
 		cfg:      cfg,
+		cw160:    cfg.CW160BlendEnabled(),
 	}
 	if cfg.Enabled && cfg.CWAgreementEnabled {
 		p.cw = newCWHistory(cfg, p.combined.bandIndex)
@@ -41,7 +43,7 @@ func (p *Predictor) Update(bucket BucketClass, receiverCell, senderCell CellID, 
 	if p == nil {
 		return ReportAdmission{}
 	}
-	return p.combined.updateReport(receiverCell, senderCell, receiverCoarse, senderCoarse, band, ft8dB, weight, &times, 0, isBeacon, bucket)
+	return p.combined.updateReport(receiverCell, senderCell, receiverCoarse, senderCoarse, band, ft8dB, weight, &times, 0, isBeacon, bucket, false)
 }
 
 // UpdateWithReceiverHash ingests a spot contribution and attributes capped
@@ -50,7 +52,7 @@ func (p *Predictor) UpdateWithReceiverHash(bucket BucketClass, receiverCell, sen
 	if p == nil {
 		return ReportAdmission{}
 	}
-	return p.combined.updateReport(receiverCell, senderCell, receiverCoarse, senderCoarse, band, ft8dB, weight, &times, receiverHash, isBeacon, bucket)
+	return p.combined.updateReport(receiverCell, senderCell, receiverCoarse, senderCoarse, band, ft8dB, weight, &times, receiverHash, isBeacon, bucket, false)
 }
 
 // AdmissionStats reports input outcomes once per report, before fine/coarse
@@ -111,11 +113,15 @@ func (r InsufficientReason) String() string {
 type Result struct {
 	// Nonzero only on selected live CW evidence. Fallback may replace the result.
 	cwHighDB float64
-	Glyph    string
-	Class    string
-	P50DB    float64
-	HasP50   bool
-	P50Glyph string
+	// recentCW marks a selected distribution holding a fresh ordinary CW report.
+	recentCW bool
+	// CW160Blend marks the sparse 160m CW blend for counters and diagnostics.
+	CW160Blend bool
+	Glyph      string
+	Class      string
+	P50DB      float64
+	HasP50     bool
+	P50Glyph   string
 	// Observed provenance is independent of fallback forecasts and display time.
 	ObservedSamplingUnix          int64
 	HasObservedSamplingTime       bool
@@ -271,6 +277,7 @@ func (p *Predictor) predictWithSelectedEvidence(userCell, dxCell CellID, userCoa
 			Source:                        SourceInsufficient,
 			BeaconRX:                      beaconRX,
 			InsufficientReason:            reason,
+			recentCW:                      sample.recentCW,
 		}
 	}
 
@@ -523,7 +530,8 @@ func (p *Predictor) selectedFromStore(store *Store, userCell, dxCell CellID, use
 	}
 	var query candidateQuery
 	store.lookupQueryInto(userCell, dxCell, userCoarse, dxCoarse, band, now, !beacon, sampleDistribution, &query)
-	selected := query.selectPopulation(p.cfg, p.maxPredictionAgeSeconds(store, band), beacon)
+	maxAge := p.maxPredictionAgeSeconds(store, band)
+	selected := query.selectPopulation(p.cfg, maxAge, beacon)
 	receive, transmit := query.sample(selected.receive), query.sample(selected.transmit)
 	reason := InsufficientNone
 	if selected.staleDropped {
@@ -546,6 +554,11 @@ func (p *Predictor) selectedFromStore(store *Store, userCell, dxCell CellID, use
 	} else {
 		merged, ok = mergeSamplesWithDistribution(receive, transmit, p.cfg, noisePenalty)
 	}
+	cwMaxAge := maxAge
+	if cwMaxAge <= 0 {
+		cwMaxAge = store.staleAfterSeconds(store.bandIndex.HalfLifeSeconds(band, p.cfg))
+	}
+	merged.recentCW = ok && (receive.freshCW(cwMaxAge) || transmit.freshCW(cwMaxAge))
 	merged.CappedReceiverCount, merged.CappedReceiverCapacity = query.receiverUnion(selected.receive, selected.transmit)
 	if !ok {
 		if reason == InsufficientNone {

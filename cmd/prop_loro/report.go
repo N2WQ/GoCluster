@@ -192,9 +192,9 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 	}
 	writePriorTable(&b, bandRows)
 
-	fmt.Fprintf(&b, "**160m (`native_160m_fallback`, excluded from HF skywave priors):** held_out=`%d`, live_combined=`%d`, native160_low=`%d`, native160_unlikely=`%d`, native160_closed(false_closed)=`%d`, insufficient=`%d`\n\n",
+	fmt.Fprintf(&b, "**160m (`native_160m_fallback`, excluded from HF skywave priors):** held_out=`%d`, live_combined=`%d`, native160_low=`%d`, native160_unlikely=`%d`, native160_closed(false_closed)=`%d`, cw160_blend=`%d`, insufficient=`%d`\n\n",
 		sc.Native160m.TotalHeldOut, sc.Native160m.LiveCombined, sc.Native160m.EmittedLow,
-		sc.Native160m.EmittedUnlk, sc.Native160m.EmittedClose, sc.Native160m.Insufficient)
+		sc.Native160m.EmittedUnlk, sc.Native160m.EmittedClose, sc.Native160m.CWBlend, sc.Native160m.Insufficient)
 
 	b.WriteString("## 4. Retained: Long-Haul & Polar DX (`d >= 6,000 km`, `20m` Polar, `20m` NA<->JA)\n\n")
 	dxKeys := []struct {

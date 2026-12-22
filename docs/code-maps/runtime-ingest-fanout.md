@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `e25d8dcac1bfe6ad`
+- Source fingerprint: `6b2eb8cf65093184`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -15,7 +15,7 @@
 | `dxcluster/internal/cluster` | `internal/cluster` | 68 | 247 |
 | `dxcluster/peer` | `peer` | 65 | 145 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
-| `dxcluster/telnet` | `telnet` | 97 | 211 |
+| `dxcluster/telnet` | `telnet` | 97 | 212 |
 
 ## In-Scope Package Edges
 
@@ -989,6 +989,7 @@ Test files:
 - `telnet/configuration_v7_integration_test.go`
 - `telnet/cty_grid_test.go`
 - `telnet/cty_jurisdiction_test.go`
+- `telnet/cw160_blend_test.go`
 - `telnet/cw_agreement_test.go`
 - `telnet/cw_publication_bench_test.go`
 - `telnet/cw_publication_test.go`
@@ -1160,6 +1161,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0453](../decisions/ADR-0453-160m-cw-sparse-blend.md) | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | `area:telnet, path:telnet` |
 | [ADR-0448](../decisions/ADR-0448-stabilizer-ambiguous-single-check.md) | Accepted | 2026-12-22 | call-correction, config, stabilizer | `path:internal/cluster, path:spot` |
 | [ADR-0447](../decisions/ADR-0447-cw-own-support-retention.md) | Accepted | 2026-12-22 | call-correction, config, replay | `path:internal/cluster` |
 | [ADR-0446](../decisions/ADR-0446-replay-live-cw-retention.md) | Accepted | 2026-12-21 | replay, call-correction | `path:internal/cluster` |

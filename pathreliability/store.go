@@ -33,6 +33,11 @@ type receiverSlot struct {
 type bucket struct {
 	weight float64
 	count  uint32
+	// newestCW is the Unix second of the newest ordinary CW report whose level
+	// entered this bucket's active distribution; zero means none. It occupies
+	// alignment padding, so tracking adds no retained bytes. Only 160m reports
+	// set it, and only while the 160m CW blend is configured.
+	newestCW uint32
 	// recentRawUsable decays with this bucket and counts reports after the raw
 	// numerical boundary, before cap admission. It is never signal weight.
 	recentRawUsable float64
@@ -103,13 +108,13 @@ func NewStore(cfg Config, bands []string) *Store {
 // contribution trust to the normalized receiving station identity hash.
 // A zero hash is intentionally unattributed and does not add capped trust.
 func (s *Store) UpdateWithReceiverHash(receiverCell, senderCell CellID, receiverCoarse, senderCoarse CellID, band string, ft8DB float64, weight float64, times ObservationTimes, receiverHash uint64) ReportAdmission {
-	return s.updateReport(receiverCell, senderCell, receiverCoarse, senderCoarse, band, ft8DB, weight, &times, receiverHash, false, BucketCombined)
+	return s.updateReport(receiverCell, senderCell, receiverCoarse, senderCoarse, band, ft8DB, weight, &times, receiverHash, false, BucketCombined, false)
 }
 
 // updateReport validates original input before applying an optional predictor
 // beacon limit. One entry owns validation, diagnostics, and fine/coarse writes;
 // its outcome is recorded once, independently of bucket or cap admission.
-func (s *Store) updateReport(receiverCell, senderCell CellID, receiverCoarse, senderCoarse CellID, band string, ft8DB float64, weight float64, times *ObservationTimes, receiverHash uint64, isBeacon bool, class BucketClass) ReportAdmission {
+func (s *Store) updateReport(receiverCell, senderCell CellID, receiverCoarse, senderCoarse CellID, band string, ft8DB float64, weight float64, times *ObservationTimes, receiverHash uint64, isBeacon bool, class BucketClass, markCW bool) ReportAdmission {
 	if s == nil || !s.cfg.Enabled || class != BucketCombined {
 		return ReportAdmission{Status: AdmissionInactive}
 	}
@@ -137,10 +142,10 @@ func (s *Store) updateReport(receiverCell, senderCell CellID, receiverCoarse, se
 	if receiverCell == InvalidCell || senderCell == InvalidCell {
 		// Still allow coarse update when fine cells are missing.
 	} else {
-		s.updateBucket(packKey(receiverCell, senderCell, idx), weight, mass, count, observedSec, arrivedSec, halfLife, receiverHash, s.cfg.ReceiverFineSlots, snrBin)
+		s.updateBucket(packKey(receiverCell, senderCell, idx), weight, mass, count, observedSec, arrivedSec, halfLife, receiverHash, s.cfg.ReceiverFineSlots, snrBin, markCW)
 	}
 	if receiverCoarse != InvalidCell && senderCoarse != InvalidCell {
-		s.updateBucket(packCoarseKey(receiverCoarse, senderCoarse, idx), weight, mass, count, observedSec, arrivedSec, halfLife, receiverHash, s.cfg.ReceiverCoarseSlots, snrBin)
+		s.updateBucket(packCoarseKey(receiverCoarse, senderCoarse, idx), weight, mass, count, observedSec, arrivedSec, halfLife, receiverHash, s.cfg.ReceiverCoarseSlots, snrBin, markCW)
 	}
 	return admission
 }
@@ -148,7 +153,7 @@ func (s *Store) updateReport(receiverCell, senderCell CellID, receiverCoarse, se
 // updateBucket ages existing and incoming evidence to one monotonic accounting
 // reference. Count/freshness describe eligible raw reports, independently of
 // usable histogram mass and receiver admission.
-func (s *Store) updateBucket(key uint64, weight, mass, count float64, observedSec, arrivedSec int64, halfLifeSec int, receiverHash uint64, receiverSlots int, snrBin int) {
+func (s *Store) updateBucket(key uint64, weight, mass, count float64, observedSec, arrivedSec int64, halfLifeSec int, receiverHash uint64, receiverSlots int, snrBin int, markCW bool) {
 	if key == 0 {
 		return
 	}
@@ -207,8 +212,13 @@ func (s *Store) updateBucket(key uint64, weight, mass, count float64, observedSe
 	if !activeCapped {
 		b.snrBins[snrBin] = rawBin
 	}
+	entered := !activeCapped
 	if s.cfg.ReceiverContributionMode != ReceiverContributionOff {
-		b.updateCapped(mass, count, reference, receiverHash, receiverSlots, &s.cfg, snrBin)
+		admitted := b.updateCapped(mass, count, reference, receiverHash, receiverSlots, &s.cfg, snrBin)
+		entered = entered || admitted
+	}
+	if markCW && entered && observedSec > 0 && observedSec <= math.MaxUint32 {
+		b.newestCW = max(b.newestCW, uint32(observedSec))
 	}
 }
 
@@ -220,13 +230,14 @@ func finitePositiveSum(current, increment float64) bool {
 // updateCapped previews receiver ownership and the final weighted increment.
 // No allocation or eviction occurs until that increment is safe. Raw usable
 // mass remains recorded when only cap scaling makes the capped mass unusable.
-func (b *bucket) updateCapped(mass, count float64, reference int64, receiverHash uint64, receiverSlots int, cfg *Config, snrBin int) {
+// The result reports whether the capped lane accepted any of this report.
+func (b *bucket) updateCapped(mass, count float64, reference int64, receiverHash uint64, receiverSlots int, cfg *Config, snrBin int) bool {
 	if cfg.ReceiverContributionMode == ReceiverContributionOff || receiverHash == 0 || receiverSlots <= 0 || cfg.ReceiverMaxEffectiveWeight <= 0 || cfg.ReceiverMaxEffectiveCount == 0 {
-		return
+		return false
 	}
 	index := b.selectReceiverSlotIndex(receiverHash, receiverSlots)
 	if index < 0 {
-		return
+		return false
 	}
 	var previous receiverSlot
 	if slot := b.receiverSlotAt(index, false); slot != nil && slot.hash == receiverHash {
@@ -235,18 +246,18 @@ func (b *bucket) updateCapped(mass, count float64, reference int64, receiverHash
 	remainingWeight := cfg.ReceiverMaxEffectiveWeight - previous.weight
 	remainingCount := float64(cfg.ReceiverMaxEffectiveCount) - previous.count
 	if remainingWeight <= effectiveCountEpsilon || remainingCount <= effectiveCountEpsilon {
-		return
+		return false
 	}
 	fraction := math.Min(1, remainingWeight/mass)
 	if count > 0 {
 		fraction = math.Min(fraction, remainingCount/count)
 	}
 	if !(fraction > effectiveCountEpsilon) {
-		return
+		return false
 	}
 	acceptedWeight, acceptedCount := mass*fraction, count*fraction
 	if !usableHistogramIncrement(acceptedWeight) || !finitePositiveSum(b.cappedWeight, acceptedWeight) || !finitePositiveSum(previous.weight, acceptedWeight) {
-		return
+		return false
 	}
 	activeCapped := cfg.ReceiverContributionMode == ReceiverContributionEnforce
 	var cappedBin float32
@@ -254,7 +265,7 @@ func (b *bucket) updateCapped(mass, count float64, reference int64, receiverHash
 		var safe bool
 		cappedBin, safe = b.snrBins.addition(snrBin, acceptedWeight)
 		if !safe {
-			return
+			return false
 		}
 	}
 	slot := b.receiverSlotAt(index, true)
@@ -264,6 +275,7 @@ func (b *bucket) updateCapped(mass, count float64, reference int64, receiverHash
 	if activeCapped {
 		b.snrBins[snrBin] = cappedBin
 	}
+	return true
 }
 
 func (b *bucket) decayReceiverSlots(decay float64, receiverSlots int) {
@@ -366,6 +378,11 @@ type Sample struct {
 	CappedReceiverCount    uint32
 	CappedReceiverCapacity uint32
 	CapLimited             bool
+	// CW provenance of the distribution. cwAgeSec is valid only with hasCW;
+	// recentCW is decided once, on the selected evidence.
+	cwAgeSec int64
+	hasCW    bool
+	recentCW bool
 }
 
 type sampleWithBins struct {
@@ -383,6 +400,7 @@ type bucketCapture struct {
 	weight                       float64
 	recentRawUsable              float64
 	count                        uint32
+	newestCW                     uint32
 	reference, newestObservation int64
 	cappedWeight, cappedCount    float64
 	bins                         snrHistogram
@@ -411,7 +429,7 @@ func (s *Store) captureBucketInto(key uint64, receiverSlots int, distribution bo
 	if b == nil {
 		return
 	}
-	*capture = bucketCapture{present: true, weight: b.weight, count: b.count, recentRawUsable: b.recentRawUsable,
+	*capture = bucketCapture{present: true, weight: b.weight, count: b.count, newestCW: b.newestCW, recentRawUsable: b.recentRawUsable,
 		reference: b.lastUpdate, newestObservation: b.newestObservation,
 		cappedWeight: b.cappedWeight, cappedCount: b.cappedCount}
 	if distribution {
@@ -519,6 +537,10 @@ func (s *Store) evaluateCaptureInto(capture *bucketCapture, halfLife int, refere
 		ObservationCount: capture.count, RawCount: capture.count, RawWeight: rawWeight,
 		CappedCount: cappedCount, CappedWeight: cappedWeight,
 		CappedReceiverCount: receiverCount, CappedReceiverCapacity: capacity, CapLimited: capLimited}
+	if capture.newestCW != 0 {
+		result.hasCW = true
+		result.cwAgeSec = nonnegativeSecondsSince(reference, int64(capture.newestCW))
+	}
 	if math.IsNaN(activeWeight) || math.IsInf(activeWeight, 0) || activeWeight < 0 {
 		result.distributionUnavailable = detail != sampleScalars
 		return state
