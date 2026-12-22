@@ -86,6 +86,8 @@ $env:CHROMIUM_CHANNEL = "msedge"
 node --test test/filters.cjs test/responsive.cjs test/whospotsme.cjs
 ```
 
+For any stylesheet change, also run `node --test test/stylesheet.test.cjs`. It needs no browser and rejects text sizes, corner radii and colours that are not on the console's scale.
+
 For a responsive release, check the candidate bundle in a desktop browser at 400% zoom from a 1280 CSS-pixel viewport. Tab through the toolbar, a drawer and a dialog. Check that focused controls can be seen and operated, and that horizontal scrolling stays inside content that needs it, such as the Openings grid.
 
 Verify real-device behavior on an iPhone in Safari using an authorized test host serving the candidate assets. Open the console in Replay, expand the command dock, and check that you can scroll between the spot list and the dock in both orientations. Open Filters and Post a spot, enter text, rotate while editing, and check that the text is retained. With the keyboard visible, bring the focused field and the dialog actions into view. Repeat with Safari's bars expanded and collapsed. Record the iPhone model, iOS version, asset hashes, and result. Replay leaves posting disabled. The simulated node tests submission.
