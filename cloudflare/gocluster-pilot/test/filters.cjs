@@ -7,7 +7,7 @@ const { chromium } = require("playwright-core");
 
 const site = pathToFileURL(path.resolve(__dirname, "../site/index.html")).href;
 const lab = pathToFileURL(path.resolve(__dirname, "../../gocluster-site/site/filter-lab/index.html")).href;
-const capture = readFileSync(path.join(__dirname, "../site/replay/session.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+const capture = readFileSync(path.join(__dirname, "fixtures/session.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
 const rule = (slot, expr, action = "pass") => ({ slot, action, expr });
 const cw = rule(1, "MODE=CW");
 const rtty = rule(1, "MODE=RTTY");
@@ -778,7 +778,8 @@ test("Openings rows follow the band strip, including quiet bands and filter prev
   await page.getByText("No bands match your filters.", { exact: true }).waitFor();
   // The switch row and the draft cue stay above the message.
   await tagsSwitch(page).waitFor();
-  assert.equal(await page.locator(".op-cue").textContent(), "Using your edited filters");
+  // The cue follows the grid's own rules, which wait for typing to settle.
+  await page.locator(".op-cue").getByText("Using your edited filters", { exact: true }).waitFor();
   assert.equal(await page.locator(".op-head + .op-scroll").getByText("No bands match your filters.", { exact: true }).count(), 1);
 });
 
@@ -5027,7 +5028,7 @@ test("a band button that disappears while focused hands focus to All; focus else
 });
 
 // ------------------------------------------------ Club Log on band badges (ADR-0438)
-// The replay capture has no Club Log fields: set ranks on the fed reports,
+// The test capture has no Club Log fields: set ranks on the fed reports,
 // then re-render explicitly.
 async function setRanks(page, ranks) {
   await page.evaluate(ranks => {
@@ -5134,8 +5135,7 @@ test("band badge Club Log symbols follow buffer eviction and replay", async t =>
   assert.equal(await page.evaluate(() => cluster.sample.some(s => s.dxCall === "K1RANK")), false);
   await page.waitForFunction(() => !document.querySelector('.bandstrip .bt[data-band="15m"] .club-glyph'));
   assert.equal(await badge(page, "15m").locator(".bc").textContent(), "1");
-  // Replay counts every report, ranked ones included (the capture is old, so
-  // make the first report recent).
+  // Replay counts every report, ranked ones included.
   await page.evaluate(records => cluster.startReplay(records.map(record => JSON.stringify(record)).join("\n"), "Local fixture"), capture);
   await page.waitForFunction(() => S.snap.conn.mode === "replay" && cluster.sample.length > 0);
   const replayBand = await page.evaluate(() => cluster.sample[0].band);

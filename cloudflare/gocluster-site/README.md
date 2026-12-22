@@ -54,6 +54,13 @@ The initial site assets were uploaded at `2026-11-28T17:56:51-05:00` in Worker
 version `f85893bf-e59f-45d5-87fb-e04dca967544`. The first verified public load
 of those assets at `www.n2wq.com` was at `2026-11-28T18:07:23-05:00`.
 
+The console pictures in the guide and on the home page come from
+[`guide-pictures.cjs`](../gocluster-pilot/scripts/guide-pictures.cjs), which
+uses made-up traffic and opens no network connection. After a visible console
+change, retake them, look at each one, change the `?v=` on their links, and copy
+the marker positions it prints into `assets/homepage.css`. Browsers keep guide
+pictures for 7 days, so an unchanged link can show an old picture.
+
 Run `python check-page-dates.py` from this directory before previewing. Review
 the edited pages against their source history too. The checker compares the
 published date fields and cannot tell whether a content edit left all of them

@@ -1,6 +1,6 @@
 # GoCluster production browser console
 
-Open the [production console](https://ui.n2wq.com/). Choose **Live** and enter your callsign and SSID. Use the same callsign and SSID as your logger to share its profile. **Replay** opens recorded data without a cluster connection. Live is public and uses the same callsign login as Telnet.
+Open the [production console](https://ui.n2wq.com/). Choose **Live** and enter your callsign and SSID. Use the same callsign and SSID as your logger to share its profile. **Replay** plays made-up spots without a cluster connection. Live is public and uses the same callsign login as Telnet.
 
 The dot on the turquoise GoCluster signal at the top left shows your cluster connection state: white means not connected (including Replay), yellow means connecting, and green means connected. Select the signal to open the login dialog. The console uses locally served Atkinson Hyperlegible Mono for radio data and Atkinson Hyperlegible Next for controls and descriptive text. The blue globe beside the server version marks a browser-only session. Blue arrows mean a browser and a Telnet logger are connected on the same callsign and SSID and share one profile.
 
@@ -102,8 +102,14 @@ becomes excluded, the display returns to **All**.
 When the current filter profile is unavailable, the console keeps the band
 buttons available and labels the counts unavailable. A native CC session shows
 counts only when you preview a valid GO draft, which the preview notice labels as GO.
-Replay shows activity from the capture and ages recorded timestamps against the
-current clock.
+Replay plays its spots as if they were arriving now, so ages, band counts,
+Openings and the bandmap fill as it runs. Spot details keep the recorded time in
+the Time tooltip, and replayed History rows show their recorded times.
+
+The bundled capture is about two minutes of made-up traffic written by
+[`scripts/generate-replay.mjs`](scripts/generate-replay.mjs). Its callsigns end
+in `QRA` to `QUZ`, which are not normally issued. After changing the script, run
+it, then update the manifest's hash and size for `replay/session.jsonl`.
 
 ## Read the Band Map
 

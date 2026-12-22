@@ -2437,6 +2437,7 @@ const CONN = (() => {
       if (!this.loginCall) return;
       this.cancelRetry();
       this.manual = false; this.fatal = false; this.accessExpired = false; this.error = null; this.retry.attempt = 0;
+      if (this.mode !== "live") this.resetData();
       this.mode = "live";
       if (this.ws) this.closeSocket();
       this.open();
@@ -2453,6 +2454,8 @@ const CONN = (() => {
     }
     resetData() {
       this.clearConnectionViews();
+      // Spots still waiting to be shown belong to the feed being left.
+      clearTimeout(this.spotTimer); this.spotTimer = null; this.spotBuf = [];
       this.cfg = null; this.cfgDoc = ""; this.cfgError = ""; this.presets = []; this.presetsLoaded = false;
       this.sample = []; this.evictedT = -Infinity; this.stale = false; this.needsReview = false; this.pausedUntil = 0;
       this.history = { status: "idle", note: "", command: "", pages: [], token: null, source: "" };
@@ -2584,7 +2587,9 @@ const CONN = (() => {
     onSpot(s) {
       // Stamp receipt before batching. Keep source times for original reports.
       s.receivedAt = Date.now();
-      if (s.t == null) s.t = s.receivedAt;
+      // A capture plays as if its spots were arriving now, so ages, band counts,
+      // Openings and the bandmap agree (ADR-0452). timeNs keeps the recorded time.
+      if (s.t == null || this.mode === "replay") s.t = s.receivedAt;
       this.spotBuf.push(s);
       if (!this.spotTimer) this.spotTimer = setTimeout(() => this.flushSpots(), 150);
     }

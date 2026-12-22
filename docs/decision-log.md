@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0452 | Generated Replay traffic and guide pictures | Accepted | 2026-12-22 | console, website | none | none | [ADR-0452](decisions/ADR-0452-generated-replay-and-pictures.md) |
 | ADR-0451 | One type and corner scale and named console colours | Accepted | 2026-12-22 | console, ui | none | none | [ADR-0451](decisions/ADR-0451-console-style-scale.md) |
 | ADR-0450 | Spot ages and History band search | Accepted | 2026-12-22 | console, ui | none | none | [ADR-0450](decisions/ADR-0450-spot-ages-history-band.md) |
 | ADR-0449 | Spot columns fit the list | Accepted | 2026-12-22 | console, ui | none | none | [ADR-0449](decisions/ADR-0449-fitted-spot-columns.md) |

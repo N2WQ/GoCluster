@@ -8,7 +8,7 @@ const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright-core");
 
 const site = pathToFileURL(path.resolve(__dirname, "../site/index.html")).href;
-const capture = readFileSync(path.join(__dirname, "../site/replay/session.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+const capture = readFileSync(path.join(__dirname, "fixtures/session.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
 let browser;
 
 before(async () => {

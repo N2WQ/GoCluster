@@ -83,7 +83,7 @@ $testDeps = Join-Path ([System.IO.Path]::GetTempPath()) "gocluster-worker-tests"
 npm install --prefix $testDeps miniflare@5.20261123.0-beta ws@8.21.0 playwright-core@1.56.1
 $env:NODE_PATH = Join-Path $testDeps "node_modules"
 $env:CHROMIUM_CHANNEL = "msedge"
-node --test test/filters.cjs test/responsive.cjs test/whospotsme.cjs
+node --test test/filters.cjs test/responsive.cjs test/whospotsme.cjs test/replay.cjs
 ```
 
 For any stylesheet change, also run `node --test test/stylesheet.test.cjs`. It needs no browser and rejects text sizes, corner radii and colours that are not on the console's scale.

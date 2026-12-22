@@ -7,7 +7,7 @@ const { chromium } = require("playwright-core");
 
 const site = path.resolve(__dirname, "../site");
 const index = pathToFileURL(path.join(site, "index.html")).href;
-const capture = readFileSync(path.join(site, "replay/session.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+const capture = readFileSync(path.join(__dirname, "fixtures/session.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
 const short = { width: 844, height: 260 };
 let browser;
 
