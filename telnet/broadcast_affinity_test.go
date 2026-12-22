@@ -65,9 +65,9 @@ func TestBroadcastOrderDuringMembershipChurn(t *testing.T) {
 			s.shardsDirty.Store(true)
 			old := s.cachedClientShards()
 			survivor, removed := old[1][0], old[0][0]
-			first := spot.NewSpot("N0CALL", "K1ABC", 14020, "CW")
+			first := spot.NewSpot("G0CLTR", "K1ABC", 14020, "CW")
 			first.Comment = "older"
-			second := spot.NewSpot("N0CALL", "K1ABC", 14020, "CW")
+			second := spot.NewSpot("G0CLTR", "K1ABC", 14020, "CW")
 			second.Comment = "newer"
 			s.broadcastSpot(newTestBroadcastPayload(first, time.Time{}, true, true, true))
 			s.clientsMutex.Lock()
@@ -80,7 +80,7 @@ func TestBroadcastOrderDuringMembershipChurn(t *testing.T) {
 			s.clientsMutex.Unlock()
 			s.broadcastSpot(newTestBroadcastPayload(second, time.Time{}, true, true, true))
 			marker := newBroadcastWorkerTestClient(s, 8)
-			markerSpot := spot.NewSpot("N0CALL", "W1XYZ", 14020, "CW")
+			markerSpot := spot.NewSpot("G0CLTR", "W1XYZ", 14020, "CW")
 			markers := 1
 			if batching {
 				markers = s.batchMax - len(s.workerQueues[0])%s.batchMax

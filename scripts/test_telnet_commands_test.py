@@ -135,7 +135,7 @@ class LoginFixtures(unittest.TestCase):
     def test_login_requires_correlated_session_identity(self):
         for cls in (HARNESS.Session, HARNESS.V7Session):
             for response, identity, success in (
-                (b"Welcome to N0CALL, K1ABC-01.\r\nUTC>", "K1ABC-01", True),
+                (b"Welcome to G0CLTR, K1ABC-01.\r\nUTC>", "K1ABC-01", True),
                 (b"Custom greeting\r\nUTC>", "K1ABC-01", True),
                 (b"Custom greeting\r\nUTC>", "K1ABC-02", False),
                 (b"Invalid call\r\nUTC>", None, False),

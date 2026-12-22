@@ -36,14 +36,14 @@ func TestDroppedCallLoggerWritesSeparateDailyFiles(t *testing.T) {
 		t.Fatalf("newDroppedCallLogger() error: %v", err)
 	}
 
-	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "N0CALL", "BAD!", "FT8", "source_parser")
+	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "G0CLTR", "BAD!", "FT8", "source_parser")
 	logger.LogNoLicense("pskreporter", "DE", "K1ABC", "K1ABC", "DL1ABC", "FT8", "fcc_uls")
 	logger.LogHarmonic("rbn", "K1ABC", "W1XYZ", "K1ABC", "CW", "corroborators=2_delta_db=18")
 	if err := logger.Close(); err != nil {
 		t.Fatalf("Close() error: %v", err)
 	}
 
-	assertDroppedLogLine(t, dir, "bad_de_dx", "source=rbn role=DX reason=invalid_callsign call=BAD! de=N0CALL dx=BAD! mode=FT8 detail=source_parser")
+	assertDroppedLogLine(t, dir, "bad_de_dx", "source=rbn role=DX reason=invalid_callsign call=BAD! de=G0CLTR dx=BAD! mode=FT8 detail=source_parser")
 	assertDroppedLogLine(t, dir, "no_license", "source=pskreporter role=DE reason=unlicensed_us call=K1ABC de=K1ABC dx=DL1ABC mode=FT8 detail=fcc_uls")
 	assertDroppedLogLine(t, dir, "harmonics", "source=rbn role=DX reason=harmonic call=K1ABC de=W1XYZ dx=K1ABC mode=CW detail=corroborators=2_delta_db=18")
 }
@@ -63,10 +63,10 @@ func TestDroppedCallLoggerDedupesWithinWindow(t *testing.T) {
 	now := time.Date(2026, 4, 21, 12, 0, 0, 0, time.UTC)
 	logger.badDEDXDedupe.now = func() time.Time { return now }
 
-	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "N0CALL", "BAD!", "FT8", "source_parser")
-	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "N0CALL", "BAD!", "FT8", "source_parser")
+	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "G0CLTR", "BAD!", "FT8", "source_parser")
+	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "G0CLTR", "BAD!", "FT8", "source_parser")
 	now = now.Add(61 * time.Second)
-	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "N0CALL", "BAD!", "FT8", "source_parser")
+	logger.LogBadCall("rbn", "DX", "invalid_callsign", "BAD!", "G0CLTR", "BAD!", "FT8", "source_parser")
 	if err := logger.Close(); err != nil {
 		t.Fatalf("Close() error: %v", err)
 	}

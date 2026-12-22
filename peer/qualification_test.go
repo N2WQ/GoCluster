@@ -117,7 +117,7 @@ func TestQualificationTopologyMixedStreamPreservesMembership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan, err := g.prepare(record, "N0CALL-1", "P0AAA", nil)
+		plan, err := g.prepare(record, "G0CLTR-1", "P0AAA", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestQualificationTopologyMixedStreamPreservesMembership(t *testing.T) {
 			t.Fatal(err)
 		}
 		counts[record.Action]++
-		plan, err := g.prepare(record, "N0CALL-1", "P0AAA", nil)
+		plan, err := g.prepare(record, "G0CLTR-1", "P0AAA", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

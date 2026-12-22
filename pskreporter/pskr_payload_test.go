@@ -19,7 +19,7 @@ func TestParsePSKRPayloadFastReorderedSkipsUnusedFields(t *testing.T) {
 		"sl":"FN42ab",
 		"f":14074000,
 		"b":"20m",
-		"rc":"n0call"
+		"rc":"g0cltr"
 	}`)
 
 	got, ok := parsePSKRPayloadFast(payload)
@@ -32,7 +32,7 @@ func TestParsePSKRPayloadFastReorderedSkipsUnusedFields(t *testing.T) {
 	if mode, ok := got.modeInfo(); !ok || mode.canonical != "FT8" || mode.variant != "FT8" {
 		t.Fatalf("unexpected mode info: %+v ok=%v", mode, ok)
 	}
-	if got.senderCallString() != "k1abc" || got.receiverCallString() != "n0call" {
+	if got.senderCallString() != "k1abc" || got.receiverCallString() != "g0cltr" {
 		t.Fatalf("unexpected calls sender=%q receiver=%q", got.senderCallString(), got.receiverCallString())
 	}
 	if got.senderGridString() != "FN42AB" || got.receiverGridString() != "EM10BC" {
@@ -41,7 +41,7 @@ func TestParsePSKRPayloadFastReorderedSkipsUnusedFields(t *testing.T) {
 }
 
 func TestParsePSKRPayloadFastDuplicateFieldsLastWins(t *testing.T) {
-	payload := []byte(`{"f":14074000,"md":"PACKET","md":"PSK31","rp":0,"rp":5,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`)
+	payload := []byte(`{"f":14074000,"md":"PACKET","md":"PSK31","rp":0,"rp":5,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`)
 
 	got, ok := parsePSKRPayloadFast(payload)
 	if !ok {
@@ -57,7 +57,7 @@ func TestParsePSKRPayloadFastDuplicateFieldsLastWins(t *testing.T) {
 }
 
 func TestParsePSKRPayloadFastEscapedStringFallsBack(t *testing.T) {
-	payload := []byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1\u0041BC","rc":"N0CALL"}`)
+	payload := []byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1\u0041BC","rc":"G0CLTR"}`)
 	if _, ok := parsePSKRPayloadFast(payload); ok {
 		t.Fatal("expected escaped string to require compatibility fallback")
 	}
@@ -75,7 +75,7 @@ func TestParsePSKRPayloadFastSkippedKnownFieldWrongTypeFallsBack(t *testing.T) {
 	if _, ok := parsePSKRPayloadFast(payload); ok {
 		t.Fatal("expected case-variant skipped field to require compatibility fallback")
 	}
-	payload = []byte(`{"b":0,"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`)
+	payload = []byte(`{"b":0,"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`)
 	if _, ok := parsePSKRPayloadFast(payload); ok {
 		t.Fatal("expected wrong-type skipped field to require compatibility fallback")
 	}
@@ -83,7 +83,7 @@ func TestParsePSKRPayloadFastSkippedKnownFieldWrongTypeFallsBack(t *testing.T) {
 
 func TestHandlePayloadUsesCompatForEscapedString(t *testing.T) {
 	client := NewClient("localhost", 1883, nil, "", 1, 0, 0, 0, nil, nil, false, 2, 0)
-	payload := []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":5,"t":%d,"sc":"K1\u0041BC","rc":"N0CALL","sl":"FN42","rl":"EM10"}`, time.Now().Add(-time.Minute).Unix()))
+	payload := []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":5,"t":%d,"sc":"K1\u0041BC","rc":"G0CLTR","sl":"FN42","rl":"EM10"}`, time.Now().Add(-time.Minute).Unix()))
 
 	client.handlePayload(payload)
 
@@ -98,17 +98,17 @@ func TestHandlePayloadUsesCompatForEscapedString(t *testing.T) {
 }
 
 func FuzzParsePSKRPayloadFastMatchesCompat(f *testing.F) {
-	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","sl":"FN42","rc":"N0CALL","rl":"EM10"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":0,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":-0,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":null,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":-7,"rp":0,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":0,"rp":null,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","r\u0070":0,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"f":14074000,"md":"FT8","Rp":0,"t":1700000000,"sc":"K1ABC","rc":"N0CALL"}`))
-	f.Add([]byte(`{"rc":"N0CALL","rl":"EM10","rp":-7,"md":"WSPR","f":14097000,"t":1700000000,"sc":"K1ABC","sl":"FN42","sa":291,"ra":291}`))
-	f.Add([]byte(`{"f":14074000,"md":"PSK31","rp":5,"rp":6,"t":1700000000,"sc":"K1ABC","rc":"N0CALL","b":"20m"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","sl":"FN42","rc":"G0CLTR","rl":"EM10"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":0,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":-0,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":null,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":-7,"rp":0,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","rp":0,"rp":null,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","r\u0070":0,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"f":14074000,"md":"FT8","Rp":0,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR"}`))
+	f.Add([]byte(`{"rc":"G0CLTR","rl":"EM10","rp":-7,"md":"WSPR","f":14097000,"t":1700000000,"sc":"K1ABC","sl":"FN42","sa":291,"ra":291}`))
+	f.Add([]byte(`{"f":14074000,"md":"PSK31","rp":5,"rp":6,"t":1700000000,"sc":"K1ABC","rc":"G0CLTR","b":"20m"}`))
 
 	f.Fuzz(func(t *testing.T, payload []byte) {
 		if len(payload) > 1024 {
@@ -143,7 +143,7 @@ func assertPSKRPayloadsEqual(t *testing.T, fast, compat pskrPayload) {
 }
 
 func BenchmarkParsePSKRPayloadFastFT8(b *testing.B) {
-	payload := []byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","sl":"FN42","rc":"N0CALL","rl":"EM10","sq":1,"sa":291,"ra":291,"b":"20m"}`)
+	payload := []byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","sl":"FN42","rc":"G0CLTR","rl":"EM10","sq":1,"sa":291,"ra":291,"b":"20m"}`)
 
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
@@ -155,7 +155,7 @@ func BenchmarkParsePSKRPayloadFastFT8(b *testing.B) {
 }
 
 func BenchmarkParsePSKRPayloadCompatFT8(b *testing.B) {
-	payload := []byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","sl":"FN42","rc":"N0CALL","rl":"EM10","sq":1,"sa":291,"ra":291,"b":"20m"}`)
+	payload := []byte(`{"f":14074000,"md":"FT8","rp":5,"t":1700000000,"sc":"K1ABC","sl":"FN42","rc":"G0CLTR","rl":"EM10","sq":1,"sa":291,"ra":291,"b":"20m"}`)
 
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {

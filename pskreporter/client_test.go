@@ -55,7 +55,7 @@ func TestConvertToSpotOmitsCommentAndCarriesGrids(t *testing.T) {
 		Timestamp:       time.Now().Add(-time.Minute).Unix(),
 		SenderCall:      "K1ABC",
 		SenderLocator:   "FN42ab",
-		ReceiverCall:    "N0CALL",
+		ReceiverCall:    "G0CLTR",
 		ReceiverLocator: "eM10bc",
 	}
 
@@ -88,7 +88,7 @@ func TestConvertToSpotCanonicalizesSenderNumericSSID(t *testing.T) {
 		Timestamp:       time.Now().Add(-time.Minute).Unix(),
 		SenderCall:      "K1ABC-2",
 		SenderLocator:   "fn42",
-		ReceiverCall:    "N0CALL",
+		ReceiverCall:    "G0CLTR",
 		ReceiverLocator: "em10",
 	}
 
@@ -118,7 +118,7 @@ func TestConvertToSpotCanonicalizesFTFrequencyAndPreservesObserved(t *testing.T)
 		Report:          intPtr(10),
 		Timestamp:       time.Now().Add(-time.Minute).Unix(),
 		SenderCall:      "K1ABC",
-		ReceiverCall:    "N0CALL",
+		ReceiverCall:    "G0CLTR",
 		SenderLocator:   "fn42",
 		ReceiverLocator: "em10",
 	}
@@ -150,7 +150,7 @@ func TestConvertToSpotUsesObservationTimestampAndMachineSource(t *testing.T) {
 		Timestamp:       observed.Unix(),
 		SenderCall:      "K1ABC",
 		SenderLocator:   "FN42",
-		ReceiverCall:    "N0CALL",
+		ReceiverCall:    "G0CLTR",
 		ReceiverLocator: "EM10",
 	}
 
@@ -186,7 +186,7 @@ func TestConvertToSpotFTFrequencyFailsOpenWithoutMatchingDial(t *testing.T) {
 		Report:         intPtr(10),
 		Timestamp:      time.Now().Add(-time.Minute).Unix(),
 		SenderCall:     "K1ABC",
-		ReceiverCall:   "N0CALL",
+		ReceiverCall:   "G0CLTR",
 	}
 
 	modeInfo, ok := parseModeInfo(msg.Mode)
@@ -237,7 +237,7 @@ func TestConvertToSpotReportsInvalidSenderCall(t *testing.T) {
 		Mode:         "FT8",
 		Timestamp:    time.Now().Add(-time.Minute).Unix(),
 		SenderCall:   "BAD!",
-		ReceiverCall: "N0CALL",
+		ReceiverCall: "G0CLTR",
 	}
 	if spot := client.convertToSpot(msg, modeInfo); spot != nil {
 		t.Fatalf("expected invalid sender to drop, got %+v", spot)
@@ -299,7 +299,7 @@ func TestHandlePayloadFiltersModesByTaxonomyRoute(t *testing.T) {
 		Report:       intPtr(5),
 		Timestamp:    time.Now().Unix(),
 		SenderCall:   "K1ABC",
-		ReceiverCall: "N0CALL",
+		ReceiverCall: "G0CLTR",
 	}
 	blocked := allowed
 	blocked.Mode = "PACKET"
@@ -399,7 +399,7 @@ func TestHandlePayloadAdmitsPresentZeroSNR(t *testing.T) {
 		Report:       intPtr(0),
 		Timestamp:    observed.Unix(),
 		SenderCall:   "K1ABC",
-		ReceiverCall: "N0CALL",
+		ReceiverCall: "G0CLTR",
 	}
 	payload, err := json.Marshal(msg)
 	if err != nil {
@@ -427,7 +427,7 @@ func TestHandlePayloadDropsNullReport(t *testing.T) {
 		Mode:         "FT8",
 		Timestamp:    time.Now().Add(-time.Minute).Unix(),
 		SenderCall:   "K1ABC",
-		ReceiverCall: "N0CALL",
+		ReceiverCall: "G0CLTR",
 	}
 	// A nil pointer marshals as literal null; omission is covered separately.
 	payload, err := json.Marshal(msg)
@@ -454,7 +454,7 @@ func TestHandlePayloadAllowsPSKVariantsWithCanonicalTaxonomyRoute(t *testing.T) 
 		Report:       intPtr(5),
 		Timestamp:    time.Now().Unix(),
 		SenderCall:   "K1ABC",
-		ReceiverCall: "N0CALL",
+		ReceiverCall: "G0CLTR",
 	}
 	payload, _ := json.Marshal(psk31)
 
@@ -477,7 +477,7 @@ func TestHandlePayloadAllowsFT2WhenTaxonomyRouted(t *testing.T) {
 		Report:       intPtr(5),
 		Timestamp:    time.Now().Unix(),
 		SenderCall:   "K1ABC",
-		ReceiverCall: "N0CALL",
+		ReceiverCall: "G0CLTR",
 	}
 	payload, _ := json.Marshal(msg)
 
@@ -500,7 +500,7 @@ func TestHandlePayloadRoutesPathOnlyMode(t *testing.T) {
 		Report:          intPtr(5),
 		Timestamp:       time.Now().Unix(),
 		SenderCall:      "K1ABC",
-		ReceiverCall:    "N0CALL",
+		ReceiverCall:    "G0CLTR",
 		SenderLocator:   "FN42",
 		ReceiverLocator: "EM10",
 	}
@@ -537,7 +537,7 @@ func BenchmarkConvertToSpotFTCanonicalized(b *testing.B) {
 		Timestamp:       time.Now().Add(-time.Minute).Unix(),
 		SenderCall:      "K1ABC",
 		SenderLocator:   "fn42",
-		ReceiverCall:    "N0CALL",
+		ReceiverCall:    "G0CLTR",
 		ReceiverLocator: "em10",
 	}
 	modeInfo, ok := parseModeInfo(msg.Mode)
@@ -562,7 +562,7 @@ func BenchmarkHandlePayloadFT8(b *testing.B) {
 		Timestamp:       time.Now().Add(-time.Minute).Unix(),
 		SenderCall:      "K1ABC",
 		SenderLocator:   "FN42",
-		ReceiverCall:    "N0CALL",
+		ReceiverCall:    "G0CLTR",
 		ReceiverLocator: "EM10",
 	}
 	payload, err := json.Marshal(msg)

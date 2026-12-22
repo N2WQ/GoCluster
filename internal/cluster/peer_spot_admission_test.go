@@ -394,12 +394,12 @@ func peerAdmissionLogin(t *testing.T, address, call string, modern bool) *peerAd
 
 func peerAdmissionSendAndAck(t *testing.T, socket *peerAdmissionSocket, sentence string) {
 	t.Helper()
-	ping := fmt.Sprintf("PC51^N0CALL-1^%s^1^", socket.call)
+	ping := fmt.Sprintf("PC51^G0CLTR-1^%s^1^", socket.call)
 	if sentence != "" {
 		ping = sentence + "\r\n" + ping
 	}
 	peerAdmissionWrite(t, socket, ping)
-	want := fmt.Sprintf("PC51^%s^N0CALL-1^0^", socket.call)
+	want := fmt.Sprintf("PC51^%s^G0CLTR-1^0^", socket.call)
 	for i := 0; i < 16; i++ {
 		got := peerAdmissionReadLine(t, socket)
 		if got == want {

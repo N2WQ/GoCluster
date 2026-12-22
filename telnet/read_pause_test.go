@@ -41,7 +41,7 @@ func TestSendCommandResponseStartsAutoReadPause(t *testing.T) {
 	}
 	client := &Client{sessionProfile: &sessionProfile{},
 		server:      server,
-		callsign:    "N0CALL",
+		callsign:    "G0CLTR",
 		controlChan: make(chan controlMessage, 1),
 		spotChan:    make(chan *spotEnvelope, 1),
 		done:        make(chan struct{}),
@@ -95,11 +95,11 @@ func TestResumeAllowsFutureSpotsBeforeOriginalPauseDeadline(t *testing.T) {
 	server := &Server{nowFn: func() time.Time { return now }}
 	client := &Client{sessionProfile: &sessionProfile{},
 		server:   server,
-		callsign: "N0CALL",
+		callsign: "G0CLTR",
 		spotChan: make(chan *spotEnvelope, 1),
 		done:     make(chan struct{}),
 	}
-	dxSpot := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 	client.startReadPause(now, 30*time.Second)
 
 	now = now.Add(5 * time.Second)
@@ -126,12 +126,12 @@ func TestReadPauseSuppressesSpotsWithoutSlowClientDrops(t *testing.T) {
 	}
 	client := &Client{sessionProfile: &sessionProfile{},
 		server:     server,
-		callsign:   "N0CALL",
+		callsign:   "G0CLTR",
 		spotChan:   make(chan *spotEnvelope, 1),
 		done:       make(chan struct{}),
 		dropWindow: newDropWindow(server.dropExtremeWindow),
 	}
-	dxSpot := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 	client.startReadPause(now, 30*time.Second)
 
 	for i := 0; i < 5; i++ {
@@ -168,12 +168,12 @@ func TestWriterLoopDropsQueuedReadPauseSpotsButWritesControl(t *testing.T) {
 		conn:        conn,
 		writer:      bufio.NewWriter(conn),
 		server:      server,
-		callsign:    "N0CALL",
+		callsign:    "G0CLTR",
 		spotChan:    make(chan *spotEnvelope, 1),
 		controlChan: make(chan controlMessage, 1),
 		done:        make(chan struct{}),
 	}
-	dxSpot := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 	client.startReadPause(now, 30*time.Second)
 	client.spotChan <- &spotEnvelope{spot: dxSpot, enqueueAt: now.Add(-time.Second)}
 	client.controlChan <- controlMessage{line: "control\n"}
@@ -225,7 +225,7 @@ func TestReadPauseExpiryAndResumeDiscardStaleEnqueue(t *testing.T) {
 			now := start
 			server := &Server{nowFn: func() time.Time { return now }}
 			client := &Client{sessionProfile: &sessionProfile{}, server: server, spotChan: make(chan *spotEnvelope, 1), done: make(chan struct{})}
-			dxSpot := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+			dxSpot := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 			server.handleReadPauseCommand(client, "PAUSE 30")
 			client.enqueueSpot(&spotEnvelope{spot: dxSpot, enqueueAt: now})
 			if len(client.spotChan) != 0 {

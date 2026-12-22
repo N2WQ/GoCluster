@@ -10,7 +10,7 @@ server:
   # Omitted inherits peering.advertise_external_ip (default true). False blocks both lookups.
   # discover_public_ipv4: true
   name: "Go Cluster beta\r\n" # Display name; include protocol line ending when needed by clients.
-  node_id: "N0CALL-1"         # Stable cluster node callsign/identifier.
+  node_id: "G0CLTR-1"         # Stable cluster node callsign/identifier.
 
 stats:
   display_interval_seconds: 60  # How often to print stats to stdout

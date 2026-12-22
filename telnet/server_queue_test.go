@@ -15,7 +15,7 @@ func TestEnqueueControlDisconnectsOnFullQueue(t *testing.T) {
 		conn:        conn,
 		writer:      bufio.NewWriter(conn),
 		server:      srv,
-		callsign:    "N0CALL",
+		callsign:    "G0CLTR",
 		controlChan: make(chan controlMessage, 1),
 		spotChan:    make(chan *spotEnvelope, 1),
 		done:        make(chan struct{}),
@@ -49,13 +49,13 @@ func TestEnqueueSpotDisconnectsOnExtremeDrops(t *testing.T) {
 		conn:       conn,
 		writer:     bufio.NewWriter(conn),
 		server:     srv,
-		callsign:   "N0CALL",
+		callsign:   "G0CLTR",
 		spotChan:   make(chan *spotEnvelope),
 		done:       make(chan struct{}),
 		dropWindow: newDropWindow(srv.dropExtremeWindow),
 	}
 
-	testSpot := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+	testSpot := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 	for i := 0; i < srv.dropExtremeMinAtt; i++ {
 		client.enqueueSpot(&spotEnvelope{spot: testSpot})
 	}

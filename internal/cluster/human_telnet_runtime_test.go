@@ -32,7 +32,7 @@ func TestTwoHumanTelnetFeedsDeliverDistinctSourceNodes(t *testing.T) {
 			Name:            fmt.Sprintf("FEED-%d", i+1),
 			Host:            host,
 			Port:            port,
-			Callsign:        fmt.Sprintf("N0CALL-%d", i+1),
+			Callsign:        fmt.Sprintf("G0CLTR-%d", i+1),
 			TelnetTransport: config.TelnetTransportNative,
 			SlotBuffer:      4,
 			KeepSSIDSuffix:  true,
@@ -195,9 +195,9 @@ func TestHumanTelnetFeedsStartIndependentlyAndStopJoined(t *testing.T) {
 	runtime := &clusterRuntime{
 		cfg: &config.Config{
 			HumanTelnet: config.HumanTelnetRegistry{
-				{Enabled: true, Name: "PRIMARY", Host: failedHost, Port: failedPort, Callsign: "N0CALL-1", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
-				{Enabled: false, Name: "DISABLED", Host: "disabled.invalid", Port: 7300, Callsign: "N0CALL-2", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
-				{Enabled: true, Name: "BACKUP", Host: healthyHost, Port: healthyPort, Callsign: "N0CALL-3", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
+				{Enabled: true, Name: "PRIMARY", Host: failedHost, Port: failedPort, Callsign: "G0CLTR-1", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
+				{Enabled: false, Name: "DISABLED", Host: "disabled.invalid", Port: 7300, Callsign: "G0CLTR-2", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
+				{Enabled: true, Name: "BACKUP", Host: healthyHost, Port: healthyPort, Callsign: "G0CLTR-3", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
 			},
 		},
 		ctx:         ctx,
@@ -247,7 +247,7 @@ func TestHumanTelnetFeedsStartIndependentlyAndStopJoined(t *testing.T) {
 func TestHumanTelnetFeedsWithNoEnabledEntriesStartNoRawWorker(t *testing.T) {
 	runtime := &clusterRuntime{
 		cfg: &config.Config{HumanTelnet: config.HumanTelnetRegistry{
-			{Enabled: false, Name: "DISABLED", Host: "disabled.invalid", Port: 7300, Callsign: "N0CALL-1", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
+			{Enabled: false, Name: "DISABLED", Host: "disabled.invalid", Port: 7300, Callsign: "G0CLTR-1", TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4, KeepSSIDSuffix: true},
 		}},
 		ctx: context.Background(),
 	}

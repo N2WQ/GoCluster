@@ -138,7 +138,7 @@ func TestCustomSCPStaticFutureDeliveredMembership(t *testing.T) {
 				}
 			}
 			peerOriginalAssertFields(t, f.peer, []string{
-				"14020", "W1AW/KH6", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "N0CALL-1", "192.0.2.1",
+				"14020", "W1AW/KH6", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "G0CLTR-1", "192.0.2.1",
 			})
 			if s.DXCall != "W1AW/KH6" || s.ConfidencePercentOK || f.pipeline.tracker.CallCorrections() != 0 {
 				t.Errorf("historical floor must preserve identity without current percentage or correction: call=%s percentOK=%t corrections=%d", s.DXCall, s.ConfidencePercentOK, f.pipeline.tracker.CallCorrections())

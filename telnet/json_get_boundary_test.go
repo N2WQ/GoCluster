@@ -16,7 +16,7 @@ import (
 // Exercise normal storage, login, command dispatch and wire framing using one
 // session. Both GETs therefore have the same real revision and status.
 func TestJSONSchema7AdmittedProfileGET(t *testing.T) {
-	const callsign = "N0CALL-67"
+	const callsign = "G0CLTR-67"
 	s := newHandshakeTranscriptServerWithOptions(t, func(o *ServerOptions) {
 		o.LoginGreeting, o.EchoMode = "READY\n", "off"
 	})

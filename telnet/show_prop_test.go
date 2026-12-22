@@ -533,7 +533,7 @@ func TestShowPropMachineRecordOverJSONSession(t *testing.T) {
 		o.PathClosedFallback = fallback
 		o.NoiseModel = cfg.NoiseModel()
 	})
-	conn, r, _, _ := connectUpgradeSession(t, s, "N0CALL-58")
+	conn, r, _, _ := connectUpgradeSession(t, s, "G0CLTR-58")
 	send := func(text string) {
 		t.Helper()
 		if _, err := io.WriteString(conn, text+"\r\n"); err != nil {

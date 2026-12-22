@@ -97,7 +97,7 @@ func TestInboundHandshakeConfiguredPeerBehavior(t *testing.T) {
 			steps = append(steps,
 				handshakeStep{kind: handshakeSendRx, line: tc.banner},
 				handshakeStep{kind: handshakeSendRx, line: "PC20^"},
-				handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC19^1^N0CALL^0^5457^H99^")},
+				handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC19^1^G0CLTR^0^5457^H99^")},
 				handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC22^")},
 			)
 			steps = append(steps, inboundEndSteps()...)

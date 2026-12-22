@@ -238,7 +238,7 @@ func writeSessionWire(t *testing.T, conn net.Conn, line string) {
 
 func readOutboundInit(t *testing.T, remote net.Conn, reader *bufio.Reader) {
 	t.Helper()
-	if got := readSessionWire(t, reader, remote); got != "N0CALL" {
+	if got := readSessionWire(t, reader, remote); got != "G0CLTR" {
 		t.Fatalf("login=%q", got)
 	}
 	writeSessionWire(t, remote, "PC18^DXSpider Version: 1.57 Build: 633 [pc9x 91]^5457^")
@@ -307,7 +307,7 @@ func TestSessionCancellationInterruptsReadAndJoinsWorkers(t *testing.T) {
 	for i := 0; i < 8; i++ {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			_, manager, remote, done, cancel := outboundHarnessWithStartup(t, true)
-			if got := readSessionWire(t, bufio.NewReader(remote), remote); got != "N0CALL" {
+			if got := readSessionWire(t, bufio.NewReader(remote), remote); got != "G0CLTR" {
 				t.Fatalf("login=%q", got)
 			}
 			cancel()

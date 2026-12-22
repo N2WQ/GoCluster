@@ -27,7 +27,7 @@ func TestRBNHandoffFollowsConnectionAcrossReconnect(t *testing.T) {
 		{"FT", "ziutek", 7001, "\xff\xf9" + ftLine},
 	} {
 		t.Run(feed.name+"/"+feed.transport, func(t *testing.T) {
-			c := NewClient("example.invalid", feed.port, "N0CALL", feed.name, nil, false, 1)
+			c := NewClient("example.invalid", feed.port, "G0CLTR", feed.name, nil, false, 1)
 			c.SetTelnetTransport(feed.transport)
 			c.loginDelay = time.Nanosecond
 			c.reconnectInitial = time.Millisecond
@@ -66,8 +66,8 @@ func TestRBNHandoffFollowsConnectionAcrossReconnect(t *testing.T) {
 			readLogin := func(peer net.Conn) {
 				t.Helper()
 				_ = peer.SetDeadline(time.Now().Add(lifecycleTestTimeout))
-				login := make([]byte, len("N0CALL\r\n"))
-				if _, err := io.ReadFull(peer, login); err != nil || string(login) != "N0CALL\r\n" {
+				login := make([]byte, len("G0CLTR\r\n"))
+				if _, err := io.ReadFull(peer, login); err != nil || string(login) != "G0CLTR\r\n" {
 					t.Fatalf("login = %q, %v", login, err)
 				}
 			}

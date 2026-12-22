@@ -160,7 +160,7 @@ func newInboundHarnessManager(t *testing.T, scenario inboundScenario) (*Manager,
 		},
 		Peers: scenario.peers,
 	}
-	manager, err := NewManager(completeProtocolTestConfig(cfg, "N0CALL"), "N0CALL", newTestSpotIngress(t, ingest), 0, nil)
+	manager, err := NewManager(completeProtocolTestConfig(cfg, "G0CLTR"), "G0CLTR", newTestSpotIngress(t, ingest), 0, nil)
 	if err != nil {
 		t.Fatalf("%s: NewManager() error: %v", scenario.name, err)
 	}
@@ -201,7 +201,7 @@ func runInboundScenario(t *testing.T, scenario inboundScenario) {
 
 	manager, ingest := newInboundHarnessManager(t, scenario)
 	settings := sessionSettings{
-		localCall:     "N0CALL",
+		localCall:     "G0CLTR",
 		legacyVersion: "5457",
 		pc92Bitmap:    5,
 		nodeCount:     1,

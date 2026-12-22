@@ -23,7 +23,7 @@ func peerMembershipTestClient(server *Server, login, address string) *Client {
 
 func TestPeerMembershipSnapshotOwnershipAndMetadata(t *testing.T) {
 	server := peerMembershipTestServer()
-	first := peerMembershipTestClient(server, "N0CALL-0", "192.0.2.1:12345")
+	first := peerMembershipTestClient(server, "G0CLTR-0", "192.0.2.1:12345")
 	second := peerMembershipTestClient(server, "K1ABC/P", "[2001:db8::1]:54321")
 	server.registerClient(first)
 	server.registerClient(second)
@@ -31,14 +31,14 @@ func TestPeerMembershipSnapshotOwnershipAndMetadata(t *testing.T) {
 	if !snapshot.Complete || snapshot.RawCount != 2 || snapshot.Revision != 2 || len(snapshot.Users) != 2 {
 		t.Fatalf("unexpected complete snapshot: %+v", snapshot)
 	}
-	if snapshot.Users[0].Login != "K1ABC/P" || snapshot.Users[0].IP != "2001:db8::1" || snapshot.Users[1].IP != "192.0.2.1" {
+	if snapshot.Users[1].Login != "K1ABC/P" || snapshot.Users[1].IP != "2001:db8::1" || snapshot.Users[0].IP != "192.0.2.1" {
 		t.Fatalf("snapshot did not preserve sorted raw identities and address metadata: %+v", snapshot.Users)
 	}
 	if snapshot.Users[0].SessionID == 0 || snapshot.Users[0].SessionID == snapshot.Users[1].SessionID {
 		t.Fatalf("session IDs are not unique: %+v", snapshot.Users)
 	}
-	snapshot.Users[0].Login = "MUTATED"
-	if got := server.CurrentPeerMembership(); got.Users[0].Login != "K1ABC/P" {
+	snapshot.Users[1].Login = "MUTATED"
+	if got := server.CurrentPeerMembership(); got.Users[1].Login != "K1ABC/P" {
 		t.Fatal("caller mutation changed retained server membership")
 	}
 }
@@ -51,7 +51,7 @@ func TestPeerMembershipReplacementAndStaleUnregister(t *testing.T) {
 		_ = server.CurrentPeerMembership() // Callback must run outside the lock.
 	})
 	server.SetClientListListener(func() { dashboardNotifications++ })
-	old := peerMembershipTestClient(server, "N0CALL", "192.0.2.1:1")
+	old := peerMembershipTestClient(server, "G0CLTR", "192.0.2.1:1")
 	server.registerClient(old)
 	before := server.CurrentPeerMembership()
 	replacement := peerMembershipTestClient(server, old.callsign, "192.0.2.2:2")
@@ -111,7 +111,7 @@ func TestPeerMembershipChurnHasOnlyCurrentOwners(t *testing.T) {
 
 func TestCurrentDirectMessageRejectsStaleOwnerAndMembershipRevision(t *testing.T) {
 	server := peerMembershipTestServer()
-	client := peerMembershipTestClient(server, "N0CALL", "")
+	client := peerMembershipTestClient(server, "G0CLTR", "")
 	server.registerClient(client)
 	snapshot := server.CurrentPeerMembership()
 	user := snapshot.Users[0]
@@ -126,7 +126,7 @@ func TestCurrentDirectMessageRejectsStaleOwnerAndMembershipRevision(t *testing.T
 	// This second login remains locally admitted; it canonically collides in
 	// DXSpider. Even before the peer manager processes its wakeup, the previous
 	// snapshot must no longer authorize private delivery.
-	collision := peerMembershipTestClient(server, "N0CALL-0", "")
+	collision := peerMembershipTestClient(server, "G0CLTR-0", "")
 	server.registerClient(collision)
 	if server.SendCurrentDirectMessage(user.Login, user.SessionID, snapshot.Revision, "stale unique target") {
 		t.Fatal("message admitted after a population change introduced ambiguity")
@@ -153,7 +153,7 @@ func TestCurrentDirectMessageOverflowReporterOutsideMembershipLock(t *testing.T)
 		_ = server.GetClientCount()
 		reports.Add(1)
 	}
-	client := peerMembershipTestClient(server, "N0CALL", "")
+	client := peerMembershipTestClient(server, "G0CLTR", "")
 	server.registerClient(client)
 	snapshot := server.CurrentPeerMembership()
 	for i := 0; i < cap(client.controlChan); i++ {
@@ -181,7 +181,7 @@ func TestPeerMembershipConcurrentReplacementAndDelivery(t *testing.T) {
 	go func() {
 		defer workers.Done()
 		for i := 0; i < 300; i++ {
-			client := peerMembershipTestClient(server, "N0CALL", fmt.Sprintf("192.0.2.1:%d", i))
+			client := peerMembershipTestClient(server, "G0CLTR", fmt.Sprintf("192.0.2.1:%d", i))
 			server.registerClient(client)
 			server.unregisterClient(client)
 		}

@@ -72,7 +72,7 @@ func TestV6HeadlessConfigurationSummaryDoesNotBlockOnStdout(t *testing.T) {
 	}()
 	cfg := &config.Config{}
 	cfg.Server.Name = "summary-proof"
-	cfg.Server.NodeID = "N0CALL-1"
+	cfg.Server.NodeID = "G0CLTR-1"
 	r := newClusterRuntime(BuildInfo{}, cfg, "", config.LoadDiagnostics{})
 	r.v6Logging = l
 	done := make(chan struct{})
@@ -95,7 +95,7 @@ func TestV6HeadlessConfigurationSummaryDoesNotBlockOnStdout(t *testing.T) {
 	}
 	select {
 	case line := <-capture.lines:
-		if !strings.Contains(line, "Server: summary-proof (N0CALL-1)") {
+		if !strings.Contains(line, "Server: summary-proof (G0CLTR-1)") {
 			t.Fatalf("wrong common-file summary: %q", line)
 		}
 	case <-time.After(time.Second):

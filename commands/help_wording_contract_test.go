@@ -26,21 +26,21 @@ func loadHelpExampleTaxonomy(t *testing.T) {
 func TestHelpQualifiesPersistenceAndHistory(t *testing.T) {
 	p := NewProcessor(nil, nil, nil, nil, nil, nil)
 	for _, dialect := range []string{"go", "cc"} {
-		settings := p.ProcessCommandForClient("HELP SETTINGS", "N0CALL", "", nil, dialect)
+		settings := p.ProcessCommandForClient("HELP SETTINGS", "G0CLTR", "", nil, dialect)
 		for _, text := range []string{"warning if saving fails", "JSON readback does not pause"} {
 			if !strings.Contains(settings, text) {
 				t.Fatalf("%s settings help omits %q", dialect, text)
 			}
 		}
-		spots := p.ProcessCommandForClient("HELP SPOTS", "N0CALL", "", nil, dialect)
+		spots := p.ProcessCommandForClient("HELP SPOTS", "G0CLTR", "", nil, dialect)
 		if !strings.Contains(spots, "saved spots can bypass personal rules") {
 			t.Fatalf("%s spots help omits the history exception", dialect)
 		}
-		index := p.ProcessCommandForClient("HELP COMMANDS", "N0CALL", "", nil, dialect)
+		index := p.ProcessCommandForClient("HELP COMMANDS", "G0CLTR", "", nil, dialect)
 		if !strings.Contains(index, "SHOW CLUBLOG") {
 			t.Fatalf("%s command index omits SHOW CLUBLOG", dialect)
 		}
-		clublog := p.ProcessCommandForClient("HELP SHOW CLUBLOG", "N0CALL", "", nil, dialect)
+		clublog := p.ProcessCommandForClient("HELP SHOW CLUBLOG", "G0CLTR", "", nil, dialect)
 		if !strings.Contains(clublog, "availability and age") {
 			t.Fatalf("%s SHOW CLUBLOG help is not reachable: %q", dialect, clublog)
 		}
@@ -52,7 +52,7 @@ func TestHelpArchiveExamplesParse(t *testing.T) {
 	db := historyCanonicalCTY(t)
 	p := NewProcessor(nil, nil, nil, func() *cty.CTYDatabase { return db }, nil, nil)
 	for _, tc := range []struct{ dialect, topic string }{{"go", "SHOW DX"}, {"cc", "SHOW/DX"}} {
-		page := p.ProcessCommandForClient("HELP "+tc.topic, "N0CALL", "", nil, tc.dialect)
+		page := p.ProcessCommandForClient("HELP "+tc.topic, "G0CLTR", "", nil, tc.dialect)
 		examples, _, found := strings.Cut(page, "\n\n")
 		if !found || !strings.HasPrefix(examples, "Example: "+tc.topic+" 10 - ") ||
 			!strings.Contains(page, "Type "+tc.topic+" NEXT on the same connection to search older spots.") ||
@@ -91,7 +91,7 @@ func TestHelpRuleExamplesAndDeliverySwitches(t *testing.T) {
 		"  BEACON     PASS BEACON      REJECT BEACON\n"
 	for _, verb := range []string{"PASS", "REJECT"} {
 		topic := verb + " RULE"
-		goRule := p.ProcessCommandForClient("HELP "+topic, "N0CALL", "", nil, "go")
+		goRule := p.ProcessCommandForClient("HELP "+topic, "G0CLTR", "", nil, "go")
 		_, example, found := strings.Cut(goRule, "\nExample: "+topic+" ")
 		if !found || !strings.HasPrefix(goRule, topic+" <0-15> <expression>\n") {
 			t.Fatalf("GO Help %s doesn't lead with its example: %q", topic, goRule)
@@ -113,13 +113,13 @@ func TestHelpRuleExamplesAndDeliverySwitches(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s example cannot be compiled: %v", topic, err)
 		}
-		ccRule := p.ProcessCommandForClient("HELP "+topic, "N0CALL", "", nil, "cc")
+		ccRule := p.ProcessCommandForClient("HELP "+topic, "G0CLTR", "", nil, "cc")
 		if !strings.HasPrefix(ccRule, "Numbered PASS and REJECT rules are for GO. In CC, see HELP SET/FILTER.\n") ||
 			strings.Contains(ccRule, "\nExample: ") {
 			t.Fatalf("CC Help %s doesn't point to native filters: %q", topic, ccRule)
 		}
 		for _, dialect := range []string{"go", "cc"} {
-			page := p.ProcessCommandForClient("HELP "+verb, "N0CALL", "", nil, dialect)
+			page := p.ProcessCommandForClient("HELP "+verb, "G0CLTR", "", nil, dialect)
 			if !strings.HasPrefix(page, "Spot rules (GO only)\n") || !strings.Contains(page, table) ||
 				!strings.Contains(page, "SELF separately controls live spots of your own call.") {
 				t.Fatalf("%s Help %s doesn't distinguish spot rules from delivery switches", dialect, verb)

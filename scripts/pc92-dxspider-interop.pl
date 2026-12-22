@@ -113,7 +113,7 @@ sub setup {
     $main::routeroot = Route::Node->new($main::mycall, $main::version*100+5300, Route::here(1));
     # Match cluster.pl's normal channel boundary with the unmodified receiver
     # routines. Constructing DXProt directly used to bypass this login step.
-    my $call = DXUtil::normalise_call(uc($request->{call} || 'N0CALL'));
+    my $call = DXUtil::normalise_call(uc($request->{call} || 'G0CLTR'));
     die "invalid normalized receiver login" unless $call && DXUtil::is_callsign($call);
     my $user = DXUser->new($call);
     if ($request->{login}) {

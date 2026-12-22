@@ -56,7 +56,7 @@ func main() {
 	peerHost := flag.String("peer_host", "dxs.n2wq.com", "Peer host")
 	peerPort := flag.Int("peer_port", 7300, "Peer port")
 	peerRemote := flag.String("peer_remote_call", "*", "Peer remote callsign (used in PC51)")
-	localCall := flag.String("peer_local_call", "N0CALL", "Local callsign for peer login")
+	localCall := flag.String("peer_local_call", "G0CLTR", "Local callsign for peer login")
 	peerPass := flag.String("peer_password", "", "Peer password (optional)")
 	preferPC9x := flag.Bool("prefer_pc9x", true, "Prefer pc9x mode if offered")
 	keepaliveSec := flag.Int("keepalive_seconds", 30, "Keepalive interval seconds")

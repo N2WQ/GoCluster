@@ -196,7 +196,7 @@ human_telnet:
   - enabled: false
     host: "upstream.example.invalid"
     port: 7300
-    callsign: "N0CALL-2"
+    callsign: "G0CLTR-2"
     name: "UPSTREAM"
     telnet_transport: "ziutek"
     keep_ssid_suffix: true

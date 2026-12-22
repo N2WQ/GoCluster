@@ -37,7 +37,7 @@ func TestSessionOwnerReservationSurvivesDiagnosticOverload(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- s.Run() }()
 		reader := bufio.NewReader(remote)
-		if got := readSessionWire(t, reader, remote); got != "N0CALL" {
+		if got := readSessionWire(t, reader, remote); got != "G0CLTR" {
 			t.Fatalf("login=%q", got)
 		}
 		writeSessionWire(t, remote, "PC18^DXSpider Version: 1.57^5457^")

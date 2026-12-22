@@ -7,7 +7,7 @@ func TestHandleFrameQueuesLegacy(t *testing.T) {
 		topology: &topologyStore{},
 		legacyCh: make(chan legacyWork, 1),
 	}
-	frame, err := ParseFrame("PC19^1^N0CALL^0^1.0^H99^")
+	frame, err := ParseFrame("PC19^1^G0CLTR^0^1.0^H99^")
 	if err != nil {
 		t.Fatalf("ParseFrame: %v", err)
 	}

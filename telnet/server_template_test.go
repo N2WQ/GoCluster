@@ -47,7 +47,7 @@ func TestApplyTemplateTokens_FirstLoginFallbacks(t *testing.T) {
 		now:       now,
 		startTime: now,
 		userCount: 0,
-		callsign:  "N0CALL",
+		callsign:  "G0CLTR",
 		cluster:   "NODE",
 	}
 	out := applyTemplateTokens("Last: <LAST_LOGIN> IP: <LAST_IP> Count: <USER_COUNT>", data)
@@ -59,11 +59,11 @@ func TestApplyTemplateTokens_FirstLoginFallbacks(t *testing.T) {
 }
 
 func TestPreLoginTemplateDataIncludesCluster(t *testing.T) {
-	server := &Server{clusterCall: "N0CALL"}
+	server := &Server{clusterCall: "G0CLTR"}
 	now := time.Date(2026, time.January, 6, 20, 12, 18, 0, time.UTC)
 	data := server.preLoginTemplateData(now)
 	out := applyTemplateTokens("<CLUSTER>", data)
-	if out != "N0CALL" {
+	if out != "G0CLTR" {
 		t.Fatalf("expected cluster in pre-login template data, got %q", out)
 	}
 }
@@ -85,7 +85,7 @@ func TestPostLoginTemplateDataLowercasesDerivedGrid(t *testing.T) {
 	server := &Server{startTime: now, clusterCall: "DXC"}
 	client := &Client{sessionProfile: &sessionProfile{grid: "FN31",
 		gridDerived: true,
-	}, callsign: "N0CALL"}
+	}, callsign: "G0CLTR"}
 	data := server.postLoginTemplateData(now, client, time.Time{}, "", "default", "GO")
 	if data.grid != "fn31" {
 		t.Fatalf("expected derived grid to be lowercase, got %q", data.grid)

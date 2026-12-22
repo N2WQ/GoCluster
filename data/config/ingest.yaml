@@ -18,7 +18,7 @@ rbn:
   name: "RBN-CW-RTTY"
   host: "telnet.reversebeacon.net"
   port: 7000
-  callsign: "N0CALL-1"             # Change this to your callsign.
+  callsign: "G0CLTR-1"             # Change this to your callsign.
   telnet_transport: "ziutek"       # Telnet parser/negotiation backend: native or ziutek
   slot_buffer: 1000                # Buffer depth between telnet reader and pipeline (per-spot queue)
   keepalive_seconds: 180           # Periodic CRLF to keep idle connections alive (0 disables)
@@ -30,7 +30,7 @@ rbn_digital:
   name: "RBN-FT4-FT8"
   host: "telnet.reversebeacon.net"
   port: 7001
-  callsign: "N0CALL-1"            # Change this to your callsign.
+  callsign: "G0CLTR-1"            # Change this to your callsign.
   telnet_transport: "ziutek"      # Telnet parser/negotiation backend: native or ziutek
   slot_buffer: 1000               # Buffer depth between telnet reader and pipeline (FT4/FT8 bursts are spiky)
   keepalive_seconds: 180          # Periodic CRLF to keep idle connections alive (0 disables)
@@ -45,7 +45,7 @@ human_telnet:
     name: "UPSTREAM-1"
     host: "upstream1.example.invalid"
     port: 7300
-    callsign: "N0CALL-2"         # Change this to your callsign or upstream ID.
+    callsign: "G0CLTR-2"         # Change this to your callsign or upstream ID.
     telnet_transport: "ziutek"   # Telnet parser/negotiation backend: native or ziutek
     slot_buffer: 1000            # Buffer depth between telnet reader and pipeline
     keepalive_seconds: 180       # Periodic CRLF to keep idle connections alive (0 disables)
@@ -54,7 +54,7 @@ human_telnet:
     name: "UPSTREAM-2"
     host: "upstream2.example.invalid"
     port: 7300
-    callsign: "N0CALL-3"
+    callsign: "G0CLTR-3"
     telnet_transport: "ziutek"
     slot_buffer: 1000
     keepalive_seconds: 180

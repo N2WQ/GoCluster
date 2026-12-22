@@ -31,7 +31,7 @@ func TestManualReadPauseDurations(t *testing.T) {
 			}{{rows: 10, duration: 90 * time.Second}, {duration: 90 * time.Second}, {rows: 10}} {
 				server := &Server{autoReadPauseMinRows: auto.rows, autoReadPauseDuration: auto.duration, nowFn: func() time.Time { return now }}
 				client, other := &Client{sessionProfile: &sessionProfile{}, server: server}, &Client{sessionProfile: &sessionProfile{}, server: server}
-				server.clients = map[string]*Client{"N0CALL": client, "N1CALL": other}
+				server.clients = map[string]*Client{"G0CLTR": client, "N1CALL": other}
 				response, handled := server.handleReadPauseCommand(client, tc.line)
 				unit := "seconds"
 				if tc.seconds == 1 {
@@ -173,12 +173,12 @@ func TestReadPauseSessionTranscript(t *testing.T) {
 				defer serverConn.Close()
 				defer closeHandshakeTranscriptSession(t, conn, done)
 				readUntilContains(t, conn, "login: ", 2*time.Second)
-				if _, err := io.WriteString(conn, "N0CALL\r\n"); err != nil {
+				if _, err := io.WriteString(conn, "G0CLTR\r\n"); err != nil {
 					t.Fatal(err)
 				}
 				readUntilContains(t, conn, "UTC>", 2*time.Second)
 				server.clientsMutex.RLock()
-				client := server.clients["N0CALL"]
+				client := server.clients["G0CLTR"]
 				server.clientsMutex.RUnlock()
 				if client == nil {
 					t.Fatal("logged-in client was not registered")

@@ -30,7 +30,7 @@ func TestTelnetNOPSurvivesIdleDeadline(t *testing.T) {
 				s.Stop()
 				waitSessionCeiling(t, func() bool { return s.GetClientCount() == 0 })
 			})
-			peer := ceilingConnect(t, listener.Addr().String(), "N0CALL")
+			peer := ceilingConnect(t, listener.Addr().String(), "G0CLTR")
 			ceilingReadThrough(t, peer, "READY\r\n")
 			awaitYAMLTestSignal(t, deadlines, "prelogin read deadline")
 			awaitYAMLTestSignal(t, deadlines, "first command read deadline")

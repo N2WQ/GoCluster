@@ -1,0 +1,51 @@
+id: placeholder-callsign
+title: New placeholder callsign in shipped settings
+audience: [configuration, server, console]
+summary: Shipped settings now use G0CLTR as the placeholder callsign instead of N0CALL.
+reason: The project has adopted G0CLTR as its example node identity.
+operator_action: optional
+recommendation: Keep your own callsign in your private settings. Update any external tooling that looks for N0CALL.
+impact: An unedited install identifies as G0CLTR, which resolves to England instead of the United States.
+configuration:
+  - file: app.yaml
+    setting: server.node_id
+    change: changed
+    shipped: G0CLTR-1
+    omitted: unchanged
+    activation: restart
+  - file: ingest.yaml
+    setting: rbn.callsign
+    change: changed
+    shipped: G0CLTR-1
+    omitted: unchanged
+    activation: restart
+  - file: ingest.yaml
+    setting: rbn_digital.callsign
+    change: changed
+    shipped: G0CLTR-1
+    omitted: unchanged
+    activation: restart
+  - file: ingest.yaml
+    setting: human_telnet
+    change: changed
+    shipped: G0CLTR with the same suffixes as before
+    omitted: unchanged
+    activation: restart
+  - file: peering.yaml
+    setting: peering.local_callsign
+    change: changed
+    shipped: G0CLTR-1
+    omitted: unchanged
+    activation: restart
+  - file: peering.yaml
+    setting: peering.peers
+    change: changed
+    shipped: G0CLTR-1
+    omitted: unchanged
+    activation: restart
+  - file: data.yaml
+    setting: clublog.callsign
+    change: changed
+    shipped: G0CLTR
+    omitted: unchanged
+    activation: restart

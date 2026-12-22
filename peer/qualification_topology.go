@@ -449,7 +449,7 @@ func (f *QualificationTopology) ObserveBytes(peerIndex int, line []byte) error {
 	if r == nil {
 		// Local publication has its distinct configured origin; it is not a
 		// fixture relay. All other unknown N0 fixture identities are errors.
-		if bytes.HasPrefix(line, []byte("PC92^N0CALL-1^")) {
+		if bytes.HasPrefix(line, []byte("PC92^G0CLTR-1^")) {
 			return nil
 		}
 		f.unknown++

@@ -37,14 +37,14 @@ func newQ5Rig(t *testing.T) *q5Rig {
 	t.Helper()
 	port := q6Port(t)
 	r := &q5Rig{addr: fmt.Sprintf("127.0.0.1:%d", port)}
-	cfg := config.PeeringConfig{Enabled: true, ForwardSpots: true, ListenPort: port, LocalCallsign: "N0CALL", PC92Bitmap: 5, HopCount: 99, MaxLineLength: 65536, PC92MaxBytes: 65536, WriteQueueSize: 128, KeepaliveSeconds: 600, ConfigSeconds: 1800,
+	cfg := config.PeeringConfig{Enabled: true, ForwardSpots: true, ListenPort: port, LocalCallsign: "G0CLTR", PC92Bitmap: 5, HopCount: 99, MaxLineLength: 65536, PC92MaxBytes: 65536, WriteQueueSize: 128, KeepaliveSeconds: 600, ConfigSeconds: 1800,
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 60, InitSeconds: 60, IdleSeconds: 3600}}
 	for _, call := range []string{"GB7SRC", "GB7DST", "GB7HEALTH"} {
 		cfg.Peers = append(cfg.Peers, config.PeeringPeer{Enabled: true, Family: config.PeeringPeerFamilyDXSpider, Direction: config.PeeringPeerDirectionInbound, PreferPC9x: true, RemoteCallsign: call})
 	}
 	input := make(chan *spot.Spot, 4096)
 	var err error
-	r.m, err = NewManager(completeProtocolTestConfig(cfg, "N0CALL"), "N0CALL", newTestSpotIngress(t, input), 600, nil)
+	r.m, err = NewManager(completeProtocolTestConfig(cfg, "G0CLTR"), "G0CLTR", newTestSpotIngress(t, input), 600, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

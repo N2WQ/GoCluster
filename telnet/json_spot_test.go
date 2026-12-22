@@ -168,7 +168,7 @@ func TestJSONSpotIndependentOptionalFields(t *testing.T) {
 
 func TestJSONSpotExtendedGridArchiveReopen(t *testing.T) {
 	cfg := config.ArchiveConfig{DBPath: filepath.Join(t.TempDir(), "archive"), QueueSize: 4, BatchSize: 1, BatchIntervalMS: 1}
-	s := spot.NewSpot("K1ABC", "N0CALL", 14074, "FT8")
+	s := spot.NewSpot("K1ABC", "G0CLTR", 14074, "FT8")
 	s.SourceType = spot.SourcePSKReporter
 	s.DXMetadata.Grid, s.DEMetadata.Grid = "fn31pr12", "em10aa34"
 	s.EnsureNormalized()
@@ -372,7 +372,7 @@ func (s *jsonTestWriteSink) Write(p []byte) (int, error) {
 }
 
 func TestJSONSpotBoundedWritesAndAllocations(t *testing.T) {
-	s := spot.NewSpot("K1ABC", "N0CALL", 14030, "CW")
+	s := spot.NewSpot("K1ABC", "G0CLTR", 14030, "CW")
 	s.Confidence, s.CWDisplayAvailable, s.CWDisplayComment, s.CWSpeeds = "S", true, "snow 雪", []string{"0 WPM", "34 WPM"}
 	s.Events = spot.EventPOTA | spot.EventSOTA
 	s.DXMetadata.Grid = "fn31pr12"

@@ -61,14 +61,14 @@ async function checkWebSocket(t, host) {
   const frames = [];
   ws.addEventListener("message", ({ data }) => {
     frames.push(data);
-    if (frames.length === 1) ws.send("N0CALL-2");
+    if (frames.length === 1) ws.send("G0CLTR-2");
     else ws.close(1000, "done");
   });
   const closed = once(ws, "close");
   ws.accept();
   const [event] = await closed;
   assert.equal(event.code, 1000);
-  assert.deepEqual(frames, ["login: ", "N0CALL-2"]);
+  assert.deepEqual(frames, ["login: ", "G0CLTR-2"]);
 }
 
 for (const host of ["ui.n2wq.com", "gocluster-pilot.n2wq-api.workers.dev"]) {

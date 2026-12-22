@@ -23,7 +23,7 @@ func TestHandleDedupeCommandSetShow(t *testing.T) {
 		DedupeSlowEnabled: true,
 	}, nil)
 	client := &Client{sessionProfile: &sessionProfile{filter: unrestrictedTestFilter()},
-		callsign: "N0CALL",
+		callsign: "G0CLTR",
 	}
 	client.setDedupePolicy(dedupePolicyFast)
 
@@ -70,7 +70,7 @@ func TestHandleDedupeCommandFallbackToFast(t *testing.T) {
 		DedupeSlowEnabled: false,
 	}, nil)
 	client := &Client{sessionProfile: &sessionProfile{filter: unrestrictedTestFilter()},
-		callsign: "N0CALL",
+		callsign: "G0CLTR",
 	}
 	client.setDedupePolicy(dedupePolicyFast)
 

@@ -178,7 +178,7 @@ func b32AssertSuppressionBarrier(t *testing.T, f ambiguityDeliveryFixture, at ti
 			t.Errorf("actual positive FIFO barrier %d:\n got %q\nwant %q", i, got, want)
 		}
 	}
-	peerOriginalAssertFields(t, f.peer, []string{"14030", "K1XYZ", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "N0CALL-1", "192.0.2.1"})
+	peerOriginalAssertFields(t, f.peer, []string{"14030", "K1XYZ", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "G0CLTR-1", "192.0.2.1"})
 	if rows := f.ring.GetRecent(4); len(rows) != 1 || rows[0].DXCallNorm != "K1XYZ" || rows[0].Confidence != "?" || rows[0].ConfidencePercentOK || rows[0].ConfidencePercent != 0 {
 		t.Errorf("only successful barrier belongs in ring: %+v", rows)
 	}

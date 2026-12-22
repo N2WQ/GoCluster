@@ -311,7 +311,7 @@ func TestLegacyHistoryRuntimeDeliveredFloors(t *testing.T) {
 				if modeSupportsFTConfidenceGlyph(mode) {
 					frequency = "14074.1"
 				}
-				peerOriginalAssertFields(t, f.peer, []string{frequency, "K1SCP", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0DDD", "N0CALL-1", "192.0.2.1"})
+				peerOriginalAssertFields(t, f.peer, []string{frequency, "K1SCP", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0DDD", "G0CLTR-1", "192.0.2.1"})
 				if s.DXCall != "K1SCP" || s.ConfidencePercentOK || f.pipeline.tracker.CallCorrections() != 0 {
 					t.Error("historical floor introduced identity mutation or current numerical confidence")
 				}

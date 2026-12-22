@@ -70,7 +70,7 @@ func TestCCOutboundCompletionExchange(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				s, m, conn, done, cancel, ingest := ccOutboundHarness(t, config.PeeringPeerFamilyCCluster, modern)
 				r := bufio.NewReader(conn)
-				if got := readSessionWire(t, r, conn); got != "N0CALL" {
+				if got := readSessionWire(t, r, conn); got != "G0CLTR" {
 					t.Fatalf("login=%q", got)
 				}
 				writeSessionWire(t, conn, "PC18^CC Cluster Version: 3.397^5457^")
@@ -79,8 +79,8 @@ func TestCCOutboundCompletionExchange(t *testing.T) {
 				now := time.Now().UTC()
 				spotWire := fmt.Sprintf("PC61^14074.0^K1ABC^%s^%s^CQ^W1ABC^N1REM^127.0.0.1^H9^", now.Format("02-Jan-2006"), now.Format("1504Z"))
 				writeSessionWire(t, conn, spotWire)
-				writeSessionWire(t, conn, "PC51^N0CALL^N1REM^1^")
-				if got := readSessionWire(t, r, conn); got != "PC51^N1REM^N0CALL^0^" {
+				writeSessionWire(t, conn, "PC51^G0CLTR^N1REM^1^")
+				if got := readSessionWire(t, r, conn); got != "PC51^N1REM^G0CLTR^0^" {
 					t.Fatalf("ping=%q", got)
 				}
 				if len(ingest) != 0 || m.ActiveSessionCount() != 0 {
@@ -101,8 +101,8 @@ func TestCCOutboundCompletionExchange(t *testing.T) {
 				if got := readSessionWire(t, r, conn); got != "PC22^" {
 					t.Fatalf("duplicate completion=%q", got)
 				}
-				writeSessionWire(t, conn, "PC51^N0CALL^N1REM^1^")
-				if got := readSessionWire(t, r, conn); got != "PC51^N1REM^N0CALL^0^" {
+				writeSessionWire(t, conn, "PC51^G0CLTR^N1REM^1^")
+				if got := readSessionWire(t, r, conn); got != "PC51^N1REM^G0CLTR^0^" {
 					t.Fatalf("post-completion ping=%q", got)
 				}
 				if m.ActiveSessionCount() != 1 {
@@ -162,11 +162,11 @@ func TestCCOutboundPrematureCompletionAndPingDeadline(t *testing.T) {
 		deadline := start.Add(350 * time.Millisecond)
 		writeSessionWire(t, conn, "PC20^")
 		writeSessionWire(t, conn, "PC92^N1REM^invalid^K^5N1REM^H99^")
-		for _, ignored := range []string{"PC51^OTHER^N1REM^1^", "PC51^N0CALL^N1REM^0^"} {
+		for _, ignored := range []string{"PC51^OTHER^N1REM^1^", "PC51^G0CLTR^N1REM^0^"} {
 			writeSessionWire(t, conn, ignored)
 		}
 		// The next response proves the ignored records did not queue replies.
-		for _, destination := range []string{"N0CALL", "*", ""} {
+		for _, destination := range []string{"G0CLTR", "*", ""} {
 			writeSessionWire(t, conn, fmt.Sprintf("PC51^%s^N1REM^1^", destination))
 			if got := readSessionWire(t, r, conn); got != fmt.Sprintf("PC51^N1REM^%s^0^", destination) {
 				t.Fatalf("pre-init ping=%q", got)

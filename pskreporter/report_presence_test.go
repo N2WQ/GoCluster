@@ -75,7 +75,7 @@ func reportPresencePayload(mode string, frequency, observed int64, codec string,
 	if fields != "" {
 		fields += ","
 	}
-	payload := []byte(fmt.Sprintf(`{"f":%d,"md":%q,%s"t":%d,%s:%s,"sl":"fn42","rc":"N0CALL","rl":"em10"}`,
+	payload := []byte(fmt.Sprintf(`{"f":%d,"md":%q,%s"t":%d,%s:%s,"sl":"fn42","rc":"G0CLTR","rl":"em10"}`,
 		frequency, mode, fields, observed, senderKey, sender))
 	if state.truncated {
 		payload = payload[:len(payload)-1]
@@ -124,7 +124,7 @@ func TestHandlePayloadLimitsLocatorsOnBothRoutes(t *testing.T) {
 			{"unicode_prefix", `FN42A\u00e990`, "EM10", "", "EM10", false},
 		} {
 			t.Run(mode.name+"/"+tc.name, func(t *testing.T) {
-				payload := []byte(fmt.Sprintf(`{"f":%d,"md":%q,"rp":5,"t":%d,"sc":"K1ABC","sl":"%s","rc":"N0CALL","rl":"%s"}`,
+				payload := []byte(fmt.Sprintf(`{"f":%d,"md":%q,"rp":5,"t":%d,"sc":"K1ABC","sl":"%s","rc":"G0CLTR","rl":"%s"}`,
 					mode.frequency, mode.name, observed, tc.dx, tc.de))
 				if _, fast := parsePSKRPayloadFast(payload); fast != tc.fast {
 					t.Fatalf("fast decoder used = %t, want %t", fast, tc.fast)
@@ -164,14 +164,14 @@ func TestHandlePayloadEscapedKnownKeyCompatibilityBoundary(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			// A nonzero report isolates the pre-existing key-decoding boundary
 			// from the removed zero-value admission check. Escape only one key.
-			payload := []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8",%s:5,"t":%d,%s:"K1ABC","sl":"FN42","rc":"N0CALL","rl":"EM10"}`,
+			payload := []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8",%s:5,"t":%d,%s:"K1ABC","sl":"FN42","rc":"G0CLTR","rl":"EM10"}`,
 				test.reportKey, observed, test.senderKey))
 			if _, fast := parsePSKRPayloadFast(payload); fast {
 				t.Fatal("escaped known key unexpectedly used the fast parser")
 			}
 			decoded, err := parsePSKRPayloadCompat(payload)
 			if err != nil || decoded.hasReport != test.wantReport || decoded.senderCallString() != test.wantSender ||
-				decoded.frequency != 14074000 || decoded.timestamp != observed || decoded.receiverCallString() != "N0CALL" ||
+				decoded.frequency != 14074000 || decoded.timestamp != observed || decoded.receiverCallString() != "G0CLTR" ||
 				(test.wantReport && decoded.report != 5) {
 				t.Fatalf("existing raw-key compatibility boundary changed: decoded=%+v err=%v", decoded, err)
 			}
@@ -204,7 +204,7 @@ func assertReportPresenceOutput(t *testing.T, client *Client, route reportPresen
 		default:
 			t.Fatalf("missing intended route %d tuple", route)
 		}
-		if got == nil || got.DXCall != "K1ABC" || got.DECall != "N0CALL" ||
+		if got == nil || got.DXCall != "K1ABC" || got.DECall != "G0CLTR" ||
 			got.Mode != display || got.ModeNorm != canonical || !got.HasReport || got.Report != report ||
 			got.Frequency != float64(frequency)/1000 || got.ObservedFrequency != 0 ||
 			!got.Time.Equal(time.Unix(observed, 0)) || got.DXMetadata.Grid != "FN42" || got.DEMetadata.Grid != "EM10" ||

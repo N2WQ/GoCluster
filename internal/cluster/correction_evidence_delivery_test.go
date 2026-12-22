@@ -305,7 +305,7 @@ func correctionEvidenceReadDX(t *testing.T, conn net.Conn, reader *bufio.Reader)
 func correctionEvidenceAssertOriginalPeer(t *testing.T, recipient *peerAdmissionSocket, originalCall string, at time.Time) {
 	t.Helper()
 	frame, err := peer.ParseFrame(peerAdmissionReadSpot(t, recipient))
-	want := []string{"14020", originalCall, at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "N0CALL-1", "192.0.2.1"}
+	want := []string{"14020", originalCall, at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "G0CLTR-1", "192.0.2.1"}
 	if err != nil || frame.Type != "PC61" || !reflect.DeepEqual(frame.Fields, want) {
 		t.Errorf("actual peer fields must match independent original input: frame=%+v err=%v want=%q", frame, err, want)
 	}

@@ -32,7 +32,7 @@ func TestB0OriginalPeerDeliveredAfterLocalCorrection(t *testing.T) {
 	s.SpotterIP = "2001:0DB8:0:0:0:0:0:1"
 	// Independent constants are fixed before the production pipeline mutates s.
 	originalFields := []string{"14020.12", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"),
-		"  CW\t~CQ~  ", "N0AAA", "N0CALL-1", "2001:0DB8:0:0:0:0:0:1"}
+		"  CW\t~CQ~  ", "N0AAA", "G0CLTR-1", "2001:0DB8:0:0:0:0:0:1"}
 	p.processSpot(s, nil)
 	if p.tracker.CallCorrections() != 1 || p.tracker.FrequencyCorrections() != 1 {
 		t.Fatalf("fixture must actually change local identity and frequency: calls=%d frequency=%d",

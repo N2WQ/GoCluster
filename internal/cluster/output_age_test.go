@@ -134,7 +134,7 @@ func TestOutputAgeHeldAcceptanceAndFinalOffers(t *testing.T) {
 			barrier.SourceType, barrier.IsHuman = spot.SourceManual, true
 			p.processSpot(barrier, nil)
 			peerOriginalAssertTCP(t, f, "K1BAR", "V")
-			peerOriginalAssertFields(t, f.peer, []string{"14020", "K1BAR", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "K1BAR", "N0CALL-1", "192.0.2.1"})
+			peerOriginalAssertFields(t, f.peer, []string{"14020", "K1BAR", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "K1BAR", "G0CLTR-1", "192.0.2.1"})
 			f.writer.Stop()
 			reopened, err := archive.NewWriter(f.archiveCfg)
 			if err != nil {

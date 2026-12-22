@@ -1,4 +1,4 @@
-["hello",1,{"node":"N0CALL-1","login":"N0CALL-9","server":"GoCluster","time":"1795459200226864065","limits":{"spotBytes":4726748,"nodeBytes":256,"dxCountryBytes":256,"deCountryBytes":256}}]
+["hello",1,{"node":"G0CLTR-1","login":"G0CLTR-9","server":"GoCluster","time":"1795459200226864065","limits":{"spotBytes":4726748,"nodeBytes":256,"dxCountryBytes":256,"deCountryBytes":256}}]
 ["schema","s",1,["type","id","time","freq","obsFreq","band","mode","modeProv","report","comment","cwSpeeds","events","source","node","human","beacon","conf","confPct","dx","de","toxic","path","glyph"]]
 ["schema","station",1,["call","adif","country","cont","cq","itu","state","grid","gridDerived","grid2","iaru"]]
 ["s",1,"1795459200229547979",14025.00,null,"20m","CW","comment_explicit",null,"LOCAL DEMO ONE",[],[],"MANUAL","K9XYZ",true,false,"?",100,["W1AW",291,"United States","NA",5,8,null,"FN42",true,"FN",2],["K9XYZ",291,"United States","NA",4,8,null,"EN61",true,"EN",2],false,"INSUFFICIENT"," "]

@@ -16,15 +16,15 @@ func TestEventLogProcessorPreservesDedupe(t *testing.T) {
 	p := newEventLogProcessor(time.Minute)
 	var output [asynclog.MaxRecordBytes]byte
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	input := []byte("event=login peer=N0CALL")
+	input := []byte("event=login peer=G0CLTR")
 	for _, tt := range []struct {
 		at       time.Time
 		decision logfiles.ProcessDecision
 		want     string
 	}{
-		{at, logfiles.ProcessWrite, "event=login peer=N0CALL"},
+		{at, logfiles.ProcessWrite, "event=login peer=G0CLTR"},
 		{at.Add(time.Second), logfiles.ProcessSuppress, ""},
-		{at.Add(time.Minute), logfiles.ProcessWrite, "event=login peer=N0CALL suppressed=1 window=1m0s"},
+		{at.Add(time.Minute), logfiles.ProcessWrite, "event=login peer=G0CLTR suppressed=1 window=1m0s"},
 	} {
 		n, decision := p.Prepare(tt.at, input, &output)
 		if decision != tt.decision || string(output[:n]) != tt.want {
@@ -69,8 +69,8 @@ func TestLogProcessorsPreserveSuppressionAfterFailedWrite(t *testing.T) {
 		p    logfiles.Processor
 		line string
 	}{
-		{"event", newEventLogProcessor(time.Minute), "event=login peer=N0CALL"},
-		{"dropped", newDroppedLogProcessor(time.Minute), "source=rbn role=DX reason=bad call=N0CALL de=AA1AA dx=N0CALL mode=CW detail=none"},
+		{"event", newEventLogProcessor(time.Minute), "event=login peer=G0CLTR"},
+		{"dropped", newDroppedLogProcessor(time.Minute), "source=rbn role=DX reason=bad call=G0CLTR de=AA1AA dx=G0CLTR mode=CW detail=none"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			input := []byte(tt.line)
@@ -161,13 +161,13 @@ func TestDroppedLogProcessorRetainsSaturatedSummary(t *testing.T) {
 	p := newDroppedLogProcessor(time.Minute)
 	var output [asynclog.MaxRecordBytes]byte
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	prefix := "source=rbn role=DX reason=bad call=N0CALL de=AA1AA dx=N0CALL mode=CW detail="
+	prefix := "source=rbn role=DX reason=bad call=G0CLTR de=AA1AA dx=G0CLTR mode=CW detail="
 	long := []byte(prefix + strings.Repeat("x", asynclog.MaxRecordBytes-len(prefix)))
 	if _, d := p.Prepare(at, long, &output); d != logfiles.ProcessWrite {
 		t.Fatal(d)
 	}
 	p.Complete(long, true)
-	key := "rbn|DX|bad|N0CALL"
+	key := "rbn|DX|bad|G0CLTR"
 	index, found := p.table.locate([]byte(key))
 	if !found {
 		t.Fatal("entry missing")
@@ -197,8 +197,8 @@ func TestDroppedLogProcessorPreservesDedupeKeyAndDetail(t *testing.T) {
 	p := newDroppedLogProcessor(time.Minute)
 	var output [asynclog.MaxRecordBytes]byte
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	first := []byte("source=rbn role=DX reason=bad call=N0CALL de=AA1AA dx=N0CALL mode=CW detail=none")
-	second := []byte("source=rbn role=DX reason=bad call=N0CALL de=BB1BB dx=N0CALL mode=SSB detail=evidence")
+	first := []byte("source=rbn role=DX reason=bad call=G0CLTR de=AA1AA dx=G0CLTR mode=CW detail=none")
+	second := []byte("source=rbn role=DX reason=bad call=G0CLTR de=BB1BB dx=G0CLTR mode=SSB detail=evidence")
 	if n, decision := p.Prepare(at, first, &output); decision != logfiles.ProcessWrite || string(output[:n]) != string(first) {
 		t.Fatalf("first decision %v output %q", decision, output[:n])
 	}

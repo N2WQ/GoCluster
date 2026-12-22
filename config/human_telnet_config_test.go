@@ -14,7 +14,7 @@ human_telnet:
   enabled: true
   host: " legacy.example.invalid "
   port: 7300
-  callsign: " n0call-9 "
+  callsign: " g0cltr-9 "
   name: "  MiXeD-1  "
   telnet_transport: " ZIUTEK "
   keep_ssid_suffix: true
@@ -33,7 +33,7 @@ human_telnet:
 		if got.Name != "MiXeD-1" {
 			t.Fatalf("name = %q, want case-preserved trimmed name", got.Name)
 		}
-		if got.Host != "legacy.example.invalid" || got.Callsign != "N0CALL-9" {
+		if got.Host != "legacy.example.invalid" || got.Callsign != "G0CLTR-9" {
 			t.Fatalf("endpoint/login = %q/%q, want trimmed normalized values", got.Host, got.Callsign)
 		}
 		if got.TelnetTransport != "ziutek" {
@@ -47,9 +47,9 @@ human_telnet:
 	t.Run("ordered sequence", func(t *testing.T) {
 		dir := testConfigDir(t)
 		writeHumanTelnetList(t, dir,
-			renderHumanTelnetEntry("Zulu", "zulu.example.invalid", 7300, "N0CALL-1", " NATIVE ", false, 100, 0),
-			renderHumanTelnetEntry("Alpha", "alpha.example.invalid", 7301, "N0CALL-2", " ZIUTEK ", true, 200, 10),
-			renderHumanTelnetEntry("Mike", "mike.example.invalid", 7302, "N0CALL-3", " Native ", false, 300, 20),
+			renderHumanTelnetEntry("Zulu", "zulu.example.invalid", 7300, "G0CLTR-1", " NATIVE ", false, 100, 0),
+			renderHumanTelnetEntry("Alpha", "alpha.example.invalid", 7301, "G0CLTR-2", " ZIUTEK ", true, 200, 10),
+			renderHumanTelnetEntry("Mike", "mike.example.invalid", 7302, "G0CLTR-3", " Native ", false, 300, 20),
 		)
 
 		cfg, _, err := LoadWithDiagnostics(dir)
@@ -130,7 +130,7 @@ human_telnet:
   - enabled: false
     host: "one.example.invalid"
     port: 7300
-    callsign: "N0CALL-1"
+    callsign: "G0CLTR-1"
     name: "ONE"
     telnet_transport: "native"
     keep_ssid_suffix: true
@@ -139,7 +139,7 @@ human_telnet:
   - enabled: false
     host: "two.example.invalid"
     port: 7300
-    callsign: "N0CALL-2"
+    callsign: "G0CLTR-2"
     name: "TWO"
     telnet_transport: "native"
     slot_buffer: 1000
@@ -160,7 +160,7 @@ human_telnet:
   - enabled: false
     host: null
     port: 7300
-    callsign: "N0CALL-1"
+    callsign: "G0CLTR-1"
     name: "ONE"
     telnet_transport: "native"
     keep_ssid_suffix: true
@@ -189,7 +189,7 @@ human_telnet:
   enabled: false
   host: "legacy.example.invalid"
   port: 7300
-  callsign: "N0CALL-1"
+  callsign: "G0CLTR-1"
   name: "LEGACY"
   telnet_transport: "native"
   keep_ssid_suffix: true
@@ -206,7 +206,7 @@ human_telnet:
   - enabled: false
     host: "one.example.invalid"
     port: 7300
-    callsign: "N0CALL-1"
+    callsign: "G0CLTR-1"
     name: "ONE"
     telnet_transport: "native"
     keep_ssid_suffix: true
@@ -215,7 +215,7 @@ human_telnet:
   - enabled: false
     host: "two.example.invalid"
     port: 7300
-    callsign: "N0CALL-2"
+    callsign: "G0CLTR-2"
     name: "TWO"
     telnet_transport: "native"
     keep_ssid_suffix: true
@@ -255,7 +255,7 @@ func TestHumanTelnetEntryCountBounds(t *testing.T) {
 					fmt.Sprintf("SOURCE-%d", i),
 					fmt.Sprintf("source%d.example.invalid", i),
 					7300,
-					fmt.Sprintf("N0CALL-%d", i),
+					fmt.Sprintf("G0CLTR-%d", i),
 					"native",
 					false,
 					1,
@@ -281,7 +281,7 @@ func TestHumanTelnetEntryCountBounds(t *testing.T) {
 				fmt.Sprintf("SOURCE-%d", i),
 				fmt.Sprintf("source%d.example.invalid", i),
 				7300,
-				fmt.Sprintf("N0CALL-%d", i),
+				fmt.Sprintf("G0CLTR-%d", i),
 				"native",
 				false,
 				1,
@@ -306,7 +306,7 @@ func TestHumanTelnetNameContract(t *testing.T) {
 	for _, name := range valid {
 		t.Run("valid "+name, func(t *testing.T) {
 			dir := testConfigDir(t)
-			writeHumanTelnetList(t, dir, renderHumanTelnetEntry(name, "one.example.invalid", 7300, "N0CALL-1", "native", false, 1, 0))
+			writeHumanTelnetList(t, dir, renderHumanTelnetEntry(name, "one.example.invalid", 7300, "G0CLTR-1", "native", false, 1, 0))
 			cfg, _, err := LoadWithDiagnostics(dir)
 			if err != nil {
 				t.Fatalf("LoadWithDiagnostics() error: %v", err)
@@ -328,7 +328,7 @@ func TestHumanTelnetNameContract(t *testing.T) {
 	for _, name := range invalid {
 		t.Run("invalid "+name, func(t *testing.T) {
 			dir := testConfigDir(t)
-			writeHumanTelnetList(t, dir, renderHumanTelnetEntry(name, "one.example.invalid", 7300, "N0CALL-1", "native", false, 1, 0))
+			writeHumanTelnetList(t, dir, renderHumanTelnetEntry(name, "one.example.invalid", 7300, "G0CLTR-1", "native", false, 1, 0))
 			_, _, err := LoadWithDiagnostics(dir)
 			if err == nil || !strings.Contains(err.Error(), "human_telnet[0].name") {
 				t.Fatalf("LoadWithDiagnostics() error = %v, want name rejection", err)
@@ -339,8 +339,8 @@ func TestHumanTelnetNameContract(t *testing.T) {
 	t.Run("case insensitive duplicate", func(t *testing.T) {
 		dir := testConfigDir(t)
 		writeHumanTelnetList(t, dir,
-			renderHumanTelnetEntry("Feed", "one.example.invalid", 7300, "N0CALL-1", "native", false, 1, 0),
-			renderHumanTelnetEntry(" fEEd ", "two.example.invalid", 7300, "N0CALL-2", "native", false, 1, 0),
+			renderHumanTelnetEntry("Feed", "one.example.invalid", 7300, "G0CLTR-1", "native", false, 1, 0),
+			renderHumanTelnetEntry(" fEEd ", "two.example.invalid", 7300, "G0CLTR-2", "native", false, 1, 0),
 		)
 		_, _, err := LoadWithDiagnostics(dir)
 		if err == nil || !strings.Contains(err.Error(), "case-insensitive duplicate") {
@@ -353,8 +353,8 @@ func TestHumanTelnetDuplicateIdentityAndNearMisses(t *testing.T) {
 	t.Run("normalized duplicate", func(t *testing.T) {
 		dir := testConfigDir(t)
 		writeHumanTelnetList(t, dir,
-			renderHumanTelnetEntry("ONE", " Example.COM ", 7300, " n0call-1 ", "native", false, 1, 0),
-			renderHumanTelnetEntry("TWO", "example.com", 7300, "N0CALL-1", "native", false, 1, 0),
+			renderHumanTelnetEntry("ONE", " Example.COM ", 7300, " g0cltr-1 ", "native", false, 1, 0),
+			renderHumanTelnetEntry("TWO", "example.com", 7300, "G0CLTR-1", "native", false, 1, 0),
 		)
 		_, _, err := LoadWithDiagnostics(dir)
 		if err == nil || !strings.Contains(err.Error(), "duplicate host/port/callsign identity") {
@@ -365,10 +365,10 @@ func TestHumanTelnetDuplicateIdentityAndNearMisses(t *testing.T) {
 	t.Run("near misses remain distinct", func(t *testing.T) {
 		dir := testConfigDir(t)
 		writeHumanTelnetList(t, dir,
-			renderHumanTelnetEntry("ONE", "example.com", 7300, "N0CALL-1", "native", false, 1, 0),
-			renderHumanTelnetEntry("TWO", "EXAMPLE.COM", 7300, "N0CALL-2", "native", false, 1, 0),
-			renderHumanTelnetEntry("THREE", "example.com.", 7300, "N0CALL-1", "native", false, 1, 0),
-			renderHumanTelnetEntry("FOUR", "example.com", 7301, "N0CALL-1", "native", false, 1, 0),
+			renderHumanTelnetEntry("ONE", "example.com", 7300, "G0CLTR-1", "native", false, 1, 0),
+			renderHumanTelnetEntry("TWO", "EXAMPLE.COM", 7300, "G0CLTR-2", "native", false, 1, 0),
+			renderHumanTelnetEntry("THREE", "example.com.", 7300, "G0CLTR-1", "native", false, 1, 0),
+			renderHumanTelnetEntry("FOUR", "example.com", 7301, "G0CLTR-1", "native", false, 1, 0),
 		)
 		cfg, _, err := LoadWithDiagnostics(dir)
 		if err != nil {
@@ -390,12 +390,12 @@ func TestHumanTelnetPreservesExistingFieldValidation(t *testing.T) {
 		keepalive int
 		want      string
 	}{
-		{name: "blank host", host: " ", port: 7300, callsign: "N0CALL-1", transport: "native", want: "human_telnet[0].host"},
-		{name: "zero port", host: "one.example.invalid", port: 0, callsign: "N0CALL-1", transport: "native", want: "human_telnet[0].port"},
+		{name: "blank host", host: " ", port: 7300, callsign: "G0CLTR-1", transport: "native", want: "human_telnet[0].host"},
+		{name: "zero port", host: "one.example.invalid", port: 0, callsign: "G0CLTR-1", transport: "native", want: "human_telnet[0].port"},
 		{name: "blank callsign", host: "one.example.invalid", port: 7300, callsign: " ", transport: "native", want: "human_telnet[0].callsign"},
-		{name: "blank transport", host: "one.example.invalid", port: 7300, callsign: "N0CALL-1", transport: " ", want: "human_telnet[0].telnet_transport"},
-		{name: "invalid transport", host: "one.example.invalid", port: 7300, callsign: "N0CALL-1", transport: "invalid", want: "human_telnet[0].telnet_transport"},
-		{name: "negative keepalive", host: "one.example.invalid", port: 7300, callsign: "N0CALL-1", transport: "native", keepalive: -1, want: "human_telnet[0].keepalive_seconds"},
+		{name: "blank transport", host: "one.example.invalid", port: 7300, callsign: "G0CLTR-1", transport: " ", want: "human_telnet[0].telnet_transport"},
+		{name: "invalid transport", host: "one.example.invalid", port: 7300, callsign: "G0CLTR-1", transport: "invalid", want: "human_telnet[0].telnet_transport"},
+		{name: "negative keepalive", host: "one.example.invalid", port: 7300, callsign: "G0CLTR-1", transport: "native", keepalive: -1, want: "human_telnet[0].keepalive_seconds"},
 	}
 
 	for _, tt := range tests {
@@ -418,47 +418,47 @@ func TestHumanTelnetSlotBufferBounds(t *testing.T) {
 	}{
 		{
 			name:    "minimum",
-			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", true, 1, 0)},
+			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", true, 1, 0)},
 		},
 		{
 			name:    "per entry maximum",
-			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", true, 64000, 0)},
+			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", true, 64000, 0)},
 		},
 		{
 			name:    "zero",
-			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", false, 0, 0)},
+			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", false, 0, 0)},
 			wantErr: "must be between 1 and 64000",
 		},
 		{
 			name:    "over per entry maximum",
-			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", false, 64001, 0)},
+			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", false, 64001, 0)},
 			wantErr: "must be between 1 and 64000",
 		},
 		{
 			name:    "extreme integer",
-			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", false, int(^uint(0)>>1), 0)},
+			entries: []string{renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", false, int(^uint(0)>>1), 0)},
 			wantErr: "must be between 1 and 64000",
 		},
 		{
 			name: "exact aggregate",
 			entries: []string{
-				renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", true, 32000, 0),
-				renderHumanTelnetEntry("TWO", "two.example.invalid", 7300, "N0CALL-2", "native", true, 32000, 0),
+				renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", true, 32000, 0),
+				renderHumanTelnetEntry("TWO", "two.example.invalid", 7300, "G0CLTR-2", "native", true, 32000, 0),
 			},
 		},
 		{
 			name: "aggregate overflow",
 			entries: []string{
-				renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", true, 32000, 0),
-				renderHumanTelnetEntry("TWO", "two.example.invalid", 7300, "N0CALL-2", "native", true, 32001, 0),
+				renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", true, 32000, 0),
+				renderHumanTelnetEntry("TWO", "two.example.invalid", 7300, "G0CLTR-2", "native", true, 32001, 0),
 			},
 			wantErr: "enabled slot_buffer aggregate exceeds 64000",
 		},
 		{
 			name: "disabled excluded from aggregate",
 			entries: []string{
-				renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "N0CALL-1", "native", true, 64000, 0),
-				renderHumanTelnetEntry("TWO", "two.example.invalid", 7300, "N0CALL-2", "native", false, 64000, 0),
+				renderHumanTelnetEntry("ONE", "one.example.invalid", 7300, "G0CLTR-1", "native", true, 64000, 0),
+				renderHumanTelnetEntry("TWO", "two.example.invalid", 7300, "G0CLTR-2", "native", false, 64000, 0),
 			},
 		},
 	}
@@ -484,10 +484,10 @@ func TestHumanTelnetSlotBufferBounds(t *testing.T) {
 func TestHumanTelnetSequenceReplacementUsesMergedConfigSemantics(t *testing.T) {
 	dir := testConfigDir(t)
 	writeHumanTelnetList(t, dir,
-		renderHumanTelnetEntry("INGEST", "ingest.example.invalid", 7300, "N0CALL-1", "native", false, 1, 0),
+		renderHumanTelnetEntry("INGEST", "ingest.example.invalid", 7300, "G0CLTR-1", "native", false, 1, 0),
 	)
 	writeTestConfigOverlay(t, dir, "runtime.yaml", "human_telnet:\n"+
-		renderHumanTelnetEntry("REPLACEMENT", "replacement.example.invalid", 7301, "N0CALL-2", "ziutek", false, 2, 0))
+		renderHumanTelnetEntry("REPLACEMENT", "replacement.example.invalid", 7301, "G0CLTR-2", "ziutek", false, 2, 0))
 
 	cfg, _, err := LoadWithDiagnostics(dir)
 	if err != nil {

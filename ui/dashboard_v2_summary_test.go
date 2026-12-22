@@ -184,11 +184,11 @@ func consoleSummaryFixture() Snapshot {
 func TestOverviewIPv4(t *testing.T) {
 	d, screen := newSummaryDashboard(t, []string{"overview", "ingest", "pipeline", "events"})
 	waitForSummaryScreen(t, d, screen, "Uptime: --:--  IP: --")
-	const base = "Cluster: N0CALL-1  Version: 261214  Uptime: 04:05"
+	const base = "Cluster: G0CLTR-1  Version: 261214  Uptime: 04:05"
 	const address = "123.123.123.123"
 	const full = base + "  IP: " + address
 	snap := consoleSummaryFixture()
-	snap.OverviewLines[0] = "[yellow]Cluster[-]: N0CALL-1  [yellow]Version[-]: 261214  [yellow]Uptime[-]: 04:05"
+	snap.OverviewLines[0] = "[yellow]Cluster[-]: G0CLTR-1  [yellow]Version[-]: 261214  [yellow]Uptime[-]: 04:05"
 	d.SetSnapshot(snap)
 	waitForSummaryScreen(t, d, screen, base+"  IP: --")
 	snap.ExternalIPv4 = netip.MustParseAddr(address)

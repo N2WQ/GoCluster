@@ -12,7 +12,7 @@ func TestDispatchSpotToWorkersDropsFullWorkerQueue(t *testing.T) {
 	server := NewServer(ServerOptions{BroadcastWorkers: 1, WorkerQueue: 1}, nil)
 	server.workerQueues = []chan broadcastJob{make(chan broadcastJob, 1)}
 
-	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("G0CLTR", "K1ABC", 14074.0, "FT8")
 	client := newBroadcastWorkerTestClient(server, 1)
 	server.workerQueues[0] <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	payload := newTestBroadcastPayload(dxSpot, time.Unix(1700000000, 0).UTC(), true, true, true)
@@ -50,7 +50,7 @@ func TestBroadcastWorkerBatchMaxFlush(t *testing.T) {
 	go server.broadcastWorker(0, jobs)
 	t.Cleanup(func() { closeServerShutdown(server) })
 
-	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("G0CLTR", "K1ABC", 14074.0, "FT8")
 	jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	select {
 	case <-client.spotChan:
@@ -74,7 +74,7 @@ func TestBroadcastWorkerTickerFlush(t *testing.T) {
 	go server.broadcastWorker(0, jobs)
 	t.Cleanup(func() { closeServerShutdown(server) })
 
-	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("G0CLTR", "K1ABC", 14074.0, "FT8")
 	jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	waitForSpotCount(t, client.spotChan, 1)
 }
@@ -90,7 +90,7 @@ func TestBroadcastWorkerShutdownFlushesReceivedBatchOnly(t *testing.T) {
 	jobs := make(chan broadcastJob)
 	go server.broadcastWorker(0, jobs)
 
-	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("G0CLTR", "K1ABC", 14074.0, "FT8")
 	sendDone := make(chan struct{})
 	go func() {
 		jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
@@ -117,7 +117,7 @@ func TestBroadcastWorkerIgnoresZeroValueJob(t *testing.T) {
 	go server.broadcastWorker(0, jobs)
 	t.Cleanup(func() { closeServerShutdown(server) })
 
-	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("G0CLTR", "K1ABC", 14074.0, "FT8")
 	jobs <- broadcastJob{}
 	jobs <- newTestBroadcastJob(dxSpot, []*Client{client}, true, false, false)
 	waitForSpotCount(t, client.spotChan, 1)
@@ -127,7 +127,7 @@ func TestBroadcastWorkerIgnoresZeroValueJob(t *testing.T) {
 func TestDeliverJobPreservesEnqueueAt(t *testing.T) {
 	server := NewServer(ServerOptions{ClientBuffer: 1}, nil)
 	client := newBroadcastWorkerTestClient(server, 1)
-	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("G0CLTR", "K1ABC", 14074.0, "FT8")
 	enqueueAt := time.Unix(1700000000, 123).UTC()
 
 	server.deliverJob(broadcastJob{
@@ -175,7 +175,7 @@ func BenchmarkDispatchSpotToWorkersValueJobs(b *testing.B) {
 		server.workerQueues[i] = make(chan broadcastJob, 1)
 	}
 
-	dxSpot := spot.NewSpot("N0CALL", "K1ABC", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("G0CLTR", "K1ABC", 14074.0, "FT8")
 	payload := newTestBroadcastPayload(dxSpot, time.Unix(1700000000, 0).UTC(), true, true, true)
 	shards := make([][]*Client, workers)
 	for i := range shards {
@@ -202,7 +202,7 @@ func newBroadcastWorkerTestClient(server *Server, buffer int) *Client {
 		spotChan: make(chan *spotEnvelope, buffer),
 		done:     make(chan struct{}),
 	}
-	client.setLoginCallsign("N0CALL")
+	client.setLoginCallsign("G0CLTR")
 	return client
 }
 

@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseSpotSetsRBNReceivedAtForCWAndRTTYWithoutChangingRBNCQReceivedAt(t *testing.T) {
-	c := NewClient("example.invalid", 7000, "N0CALL", "RBN", nil, false, 16)
+	c := NewClient("example.invalid", 7000, "G0CLTR", "RBN", nil, false, 16)
 	received := time.Date(2026, 12, 20, 12, 34, 56, 0, time.UTC)
 
 	c.parseSpotAt("DX de W3LPL-#:   14025.0  K1ABC        CW    20 dB  28 WPM  CQ      1234Z", received)

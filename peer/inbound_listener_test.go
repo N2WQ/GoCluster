@@ -60,7 +60,7 @@ func TestInboundListenerRejectsPeerIPBeforePC18(t *testing.T) {
 			RemoteCallsign: "N1REM",
 			AllowIPs:       []string{"203.0.113.0/24"},
 		}},
-	}, "N0CALL"), "N0CALL", nil, 0, peerdiag.New(true, diagnostics, 20, 21))
+	}, "G0CLTR"), "G0CLTR", nil, 0, peerdiag.New(true, diagnostics, 20, 21))
 	if err != nil {
 		t.Fatalf("NewManager() error: %v", err)
 	}
@@ -168,7 +168,7 @@ func (*peerAcceptRetryListener) Close() error   { return nil }
 
 func TestPeerAcceptBackoffRetiresBeforeWithdrawal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{}, "N0CALL"), "N0CALL", nil, 0, nil)
+		m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{}, "G0CLTR"), "G0CLTR", nil, 0, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

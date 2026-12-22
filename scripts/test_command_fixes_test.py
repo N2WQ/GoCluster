@@ -1539,7 +1539,7 @@ class DriverControls(unittest.TestCase):
         for defect in (None, "duplicate", "page_budget", "time_budget"):
             with self.subTest(defect=defect):
                 session = mock.Mock()
-                session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+                session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
                 session.reader.buffer = bytearray()
                 if defect == "duplicate":
                     lines = (row, *first, heading, row, b"End of retained history search.\r\n")
@@ -1569,7 +1569,7 @@ class DriverControls(unittest.TestCase):
     def test_history_alias_paging_sends_plain_show_mydx_next(self):
         query = "SHOW MYDX NEXT"
         session = mock.Mock()
-        session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+        session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
         session.reader.buffer = bytearray()
         session.reader.line.side_effect = [
             b"Older retained history page:\r\n",
@@ -1791,7 +1791,7 @@ class DriverControls(unittest.TestCase):
 
     def test_large_dedupe_reader_checks_wire_before_correlated_get(self):
         current = mock.Mock()
-        current.call, current.suite.log = "N0CALL-1", io.BytesIO()
+        current.call, current.suite.log = "G0CLTR-1", io.BytesIO()
         current.suite.identifier.return_value = "BARRIER13"
         current.reader.remote_echo = True
         expected = dict(resource="CONFIG", schema_version=7, request_id="BARRIER13", configuration={}, status={}, revision="r13")
@@ -1814,7 +1814,7 @@ class DriverControls(unittest.TestCase):
 
     def test_large_dedupe_barrier_refuses_content_after_both_terminators(self):
         current = mock.Mock()
-        current.call, current.suite.log = "N0CALL-1", io.BytesIO()
+        current.call, current.suite.log = "G0CLTR-1", io.BytesIO()
         current.suite.identifier.return_value = "BARRIER13"
         current.reader.remote_echo, current.reader.buffer = True, b""
         document = dict(resource="CONFIG", schema_version=7, request_id="BARRIER13", configuration={}, status={}, revision="r13")
@@ -1958,7 +1958,7 @@ class DriverControls(unittest.TestCase):
 
     def test_logout_oracle_requires_remote_eof_before_local_close(self):
         session = mock.Mock()
-        session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+        session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
         session.reader.buffer, session.reader.state = bytearray(), "data"
         events = []
 
@@ -1985,7 +1985,7 @@ class DriverControls(unittest.TestCase):
                                       ([b"73!\n"], b"", "data"),
                                       ([b"X" * (driver.harness.MAX_FRAME + 1) + b"\r\n"], b"", "data")):
             session = mock.Mock()
-            session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+            session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
             session.reader.buffer, session.reader.state = bytearray(pending), state
             session.reader.line.side_effect = lines
             with self.assertRaises((ValueError, TimeoutError)):
@@ -2040,7 +2040,7 @@ class DriverControls(unittest.TestCase):
     def test_exact_human_reply_precedes_get_and_preserves_failures(self):
         command, reply = "PASS DXCALL BAD", "First refusal line\nLast refusal line"
         session = mock.Mock()
-        session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+        session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
         raw = (command + "\r\nFirst refusal line\r\nLast refusal line\r\n").encode()
         session.reader.line.side_effect = raw.splitlines(keepends=True)
 
@@ -2064,7 +2064,7 @@ class DriverControls(unittest.TestCase):
         for bad in (b"GET YAML First refusal line\r\n", b"First refusal line EXTRA\r\n",
                     b"First refusal line\n", b"X" * (driver.harness.MAX_FRAME + 1) + b"\r\n"):
             session = mock.Mock()
-            session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+            session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
             session.reader.buffer = bytearray()
             session.reader.line.return_value = bad
             with self.assertRaises(ValueError):
@@ -2073,7 +2073,7 @@ class DriverControls(unittest.TestCase):
             self.assertIn(bad[:driver.harness.MAX_FRAME], session.suite.log.getvalue())
         for error in (EOFError("partial"), TimeoutError("partial")):
             session = mock.Mock()
-            session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+            session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
             session.reader.buffer = bytearray(b"Last refusal")
             session.reader.line.side_effect = [b"First refusal line\r\n", error]
             with self.assertRaises(type(error)):
@@ -2084,7 +2084,7 @@ class DriverControls(unittest.TestCase):
     def test_archive_get_follows_complete_history_and_preserves_rows(self):
         events = []
         session = mock.Mock()
-        session.call = "N0CALL-1"
+        session.call = "G0CLTR-1"
         raw_log = io.BytesIO()
         session.suite.log = mock.Mock(wraps=raw_log)
         query = "SHOW DX W6ABC 10 COMMENT LABEL"
@@ -2099,7 +2099,7 @@ class DriverControls(unittest.TestCase):
             return value
 
         session.reader.line.side_effect = read_line
-        expected_receipt = ("\n[N0CALL-1] " + query + "\n" + query + "\r\n" + row +
+        expected_receipt = ("\n[G0CLTR-1] " + query + "\n" + query + "\r\n" + row +
                             "\r\nEnd of retained history search.\r\n").encode()
 
         session.suite.identifier.return_value = "End-1"
@@ -2151,19 +2151,19 @@ class DriverControls(unittest.TestCase):
                      b"DX de " + b"A" * driver.harness.MAX_FRAME + b"\r\n"):
             session = mock.Mock()
             session.reader.buffer = bytearray()
-            session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+            session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
             session.reader.line.return_value = line
             with self.assertRaises(ValueError):
                 driver.archive_rows(session, "LABEL")
             session.get.assert_not_called()
             receipt = session.suite.log.getvalue()
-            self.assertTrue(receipt.startswith(b"\n[N0CALL-1] SHOW DX W6ABC 10 COMMENT LABEL\n"))
+            self.assertTrue(receipt.startswith(b"\n[G0CLTR-1] SHOW DX W6ABC 10 COMMENT LABEL\n"))
             self.assertIn(line[:driver.harness.MAX_FRAME], receipt)
             if len(line) > driver.harness.MAX_FRAME:
                 self.assertIn(b"receipt truncated at 65536 bytes", receipt)
         session = mock.Mock()
         session.reader.buffer = bytearray()
-        session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+        session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
         session.reader.line.side_effect = [(HISTORY_ROW + "\r\n").encode(), EOFError("missing footer")]
         with self.assertRaises(EOFError):
             driver.archive_rows(session, "LABEL")
@@ -2185,14 +2185,14 @@ class DriverControls(unittest.TestCase):
                                 b"X" * (driver.harness.MAX_FRAME + 1))):
             with self.subTest(error=type(error).__name__):
                 session = mock.Mock()
-                session.call, session.suite.log = "N0CALL-1", io.BytesIO()
+                session.call, session.suite.log = "G0CLTR-1", io.BytesIO()
                 session.reader.buffer = bytearray(pending)
                 session.reader.line.side_effect = error
                 with self.assertRaises(type(error)):
                     driver.archive_rows(session, "LABEL")
                 session.get.assert_not_called()
                 self.assertEqual(session.reader.buffer, pending)
-                prefix = b"\n[N0CALL-1] SHOW DX W6ABC 10 COMMENT LABEL\n"
+                prefix = b"\n[G0CLTR-1] SHOW DX W6ABC 10 COMMENT LABEL\n"
                 expected = prefix + pending[:driver.harness.MAX_FRAME]
                 if len(pending) > driver.harness.MAX_FRAME:
                     expected += b"\n[history receipt truncated at 65536 bytes]\n"

@@ -14,7 +14,7 @@ cty:
 # Club Log Most Wanted rankings. Set CLUBLOG_TOKEN in data/secrets/.env.
 clublog:
   enabled: false
-  callsign: "N0CALL"
+  callsign: "G0CLTR"
   state_dir: "data/clublog"           # Private cache, quota journal, and stop state.
 
 # FCC ULS reference data: refresh and state enrichment always remain active.

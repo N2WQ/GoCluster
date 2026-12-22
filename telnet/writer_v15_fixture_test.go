@@ -63,7 +63,7 @@ func (c *writerV15Conn) Write(p []byte) (int, error) {
 }
 
 func writerV15Spot() *spot.Spot {
-	sp := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+	sp := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 	sp.Time = time.Date(2026, time.October, 2, 12, 34, 0, 0, time.UTC)
 	sp.Comment = "fixture"
 	return sp
@@ -72,7 +72,7 @@ func writerV15Spot() *spot.Spot {
 func writerV15Client(server *Server, conn *writerV15Conn) *Client {
 	return &Client{sessionProfile: &sessionProfile{},
 		conn: conn, writer: bufio.NewWriterSize(conn, 32768), server: server,
-		callsign: "N0CALL", spotChan: make(chan *spotEnvelope, 256),
+		callsign: "G0CLTR", spotChan: make(chan *spotEnvelope, 256),
 		controlChan: make(chan controlMessage, 16), done: make(chan struct{}),
 	}
 }

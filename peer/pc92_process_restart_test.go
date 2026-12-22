@@ -40,10 +40,10 @@ func TestPC92RestartProcessHelper(t *testing.T) {
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 10, InitSeconds: 10},
 		Backoff:  config.PeeringBackoff{BaseMS: 2000, MaxMS: 300000},
 		Peers: []config.PeeringPeer{{Enabled: true, Host: host, Port: port,
-			RemoteCallsign: "GB7REF", LoginCallsign: "N0CALL", PreferPC9x: true,
+			RemoteCallsign: "GB7REF", LoginCallsign: "G0CLTR", PreferPC9x: true,
 			Family: config.PeeringPeerFamilyDXSpider, Direction: config.PeeringPeerDirectionOutbound}},
 	}
-	m, err := NewManager(completeProtocolTestConfig(cfg, "N0CALL"), "N0CALL", nil, 0, nil)
+	m, err := NewManager(completeProtocolTestConfig(cfg, "G0CLTR"), "G0CLTR", nil, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestPC92RestartProcessHelper(t *testing.T) {
 }
 
 func TestDXSpiderReferenceActualSenderProcessRestart(t *testing.T) {
-	reference, _ := startDXReference(t, false, "N0CALL")
+	reference, _ := startDXReference(t, false, "G0CLTR")
 	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestDXSpiderReferenceActualSenderProcessRestart(t *testing.T) {
 				}
 				return strings.TrimSpace(line)
 			}
-			if got := read(); got != "N0CALL" {
+			if got := read(); got != "G0CLTR" {
 				t.Fatalf("outbound login=%q", got)
 			}
 			if _, err := io.WriteString(conn, "PC18^DXSpider Version: 1.57 Build: 633 [pc9x 91]^5457^\r\n"); err != nil {
@@ -141,7 +141,7 @@ func TestDXSpiderReferenceActualSenderProcessRestart(t *testing.T) {
 					completed = true
 					continue
 				}
-				if !strings.HasPrefix(line, "PC92^N0CALL^") {
+				if !strings.HasPrefix(line, "PC92^G0CLTR^") {
 					t.Fatalf("unexpected sender frame %q", line)
 				}
 				fields := strings.Split(line, "^")
@@ -166,7 +166,7 @@ func TestDXSpiderReferenceActualSenderProcessRestart(t *testing.T) {
 				t.Fatal("fresh process did not publish complete C followed by A")
 			}
 			referenceOnlyUser(t, result, call, "192.0.2.7")
-			t.Logf("generation=%d pid=%d actual receiver membership=%s watermark=%s", generation, child.Process.Pid, call, fmt.Sprint(result.Routes["N0CALL"]["lastid"]))
+			t.Logf("generation=%d pid=%d actual receiver membership=%s watermark=%s", generation, child.Process.Pid, call, fmt.Sprint(result.Routes["G0CLTR"]["lastid"]))
 		}()
 	}
 }

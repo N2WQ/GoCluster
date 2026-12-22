@@ -33,7 +33,7 @@ func TestBulletinRuntimeIngressWithoutClients(t *testing.T) {
 	cfg.Telnet.SkipHandshake = config.TelnetHandshakeNone
 	cfg.Telnet.EchoMode = "local"
 	cfg.HumanTelnet = config.HumanTelnetRegistry{{
-		Enabled: true, Name: "TEST", Host: host, Port: port, Callsign: "N0CALL-1",
+		Enabled: true, Name: "TEST", Host: host, Port: port, Callsign: "G0CLTR-1",
 		TelnetTransport: config.TelnetTransportNative, SlotBuffer: 4,
 	}}
 	r := newClusterRuntime(peerRuntimeTestBuild(), cfg, "", config.LoadDiagnostics{})

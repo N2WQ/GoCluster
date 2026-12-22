@@ -22,7 +22,7 @@ func TestV7PresetLoadFallbackAndReconnectTCP(t *testing.T) {
 					opts.DedupeFastEnabled, opts.DedupeMedEnabled, opts.DedupeSlowEnabled = true, false, false
 					options = *opts
 				})
-				const call = "N0CALL-89"
+				const call = "G0CLTR-89"
 				conn, reader, done, _ := connectUpgradeSession(t, s, call)
 				w := nativeTCPWitness{t: t, server: s, conn: conn, reader: reader}
 				other := "go"

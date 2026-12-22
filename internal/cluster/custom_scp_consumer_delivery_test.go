@@ -118,7 +118,7 @@ func customSCPConsumerReadThroughBarrier(t *testing.T, f ambiguityDeliveryFixtur
 		if call == "K1BAR" {
 			frequency = "14021"
 		}
-		wantFields := []string{frequency, call, at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "N0CALL-1", "192.0.2.1"}
+		wantFields := []string{frequency, call, at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "G0CLTR-1", "192.0.2.1"}
 		if !reflect.DeepEqual(frame.Fields, wantFields) {
 			t.Errorf("peer changed original source fields: got=%q want=%q", frame.Fields, wantFields)
 		}
@@ -357,7 +357,7 @@ func TestCustomSCPConsumerStabilizerCountDoesNotChangeDeliveredFTFloor(t *testin
 			p.releaseDueFT(time.Now().UTC(), true)
 			peerOriginalAssertTCP(t, f, "K1FLO", "S")
 			peerOriginalAssertFields(t, f.peer, []string{
-				"14074.13", "K1FLO", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0CCC", "N0CALL-1", "192.0.2.1",
+				"14074.13", "K1FLO", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0CCC", "G0CLTR-1", "192.0.2.1",
 			})
 			if s.ConfidencePercentOK || p.ftConfidence.pendingSpots != 0 {
 				t.Error("historical FT recognition must not invent a current percentage or retain its burst")

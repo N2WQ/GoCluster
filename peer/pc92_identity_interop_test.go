@@ -6,8 +6,8 @@ import (
 )
 
 func TestDXSpiderReferenceCanonicalIdentity(t *testing.T) {
-	reference, first := startDXReference(t, false, "EA8/N0CALL/P-00")
-	referenceField(t, first.Channel, "call", "N0CALL")
+	reference, first := startDXReference(t, false, "EA8/G0CLTR/P-00")
+	referenceField(t, first.Channel, "call", "G0CLTR")
 	for _, raw := range []string{"K1ABC", "K1ABC-00", "K1ABC-01", "K1ABC/P", "EA8/K1ABC/MM-00", "K1ABC/P-01", "W1AW/P", "K1ABC-01/P", "K1ABC/", "K1ABC-123"} {
 		result := reference.step(map[string]any{"command": "normalise", "call": raw})
 		got, valid := CanonicalPC92Call(raw)
@@ -25,7 +25,7 @@ func TestDXSpiderReferenceCanonicalIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		record := &PC92Record{Origin: "N0CALL", Timestamp: ts, Action: action, Subject: PC92Entry{Call: "N0CALL", Flags: 5, Version: "5457"}, Members: []PC92Entry{{Call: call, Flags: 1}}, Hop: 99}
+		record := &PC92Record{Origin: "G0CLTR", Timestamp: ts, Action: action, Subject: PC92Entry{Call: "G0CLTR", Flags: 5, Version: "5457"}, Members: []PC92Entry{{Call: call, Flags: 1}}, Hop: 99}
 		wire, err := EncodePC92(record)
 		if err != nil {
 			t.Fatal(err)
@@ -43,7 +43,7 @@ func TestDXSpiderReferenceCanonicalIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := reference.frame("PC92^N0CALL^"+ts+"^C^^H99^", call)
+	result := reference.frame("PC92^G0CLTR^"+ts+"^C^^H99^", call)
 	if _, exists := result.RouteUsers[call]; exists {
 		t.Fatal("receiver implicit empty C retained user")
 	}

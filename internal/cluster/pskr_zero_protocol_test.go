@@ -344,14 +344,14 @@ func startPSKRZeroPeer(ctx context.Context) (*pskrZeroPeer, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg := config.PeeringConfig{Enabled: true, MaxPeers: 1, LocalCallsign: "N0CALL", ListenPort: 0,
+	cfg := config.PeeringConfig{Enabled: true, MaxPeers: 1, LocalCallsign: "G0CLTR", ListenPort: 0,
 		ForwardSpots: true, HopCount: 99, LegacyVersion: "5401", PC92Bitmap: 5,
 		TelnetTransport: config.TelnetTransportNative, WriteQueueSize: 32, MaxLineLength: pskrZeroFrameBytes, PC92MaxBytes: pskrZeroFrameBytes,
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 5, InitSeconds: 5},
 		Peers: []config.PeeringPeer{{Enabled: true, Direction: config.PeeringPeerDirectionOutbound, Family: config.PeeringPeerFamilyDXSpider,
-			Host: "127.0.0.1", Port: socket.listener.Addr().(*net.TCPAddr).Port, LoginCallsign: "N0CALL", RemoteCallsign: "K1PEER", PreferPC9x: false}}}
+			Host: "127.0.0.1", Port: socket.listener.Addr().(*net.TCPAddr).Port, LoginCallsign: "G0CLTR", RemoteCallsign: "K1PEER", PreferPC9x: false}}}
 	//nolint:contextcheck // The context-free constructor starts no fixture workers; Start(ctx) below owns their lifecycle.
-	manager, err := peer.NewManager(cfg, "N0CALL", nil, 0, nil)
+	manager, err := peer.NewManager(cfg, "G0CLTR", nil, 0, nil)
 	if err != nil {
 		return nil, errors.Join(err, socket.close())
 	}
@@ -392,8 +392,8 @@ func (p *pskrZeroPeer) serve() error {
 	}
 	write := func(line string) error { _, err := io.WriteString(conn, line+"\r\n"); return err }
 	for _, step := range []struct{ receive, reply string }{
-		{"N0CALL", "PC18^DXSpider Version: 1.57 Build: 633^5457^"},
-		{"PC19^1^N0CALL^0^5401^H99^", ""}, {"PC20^", "PC22^"},
+		{"G0CLTR", "PC18^DXSpider Version: 1.57 Build: 633^5457^"},
+		{"PC19^1^G0CLTR^0^5401^H99^", ""}, {"PC20^", "PC22^"},
 	} {
 		line, err := read()
 		if err != nil {

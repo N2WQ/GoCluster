@@ -57,7 +57,7 @@ func TestCustomSCPCapacityDeliveredFloorDoesNotLowerMinimum(t *testing.T) {
 			f.pipeline.processSpot(s, nil)
 			peerOriginalAssertTCP(t, f, "W1AW/KH6", tc.wantGlyph)
 			peerOriginalAssertFields(t, f.peer, []string{
-				"14020", "W1AW/KH6", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "N0CALL-1", "192.0.2.1",
+				"14020", "W1AW/KH6", at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "G0CLTR-1", "192.0.2.1",
 			})
 			if s.ConfidencePercentOK || s.DXCall != "W1AW/KH6" || f.pipeline.tracker.CallCorrections() != 0 {
 				t.Error("capacity qualification must not add a current percentage or mutate the input identity")

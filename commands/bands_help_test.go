@@ -12,7 +12,7 @@ func TestMetaBandHelpDiscoveryAndMembership(t *testing.T) {
 	p := NewProcessor(nil, nil, nil, nil, nil, nil)
 	var previous string
 	for _, dialect := range []string{"go", "cc"} {
-		text := p.ProcessCommandForClient("help bands", "N0CALL", "", nil, dialect)
+		text := p.ProcessCommandForClient("help bands", "G0CLTR", "", nil, dialect)
 		assertHelpWidth(t, text)
 		shared, _, found := strings.Cut(text, "\nMore help:\n")
 		if !found || (previous != "" && shared != previous) {
@@ -43,7 +43,7 @@ func TestMetaBandHelpDiscoveryAndMembership(t *testing.T) {
 			}
 		}
 		for _, topic := range []string{"HELP COMMANDS", "HELP SPOTS"} {
-			navigation := p.ProcessCommandForClient(topic, "N0CALL", "", nil, dialect)
+			navigation := p.ProcessCommandForClient(topic, "G0CLTR", "", nil, dialect)
 			if !strings.Contains(navigation, "BANDS") {
 				t.Fatalf("%s %s does not discover band HELP", dialect, topic)
 			}
@@ -54,7 +54,7 @@ func TestMetaBandHelpDiscoveryAndMembership(t *testing.T) {
 func TestMetaBandHelpLinksResolveInTheirDialect(t *testing.T) {
 	p := NewProcessor(nil, nil, nil, nil, nil, nil)
 	for _, dialect := range []string{"go", "cc"} {
-		page := p.ProcessCommandForClient("HELP BANDS", "N0CALL", "", nil, dialect)
+		page := p.ProcessCommandForClient("HELP BANDS", "G0CLTR", "", nil, dialect)
 		_, links, found := strings.Cut(page, "\nMore help:\n")
 		if !found {
 			t.Fatalf("%s HELP BANDS has no topic links", dialect)
@@ -64,7 +64,7 @@ func TestMetaBandHelpLinksResolveInTheirDialect(t *testing.T) {
 		}
 		for _, line := range strings.Split(links, "\n") {
 			if command := strings.TrimSpace(line); strings.HasPrefix(command, "HELP ") {
-				reply := p.ProcessCommandForClient(command, "N0CALL", "", nil, dialect)
+				reply := p.ProcessCommandForClient(command, "G0CLTR", "", nil, dialect)
 				if strings.HasPrefix(reply, "Unknown help topic:") {
 					t.Errorf("%s HELP BANDS points to unavailable %q", dialect, command)
 				}
@@ -75,7 +75,7 @@ func TestMetaBandHelpLinksResolveInTheirDialect(t *testing.T) {
 
 func TestMetaBandHelpExamplesAndReplacementBoundaries(t *testing.T) {
 	p := NewProcessor(nil, nil, nil, nil, nil, nil)
-	text := p.ProcessCommandForClient("HELP BANDS", "N0CALL", "", nil, "go")
+	text := p.ProcessCommandForClient("HELP BANDS", "G0CLTR", "", nil, "go")
 	for _, required := range []string{
 		"HF includes 160m and 60m.", "HFCONTEST selects bands, not contest activity.",
 		"VHFUP selects supported bands, not every frequency above HF.",

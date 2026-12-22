@@ -68,14 +68,14 @@ func TestPC92RuntimeQualificationSmoke(t *testing.T) {
 	cfg.Peering.ListenPort = runtimeQualificationPort(t)
 	cfg.Peering.Enabled, cfg.Peering.ForwardSpots = true, true
 	cfg.Peering.AdvertiseExternalIP = false // Offline qualification.
-	cfg.Peering.LocalCallsign = "N0CALL-1"
+	cfg.Peering.LocalCallsign = "G0CLTR-1"
 	cfg.Peering.ACL = config.PeeringACL{}
 	cfg.Peering.Peers = nil
 	const clients, peers, uniqueSpots = 100, 16, 1670
 	for i := 0; i < peers; i++ {
 		cfg.Peering.Peers = append(cfg.Peering.Peers, config.PeeringPeer{
 			Enabled: true, Family: "dxspider", Direction: "inbound", PreferPC9x: true,
-			RemoteCallsign: fmt.Sprintf("DL%dPAA", i+1), LoginCallsign: "N0CALL-1",
+			RemoteCallsign: fmt.Sprintf("DL%dPAA", i+1), LoginCallsign: "G0CLTR-1",
 		})
 	}
 	if cfg.GoRuntime.MaxProcs != 2 || cfg.GoRuntime.GCPercent != 50 || cfg.GoRuntime.MemoryLimitMiB != 1536 || cfg.Peering.MaxLineLength != 65536 {
@@ -389,7 +389,7 @@ func TestRuntimeQualificationCorrelationStartsAtDXBytes(t *testing.T) {
 	start := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	tracker := &runtimeQualificationTracker{starts: map[string]time.Time{"DL10000QAA": start}}
 	recipient := newRuntimeQualificationRecipient(nil, false, "client", tracker)
-	prompt := "DL1CAA de N0CALL-1> "
+	prompt := "DL1CAA de G0CLTR-1> "
 	line := prompt + "DX de DL1AAA: 14020.0 DL10000QAA CW 1200Z"
 	recipient.observe(line, []runtimeQualificationReadSpan{{0, start.Add(-time.Second)}, {len(prompt), start.Add(10 * time.Millisecond)}})
 	got := recipient.result(1)

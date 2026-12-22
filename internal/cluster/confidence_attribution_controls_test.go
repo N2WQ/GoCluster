@@ -136,7 +136,7 @@ func confidenceAttributionCheckOwnedRail(t *testing.T, f ambiguityDeliveryFixtur
 		peerComment = "BEACON"
 	}
 	fields := strings.Split(peerAdmissionReadSpot(t, f.peer), "^")
-	if len(fields) < 9 || fields[0] != "PC61" || fields[2] != want.subject || fields[5] != peerComment || fields[6] != "N0AAA" || fields[7] != "N0CALL-1" {
+	if len(fields) < 9 || fields[0] != "PC61" || fields[2] != want.subject || fields[5] != peerComment || fields[6] != "N0AAA" || fields[7] != "G0CLTR-1" {
 		t.Errorf("owned %s rail peer fields: %v", mode, fields)
 	}
 	rows := f.ring.GetRecent(2)

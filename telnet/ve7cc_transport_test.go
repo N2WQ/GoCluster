@@ -58,7 +58,7 @@ func TestVE7CCConnectedProtectedProfileTerminalTail(t *testing.T) {
 			s := newHandshakeTranscriptServerWithOptions(t, func(opts *ServerOptions) {
 				opts.Transport, opts.EchoMode, opts.LoginGreeting = transport, "off", "READY\n"
 			})
-			call := "N0CALL-79"
+			call := "G0CLTR-79"
 			path := filepath.Join(filter.UserDataDir, call+".yaml")
 			const original = "[invalid protected profile\n"
 			if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
@@ -98,7 +98,7 @@ func TestVE7CCConnectedSessionTransportAndReconnect(t *testing.T) {
 					opts.CommandRatePerSecond, opts.CommandBurst = 1000, 1000
 					opts.DedupeFastEnabled, opts.DedupeMedEnabled, opts.DedupeSlowEnabled = true, true, true
 				})
-				call := "N0CALL-78"
+				call := "G0CLTR-78"
 				saved, err := filter.DefaultV7Configuration(filter.SettingsConfiguration{
 					Dialect: string(dialect), NoiseClass: "QUIET", DedupePolicy: "FAST",
 				})

@@ -302,7 +302,7 @@ func pskrZeroCorpus(cases []pskrZeroCase, observed int64) [][]byte {
 	for i, tc := range cases {
 		if i == 6 {
 			for _, control := range []string{`"sc":"K1ABS","md":"FT8"`, `"sc":"K1NUL","md":"WSPR","rp":null`, `"sc":"K1IGN","md":"PACKET","rp":0`} {
-				corpus = append(corpus, []byte(fmt.Sprintf(`{"f":14074000,"t":%d,"rc":"N0CALL","sl":"FN20","rl":"EM12",%s}`, observed, control)))
+				corpus = append(corpus, []byte(fmt.Sprintf(`{"f":14074000,"t":%d,"rc":"G0CLTR","sl":"FN20","rl":"EM12",%s}`, observed, control)))
 			}
 		}
 		call := tc.call
@@ -313,7 +313,7 @@ func pskrZeroCorpus(cases []pskrZeroCase, observed int64) [][]byte {
 		if tc.mode == "WSPR" {
 			frequency = 14097000
 		}
-		corpus = append(corpus, []byte(fmt.Sprintf(`{"f":%d,"md":"%s","rp":%d,"t":%d,"sc":"%s","sl":"%s","rc":"N0CALL","rl":"%s"}`, frequency, tc.mode, tc.report, observed, call, tc.dxGrid, tc.deGrid)))
+		corpus = append(corpus, []byte(fmt.Sprintf(`{"f":%d,"md":"%s","rp":%d,"t":%d,"sc":"%s","sl":"%s","rc":"G0CLTR","rl":"%s"}`, frequency, tc.mode, tc.report, observed, call, tc.dxGrid, tc.deGrid)))
 	}
 	return corpus
 }
@@ -450,7 +450,7 @@ func pskrZeroCheckNormalSet(t *testing.T, records []*spot.Spot, cases []pskrZero
 				continue
 			}
 			found = true
-			if s.DECall != "N0CALL" || s.SourceType != spot.SourcePSKReporter || !s.HasReport || s.Report != tc.report || s.Frequency != 14074 || s.Mode != "FT8" || s.DXMetadata.Grid != tc.dxGrid || s.DEMetadata.Grid != tc.deGrid || !s.Time.Equal(observed) {
+			if s.DECall != "G0CLTR" || s.SourceType != spot.SourcePSKReporter || !s.HasReport || s.Report != tc.report || s.Frequency != 14074 || s.Mode != "FT8" || s.DXMetadata.Grid != tc.dxGrid || s.DEMetadata.Grid != tc.deGrid || !s.Time.Equal(observed) {
 				t.Fatalf("normal tuple changed for %s: %+v", tc.id, s)
 			}
 		}
@@ -470,7 +470,7 @@ func pskrZeroCheckPeerFrame(t *testing.T, frames []string, at time.Time) {
 		t.Fatalf("short manual peer frame: %q", frames[0])
 	}
 	frequency, err := strconv.ParseFloat(fields[1], 64)
-	if err != nil || (fields[0] != "PC11" && fields[0] != "PC61") || frequency != 14020 || fields[2] != "K1BAR" || fields[3] != at.Format("02-Jan-2006") || fields[4] != at.Format("1504Z") || fields[5] != " " || fields[6] != "N1MAN" || fields[7] != "N0CALL" {
+	if err != nil || (fields[0] != "PC11" && fields[0] != "PC61") || frequency != 14020 || fields[2] != "K1BAR" || fields[3] != at.Format("02-Jan-2006") || fields[4] != at.Format("1504Z") || fields[5] != " " || fields[6] != "N1MAN" || fields[7] != "G0CLTR" {
 		t.Fatalf("actual manual peer tuple changed: %q (%v)", frames[0], err)
 	}
 }

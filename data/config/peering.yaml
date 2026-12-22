@@ -9,7 +9,7 @@ peering:
   advertise_external_ip: true     # Publish public IPv4 in local PC92. Also controls discovery unless server.discover_public_ipv4 is set.
   max_peers: 64                    # Required maximum enabled direct identities, integer 1-64; restart to change
   forward_spots: false             # Peer spot data-plane forwarding; false = receive-only except local DX posts
-  local_callsign: "N0CALL-1"       # Our node callsign sent in PC92/PC19 frames
+  local_callsign: "G0CLTR-1"       # Our node callsign sent in PC92/PC19 frames
   listen_port: 6300                # Optional inbound listen port for peers
   hop_count: 99                    # Hop limit we advertise and decrement on forward
   legacy_version: "5401"           # Legacy PC19 version string
@@ -33,7 +33,7 @@ peering:
       port: 7300                   # Remote port
       password: ""                 # Optional password sent after login callsign
       prefer_pc9x: true            # Prefer PC9x (PC92/PC61) over legacy PC19/PC11
-      login_callsign: "N0CALL-1"   # Callsign used to log in to the remote
+      login_callsign: "G0CLTR-1"   # Callsign used to log in to the remote
       remote_callsign: "N0PEER-1"  # Expected remote node callsign
     - enabled: false
       family: "dxspider"
@@ -42,7 +42,7 @@ peering:
       port: 7300
       password: ""
       prefer_pc9x: true
-      login_callsign: "N0CALL-1"
+      login_callsign: "G0CLTR-1"
       remote_callsign: "N0PEER-2"
     - enabled: false
       family: "dxspider"
@@ -51,7 +51,7 @@ peering:
       port: 6300
       password: ""
       prefer_pc9x: true
-      login_callsign: "N0CALL-1"
+      login_callsign: "G0CLTR-1"
       remote_callsign: "N0PEER-3"
     - enabled: false
       family: "dxspider"
@@ -60,7 +60,7 @@ peering:
       port: 7300
       password: ""
       prefer_pc9x: true
-      login_callsign: "N0CALL-1"
+      login_callsign: "G0CLTR-1"
       remote_callsign: "N0PEER-4"
     - enabled: false
       family: "dxspider"
@@ -69,7 +69,7 @@ peering:
       port: 7300
       password: ""
       prefer_pc9x: true
-      login_callsign: "N0CALL-1"
+      login_callsign: "G0CLTR-1"
       remote_callsign: "N0PEER-5"
     - enabled: false
       family: "dxspider"
@@ -78,7 +78,7 @@ peering:
       port: 7373
       password: ""
       prefer_pc9x: true
-      login_callsign: "N0CALL-1"
+      login_callsign: "G0CLTR-1"
       remote_callsign: "N0PEER-6"
     - enabled: false
       family: "dxspider"
@@ -87,7 +87,7 @@ peering:
       port: 7373
       password: ""
       prefer_pc9x: true
-      login_callsign: "N0CALL-1"
+      login_callsign: "G0CLTR-1"
       remote_callsign: "N0PEER-7"
   timeouts:
     login_seconds: 60              # Outbound login timeout

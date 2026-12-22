@@ -68,10 +68,10 @@ if ($global:ReleaseSafetyFixture.Fault -eq 'smoke') { throw 'Injected smoke fail
     Write-FixtureFile (Join-Path $repo '.gitignore') ".tmp/`nready_to_run/`ngocluster-windows-amd64.zip`ndata/config.local/`n"
     Write-FixtureFile (Join-Path $repo 'main.go') "package main`nfunc main() {}`n"
     Write-FixtureFile (Join-Path $repo 'go.mod') "module example.test/releasefixture`n`ngo 1.26`n"
-    Write-FixtureFile (Join-Path $repo 'data/config/app.yaml') 'node_id: "N0CALL-1"'
+    Write-FixtureFile (Join-Path $repo 'data/config/app.yaml') 'node_id: "G0CLTR-1"'
     Write-FixtureFile (Join-Path $repo 'data/config/legacy.yml') 'example: false'
-    Write-FixtureFile (Join-Path $repo 'data/config/ingest.yaml') "callsign: `"N0CALL-2`"`nhost: `"telnet.reversebeacon.net`"`n"
-    Write-FixtureFile (Join-Path $repo 'data/config/peering.yaml') "local_callsign: `"N0CALL-3`"`nenabled: false`nhost: `"peer1.example.invalid`"`npassword: `"`"`nlogin_callsign: `"N0CALL-4`"`nremote_callsign: `"N0PEER-1`"`n"
+    Write-FixtureFile (Join-Path $repo 'data/config/ingest.yaml') "callsign: `"G0CLTR-2`"`nhost: `"telnet.reversebeacon.net`"`n"
+    Write-FixtureFile (Join-Path $repo 'data/config/peering.yaml') "local_callsign: `"G0CLTR-3`"`nenabled: false`nhost: `"peer1.example.invalid`"`npassword: `"`"`nlogin_callsign: `"G0CLTR-4`"`nremote_callsign: `"N0PEER-1`"`n"
     Write-FixtureFile (Join-Path $repo 'data/config/reputation.yaml') "ipinfo_download_enabled: auto`nipinfo_download_token: `"file:../secrets/.env`"`nipinfo_api_enabled: false`nipinfo_api_token: `"`"`n"
     $assignments = foreach ($key in $script:FixtureCredentials.Keys) {
         "$key=$($script:FixtureCredentials[$key])"

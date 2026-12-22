@@ -94,7 +94,7 @@ func TestAcceptedLearningFinalIdentity(t *testing.T) {
 						t.Errorf("actual TCP must deliver final accepted identity/glyph: %q", line)
 					}
 				}
-				peerOriginalAssertFields(t, f.peer, []string{"14030", incoming.call, incoming.at.Format("02-Jan-2006"), incoming.at.Format("1504Z"), incoming.comment, incoming.receiver, "N0CALL-1", "192.0.2.1"})
+				peerOriginalAssertFields(t, f.peer, []string{"14030", incoming.call, incoming.at.Format("02-Jan-2006"), incoming.at.Format("1504Z"), incoming.comment, incoming.receiver, "G0CLTR-1", "192.0.2.1"})
 				acceptedLearningIdentityStored(t, f, []familyDeliveryInput{control, local}, local.call, wantPercent)
 				acceptedLearningPathsAssertCustomDisk(t, f, []familyDeliveryInput{control})
 			})

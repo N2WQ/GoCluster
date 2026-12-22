@@ -12,7 +12,7 @@ import (
 // Literal templates are independent of Frame.Encode and the relay serializer.
 // PC26's no-hop spelling deliberately remains separate from relay fixtures.
 func spotReaderSentence(frameType, comment string) string {
-	base := frameType + "^14074.1^K1ABC^ 4-Oct-2026^1200Z^" + comment + "^W1XYZ^N0CALL^"
+	base := frameType + "^14074.1^K1ABC^ 4-Oct-2026^1200Z^" + comment + "^W1XYZ^G0CLTR^"
 	switch frameType {
 	case "PC61":
 		return base + "2001:0DB8:0000::1^H3^"
@@ -110,9 +110,9 @@ func TestSpotReaderBareTerminalTildeOnOpenSocket(t *testing.T) {
 func TestSpotReaderTransportToleranceAndStrictWhitespace(t *testing.T) {
 	for _, line := range []string{
 		"pc11^14074^K1ABC^04-Oct-2026^1200Z^CQ~TEST^W1XYZ^H1ABC^h03^H2^",
-		"pC61^14074^K1ABC^04-Oct-2026^1200Z^~^W1XYZ^N0CALL^::1^h03^",
-		"PC26^14074^K1ABC^04-Oct-2026^1200Z^~~^W1XYZ^N0CALL^^",
-		"PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ~TEST^W1XYZ^N0CALL^H1ABC^H3^",
+		"pC61^14074^K1ABC^04-Oct-2026^1200Z^~^W1XYZ^G0CLTR^::1^h03^",
+		"PC26^14074^K1ABC^04-Oct-2026^1200Z^~~^W1XYZ^G0CLTR^^",
+		"PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ~TEST^W1XYZ^G0CLTR^H1ABC^H3^",
 	} {
 		for _, ending := range []string{"~", "\r", "\n", "\r\n", "~~~\r\n"} {
 			r := spotFramingReader(t, line+ending, 512, 1)

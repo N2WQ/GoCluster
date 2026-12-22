@@ -39,7 +39,7 @@ func qualificationHeartbeatSocket(t *testing.T) (*qualificationSocket, *bytes.Bu
 		write: wire.Write,
 	}
 	cfg := &config.Config{}
-	cfg.Peering.LocalCallsign = "N0CALL-1"
+	cfg.Peering.LocalCallsign = "G0CLTR-1"
 	cfg.Peering.Peers = []config.PeeringPeer{{RemoteCallsign: "GB7DXC"}}
 	d := &qualificationDriver{ctx: ctx, cfg: cfg, oracle: newQualificationOracle(1, 0, 1, 1)}
 	return newQualificationSocket(d, conn, bufio.NewReader(conn), d.oracle.peers[0]), &wire, cancel
@@ -56,7 +56,7 @@ func TestQualificationHeartbeatBoundariesAndWire(t *testing.T) {
 	if err := s.pingIfDue(due.Add(-time.Nanosecond)); err != nil || wire.Len() != 0 {
 		t.Fatalf("early ping: %q, %v", wire.String(), err)
 	}
-	if err := s.pingIfDue(due); err != nil || wire.String() != "PC51^N0CALL-1^GB7DXC^1^\r\n" {
+	if err := s.pingIfDue(due); err != nil || wire.String() != "PC51^G0CLTR-1^GB7DXC^1^\r\n" {
 		t.Fatalf("boundary wire: %q, %v", wire.String(), err)
 	}
 	wire.Reset()
@@ -66,16 +66,16 @@ func TestQualificationHeartbeatBoundariesAndWire(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if wire.String() != "PC51^N0CALL-1^GB7DXC^1^\r\n" || !s.nextPing.Equal(late.Add(300*time.Second)) {
+	if wire.String() != "PC51^G0CLTR-1^GB7DXC^1^\r\n" || !s.nextPing.Equal(late.Add(300*time.Second)) {
 		t.Fatalf("delayed service must send once and rearm from now: %q next=%v", wire.String(), s.nextPing)
 	}
 	wire.Reset()
-	s.observe([]byte("PC51^GB7DXC^N0CALL-1^1^"), due)
-	if wire.String() != "PC51^N0CALL-1^GB7DXC^0^\r\n" {
+	s.observe([]byte("PC51^GB7DXC^G0CLTR-1^1^"), due)
+	if wire.String() != "PC51^G0CLTR-1^GB7DXC^0^\r\n" {
 		t.Fatalf("existing ping response changed: %q", wire.String())
 	}
 	wire.Reset()
-	s.observe([]byte("PC51^GB7DXC^N0CALL-1^0^"), due)
+	s.observe([]byte("PC51^GB7DXC^G0CLTR-1^0^"), due)
 	if wire.Len() != 0 {
 		t.Fatalf("ping response generated a response loop: %q", wire.String())
 	}
@@ -127,7 +127,7 @@ func TestQualificationHeartbeatBusyReaderServicesDuePing(t *testing.T) {
 		return wire.Write(p)
 	}
 	s.read()
-	if reads == 0 || wire.String() != "PC51^N0CALL-1^GB7DXC^1^\r\n" || s.driver.oracle.failures.Load() != 0 {
+	if reads == 0 || wire.String() != "PC51^G0CLTR-1^GB7DXC^1^\r\n" || s.driver.oracle.failures.Load() != 0 {
 		t.Fatalf("busy-read heartbeat: reads=%d wire=%q failures=%v", reads, wire.String(), s.driver.oracle.examples)
 	}
 	select {

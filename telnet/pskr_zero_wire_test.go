@@ -60,10 +60,10 @@ type pskrZeroWireCase struct {
 
 func pskrZeroWireCases() [5]pskrZeroWireCase {
 	return [5]pskrZeroWireCase{
-		{"ft8_zero_fast", "K1ZFA", "N0CALL", "FT8", "FN20", "EM12", 14074, true, 0, spot.SourcePSKReporter},
-		{"ft8_zero_compat", "K1ZFB", "N0CALL", "FT8", "JN58", "IO91", 14074, true, 0, spot.SourcePSKReporter},
-		{"ft8_nonzero", "K1NZA", "N0CALL", "FT8", "KP20", "KO85", 14074, true, -7, spot.SourcePSKReporter},
-		{"ft8_fence", "K1FNA", "N0CALL", "FT8", "RF64", "CN89", 14074, true, -8, spot.SourcePSKReporter},
+		{"ft8_zero_fast", "K1ZFA", "G0CLTR", "FT8", "FN20", "EM12", 14074, true, 0, spot.SourcePSKReporter},
+		{"ft8_zero_compat", "K1ZFB", "G0CLTR", "FT8", "JN58", "IO91", 14074, true, 0, spot.SourcePSKReporter},
+		{"ft8_nonzero", "K1NZA", "G0CLTR", "FT8", "KP20", "KO85", 14074, true, -7, spot.SourcePSKReporter},
+		{"ft8_fence", "K1FNA", "G0CLTR", "FT8", "RF64", "CN89", 14074, true, -8, spot.SourcePSKReporter},
 		{"manual_barrier", "K1BAR", "N1MAN", "CW", "FN31", "DM79", 14020, false, 0, spot.SourceManual},
 	}
 }
@@ -438,7 +438,7 @@ func TestPSKRWireReplayPreservesMasks(t *testing.T) {
 	t.Cleanup(server.Stop)
 	for bits := 0; bits < 8; bits++ {
 		fast, med, slow := bits&1 != 0, bits&2 != 0, bits&4 != 0
-		sp := spot.NewSpot("K1ZFA", "N0CALL", 14074, "FT8")
+		sp := spot.NewSpot("K1ZFA", "G0CLTR", 14074, "FT8")
 		sp.HasReport = true
 		record := pskrZeroWireRecord{Spot: sp, AllowFast: &fast, AllowMed: &med, AllowSlow: &slow}
 		if !replayPSKRZeroWireRecord(server, record) {

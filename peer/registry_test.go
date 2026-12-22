@@ -30,7 +30,7 @@ func TestManagerStartDialsOutboundAndBothPeersOnly(t *testing.T) {
 	bothHost, bothPort := splitHostPort(t, bothLn.Addr().String())
 
 	manager, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{
-		LocalCallsign:  "N0CALL",
+		LocalCallsign:  "G0CLTR",
 		ListenPort:     0,
 		LegacyVersion:  "5457",
 		PC92Bitmap:     5,
@@ -79,7 +79,7 @@ func TestManagerStartDialsOutboundAndBothPeersOnly(t *testing.T) {
 				RemoteCallsign: "N4OFF",
 			},
 		},
-	}, "N0CALL"), "N0CALL", nil, 0, nil)
+	}, "G0CLTR"), "G0CLTR", nil, 0, nil)
 	if err != nil {
 		t.Fatalf("NewManager() error: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestAuthorizeInboundRejectsDuplicateActivePeer(t *testing.T) {
 			Port:           7300,
 			RemoteCallsign: "N1REM",
 		}},
-	}, "N0CALL"), "N0CALL", nil, 0, nil)
+	}, "G0CLTR"), "G0CLTR", nil, 0, nil)
 	if err != nil {
 		t.Fatalf("NewManager() error: %v", err)
 	}

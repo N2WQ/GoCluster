@@ -28,7 +28,7 @@ func TestWriterV15PredictionStateAndAge(t *testing.T) {
 			conn := &writerV15Conn{expected: []byte(want), target: 1, reached: make(chan struct{})}
 			client.conn, client.writer, client.server = conn, bufio.NewWriter(conn), server
 			client.done, client.controlChan = make(chan struct{}), make(chan controlMessage, 1)
-			client.callsign = "N0CALL"
+			client.callsign = "G0CLTR"
 			client.spotChan <- env
 			done := writerV15Start(client)
 			defer func() { client.close(""); writerV15Wait(t, done, "cleanup") }()

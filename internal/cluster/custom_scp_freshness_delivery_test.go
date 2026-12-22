@@ -144,7 +144,7 @@ func customSCPFreshnessFixture(t *testing.T, at time.Time, static, allFresh, sta
 func customSCPFreshnessAssertPeer(t *testing.T, f ambiguityDeliveryFixture, call string, at time.Time) {
 	t.Helper()
 	peerOriginalAssertFields(t, f.peer, []string{
-		"14020", call, at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "N0CALL-1", "192.0.2.1",
+		"14020", call, at.Format("02-Jan-2006"), at.Format("1504Z"), " ", "N0AAA", "G0CLTR-1", "192.0.2.1",
 	})
 }
 

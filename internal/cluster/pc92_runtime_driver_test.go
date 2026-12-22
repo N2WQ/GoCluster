@@ -221,11 +221,11 @@ func configureRuntimeQualification(t *testing.T, cfg *config.Config, repo string
 	cfg.Peering.ListenPort = runtimeQualificationPort(t)
 	cfg.Peering.Enabled, cfg.Peering.ForwardSpots = true, true
 	cfg.Peering.AdvertiseExternalIP = false // Offline qualification.
-	cfg.Peering.LocalCallsign = "N0CALL-1"
+	cfg.Peering.LocalCallsign = "G0CLTR-1"
 	cfg.Peering.ACL = config.PeeringACL{}
 	cfg.Peering.Peers = nil
 	for i := 0; i < p.peers; i++ {
-		cfg.Peering.Peers = append(cfg.Peering.Peers, config.PeeringPeer{Enabled: true, Family: "dxspider", Direction: "inbound", PreferPC9x: true, RemoteCallsign: fmt.Sprintf("DL%dPAA", i+1), LoginCallsign: "N0CALL-1"})
+		cfg.Peering.Peers = append(cfg.Peering.Peers, config.PeeringPeer{Enabled: true, Family: "dxspider", Direction: "inbound", PreferPC9x: true, RemoteCallsign: fmt.Sprintf("DL%dPAA", i+1), LoginCallsign: "G0CLTR-1"})
 	}
 	if !p.shipped {
 		cfg.Telnet.BroadcastBatchIntervalMS = 0

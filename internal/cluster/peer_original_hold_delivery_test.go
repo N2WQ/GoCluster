@@ -84,7 +84,7 @@ func peerOriginalDeliveryBarrier(t *testing.T, f ambiguityDeliveryFixture, at ti
 	f.pipeline.processSpot(s, nil)
 	peerOriginalAssertTCP(t, f, "K1XYZ", "?")
 	peerOriginalAssertFields(t, f.peer, []string{
-		"14030", "K1XYZ", at.Format("02-Jan-2006"), at.Format("1504Z"), "CW", "N0AAA", "N0CALL-1", "192.0.2.1",
+		"14030", "K1XYZ", at.Format("02-Jan-2006"), at.Format("1504Z"), "CW", "N0AAA", "G0CLTR-1", "192.0.2.1",
 	})
 }
 
@@ -95,7 +95,7 @@ func TestPeerOriginalTemporalProductionHoldDelivery(t *testing.T) {
 	s.SourceType = spot.SourceManual
 	s.Comment = "  original temporal\tcomment  "
 	s.SpotterIP = "2001:db8::1"
-	want := []string{"14020", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"), "  original temporal\tcomment  ", "N0AAA", "N0CALL-1", "2001:db8::1"}
+	want := []string{"14020", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"), "  original temporal\tcomment  ", "N0AAA", "G0CLTR-1", "2001:db8::1"}
 	p.processSpot(s, nil)
 	if f.ring.GetCount() != 0 || p.tracker.CallCorrections() != 0 || p.tracker.TemporalPending() != 1 || len(p.temporal.pending) != 1 {
 		t.Fatalf("production admission must hold without correcting or delivering: ring=%d corrections=%d pending=%d retained=%d",
@@ -157,7 +157,7 @@ func TestPeerOriginalFTProductionHoldDelivery(t *testing.T) {
 		peerOriginalAssertTCP(t, f, "K1ABC", "P")
 		peerOriginalAssertFields(t, f.peer, []string{
 			"14074.13", "K1ABC", source.stamp.Format("02-Jan-2006"), source.stamp.Format("1504Z"),
-			source.comment, source.receiver, "N0CALL-1", source.ip,
+			source.comment, source.receiver, "G0CLTR-1", source.ip,
 		})
 	}
 	if f.ring.GetCount() != 3 || p.ftConfidence.pendingSpots != 0 || len(p.ftConfidence.pending) != 0 || p.ftConfidence.queue.Len() != 0 {
@@ -228,7 +228,7 @@ func TestPeerOriginalToxicityProductionReentryDelivery(t *testing.T) {
 	}
 	peerOriginalAssertTCP(t, f, "K1ABC", "C")
 	peerOriginalAssertFields(t, f.peer, []string{
-		"14020", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"), "  please preserve\tthis comment  ", "N0AAA", "N0CALL-1", "2001:db8::31",
+		"14020", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"), "  please preserve\tthis comment  ", "N0AAA", "G0CLTR-1", "2001:db8::31",
 	})
 	p.toxicityClassifier.Stop()
 	if snapshot := p.toxicityClassifier.Snapshot(); snapshot.Pending != 0 || snapshot.ResultBacklog != 0 {
@@ -255,7 +255,7 @@ func TestPeerOriginalAbsentReleaseDoesNotInventPublication(t *testing.T) {
 	barrier.Comment = "CW"
 	f.pipeline.processSpot(barrier, nil)
 	peerOriginalAssertFields(t, f.peer, []string{
-		"14030", "K1XYZ", at.Format("02-Jan-2006"), at.Format("1504Z"), "CW", "N0AAA", "N0CALL-1", "192.0.2.1",
+		"14030", "K1XYZ", at.Format("02-Jan-2006"), at.Format("1504Z"), "CW", "N0AAA", "G0CLTR-1", "192.0.2.1",
 	})
 }
 
@@ -333,7 +333,7 @@ func TestPeerOriginalFinalSuppressionGatesActualPeer(t *testing.T) {
 			p.processSpot(seed, nil)
 			peerOriginalAssertTCP(t, f, seedCall, "?")
 			peerOriginalAssertFields(t, f.peer, []string{
-				"14030", seedCall, at.Format("02-Jan-2006"), at.Format("1504Z"), "seed peer gate", "N0AAA", "N0CALL-1", "192.0.2.1",
+				"14030", seedCall, at.Format("02-Jan-2006"), at.Format("1504Z"), "seed peer gate", "N0AAA", "G0CLTR-1", "192.0.2.1",
 			})
 			if f.ring.GetCount() != 1 {
 				t.Fatal("gate seed was not actually delivered locally")
@@ -360,7 +360,7 @@ func TestPeerOriginalFinalSuppressionGatesActualPeer(t *testing.T) {
 				peerOriginalAssertTCP(t, f, deniedCall, "?")
 				peerOriginalAssertFields(t, f.peer, []string{
 					"14030", deniedCall, denied.Time.Format("02-Jan-2006"), denied.Time.Format("1504Z"),
-					"denied peer gate", "N0AAA", "N0CALL-1", "192.0.2.1",
+					"denied peer gate", "N0AAA", "G0CLTR-1", "192.0.2.1",
 				})
 			}
 			// MED refusal stays shared; family hiding affects telnet alone. A

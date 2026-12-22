@@ -18,7 +18,7 @@ func TestHelpGuidePresentation(t *testing.T) {
 			{"PRESETS", "help-presets.txt"},
 		} {
 			t.Run(dialect+"/"+page.topic, func(t *testing.T) {
-				got := p.ProcessCommandForClient("HELP "+page.topic, "N0CALL", "", nil, dialect)
+				got := p.ProcessCommandForClient("HELP "+page.topic, "G0CLTR", "", nil, dialect)
 				want, err := os.ReadFile(filepath.Join("testdata", page.fixture))
 				if err != nil {
 					t.Fatal(err)
@@ -28,7 +28,7 @@ func TestHelpGuidePresentation(t *testing.T) {
 				}
 				if page.topic == "FILTERS" {
 					for _, alias := range []string{"HELP FILTER", " help  FiLtEr "} {
-						if p.ProcessCommandForClient(alias, "N0CALL", "", nil, dialect) != got {
+						if p.ProcessCommandForClient(alias, "G0CLTR", "", nil, dialect) != got {
 							t.Fatalf("%q must open the same %s filter guide", alias, dialect)
 						}
 					}
@@ -46,7 +46,7 @@ func TestArchiveHelpPresentation(t *testing.T) {
 	p := NewProcessor(nil, nil, nil, nil, nil, nil)
 	for _, tc := range []struct{ dialect, topic string }{{"go", "SHOW DX"}, {"cc", "SHOW/DX"}} {
 		t.Run(tc.dialect, func(t *testing.T) {
-			got := p.ProcessCommandForClient("HELP "+tc.topic, "N0CALL", "", nil, tc.dialect)
+			got := p.ProcessCommandForClient("HELP "+tc.topic, "G0CLTR", "", nil, tc.dialect)
 			want, err := os.ReadFile(filepath.Join("testdata", "help-archive-"+tc.dialect+".txt"))
 			if err != nil {
 				t.Fatal(err)
@@ -107,16 +107,16 @@ func helpGuideCommand(line string) bool {
 func TestHelpGuidesReachCore(t *testing.T) {
 	p := NewProcessor(nil, nil, nil, nil, nil, nil)
 	for _, dialect := range []string{"go", "cc"} {
-		guide := p.ProcessCommandForClient("HELP FILTERS", "N0CALL", "", nil, dialect)
+		guide := p.ProcessCommandForClient("HELP FILTERS", "G0CLTR", "", nil, dialect)
 		_, readback := helpTaskCommands(dialect)
 		if !strings.HasPrefix(guide, readback+" shows your active ") {
 			t.Fatal("filter guide delays its first useful command")
 		}
-		examples := p.ProcessCommandForClient("HELP FILTER EXAMPLES", "N0CALL", "", nil, dialect)
+		examples := p.ProcessCommandForClient("HELP FILTER EXAMPLES", "G0CLTR", "", nil, dialect)
 		if strings.HasPrefix(examples, "Try a filter setup:") {
 			t.Fatal("examples should start directly with the first recipe")
 		}
-		index := p.ProcessCommandForClient("HELP COMMANDS", "N0CALL", "", nil, dialect)
+		index := p.ProcessCommandForClient("HELP COMMANDS", "G0CLTR", "", nil, dialect)
 		if !strings.Contains(index, "  FILTER EXAMPLES ") || !strings.Contains(guide, "HELP FILTER EXAMPLES") {
 			t.Fatal("new examples are not discoverable")
 		}

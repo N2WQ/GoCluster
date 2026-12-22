@@ -83,9 +83,9 @@ func TestPeeringMaxPeersLoadPopulation(t *testing.T) {
 func TestActivePeeringMaxPeersBoundaries(t *testing.T) {
 	for _, n := range []int{-1, 0, 1, 2, 8, 63, 64, 65} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
-			cfg := PeeringConfig{MaxPeers: n, LocalCallsign: "N0CALL", LegacyVersion: "5401", PC92Bitmap: 5}
+			cfg := PeeringConfig{MaxPeers: n, LocalCallsign: "G0CLTR", LegacyVersion: "5401", PC92Bitmap: 5}
 			if n < 1 || n > 64 {
-				if _, _, err := NormalizeActivePeeringWireContract(cfg, "N0CALL"); err == nil || !strings.Contains(err.Error(), "peering.max_peers") {
+				if _, _, err := NormalizeActivePeeringWireContract(cfg, "G0CLTR"); err == nil || !strings.Contains(err.Error(), "peering.max_peers") {
 					t.Fatalf("invalid constructor cap accepted: %v", err)
 				}
 				if err := validatePeeringWireContract(&cfg); err == nil {
@@ -97,7 +97,7 @@ func TestActivePeeringMaxPeersBoundaries(t *testing.T) {
 				cfg.Peers = append(cfg.Peers, PeeringPeer{Enabled: true, Direction: PeeringPeerDirectionBoth, RemoteCallsign: fmt.Sprintf("K%dPEER", i)})
 			}
 			cfg.Peers = append(cfg.Peers, PeeringPeer{})
-			normalized, _, err := NormalizeActivePeeringWireContract(cfg, "N0CALL")
+			normalized, _, err := NormalizeActivePeeringWireContract(cfg, "G0CLTR")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +105,7 @@ func TestActivePeeringMaxPeersBoundaries(t *testing.T) {
 				t.Fatalf("constructor retained incorrect active population: cap=%d rows=%d backing=%d", normalized.MaxPeers, len(normalized.Peers), cap(normalized.Peers))
 			}
 			cfg.Peers = append(cfg.Peers, PeeringPeer{Enabled: true, RemoteCallsign: "K999PEER"})
-			if _, _, err := NormalizeActivePeeringWireContract(cfg, "N0CALL"); err == nil || !strings.Contains(err.Error(), "peering.max_peers") {
+			if _, _, err := NormalizeActivePeeringWireContract(cfg, "G0CLTR"); err == nil || !strings.Contains(err.Error(), "peering.max_peers") {
 				t.Fatalf("disabled bit bypassed constructor population cap: %v", err)
 			}
 		})

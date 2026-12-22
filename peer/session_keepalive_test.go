@@ -14,7 +14,7 @@ func TestKeepaliveLoopSendsPC51ForLegacy(t *testing.T) {
 	s.startWorker(s.writerLoop)
 	s.startWorker(s.keepaliveLoop)
 	got := readSessionWire(t, bufio.NewReader(remote), remote)
-	if got != "PC51^N1REM^N0CALL^1^" {
+	if got != "PC51^N1REM^G0CLTR^1^" {
 		t.Fatalf("wire=%q", got)
 	}
 }

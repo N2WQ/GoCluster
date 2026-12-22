@@ -41,7 +41,7 @@ func BenchmarkPSKRReportPresenceControls(b *testing.B) {
 			if test.compat {
 				sender = `"K1\u0041BC"`
 			}
-			payload := []byte(fmt.Sprintf(`{"f":%d,"md":%q,"rp":-7,"t":%d,"sc":%s,"sl":"FN42","rc":"N0CALL","rl":"EM10"}`,
+			payload := []byte(fmt.Sprintf(`{"f":%d,"md":%q,"rp":-7,"t":%d,"sc":%s,"sl":"FN42","rc":"G0CLTR","rl":"EM10"}`,
 				test.frequency, test.mode, observed, sender))
 			if _, fast := parsePSKRPayloadFast(payload); fast == test.compat {
 				b.Fatalf("control parser path fast=%t, compat=%t", fast, test.compat)
@@ -63,7 +63,7 @@ func BenchmarkPSKRReportPresenceControls(b *testing.B) {
 				default:
 					b.Fatal("nonzero control did not reach its intended route")
 				}
-				if got == nil || !got.HasReport || got.Report != -7 || got.DXCall != "K1ABC" || got.DECall != "N0CALL" ||
+				if got == nil || !got.HasReport || got.Report != -7 || got.DXCall != "K1ABC" || got.DECall != "G0CLTR" ||
 					got.Mode != test.mode || got.ModeNorm != test.mode || got.Frequency != float64(test.frequency)/1000 ||
 					got.ObservedFrequency != 0 || !got.Time.Equal(time.Unix(observed, 0)) ||
 					got.DXMetadata.Grid != "FN42" || got.DEMetadata.Grid != "EM10" ||

@@ -136,7 +136,7 @@ func TestCCResponseDeadlineIncludesControllerQueue(t *testing.T) {
 }
 
 func TestCCStartupControlQueueRefusal(t *testing.T) {
-	for _, frameWire := range []string{"PC51^N0CALL^N1REM^1^", "PC20^"} {
+	for _, frameWire := range []string{"PC51^G0CLTR^N1REM^1^", "PC20^"} {
 		t.Run(frameWire, func(t *testing.T) {
 			_, s, _ := ccResponseOwner(t)
 			// Legacy completion avoids a controller worker; PC22 itself must
@@ -222,7 +222,7 @@ func TestCCResponseKQueueRefusalAndFreshCandidate(t *testing.T) {
 func TestCCStartupPingExpiredDeadline(t *testing.T) {
 	_, s, _ := ccResponseOwner(t)
 	s.phaseDeadline = time.Now().Add(-time.Second)
-	frame, err := ParseFrame("PC51^N0CALL^N1REM^1^")
+	frame, err := ParseFrame("PC51^G0CLTR^N1REM^1^")
 	if err != nil {
 		t.Fatal(err)
 	}

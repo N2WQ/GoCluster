@@ -36,7 +36,7 @@ func TestJSONSwitchTCP(t *testing.T) {
 				o.Transport, o.EchoMode, o.LoginGreeting = transport, "server", "READY\n"
 				o.CommandRatePerSecond, o.CommandBurst = 1000, 1000
 			})
-			const call = "N0CALL-57"
+			const call = "G0CLTR-57"
 			conn, r, done, _ := connectUpgradeSession(t, s, call)
 			send := func(text string) {
 				t.Helper()
@@ -314,7 +314,7 @@ func TestJSONReplacementWithoutPacing(t *testing.T) {
 				o.CommandRatePerSecond, o.CommandBurst = 0, 0
 				o.DuplicateLoginMsg = "replacement notice"
 			})
-			const call = "N0CALL-57"
+			const call = "G0CLTR-57"
 			// The pipe lets the peer read exactly one byte of a real writer
 			// flush. The second login enters through the normal TCP server.
 			_, old, done := startHandshakeTranscriptSession(t, s)

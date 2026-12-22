@@ -317,7 +317,7 @@ func TestRetryDelayIsBoundedDeterministicAndDoesNotSpin(t *testing.T) {
 	c := newLifecycleTestClient()
 	c.reconnectInitial = 20 * time.Millisecond
 	c.reconnectMax = 80 * time.Millisecond
-	other := NewClient("other.invalid", 7000, "N0CALL", "OTHER", nil, false, 4)
+	other := NewClient("other.invalid", 7000, "G0CLTR", "OTHER", nil, false, 4)
 	other.reconnectInitial = c.reconnectInitial
 	other.reconnectMax = c.reconnectMax
 
@@ -419,7 +419,7 @@ func TestConcurrentStopJoinsBeforeClosingSpotChannel(t *testing.T) {
 }
 
 func newLifecycleTestClient() *Client {
-	return NewClient("example.invalid", 7000, "N0CALL", "TEST", nil, false, 4)
+	return NewClient("example.invalid", 7000, "G0CLTR", "TEST", nil, false, 4)
 }
 
 type controlledConn struct {

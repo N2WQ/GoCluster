@@ -32,7 +32,7 @@ func nativeCCCommandFixture(t *testing.T) (*Client, *filterCommandEngine, *int) 
 		noiseClass:               "URBAN",
 		configurationInitialized: true,
 		configuredSettings:       filter.SettingsConfiguration{Dialect: "cc", Grid: "FN31", NoiseClass: "URBAN"},
-	}, server: s, callsign: "N0CALL-7",
+	}, server: s, callsign: "G0CLTR-7",
 	}
 	return c, newFilterCommandEngine(), lookups
 }

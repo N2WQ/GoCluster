@@ -422,7 +422,7 @@ func (f familyDeliveryFixture) assertPeerReceipts(t *testing.T, peers []familyDe
 	want := make([][]string, 0, len(peers))
 	for _, in := range peers {
 		want = append(want, []string{"14030", in.call, in.at.Format("02-Jan-2006"), in.at.Format("1504Z"),
-			in.comment, in.receiver, "N0CALL-1", "192.0.2.1"})
+			in.comment, in.receiver, "G0CLTR-1", "192.0.2.1"})
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("original-input family PC61 sequence=%q want %q", got, want)

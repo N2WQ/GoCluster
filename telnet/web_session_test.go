@@ -155,7 +155,7 @@ func TestWebSessionProfileBoundariesAndPrivacy(t *testing.T) {
 		o.CommandRatePerSecond, o.CommandBurst = 1000, 1000
 	})
 	s.dedupeMedEnabled = true
-	const call = "N0CALL-57"
+	const call = "G0CLTR-57"
 	ws, done, _ := browserLogin(t, s, call, time.Second)
 	const get = "GET YAML SETTINGS SCHEMA 7 ID check"
 	before := browserYAML(t, ws, get)
@@ -240,7 +240,7 @@ func TestWebSessionUploadBudgetBeforeBody(t *testing.T) {
 	// Exhaust real reservations, then transmit only the header in a nonfinal
 	// fragment. A bounded refusal has to arrive without any YAML body or EOF.
 	s := newHandshakeTranscriptServerWithOptions(t, func(o *ServerOptions) { o.LoginGreeting = "READY\n" })
-	ws, _, _ := browserLogin(t, s, "N0CALL-58", time.Second)
+	ws, _, _ := browserLogin(t, s, "G0CLTR-58", time.Second)
 	c := &Client{sessionProfile: &sessionProfile{}, done: make(chan struct{})}
 	for i := 0; i < configurationInputBudget/configurationInputReservation; i++ {
 		release, err := acquireConfigurationInput(c)
@@ -330,7 +330,7 @@ func TestWebSessionQuietWithPongs(t *testing.T) {
 	if got := browserReceive(t, ws); got != "login: " {
 		t.Fatal(got)
 	}
-	browserSend(t, ws, "N0CALL-59")
+	browserSend(t, ws, "G0CLTR-59")
 	for !strings.Contains(browserReceive(t, ws), "READY\r\n") {
 	}
 	pingCount := 0
@@ -365,7 +365,7 @@ func TestWebSessionRejectsUnframedCommands(t *testing.T) {
 		{"ordinary multi-command", websocket.TextMessage, "SET JSON OFF\nSET JSON ON"},
 		{"carriage return", websocket.TextMessage, "SET JSON OFF\r"},
 		{"input editing", websocket.TextMessage, "SET JSON OX\bFF"},
-		{"extra login", websocket.TextMessage, "N0CALL-1\nN0CALL-2"},
+		{"extra login", websocket.TextMessage, "G0CLTR-1\nG0CLTR-2"},
 		{"overlong GO rule header", websocket.TextMessage, "PASS RULE 0 MODE=CW" + strings.Repeat(" ", 110)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -401,7 +401,7 @@ func TestWebSessionHistoryCanOutlastHeartbeat(t *testing.T) {
 		time.Sleep(6 * heartbeat)
 		return archive.HistoryPage{End: archive.HistoryExhausted}, nil
 	}), nil, nil, nil, nil)
-	ws, _, _ := browserLogin(t, s, "N0CALL-60", heartbeat)
+	ws, _, _ := browserLogin(t, s, "G0CLTR-60", heartbeat)
 	browserSend(t, ws, "SHOW DX 1")
 	select {
 	case <-scanned:

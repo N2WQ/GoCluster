@@ -178,8 +178,8 @@ class SmokeTests(unittest.TestCase):
                 exchange(b"login challenge> ", late=True)
 
     def test_operator_session(self):
-        login = (b"W6TEST-1\r\nW6TEST-1 welcome to N0CALL-1\r\n"
-                 b"W6TEST-1 de N0CALL-1 14-Dec-2026 23:59:59 UTC>\r\n")
+        login = (b"W6TEST-1\r\nW6TEST-1 welcome to G0CLTR-1\r\n"
+                 b"W6TEST-1 de G0CLTR-1 14-Dec-2026 23:59:59 UTC>\r\n")
         build = (b"SHOW BUILD\r\nBuild version: 261214\r\n"
                  b"Release tag: 261214r1234\r\nGo: go1.27.1\r\n")
         bye = b"BYE\r\n73!\r\n"
@@ -220,7 +220,7 @@ class SmokeTests(unittest.TestCase):
 
         for reason, parts in (
             ("login", [b"Callsign not accepted.\r\n", b""]),
-            ("login", [login.replace(b"W6TEST-1 de", b"N0CALL de"), b""]),
+            ("login", [login.replace(b"W6TEST-1 de", b"G0CLTR de"), b""]),
             ("login", [login[:-1], b""]),
             ("login", [login.replace(b"\r\n", b"\n")]),
             ("before", [login + build]),

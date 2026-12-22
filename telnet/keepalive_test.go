@@ -58,7 +58,7 @@ func TestPeriodicKeepaliveJSONWire(t *testing.T) {
 		opts.LoginGreeting, opts.EchoMode = "READY\n", "off"
 	})
 	s.processor = commands.NewProcessor(nil, nil, nil, nil, nil, nil)
-	w, _ := ve7ccConnectWitness(t, s, "N0CALL-65")
+	w, _ := ve7ccConnectWitness(t, s, "G0CLTR-65")
 	ve7ccTCPSelector(t, w, "SET JSON ON", "JSON ON 1\r\n")
 	jsonWireRecord(t, w.reader, "hello")
 	jsonWireRecord(t, w.reader, "schema")
@@ -137,7 +137,7 @@ func TestPeriodicKeepaliveControlPriority(t *testing.T) {
 func TestPeriodicKeepaliveWriteFailure(t *testing.T) {
 	s := peerMembershipTestServer()
 	conn := &errConn{writeErr: errors.New("heartbeat write failure")}
-	c := peerMembershipTestClient(s, "N0CALL", "")
+	c := peerMembershipTestClient(s, "G0CLTR", "")
 	c.conn, c.writer, c.spotChan = conn, bufio.NewWriter(conn), make(chan *spotEnvelope, 1)
 	s.clients[c.callsign] = c
 	s.sendKeepalives()
@@ -155,7 +155,7 @@ func TestPeriodicKeepaliveWriteFailure(t *testing.T) {
 
 func TestPeriodicKeepaliveAdmission(t *testing.T) {
 	s := peerMembershipTestServer()
-	first := peerMembershipTestClient(s, "N0CALL", "")
+	first := peerMembershipTestClient(s, "G0CLTR", "")
 	second := peerMembershipTestClient(s, "K1ABC", "")
 	closed := peerMembershipTestClient(s, "W1XYZ", "")
 	closed.interrupt()
@@ -188,7 +188,7 @@ func TestPeriodicKeepaliveAdmission(t *testing.T) {
 
 func TestPeriodicKeepaliveOverflowReporterOutsideClientsLock(t *testing.T) {
 	s := peerMembershipTestServer()
-	c := peerMembershipTestClient(s, "N0CALL", "")
+	c := peerMembershipTestClient(s, "G0CLTR", "")
 	s.clients[c.callsign] = c
 	for i := 0; i < cap(c.controlChan); i++ {
 		c.controlChan <- controlMessage{line: "occupied\n"}
@@ -225,7 +225,7 @@ func TestKeepaliveLoopCadenceAndShutdown(t *testing.T) {
 		s := peerMembershipTestServer()
 		s.keepaliveInterval = time.Minute
 		s.shutdown = make(chan struct{})
-		c := peerMembershipTestClient(s, "N0CALL", "")
+		c := peerMembershipTestClient(s, "G0CLTR", "")
 		s.clients[c.callsign] = c
 		done := make(chan struct{})
 		go func() { defer close(done); s.keepaliveLoop() }()

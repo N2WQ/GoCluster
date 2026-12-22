@@ -58,8 +58,8 @@ func TestWhoSpotsMeSummaryErrors(t *testing.T) {
 	if _, err := none.WhoSpotsMeSummary("W1AW", time.Now()); !errors.Is(err, ErrWhoSpotsMeUnavailable) {
 		t.Fatalf("no backend: got %v", err)
 	}
-	empty, err := p.WhoSpotsMeSummary("N0CALL", time.Now())
-	if err != nil || empty.Call != "N0CALL" || len(empty.Bands) != 0 {
+	empty, err := p.WhoSpotsMeSummary("G0CLTR", time.Now())
+	if err != nil || empty.Call != "G0CLTR" || len(empty.Bands) != 0 {
 		t.Fatalf("call without data: got %#v, %v", empty, err)
 	}
 }

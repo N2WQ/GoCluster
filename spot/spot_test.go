@@ -424,7 +424,7 @@ func TestFormatDXClusterDXCallDisplayTruncatesAndStripsSuffix(t *testing.T) {
 
 func TestFormatCommentTrimsWhitespace(t *testing.T) {
 	s := &Spot{
-		DXCall:    "N0CALL",
+		DXCall:    "G0CLTR",
 		DECall:    "W1ABC",
 		Frequency: 14074.0,
 		Mode:      "FT8",
@@ -444,7 +444,7 @@ func TestFormatGridLabelTruncates(t *testing.T) {
 
 func TestFormatDXClusterZeroReport(t *testing.T) {
 	s := &Spot{
-		DXCall:    "N0CALL",
+		DXCall:    "G0CLTR",
 		DECall:    "W1ABC",
 		Frequency: 14074.0,
 		Mode:      "FT8",

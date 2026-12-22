@@ -177,7 +177,7 @@ test("expanded console keeps old numbering and allocates all six higher slots", 
   await card(page, 0).getByRole("button", { name: "Rule actions" }).click();
   await card(page, 0).getByRole("menuitem", { name: "Duplicate" }).click();
   await card(page, 11).waitFor();
-  await page.evaluate(() => hideFromSpot("DXCALL", "N0CALL"));
+  await page.evaluate(() => hideFromSpot("DXCALL", "G0CLTR"));
   await card(page, 14).waitFor();
   await button(page, "Add a Show rule").click();
   await button(page, "Add a Show rule").click();
@@ -2616,9 +2616,9 @@ test("the blue header icon follows logger presence in either login order and on 
       cluster.deploy.startupHistory = 0;
       session.start("TEST-1");
       session.feed("login: ");
-      session.feed("TEST-1 de N0CALL 18:12Z>\r\n");
+      session.feed("TEST-1 de G0CLTR 18:12Z>\r\n");
       if (loggerAlreadyConnected) session.feed("Logger connected.\r\n");
-      session.feed('JSON ON 1\r\n["hello",1,{"node":"N0CALL","login":"TEST-1"}]\n["schema","s",1,[]]\n["schema","station",1,[]]\n["text","Build version: 261124"]\n');
+      session.feed('JSON ON 1\r\n["hello",1,{"node":"G0CLTR","login":"TEST-1"}]\n["schema","s",1,[]]\n["schema","station",1,[]]\n["text","Build version: 261124"]\n');
       return session;
     };
     window.firstPresenceSession = startPresenceSession(false);

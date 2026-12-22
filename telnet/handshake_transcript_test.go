@@ -50,13 +50,13 @@ func TestHandleClientSuccessfulLoginTranscript(t *testing.T) {
 	if initial != "login: " {
 		t.Fatalf("expected only login prompt, got %q", initial)
 	}
-	if _, err := io.WriteString(clientConn, "n0call\r\n"); err != nil {
+	if _, err := io.WriteString(clientConn, "g0cltr\r\n"); err != nil {
 		t.Fatalf("write callsign: %v", err)
 	}
 
 	got := readUntilContains(t, clientConn, "UTC>", 2*time.Second)
 	for _, want := range []string{
-		"Hello N0CALL, this is N2WQ-2",
+		"Hello G0CLTR, this is N2WQ-2",
 		"Cluster: Users 1  Uptime ",
 		"Last login: (first login) from (unknown)",
 		"Current commands: GO (default).",
@@ -64,7 +64,7 @@ func TestHandleClientSuccessfulLoginTranscript(t *testing.T) {
 		"Noise: QUIET (SET NOISE QUIET|RURAL|SUBURBAN|URBAN|INDUSTRIAL)",
 		"Dedupe policy: FAST (SET DEDUPE FAST|MED|SLOW)",
 		"Type HELP for all commands.",
-		"N0CALL de N2WQ-2 ",
+		"G0CLTR de N2WQ-2 ",
 		"UTC>",
 	} {
 		if !strings.Contains(got, want) {
@@ -107,7 +107,7 @@ func TestHandleClientRejectsNonCallsignLoginTokens(t *testing.T) {
 		"at",
 		"ABC",
 		"N0@",
-		"N0CALL-#",
+		"G0CLTR-#",
 		"SET/NOFT8",
 		"SET/FT8",
 		"FT8",

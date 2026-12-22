@@ -21,7 +21,7 @@ func TestQualificationWriterLatchReleaseAndCancel(t *testing.T) {
 		}
 		defer release()
 		s.startWorker(s.writerLoop)
-		if err := s.sendControlLine("PC51^N1REM^N0CALL^1^"); err != nil {
+		if err := s.sendControlLine("PC51^N1REM^G0CLTR^1^"); err != nil {
 			t.Fatal(err)
 		}
 		deadline := time.Now().Add(time.Second)
@@ -36,7 +36,7 @@ func TestQualificationWriterLatchReleaseAndCancel(t *testing.T) {
 			s.workers.Wait()
 		} else {
 			release()
-			if got := readSessionWire(t, bufio.NewReader(remote), remote); got != "PC51^N1REM^N0CALL^1^" {
+			if got := readSessionWire(t, bufio.NewReader(remote), remote); got != "PC51^N1REM^G0CLTR^1^" {
 				t.Fatal(got)
 			}
 		}

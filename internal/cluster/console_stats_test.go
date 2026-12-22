@@ -197,12 +197,12 @@ func TestConsoleExternalIPv4WithoutSessions(t *testing.T) {
 		displayStatsWithFCC(ctx, 5*time.Millisecond,
 			stats.NewTracker(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 			nil, nil, nil, capture, nil, nil, "", nil, nil,
-			nil, nil, nil, nil, nil, nil, nil, node, "N0CALL-1", "", dashboardIngestSourceConfig{})
+			nil, nil, nil, nil, nil, nil, nil, node, "G0CLTR-1", "", dashboardIngestSourceConfig{})
 	}()
 	defer func() { cancel(); <-done }()
 	select {
 	case snapshot := <-capture.snapshots:
-		if snapshot.ExternalIPv4 != netip.MustParseAddr("8.8.8.8") || !strings.Contains(snapshot.OverviewLines[0], "N0CALL-1") {
+		if snapshot.ExternalIPv4 != netip.MustParseAddr("8.8.8.8") || !strings.Contains(snapshot.OverviewLines[0], "G0CLTR-1") {
 			t.Fatalf("unexpected console identity %v %q", snapshot.ExternalIPv4, snapshot.OverviewLines)
 		}
 	case <-ctx.Done():
@@ -339,7 +339,7 @@ func TestConsoleStatsTickerRBNActivity(t *testing.T) {
 	if err := listener.SetDeadline(deadline); err != nil {
 		t.Fatal(err)
 	}
-	client := rbn.NewClient("127.0.0.1", listener.Addr().(*net.TCPAddr).Port, "N0CALL", "Test RBN", nil, false, 1)
+	client := rbn.NewClient("127.0.0.1", listener.Addr().(*net.TCPAddr).Port, "G0CLTR", "Test RBN", nil, false, 1)
 	if err := client.Connect(); err != nil {
 		t.Fatal(err)
 	}
@@ -385,8 +385,8 @@ func TestConsoleStatsTickerRBNActivity(t *testing.T) {
 	}
 	check("RBN · Quiet", "[yellow]RBN[-]:", "RBN CW/RTTY · [yellow]Awaiting first spot[-]")
 
-	login := make([]byte, len("N0CALL\r\n"))
-	if _, err := io.ReadFull(upstream, login); err != nil || string(login) != "N0CALL\r\n" {
+	login := make([]byte, len("G0CLTR\r\n"))
+	if _, err := io.ReadFull(upstream, login); err != nil || string(login) != "G0CLTR\r\n" {
 		t.Fatalf("RBN login = %q, %v", login, err)
 	}
 	if _, err := fmt.Fprintf(upstream, "DX de K1ABC: 3547.0 OZ4ADX CW 5 dB CQ %sZ\r\n", time.Now().UTC().Format("1504")); err != nil {

@@ -359,7 +359,7 @@ func TestJSONReadbacksKeepDeliveringTCP(t *testing.T) {
 		o.CommandRatePerSecond, o.CommandBurst = 1000, 1000
 	})
 	s.processor = commands.NewProcessor(nil, nil, nil, nil, nil, nil)
-	w, _ := ve7ccConnectWitness(t, s, "N0CALL-65")
+	w, _ := ve7ccConnectWitness(t, s, "G0CLTR-65")
 	ve7ccTCPSelector(t, w, "SET JSON ON", "JSON ON 1\r\n")
 	jsonWireRecord(t, w.reader, "hello")
 	jsonWireRecord(t, w.reader, "schema")

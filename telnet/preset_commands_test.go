@@ -321,7 +321,7 @@ func TestPresetSessionTranscriptAndReconnect(t *testing.T) {
 		t.Run(string(dialect), func(t *testing.T) {
 			s := newHandshakeTranscriptServer(t)
 			s.noiseModel = pathreliability.DefaultConfig().NoiseModel()
-			for i, call := range []string{"N0CALL-1", "N0CALL-2", "N0CALL-2"} {
+			for i, call := range []string{"G0CLTR-1", "G0CLTR-2", "G0CLTR-2"} {
 				serverConn, conn, done := startHandshakeTranscriptSession(t, s)
 				t.Cleanup(func() { closeHandshakeTranscriptSession(t, conn, done) })
 				readUntilContains(t, conn, "login: ", 2*time.Second)

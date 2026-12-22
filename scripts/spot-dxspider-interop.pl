@@ -61,7 +61,7 @@ sub setup {
     $local_user->sort('S'); $local_user->put;
     DXProt::init();
     $main::routeroot = Route::Node->new($main::mycall, $main::version*100+5300, Route::here(1));
-    my $call = 'N0CALL';
+    my $call = 'G0CLTR';
     my $user = DXUser->new($call);
     $user->sort('A'); $user->wantpc9x($request->{pc9x} ? 1 : 0); $user->put;
     $sink = SpotCaptureSocket->new;

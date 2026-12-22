@@ -142,8 +142,8 @@ Keep real callsigns, peer hosts/IPs, passwords, and service tokens out of the
 public example config and out of shared archives.
 
 At minimum, replace the public placeholder identity before connecting a real
-node: change `server.node_id` in `app.yaml` from `N0CALL-1`, change the RBN
-login callsigns in `ingest.yaml` from `N0CALL-1`, and update any private
+node: change `server.node_id` in `app.yaml` from `G0CLTR-1`, change the RBN
+login callsigns in `ingest.yaml` from `G0CLTR-1`, and update any private
 upstream telnet `host` and login fields you enable. If peering is enabled,
 also replace peer hosts, login callsigns, and passwords in `peering.yaml`.
 Standalone consoles also discover public IPv4 by default. Peering can advertise it. Review

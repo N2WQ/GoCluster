@@ -18,8 +18,8 @@ func retryV14WireManager(t *testing.T, advanceStartup bool) *Manager {
 		MaxPeers: 1, Backoff: config.PeeringBackoff{BaseMS: 2000, MaxMS: 300000},
 		Timeouts: config.PeeringTimeouts{LoginSeconds: 1, InitSeconds: 2, IdleSeconds: 5},
 		Peers:    []config.PeeringPeer{{Enabled: true, Direction: config.PeeringPeerDirectionInbound, RemoteCallsign: "N1PEER", PreferPC9x: true, Password: "correct"}},
-	}, "N0CALL")
-	m, err := NewManager(cfg, "N0CALL", nil, 0, nil)
+	}, "G0CLTR")
+	m, err := NewManager(cfg, "G0CLTR", nil, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestPC92V14RetryDialFailure(t *testing.T) {
 	})
 	done := make(chan struct{})
 	go func() {
-		m.runOutbound(PeerEndpoint{host: "127.0.0.1", port: port, remoteCall: "N1PEER", loginCall: "N0CALL", preferPC9x: true})
+		m.runOutbound(PeerEndpoint{host: "127.0.0.1", port: port, remoteCall: "N1PEER", loginCall: "G0CLTR", preferPC9x: true})
 		close(done)
 	}()
 	t.Cleanup(func() {

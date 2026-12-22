@@ -14,7 +14,7 @@ func newTransportTestSession(t *testing.T) (*session, net.Conn) {
 	t.Helper()
 	local, remote := net.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &session{conn: local, writer: bufio.NewWriter(local), ctx: ctx, cancel: cancel, localCall: "N0CALL", remoteCall: "N1REM", remoteVersion: "5457", pc92Bitmap: 5, hopCount: 99,
+	s := &session{conn: local, writer: bufio.NewWriter(local), ctx: ctx, cancel: cancel, localCall: "G0CLTR", remoteCall: "N1REM", remoteVersion: "5457", pc92Bitmap: 5, hopCount: 99,
 		writeCh: make(chan string, 8), priorityLineCh: make(chan string, defaultPriorityQueue), priorityRawCh: make(chan []byte, defaultPriorityQueue)}
 	t.Cleanup(func() { s.close(); remote.Close(); s.workers.Wait() })
 	return s, remote
@@ -37,7 +37,7 @@ func TestPC92WireOrderUsesSingleControlLane(t *testing.T) {
 	if err := s.sendLine("spot backlog"); err != nil {
 		t.Fatal(err)
 	}
-	frames := []string{"PC92^N0CALL^100^A^^5N1REM:5457^H99^", "PC92^N0CALL^100.01^C^5N0CALL:5457^H99^", "PC92^N0CALL^100.02^K^5N0CALL:5457^1^0^H99^"}
+	frames := []string{"PC92^G0CLTR^100^A^^5N1REM:5457^H99^", "PC92^G0CLTR^100.01^C^5G0CLTR:5457^H99^", "PC92^G0CLTR^100.02^K^5G0CLTR:5457^1^0^H99^"}
 	for _, line := range frames {
 		if err := s.sendLine(line); err != nil {
 			t.Fatal(err)
@@ -204,7 +204,7 @@ func TestSessionOutputFrameBounds(t *testing.T) {
 
 func TestSessionControlQueueAgeCloses(t *testing.T) {
 	s, _ := newTransportTestSession(t)
-	if err := s.sendControlLine("PC51^N1REM^N0CALL^1^"); err != nil {
+	if err := s.sendControlLine("PC51^N1REM^G0CLTR^1^"); err != nil {
 		t.Fatal(err)
 	}
 	s.queueMu.Lock()
@@ -239,10 +239,10 @@ func TestSessionRawQueueOwnsBytes(t *testing.T) {
 }
 
 func TestStartupPC92CannotEstablishFromDroppedRecord(t *testing.T) {
-	s := &session{pc9x: true, localCall: "N0CALL"}
+	s := &session{pc9x: true, localCall: "G0CLTR"}
 	for _, wire := range []string{
 		"PC92^N1REM^100^C^5N1REM:5457^H0^",
-		"PC92^N0CALL^100^C^5N0CALL:5457^H99^",
+		"PC92^G0CLTR^100^C^5G0CLTR:5457^H99^",
 		"PC92^N1REM^100^F^5N1REM:5457^H99^",
 	} {
 		frame, err := ParseFrame(wire)

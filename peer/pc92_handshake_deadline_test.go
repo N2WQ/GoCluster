@@ -301,8 +301,8 @@ func TestPC92ReplayCancellationReleasesBatchExactlyOnce(t *testing.T) {
 
 func TestPC92EstablishedReaderWaitsForReplayReady(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		cfg := completeProtocolTestConfig(config.PeeringConfig{WriteQueueSize: 128, MaxLineLength: 4096, PC92MaxBytes: 4096}, "N0CALL")
-		m, err := NewManager(cfg, "N0CALL", nil, 0, nil)
+		cfg := completeProtocolTestConfig(config.PeeringConfig{WriteQueueSize: 128, MaxLineLength: 4096, PC92MaxBytes: 4096}, "G0CLTR")
+		m, err := NewManager(cfg, "G0CLTR", nil, 0, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -326,7 +326,7 @@ func TestPC92EstablishedReaderWaitsForReplayReady(t *testing.T) {
 			}
 		})
 		reader := bufio.NewReader(remote)
-		if login := readSessionWire(t, reader, remote); login != "N0CALL" {
+		if login := readSessionWire(t, reader, remote); login != "G0CLTR" {
 			t.Fatalf("login=%q", login)
 		}
 		writeSessionWire(t, remote, "PC18^DXSpider Version: 1.57 Build: 633 pc9x^5457^")
@@ -392,8 +392,8 @@ func TestPC92EstablishedReaderWaitsForReplayReady(t *testing.T) {
 
 func TestPC92StopJoinsParkedReplayAndReleasesOwnership(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		cfg := completeProtocolTestConfig(config.PeeringConfig{WriteQueueSize: 128, MaxLineLength: 4096, PC92MaxBytes: 4096}, "N0CALL")
-		m, err := NewManager(cfg, "N0CALL", nil, 0, nil)
+		cfg := completeProtocolTestConfig(config.PeeringConfig{WriteQueueSize: 128, MaxLineLength: 4096, PC92MaxBytes: 4096}, "G0CLTR")
+		m, err := NewManager(cfg, "G0CLTR", nil, 0, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -420,7 +420,7 @@ func TestPC92StopJoinsParkedReplayAndReleasesOwnership(t *testing.T) {
 			}
 		})
 		reader := bufio.NewReader(remote)
-		if login := readSessionWire(t, reader, remote); login != "N0CALL" {
+		if login := readSessionWire(t, reader, remote); login != "G0CLTR" {
 			t.Fatalf("login=%q", login)
 		}
 		writeSessionWire(t, remote, "PC18^DXSpider Version: 1.57 Build: 633 pc9x^5457^")

@@ -56,7 +56,7 @@ func TestDXSpiderLoginNegotiation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, m, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, tc.prefer)
 			r := bufio.NewReader(c)
-			if got := readSessionWire(t, r, c); got != "N0CALL" {
+			if got := readSessionWire(t, r, c); got != "G0CLTR" {
 				t.Fatalf("login=%q", got)
 			}
 			if err := c.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
@@ -72,8 +72,8 @@ func TestDXSpiderLoginNegotiation(t *testing.T) {
 			// A ping fences earlier input without granting establishment.
 			writeSessionWire(t, c, dxLoginBanner)
 			writeSessionWire(t, c, "login: PC22^")
-			writeSessionWire(t, c, "PC51^N0CALL^N1REM^1^")
-			if got := readSessionWire(t, r, c); got != "PC51^N1REM^N0CALL^0^" || m.ActiveSessionCount() != 0 {
+			writeSessionWire(t, c, "PC51^G0CLTR^N1REM^1^")
+			if got := readSessionWire(t, r, c); got != "PC51^N1REM^G0CLTR^0^" || m.ActiveSessionCount() != 0 {
 				t.Fatalf("unexpected startup output %q or early registration", got)
 			}
 			writeSessionWire(t, c, "PC22^")
@@ -84,9 +84,9 @@ func TestDXSpiderLoginNegotiation(t *testing.T) {
 					}
 				}
 			}
-			writeSessionWire(t, c, "login: PC51^N0CALL^N2OTHER^1^")
-			writeSessionWire(t, c, "PC51^N0CALL^N1REM^1^")
-			if got := readSessionWire(t, r, c); got != "PC51^N1REM^N0CALL^0^" || m.ActiveSessionCount() != 1 {
+			writeSessionWire(t, c, "login: PC51^G0CLTR^N2OTHER^1^")
+			writeSessionWire(t, c, "PC51^G0CLTR^N1REM^1^")
+			if got := readSessionWire(t, r, c); got != "PC51^N1REM^G0CLTR^0^" || m.ActiveSessionCount() != 1 {
 				t.Fatalf("unexpected established output %q or missing registration", got)
 			}
 			ccJoin(t, done, cancel)
@@ -111,13 +111,13 @@ func TestDXSpiderLoginStrictBoundary(t *testing.T) {
 		"password: " + dxLoginBanner, strings.Replace(dxLoginBanner, "login: ", "Login: ", 1),
 		strings.Replace(dxLoginBanner, "login: ", "login:  ", 1),
 		"login: PC18^Other pc9x^5457^", "login: PC19^1^N1REM^0^5457^H99^",
-		"login: PC51^N0CALL^N2OTHER^1^",
+		"login: PC51^G0CLTR^N2OTHER^1^",
 		strings.Replace(dxLoginBanner, " Git:", " "+strings.Repeat("x", 4096-len(dxLoginBanner))+" Git:", 1),
 	} {
 		writeSessionWire(t, c, line)
 	}
-	writeSessionWire(t, c, "PC51^N0CALL^N1REM^1^")
-	if got := readSessionWire(t, r, c); got != "PC51^N1REM^N0CALL^0^" {
+	writeSessionWire(t, c, "PC51^G0CLTR^N1REM^1^")
+	if got := readSessionWire(t, r, c); got != "PC51^N1REM^G0CLTR^0^" {
 		t.Fatalf("prefixed input triggered %q", got)
 	}
 	writeSessionWire(t, c, dxLoginBanner)
@@ -182,7 +182,7 @@ func TestDXSpiderLoginOtherPaths(t *testing.T) {
 		handshakeStep{kind: handshakeSendRx, line: dxChallenge + strings.TrimPrefix(dxLoginBanner, "login: ")},
 		handshakeStep{kind: handshakeSendRx, line: "PC18^DXSpider Version: 1.57^5457^"},
 		handshakeStep{kind: handshakeSendRx, line: "PC20^"},
-		handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC19^1^N0CALL^0^5457^H99^")},
+		handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC19^1^G0CLTR^0^5457^H99^")},
 		handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC22^")})
 	runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyDXSpider)}, wantRemoteCall: "N1REM", wantRegistered: true, steps: append(steps, inboundEndSteps()...)})
 }
@@ -201,7 +201,7 @@ func TestDXSpiderPasswordNegotiation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, m, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, true, tc.password)
 			r := bufio.NewReader(c)
-			readDXReply(t, r, c, "N0CALL")
+			readDXReply(t, r, c, "G0CLTR")
 			if tc.password != "" {
 				readDXReply(t, r, c, tc.password)
 				for _, prefix := range []string{"password: ", "login: Password: ", "login: password:  ", "login: password: password: "} {
@@ -233,7 +233,7 @@ func TestDXSpiderPasswordNegotiation(t *testing.T) {
 				}
 			}
 			writeDXChunk(t, c, dxChallenge)
-			writeSessionWire(t, c, "PC51^N0CALL^N2OTHER^1^")
+			writeSessionWire(t, c, "PC51^G0CLTR^N2OTHER^1^")
 			checkDXBarrier(t, r, c)
 			if m.ActiveSessionCount() != 1 {
 				t.Fatal("missing registration")
@@ -245,8 +245,8 @@ func TestDXSpiderPasswordNegotiation(t *testing.T) {
 
 func checkDXBarrier(t *testing.T, r *bufio.Reader, c net.Conn) {
 	t.Helper()
-	writeSessionWire(t, c, "PC51^N0CALL^N1REM^1^")
-	if readSessionWire(t, r, c) != "PC51^N1REM^N0CALL^0^" {
+	writeSessionWire(t, c, "PC51^G0CLTR^N1REM^1^")
+	if readSessionWire(t, r, c) != "PC51^N1REM^G0CLTR^0^" {
 		t.Fatal("unexpected credential or startup response")
 	}
 }
@@ -257,7 +257,7 @@ func TestDXSpiderBlankBoundToPendingLine(t *testing.T) {
 	for _, tail := range []string{"junk", overlong} {
 		_, _, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, true)
 		r := bufio.NewReader(c)
-		readDXReply(t, r, c, "N0CALL")
+		readDXReply(t, r, c, "G0CLTR")
 		writeDXChunk(t, c, dxChallenge)
 		readDXReply(t, r, c, "")
 		writeSessionWire(t, c, tail)
@@ -275,7 +275,7 @@ func TestDXSpiderBlankInterrupted(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			s, m, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, true)
 			r := bufio.NewReader(c)
-			readDXReply(t, r, c, "N0CALL")
+			readDXReply(t, r, c, "G0CLTR")
 			writeDXChunk(t, c, dxChallenge)
 			readDXReply(t, r, c, "")
 			switch mode {

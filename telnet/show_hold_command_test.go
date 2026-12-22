@@ -195,10 +195,10 @@ func TestShowHoldRealSessionsBypassOneRowAutomaticPause(t *testing.T) {
 					closeHandshakeTranscriptSession(t, conn, ownerDone)
 				})
 				readUntilContains(t, conn, "login: ", 5*time.Second)
-				showHoldSessionWrite(t, conn, "N0CALL")
+				showHoldSessionWrite(t, conn, "G0CLTR")
 				readUntilContains(t, conn, "UTC>", 5*time.Second)
 				s.clientsMutex.RLock()
-				c := s.clients["N0CALL"]
+				c := s.clients["G0CLTR"]
 				s.clientsMutex.RUnlock()
 				if c == nil || s.useZiutek != (transport == "ziutek") {
 					t.Fatal("real session did not select the requested codec")

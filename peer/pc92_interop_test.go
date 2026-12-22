@@ -163,7 +163,7 @@ func (r *dxReference) frameAt(line string, at time.Time, calls ...string) dxRefe
 func referencePublicationSender(t *testing.T, wall *time.Time) (*protocolController, *session, func() string) {
 	t.Helper()
 	cfg := config.PeeringConfig{PC92Bitmap: 5, HopCount: 99, WriteQueueSize: 128, MaxLineLength: 65536, PC92MaxBytes: 65536}
-	manager, err := NewManager(completeProtocolTestConfig(cfg, "N0CALL"), "N0CALL", nil, 0, nil)
+	manager, err := NewManager(completeProtocolTestConfig(cfg, "G0CLTR"), "G0CLTR", nil, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,24 +194,24 @@ func referencePublicationSender(t *testing.T, wall *time.Time) (*protocolControl
 
 func referenceWatermark(t *testing.T, result dxReferenceResult, want string) {
 	t.Helper()
-	got, err := strconv.ParseFloat(fmt.Sprint(result.Routes["N0CALL"]["lastid"]), 64)
+	got, err := strconv.ParseFloat(fmt.Sprint(result.Routes["G0CLTR"]["lastid"]), 64)
 	expected, wantErr := strconv.ParseFloat(want, 64)
 	if err != nil || wantErr != nil || got != expected {
-		t.Fatalf("actual receiver lastid=%v, want %s", result.Routes["N0CALL"], want)
+		t.Fatalf("actual receiver lastid=%v, want %s", result.Routes["G0CLTR"], want)
 	}
 }
 
 func referenceOnlyUser(t *testing.T, result dxReferenceResult, call, address string) {
 	t.Helper()
-	users, ok := result.Routes["N0CALL"]["users"].([]any)
+	users, ok := result.Routes["G0CLTR"]["users"].([]any)
 	if !ok || len(users) != 1 || fmt.Sprint(users[0]) != call {
-		t.Fatalf("actual receiver membership=%v want only %s", result.Routes["N0CALL"], call)
+		t.Fatalf("actual receiver membership=%v want only %s", result.Routes["G0CLTR"], call)
 	}
 	referenceField(t, result.Routes[call], "ip", address)
 }
 
 func TestDXSpiderReferenceTimestampBurstCoalesces(t *testing.T) {
-	reference, _ := startDXReference(t, false, "N0CALL")
+	reference, _ := startDXReference(t, false, "G0CLTR")
 	wall := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	p, recipient, read := referencePublicationSender(t, &wall)
 	entries, complete := p.membershipEntries()
@@ -258,7 +258,7 @@ func TestDXSpiderReferenceTimestampBurstCoalesces(t *testing.T) {
 	wall = wall.Add(time.Second)
 	p.tick(time.Now())
 	wire := read()
-	if !strings.HasPrefix(wire, "PC92^N0CALL^43201^K^") {
+	if !strings.HasPrefix(wire, "PC92^G0CLTR^43201^K^") {
 		t.Fatalf("coalesced recovery wire=%q", wire)
 	}
 	result = reference.frameAt(wire, wall)
@@ -266,11 +266,11 @@ func TestDXSpiderReferenceTimestampBurstCoalesces(t *testing.T) {
 	if p.pendingK.Len() != 0 || result.ReceivedLines != 101 {
 		t.Fatalf("pending=%d actual reference frames=%d", p.pendingK.Len(), result.ReceivedLines)
 	}
-	t.Logf("actual receiver accepted C + 99 allocated K values through 43200.99, then one coalesced K at 43201 after 150 pending requests; route=%v", result.Routes["N0CALL"])
+	t.Logf("actual receiver accepted C + 99 allocated K values through 43200.99, then one coalesced K at 43201 after 150 pending requests; route=%v", result.Routes["G0CLTR"])
 }
 
 func TestDXSpiderReferenceTimestampMidnight(t *testing.T) {
-	reference, _ := startDXReference(t, false, "N0CALL")
+	reference, _ := startDXReference(t, false, "G0CLTR")
 	wall := time.Date(2026, 10, 1, 23, 59, 59, 0, time.UTC)
 	p, recipient, read := referencePublicationSender(t, &wall)
 	send := func(action, call, address, stamp string) (string, dxReferenceResult) {
@@ -280,7 +280,7 @@ func TestDXSpiderReferenceTimestampMidnight(t *testing.T) {
 			t.Fatal(err)
 		}
 		wire := read()
-		if !strings.HasPrefix(wire, "PC92^N0CALL^"+stamp+"^"+action+"^") {
+		if !strings.HasPrefix(wire, "PC92^G0CLTR^"+stamp+"^"+action+"^") {
 			t.Fatalf("boundary wire=%q", wire)
 		}
 		result := reference.frameAt(wire, wall, call)
@@ -298,11 +298,11 @@ func TestDXSpiderReferenceTimestampMidnight(t *testing.T) {
 	result = reference.frameAt(stale, wall, "K1OLD", "K2NEW")
 	referenceWatermark(t, result, "0.01")
 	referenceOnlyUser(t, result, "K2NEW", "192.0.2.4")
-	t.Logf("actual receiver accepted 86399.01 -> 0 -> 0.01 and rejected pre-midnight C replay; route=%v", result.Routes["N0CALL"])
+	t.Logf("actual receiver accepted 86399.01 -> 0 -> 0.01 and rejected pre-midnight C replay; route=%v", result.Routes["G0CLTR"])
 }
 
 func TestDXSpiderReferenceSenderRestartRetainedWatermark(t *testing.T) {
-	reference, _ := startDXReference(t, false, "N0CALL")
+	reference, _ := startDXReference(t, false, "G0CLTR")
 	wall := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	p, recipient, read := referencePublicationSender(t, &wall)
 	old := PC92Entry{Call: "K1OLD", Flags: 1, IP: netip.MustParseAddr("192.0.2.1")}
@@ -315,7 +315,7 @@ func TestDXSpiderReferenceSenderRestartRetainedWatermark(t *testing.T) {
 	}
 	// Negative control: a fresh same-second integer must not replace the
 	// receiver's retained .01 watermark or its authoritative membership.
-	bad, err := EncodePC92(&PC92Record{Origin: "N0CALL", Timestamp: "43200", Action: "C", Subject: p.rootEntry(), Members: []PC92Entry{{Call: "K2BAD", Flags: 1}}, Hop: 99})
+	bad, err := EncodePC92(&PC92Record{Origin: "G0CLTR", Timestamp: "43200", Action: "C", Subject: p.rootEntry(), Members: []PC92Entry{{Call: "K2BAD", Flags: 1}}, Hop: 99})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ func TestDXSpiderReferenceSenderRestartRetainedWatermark(t *testing.T) {
 		referenceOnlyUser(t, result, newUser.Call, newUser.IP.String())
 	}
 	referenceWatermark(t, result, "43201.01")
-	t.Logf("actual receiver retained 43200.01 across fresh sender controller, rejected same-second 43200, and accepted restart C/A through 43201.01; route=%v", result.Routes["N0CALL"])
+	t.Logf("actual receiver retained 43200.01 across fresh sender controller, rejected same-second 43200, and accepted restart C/A through 43201.01; route=%v", result.Routes["G0CLTR"])
 }
 
 func TestDXSpiderReferencePC18IdentityAndK(t *testing.T) {
@@ -386,7 +386,7 @@ func TestDXSpiderReferencePC18IdentityAndK(t *testing.T) {
 		{"numbered release", "261003r2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			reference, _ := startDXReference(t, true, "N0CALL")
+			reference, _ := startDXReference(t, true, "G0CLTR")
 			banner, err := BuildPC18Banner("261003", tc.releaseTag, "91abcdef0123", "2026-10-03T16:42:10Z", "go1.26.4")
 			if err != nil {
 				t.Fatal(err)
@@ -408,12 +408,12 @@ func TestDXSpiderReferencePC18IdentityAndK(t *testing.T) {
 			referenceField(t, result.Channel, "sort", "A")
 			referenceField(t, result.Channel, "do_pc9x", "1")
 			referenceField(t, result.Channel, "do_pc91", "false")
-			referenceField(t, result.Users["N0CALL"], "version", "79.1")
+			referenceField(t, result.Users["G0CLTR"], "version", "79.1")
 			stamp, err := NewTimestampGenerator().Next()
 			if err != nil {
 				t.Fatal(err)
 			}
-			wire, err := EncodePC92(&PC92Record{Origin: "N0CALL", Timestamp: stamp, Action: "K", Subject: PC92Entry{Call: "N0CALL", Flags: 5, Version: "7910", Build: "031642"}, Extensions: []string{"", "GoCluster/261003-1642-g91abcdef0123"}, Hop: 99})
+			wire, err := EncodePC92(&PC92Record{Origin: "G0CLTR", Timestamp: stamp, Action: "K", Subject: PC92Entry{Call: "G0CLTR", Flags: 5, Version: "7910", Build: "031642"}, Extensions: []string{"", "GoCluster/261003-1642-g91abcdef0123"}, Hop: 99})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -422,11 +422,11 @@ func TestDXSpiderReferencePC18IdentityAndK(t *testing.T) {
 			referenceField(t, result.Channel, "sort", "A")
 			referenceField(t, result.Channel, "do_pc9x", "1")
 			referenceField(t, result.Channel, "do_pc91", "false")
-			referenceField(t, result.Users["N0CALL"], "version", "79.1")
-			referenceField(t, result.Users["N0CALL"], "sort", "S")
-			referenceField(t, result.Routes["N0CALL"], "version", "7910")
-			referenceField(t, result.Routes["N0CALL"], "build", "31642")
-			t.Logf("real DXSpider PC18/K: channel=%v user=%v route=%v", result.Channel, result.Users["N0CALL"], result.Routes["N0CALL"])
+			referenceField(t, result.Users["G0CLTR"], "version", "79.1")
+			referenceField(t, result.Users["G0CLTR"], "sort", "S")
+			referenceField(t, result.Routes["G0CLTR"], "version", "7910")
+			referenceField(t, result.Routes["G0CLTR"], "build", "31642")
+			t.Logf("real DXSpider PC18/K: channel=%v user=%v route=%v", result.Channel, result.Users["G0CLTR"], result.Routes["G0CLTR"])
 		})
 	}
 }
@@ -468,7 +468,7 @@ func TestDXSpiderReferenceComplete62171ByteSnapshot(t *testing.T) {
 }
 
 func TestDXSpiderReferenceCThenAMetadataRecovery(t *testing.T) {
-	reference, _ := startDXReference(t, false, "N0CALL")
+	reference, _ := startDXReference(t, false, "G0CLTR")
 	generator := NewTimestampGenerator()
 	send := func(action, address string) dxReferenceResult {
 		t.Helper()
@@ -476,7 +476,7 @@ func TestDXSpiderReferenceCThenAMetadataRecovery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wire, err := EncodePC92(&PC92Record{Origin: "N0CALL", Timestamp: stamp, Action: action, Subject: PC92Entry{Call: "N0CALL", Flags: 5, Version: "5457", Build: "633"}, Members: []PC92Entry{{Call: "K1ABC", Flags: 1, IP: netip.MustParseAddr(address)}}, Hop: 99})
+		wire, err := EncodePC92(&PC92Record{Origin: "G0CLTR", Timestamp: stamp, Action: action, Subject: PC92Entry{Call: "G0CLTR", Flags: 5, Version: "5457", Build: "633"}, Members: []PC92Entry{{Call: "K1ABC", Flags: 1, IP: netip.MustParseAddr(address)}}, Hop: 99})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -515,7 +515,7 @@ func testDXLoginPrompt(t *testing.T, site, password, stored string, requirePassw
 	defer func() { _ = remote.Close(); ccJoin(t, done, m.cancel) }()
 	r := bufio.NewReader(remote)
 	login := readSessionWire(t, r, remote)
-	if login != "N0CALL" {
+	if login != "G0CLTR" {
 		t.Fatalf("login %q", login)
 	}
 	request := map[string]any{"command": "init", "login": true, "call": login, "require_password": requirePassword}
@@ -566,7 +566,7 @@ func testDXLoginPrompt(t *testing.T, site, password, stored string, requirePassw
 	}
 	for _, action := range []string{"A", "K"} {
 		line := readSessionWire(t, r, remote)
-		if !pc92TypeLine(action).match(line) || !strings.Contains(line, "^5N0CALL:7912:141216^") {
+		if !pc92TypeLine(action).match(line) || !strings.Contains(line, "^5G0CLTR:7912:141216^") {
 			t.Fatalf("initial %s: %q", action, line)
 		}
 		if action == "A" && !strings.Contains(line, "^5GB7REF:5457:"+build+"^") {
@@ -631,13 +631,13 @@ func testDXSession(t *testing.T, site string) {
 		{"Go inbound public IPv4", dirInbound, true, "8.8.8.8"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			reference, first := startDXSite(t, tc.direction == dirInbound, "EA8/N0CALL/P-00", site)
+			reference, first := startDXSite(t, tc.direction == dirInbound, "EA8/G0CLTR/P-00", site)
 			var forwarded []string
 			cfg := config.PeeringConfig{MaxPeers: 64, LegacyVersion: "5457", PC92Bitmap: 5, HopCount: 99, WriteQueueSize: 128, MaxLineLength: 65536, PC92MaxBytes: 65536,
 				Timeouts: config.PeeringTimeouts{LoginSeconds: 10, InitSeconds: 10},
 				Peers:    []config.PeeringPeer{{Enabled: true, RemoteCallsign: "GB7REF", Direction: config.PeeringPeerDirectionInbound, Family: config.PeeringPeerFamilyDXSpider, PreferPC9x: tc.pc9x}}}
-			cfg.LocalCallsign = "EA8/N0CALL/P-00"
-			manager, err := NewManager(cfg, "N0CALL-00", nil, 0, nil)
+			cfg.LocalCallsign = "EA8/G0CLTR/P-00"
+			manager, err := NewManager(cfg, "G0CLTR-00", nil, 0, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -685,7 +685,7 @@ func testDXSession(t *testing.T, site string) {
 				}
 			}
 			if tc.direction == dirOutbound {
-				if got := read(); got != "N0CALL" {
+				if got := read(); got != "G0CLTR" {
 					t.Fatalf("login=%q", got)
 				}
 				for _, line := range first.TX {
@@ -707,7 +707,7 @@ func testDXSession(t *testing.T, site string) {
 				}
 				result := reference.frame(line)
 				referenceField(t, result.Channel, "version", "79.1")
-				referenceField(t, result.Users["N0CALL"], "version", "79.1")
+				referenceField(t, result.Users["G0CLTR"], "version", "79.1")
 				if tc.pc9x {
 					referenceField(t, result.Channel, "do_pc9x", "1")
 					referenceField(t, result.Channel, "do_pc91", "false")
@@ -726,7 +726,7 @@ func testDXSession(t *testing.T, site string) {
 			sawPublicK := false
 			for i := 0; i < 10; i++ {
 				line := read()
-				if tc.address != "" && strings.Contains(line, "^K^5N0CALL:7910:031642^") && strings.Contains(line, "^8.8.8.8^GoCluster/") {
+				if tc.address != "" && strings.Contains(line, "^K^5G0CLTR:7910:031642^") && strings.Contains(line, "^8.8.8.8^GoCluster/") {
 					sawPublicK = true
 				}
 				result = reference.frame(line)
@@ -750,7 +750,7 @@ func testDXSession(t *testing.T, site string) {
 					if !pc92TypeLine(action).match(line) {
 						t.Fatalf("recovery %s missing: %s", action, line)
 					}
-					if !strings.Contains(line, "^5N0CALL:7910:031642"+suffix+"^") || !strings.Contains(line, "5GB7REF") || !strings.Contains(line, "1K1ABC:192.0.2.5") {
+					if !strings.Contains(line, "^5G0CLTR:7910:031642"+suffix+"^") || !strings.Contains(line, "5GB7REF") || !strings.Contains(line, "1K1ABC:192.0.2.5") {
 						t.Fatalf("incomplete authoritative %s", line)
 					}
 					result = reference.frame(line, "K1ABC")
@@ -760,7 +760,7 @@ func testDXSession(t *testing.T, site string) {
 					t.Fatal("self-conflicting snapshot unexpectedly admitted")
 				}
 				line := read()
-				if !strings.HasSuffix(line, "^A^5N0CALL:7910:031642"+suffix+"^1K1ABC:192.0.2.5^H99^") {
+				if !strings.HasSuffix(line, "^A^5G0CLTR:7910:031642"+suffix+"^1K1ABC:192.0.2.5^H99^") {
 					t.Fatalf("supplement = %q", line)
 				}
 				result = reference.frame(line, "K1ABC")
@@ -769,7 +769,7 @@ func testDXSession(t *testing.T, site string) {
 					verifySpiderNextHop(t, append(forwarded, result.Forwarded...))
 				}
 				referenceField(t, result.Channel, "do_pc9x", "1")
-				referenceField(t, result.Routes["N0CALL"], "version", "7910")
+				referenceField(t, result.Routes["G0CLTR"], "version", "7910")
 			} else {
 				referenceField(t, result.Channel, "do_pc9x", "0")
 			}
@@ -793,19 +793,19 @@ func verifySpiderNextHop(t *testing.T, lines []string) {
 	var observed []string
 	var r dxReferenceResult
 	for _, line := range lines {
-		if !strings.HasPrefix(line, "PC92^N0CALL^") {
+		if !strings.HasPrefix(line, "PC92^G0CLTR^") {
 			continue
 		}
 		if !strings.HasSuffix(line, "^H98^") {
 			t.Fatalf("forwarded hops: %s", line)
 		}
 		observed = append(observed, strings.Split(line, "^")[3])
-		r = next.frame(line, "N0CALL", "K1ABC")
+		r = next.frame(line, "G0CLTR", "K1ABC")
 	}
 	if fmt.Sprint(observed) != "[K A]" {
 		t.Fatalf("forwarded records: %v", lines)
 	}
-	referenceField(t, r.RouteNodes["N0CALL"], "gitbranch", "GoCluster")
-	referenceField(t, r.RouteNodes["N0CALL"], "gitversion", "261003-1642-g91abcdef0123")
+	referenceField(t, r.RouteNodes["G0CLTR"], "gitbranch", "GoCluster")
+	referenceField(t, r.RouteNodes["G0CLTR"], "gitversion", "261003-1642-g91abcdef0123")
 	referenceField(t, r.RouteUsers["K1ABC"], "ip", "192.0.2.5")
 }

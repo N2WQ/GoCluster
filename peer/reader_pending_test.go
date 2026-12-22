@@ -23,7 +23,7 @@ func TestLineReaderPendingInputAtEOF(t *testing.T) {
 	for _, tc := range []struct {
 		input   string
 		pending bool
-	}{{"", false}, {"PC51^N0CALL^W1XYZ^1^~\r\n", false}, {"PC11^14020^", true}, {"\xff", true}, {"\xff\xfa\x01", true}, {"\xff\xfb\x01", false}} {
+	}{{"", false}, {"PC51^G0CLTR^W1XYZ^1^~\r\n", false}, {"PC11^14020^", true}, {"\xff", true}, {"\xff\xfa\x01", true}, {"\xff\xfb\x01", false}} {
 		r := NewLineReader(&pendingInputConn{strings.NewReader(tc.input)}, MaxPeerFrameBytes, MaxPeerFrameBytes, nil)
 		for {
 			_, err := r.ReadLine(time.Time{})

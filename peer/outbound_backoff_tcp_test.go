@@ -60,8 +60,8 @@ func TestOutboundTCPBackoffAfterEstablishedDisconnect(t *testing.T) {
 			cfg := completeProtocolTestConfig(config.PeeringConfig{
 				Backoff:  config.PeeringBackoff{BaseMS: tc.baseMS, MaxMS: tc.maxMS},
 				Timeouts: config.PeeringTimeouts{LoginSeconds: 2, InitSeconds: 2},
-			}, "N0CALL")
-			m, err := NewManager(cfg, "N0CALL", nil, 0, nil)
+			}, "G0CLTR")
+			m, err := NewManager(cfg, "G0CLTR", nil, 0, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,7 +79,7 @@ func TestOutboundTCPBackoffAfterEstablishedDisconnect(t *testing.T) {
 				t.Fatal(err)
 			}
 			loopDone := make(chan struct{})
-			ep := PeerEndpoint{host: "127.0.0.1", port: addr.Port, remoteCall: "N1REM", loginCall: "N0CALL", family: config.PeeringPeerFamilyDXSpider, preferPC9x: true}
+			ep := PeerEndpoint{host: "127.0.0.1", port: addr.Port, remoteCall: "N1REM", loginCall: "G0CLTR", family: config.PeeringPeerFamilyDXSpider, preferPC9x: true}
 			go func() { m.runOutbound(ep); close(loopDone) }()
 			t.Cleanup(func() {
 				m.cancel()
@@ -121,7 +121,7 @@ func TestOutboundTCPBackoffAfterEstablishedDisconnect(t *testing.T) {
 				if !previous.IsZero() {
 					delay = min(delay*2, tc.max)
 				}
-				if login := readSessionWire(t, reader, conn); login != "N0CALL" {
+				if login := readSessionWire(t, reader, conn); login != "G0CLTR" {
 					t.Fatalf("login=%q", login)
 				}
 				_ = conn.Close() // real TCP handshake failure, without establishment
@@ -144,7 +144,7 @@ func TestOutboundTCPBackoffAfterEstablishedDisconnect(t *testing.T) {
 				if retry == 0 && tc.max > tc.base && at.Sub(previous) >= 600*time.Millisecond {
 					t.Fatalf("established disconnect did not reset capped backoff: %s", at.Sub(previous))
 				}
-				if login := readSessionWire(t, reader, conn); login != "N0CALL" {
+				if login := readSessionWire(t, reader, conn); login != "G0CLTR" {
 					t.Fatalf("retry login=%q", login)
 				}
 				_ = conn.Close()

@@ -28,7 +28,7 @@ func TestV7TelnetUploadClosingMarkerWire(t *testing.T) {
 					opts.CommandRatePerSecond, opts.CommandBurst = 1000, 1000
 					opts.DedupeFastEnabled, opts.DedupeMedEnabled, opts.DedupeSlowEnabled = true, true, true
 				})
-				const call = "N0CALL-88"
+				const call = "G0CLTR-88"
 				conn, reader, done, _ := connectUpgradeSession(t, s, call)
 				before, getFrame := upgradeWireGet(t, s, call, conn, reader, "")
 				_, revisionTail, found := strings.Cut(getFrame, "\r\nrevision: ")
@@ -80,7 +80,7 @@ func TestV7MachineRestoreOwnershipPresetsAndReconnectTCP(t *testing.T) {
 				opts.CommandRatePerSecond, opts.CommandBurst = 1000, 1000
 				opts.DedupeFastEnabled, opts.DedupeMedEnabled, opts.DedupeSlowEnabled = true, true, true
 			})
-			const call = "N0CALL-88"
+			const call = "G0CLTR-88"
 			conn, reader, done, _ := connectUpgradeSession(t, s, call)
 			w := nativeTCPWitness{t: t, server: s, conn: conn, reader: reader}
 			type envelope struct {

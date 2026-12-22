@@ -100,7 +100,7 @@ func startSpotReference(t *testing.T, pc9x bool, at time.Time) *spotReference {
 	}
 	reference.frame([]byte("PC18^GoCluster Version: 261004"+marker+"^5457^\r\n"), at)
 	if pc9x {
-		reference.frame([]byte(fmt.Sprintf("PC92^N0CALL^%d^C^5N0CALL:5457:633^H99^\r\n", utcSecond(at))), at)
+		reference.frame([]byte(fmt.Sprintf("PC92^G0CLTR^%d^C^5G0CLTR:5457:633^H99^\r\n", utcSecond(at))), at)
 	}
 	result := reference.frame([]byte("PC22^\r\n"), at)
 	if result.State != "normal" || result.PC9x != pc9x {

@@ -179,13 +179,13 @@ func TestWriterLoopBatchesAndPrioritizesControl(t *testing.T) {
 		conn:        conn,
 		writer:      bufio.NewWriter(conn),
 		server:      srv,
-		callsign:    "N0CALL",
+		callsign:    "G0CLTR",
 		spotChan:    make(chan *spotEnvelope, 2),
 		controlChan: make(chan controlMessage, 2),
 		done:        make(chan struct{}),
 	}
 
-	dxSpot := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 	client.spotChan <- &spotEnvelope{spot: dxSpot, enqueueAt: time.Now().UTC()}
 	client.controlChan <- controlMessage{line: "WWV test\n"}
 
@@ -283,7 +283,7 @@ func BenchmarkWriterLoopBurst(b *testing.B) {
 		{name: "batched", maxBytes: 4096, wait: 5 * time.Millisecond},
 		{name: "immediate", maxBytes: 1, wait: 0},
 	}
-	dxSpot := spot.NewSpot("K1ABC", "N0CALL", 14074.0, "FT8")
+	dxSpot := spot.NewSpot("K1ABC", "G0CLTR", 14074.0, "FT8")
 
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {
@@ -299,7 +299,7 @@ func BenchmarkWriterLoopBurst(b *testing.B) {
 					conn:        conn,
 					writer:      bufio.NewWriter(conn),
 					server:      srv,
-					callsign:    "N0CALL",
+					callsign:    "G0CLTR",
 					spotChan:    make(chan *spotEnvelope, 2),
 					controlChan: make(chan controlMessage, 3),
 					done:        make(chan struct{}),

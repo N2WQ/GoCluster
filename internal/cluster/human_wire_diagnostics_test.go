@@ -42,7 +42,7 @@ func TestHumanWireTimeDiagnosticsThroughLogAdmission(t *testing.T) {
 			}()
 			// Configuration bounds real source names. Also defend direct constructor
 			// callers with a longer name and worst-case escaping in this witness.
-			client := rbn.NewClient(host, port, "N0CALL", strings.Repeat("\x01", 200), nil, false, 1)
+			client := rbn.NewClient(host, port, "G0CLTR", strings.Repeat("\x01", 200), nil, false, 1)
 			client.UseMinimalParser()
 			client.SetTelnetTransport("native")
 			if err := client.Connect(); err != nil {

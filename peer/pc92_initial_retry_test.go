@@ -12,7 +12,7 @@ import (
 
 func initialRetryOwner(t *testing.T) (*protocolController, *session, *time.Time) {
 	t.Helper()
-	m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{PC92Bitmap: 5, HopCount: 99}, "N0CALL"), "N0CALL", nil, 0, nil)
+	m, err := NewManager(completeProtocolTestConfig(config.PeeringConfig{PC92Bitmap: 5, HopCount: 99}, "G0CLTR"), "G0CLTR", nil, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

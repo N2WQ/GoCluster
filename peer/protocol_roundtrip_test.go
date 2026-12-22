@@ -38,8 +38,8 @@ func TestFramePayloadRoundTripGoldens(t *testing.T) {
 		{"pc93_text_and_metadata", "PC93^N1NODE^123^LOGGER^K1ABC^*^H9x^H1ABC^^H99^", "PC93", []string{"N1NODE", "123", "LOGGER", "K1ABC", "*", "H9x", "H1ABC", ""}, 99, "PC93^N1NODE^123^LOGGER^K1ABC^*^H9x^H1ABC^^H99^"},
 		{"pc93_h0_empty_metadata", "PC93^NODE^123^K1ABC^W1XYZ^*^H123^^^H0^", "PC93", []string{"NODE", "123", "K1ABC", "W1XYZ", "*", "H123", "", ""}, 0, "PC93^NODE^123^K1ABC^W1XYZ^*^H123^^^H0^"},
 		{"pc11_hop_like_origin", "PC11^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^H1ABC^H3^~", "PC11", []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "H1ABC"}, 3, "PC11^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^H1ABC^H3^"},
-		{"pc61_original_ip", "PC61^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^N0CALL^2001:0DB8:0000::1^H3^", "PC61", []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "N0CALL", "2001:0DB8:0000::1"}, 3, "PC61^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^N0CALL^2001:0DB8:0000::1^H3^"},
-		{"pc26_requested_payload", "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^N0CALL^H1ABC^H3^", "PC26", []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "N0CALL", "H1ABC"}, 3, "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^N0CALL^H1ABC^H3^"},
+		{"pc61_original_ip", "PC61^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^G0CLTR^2001:0DB8:0000::1^H3^", "PC61", []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "G0CLTR", "2001:0DB8:0000::1"}, 3, "PC61^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^G0CLTR^2001:0DB8:0000::1^H3^"},
+		{"pc26_requested_payload", "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^G0CLTR^H1ABC^H3^", "PC26", []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "G0CLTR", "H1ABC"}, 3, "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^G0CLTR^H1ABC^H3^"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			frame, err := ParseFrame(tc.input)
@@ -85,8 +85,8 @@ func TestFrameEncodeFormatterConventions(t *testing.T) {
 		// Manual payload ending H7 has no gap. The formatter preserves it, but
 		// the generic parser may interpret the resulting contiguous hop stack.
 		{"manual_hop_like_payload", &Frame{Type: "PC00", Fields: []string{"DATA", "H7"}, Hop: 9, Raw: "unparsed"}, 3, "PC00^DATA^H7^H3^"},
-		{"pc26_no_hop", &Frame{Type: "PC26", Fields: []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "N0CALL"}}, -1, "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^N0CALL^"},
-		{"pc26_empty_requested_no_hop", &Frame{Type: "PC26", Fields: []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "N0CALL", ""}}, -1, "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^N0CALL^^"},
+		{"pc26_no_hop", &Frame{Type: "PC26", Fields: []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "G0CLTR"}}, -1, "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^G0CLTR^"},
+		{"pc26_empty_requested_no_hop", &Frame{Type: "PC26", Fields: []string{"14074", "K1ABC", "04-Oct-2026", "1200Z", "CQ", "W1XYZ", "G0CLTR", ""}}, -1, "PC26^14074^K1ABC^04-Oct-2026^1200Z^CQ^W1XYZ^G0CLTR^^"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var before Frame

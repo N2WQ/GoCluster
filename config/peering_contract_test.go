@@ -84,18 +84,18 @@ func TestPeeringWireValidation(t *testing.T) {
 }
 
 func TestActivePeeringContractOwnsNormalization(t *testing.T) {
-	cfg := PeeringConfig{MaxPeers: 64, LocalCallsign: "EA8/N0CALL/P-00", LegacyVersion: "5457", PC92Bitmap: 5,
-		Peers: []PeeringPeer{{Enabled: true, RemoteCallsign: "EA8/K1PEER/P-01", LoginCallsign: "N0CALL-0"}}}
-	normalized, local, err := NormalizeActivePeeringWireContract(cfg, "N0CALL")
-	if err != nil || local != "N0CALL" || normalized.Peers[0].RemoteCallsign != "K1PEER-1" || normalized.Peers[0].LoginCallsign != local {
+	cfg := PeeringConfig{MaxPeers: 64, LocalCallsign: "EA8/G0CLTR/P-00", LegacyVersion: "5457", PC92Bitmap: 5,
+		Peers: []PeeringPeer{{Enabled: true, RemoteCallsign: "EA8/K1PEER/P-01", LoginCallsign: "G0CLTR-0"}}}
+	normalized, local, err := NormalizeActivePeeringWireContract(cfg, "G0CLTR")
+	if err != nil || local != "G0CLTR" || normalized.Peers[0].RemoteCallsign != "K1PEER-1" || normalized.Peers[0].LoginCallsign != local {
 		t.Fatalf("normalized=%+v local=%s err=%v", normalized, local, err)
 	}
-	if cfg.Peers[0].RemoteCallsign != "EA8/K1PEER/P-01" || cfg.Peers[0].LoginCallsign != "N0CALL-0" {
+	if cfg.Peers[0].RemoteCallsign != "EA8/K1PEER/P-01" || cfg.Peers[0].LoginCallsign != "G0CLTR-0" {
 		t.Fatal("constructor mutated caller-owned peer storage")
 	}
 	withDormant := cfg
 	withDormant.Peers = append(append([]PeeringPeer(nil), cfg.Peers...), make([]PeeringPeer, 10000)...)
-	bounded, _, err := NormalizeActivePeeringWireContract(withDormant, "N0CALL")
+	bounded, _, err := NormalizeActivePeeringWireContract(withDormant, "G0CLTR")
 	if err != nil || len(bounded.Peers) != 1 || cap(bounded.Peers) != 1 {
 		t.Fatalf("active peer copy retained dormant entries: len=%d cap=%d err=%v", len(bounded.Peers), cap(bounded.Peers), err)
 	}
@@ -108,7 +108,7 @@ func TestActivePeeringContractOwnsNormalization(t *testing.T) {
 	if err := validatePeeringWireContract(&cfg); err != nil {
 		t.Fatalf("disabled dormant config rejected: %v", err)
 	}
-	if _, _, err := NormalizeActivePeeringWireContract(cfg, "N0CALL"); err == nil {
+	if _, _, err := NormalizeActivePeeringWireContract(cfg, "G0CLTR"); err == nil {
 		t.Fatal("disabled bit bypassed active constructor validation")
 	}
 }

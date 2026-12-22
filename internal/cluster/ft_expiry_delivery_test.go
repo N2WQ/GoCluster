@@ -120,7 +120,7 @@ func TestP4FTExpiryDeliveredBeforeLateArrival(t *testing.T) {
 				}
 				frequency, err := strconv.ParseFloat(fields[1], 64)
 				if err != nil || fields[0] != "PC61" || frequency != 14074.1 || fields[2] != "K1ABC" || fields[6] != row.receiver ||
-					fields[3] != row.at.Format("02-Jan-2006") || fields[4] != row.at.Format("1504Z") || fields[7] != "N0CALL-1" {
+					fields[3] != row.at.Format("02-Jan-2006") || fields[4] != row.at.Format("1504Z") || fields[7] != "G0CLTR-1" {
 					t.Errorf("FT peer delivered identity/date/DE order mismatch: %v", fields)
 				}
 			}

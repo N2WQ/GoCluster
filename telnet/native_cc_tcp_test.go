@@ -138,7 +138,7 @@ func TestNativeCCDeliveryResumeDialectAndReconnectTCP(t *testing.T) {
 				opts.CommandRatePerSecond, opts.CommandBurst = 1000, 1000
 				opts.DedupeFastEnabled, opts.DedupeMedEnabled, opts.DedupeSlowEnabled = true, true, true
 			})
-			call := "N0CALL-77"
+			call := "G0CLTR-77"
 			conn, reader, done, _ := connectUpgradeSession(t, s, call)
 			s.clientsMutex.RLock()
 			client := s.clients[call]

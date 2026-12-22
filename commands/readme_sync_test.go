@@ -47,7 +47,7 @@ func TestReadmeDefaultGoHelpBlockMatchesProcessor(t *testing.T) {
 		}),
 	)
 
-	want := normalizeReadmeHelpText(p.ProcessCommandForClient("HELP", "N0CALL", "", nil, "go"))
+	want := normalizeReadmeHelpText(p.ProcessCommandForClient("HELP", "G0CLTR", "", nil, "go"))
 
 	readmePath := filepath.Join(repoRoot, "README.md")
 	readmeBytes, err := os.ReadFile(readmePath)

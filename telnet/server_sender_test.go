@@ -69,7 +69,7 @@ func TestWriterLoopDisconnectsOnSpotSendFailure(t *testing.T) {
 		conn:        conn,
 		writer:      bufio.NewWriter(conn),
 		server:      srv,
-		callsign:    "N0CALL",
+		callsign:    "G0CLTR",
 		spotChan:    make(chan *spotEnvelope, 1),
 		controlChan: make(chan controlMessage, 1),
 		done:        make(chan struct{}),
@@ -81,7 +81,7 @@ func TestWriterLoopDisconnectsOnSpotSendFailure(t *testing.T) {
 	}()
 
 	client.spotChan <- &spotEnvelope{spot: &spot.Spot{
-		DECall:    "N0CALL",
+		DECall:    "G0CLTR",
 		DXCall:    "K1ABC",
 		Frequency: 14070.0,
 		Time:      time.Now().UTC(),
@@ -110,7 +110,7 @@ func TestWriterLoopDisconnectsOnControlSendFailure(t *testing.T) {
 		conn:        conn,
 		writer:      bufio.NewWriter(conn),
 		server:      srv,
-		callsign:    "N0CALL",
+		callsign:    "G0CLTR",
 		spotChan:    make(chan *spotEnvelope, 1),
 		controlChan: make(chan controlMessage, 1),
 		done:        make(chan struct{}),

@@ -287,12 +287,12 @@ function Assert-PublicReleaseConfig {
     $reputation = Read-StagedPayloadText -StageRoot $StageRoot -RelativePath "data/config/reputation.yaml"
 
     Assert-RequiredLinePresent -Text $app `
-        -AllowedPattern '(?m)^\s*node_id:\s*"N0CALL-\d+"\s*(#.*)?$' `
+        -AllowedPattern '(?m)^\s*node_id:\s*"G0CLTR-\d+"\s*(#.*)?$' `
         -Description "data/config/app.yaml server.node_id"
 
     Assert-MatchingLinesAllowed -Text $ingest `
         -LinePattern '^\s*callsign:\s*' `
-        -AllowedPattern '^\s*callsign:\s*"N0CALL-\d+"\s*(#.*)?$' `
+        -AllowedPattern '^\s*callsign:\s*"G0CLTR-\d+"\s*(#.*)?$' `
         -Description "data/config/ingest.yaml callsign"
     Assert-MatchingLinesAllowed -Text $ingest `
         -LinePattern '^\s*host:\s*' `
@@ -300,7 +300,7 @@ function Assert-PublicReleaseConfig {
         -Description "data/config/ingest.yaml host"
 
     Assert-RequiredLinePresent -Text $peering `
-        -AllowedPattern '(?m)^\s*local_callsign:\s*"N0CALL-\d+"\s*(#.*)?$' `
+        -AllowedPattern '(?m)^\s*local_callsign:\s*"G0CLTR-\d+"\s*(#.*)?$' `
         -Description "data/config/peering.yaml local_callsign"
     Assert-MatchingLinesAllowed -Text $peering `
         -LinePattern '^\s*enabled:\s*' `
@@ -316,7 +316,7 @@ function Assert-PublicReleaseConfig {
         -Description "data/config/peering.yaml password"
     Assert-MatchingLinesAllowed -Text $peering `
         -LinePattern '^\s*login_callsign:\s*' `
-        -AllowedPattern '^\s*login_callsign:\s*"N0CALL-\d+"\s*(#.*)?$' `
+        -AllowedPattern '^\s*login_callsign:\s*"G0CLTR-\d+"\s*(#.*)?$' `
         -Description "data/config/peering.yaml login_callsign"
     Assert-MatchingLinesAllowed -Text $peering `
         -LinePattern '^\s*remote_callsign:\s*' `

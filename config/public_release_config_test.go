@@ -15,10 +15,10 @@ func TestCheckedInPublicConfigLoads(t *testing.T) {
 		t.Fatalf("load public defaults in isolation: %v", err)
 	}
 
-	if cfg.Server.NodeID != "N0CALL-1" {
+	if cfg.Server.NodeID != "G0CLTR-1" {
 		t.Fatalf("server.node_id = %q, want public example callsign", cfg.Server.NodeID)
 	}
-	if cfg.RBN.Callsign != "N0CALL-1" || cfg.RBNDigital.Callsign != "N0CALL-1" {
+	if cfg.RBN.Callsign != "G0CLTR-1" || cfg.RBNDigital.Callsign != "G0CLTR-1" {
 		t.Fatalf("RBN callsigns = %q/%q, want public example callsign", cfg.RBN.Callsign, cfg.RBNDigital.Callsign)
 	}
 	if len(cfg.HumanTelnet) != 2 {
@@ -29,12 +29,12 @@ func TestCheckedInPublicConfigLoads(t *testing.T) {
 			t.Fatalf("human_telnet[%d] is enabled in public config", i)
 		}
 		wantHost := fmt.Sprintf("upstream%d.example.invalid", i+1)
-		wantCallsign := fmt.Sprintf("N0CALL-%d", i+2)
+		wantCallsign := fmt.Sprintf("G0CLTR-%d", i+2)
 		if human.Host != wantHost || human.Callsign != wantCallsign {
 			t.Fatalf("human_telnet[%d] = %q/%q, want %q/%q", i, human.Host, human.Callsign, wantHost, wantCallsign)
 		}
 	}
-	if cfg.Peering.LocalCallsign != "N0CALL-1" {
+	if cfg.Peering.LocalCallsign != "G0CLTR-1" {
 		t.Fatalf("peering.local_callsign = %q, want public example callsign", cfg.Peering.LocalCallsign)
 	}
 	if cfg.Peering.Enabled {
@@ -98,7 +98,7 @@ func TestCheckedInPublicConfigPeerExamples(t *testing.T) {
 		if peer.Password != "" {
 			t.Fatalf("peer %d password is non-empty in public config", i)
 		}
-		if peer.LoginCallsign != "N0CALL-1" {
+		if peer.LoginCallsign != "G0CLTR-1" {
 			t.Fatalf("peer %d login_callsign = %q, want public example callsign", i, peer.LoginCallsign)
 		}
 		if !remotePattern.MatchString(peer.RemoteCallsign) {
@@ -113,13 +113,13 @@ func TestCheckedInPublicConfigTextBackstops(t *testing.T) {
 	peering := readCheckedInConfigFile(t, "peering.yaml")
 	reputation := readCheckedInConfigFile(t, "reputation.yaml")
 
-	assertConfigLinesMatch(t, app, `^\s*node_id:\s*`, `^\s*node_id:\s*"N0CALL-\d+"\s*(#.*)?$`, "app.yaml node_id")
-	assertConfigLinesMatch(t, ingest, `^\s*callsign:\s*`, `^\s*callsign:\s*"N0CALL-\d+"\s*(#.*)?$`, "ingest.yaml callsign")
+	assertConfigLinesMatch(t, app, `^\s*node_id:\s*`, `^\s*node_id:\s*"G0CLTR-\d+"\s*(#.*)?$`, "app.yaml node_id")
+	assertConfigLinesMatch(t, ingest, `^\s*callsign:\s*`, `^\s*callsign:\s*"G0CLTR-\d+"\s*(#.*)?$`, "ingest.yaml callsign")
 	assertConfigLinesMatch(t, ingest, `^\s*host:\s*`, `^\s*host:\s*"(telnet\.reversebeacon\.net|upstream\d+\.example\.invalid)"\s*(#.*)?$`, "ingest.yaml host")
 	assertConfigLinesMatch(t, peering, `^\s*enabled:\s*`, `^\s*enabled:\s*false\s*(#.*)?$`, "peering.yaml enabled")
 	assertConfigLinesMatch(t, peering, `^\s*host:\s*`, `^\s*host:\s*"peer\d+\.example\.invalid"\s*(#.*)?$`, "peering.yaml host")
 	assertConfigLinesMatch(t, peering, `^\s*password:\s*`, `^\s*password:\s*""\s*(#.*)?$`, "peering.yaml password")
-	assertConfigLinesMatch(t, peering, `^\s*login_callsign:\s*`, `^\s*login_callsign:\s*"N0CALL-\d+"\s*(#.*)?$`, "peering.yaml login_callsign")
+	assertConfigLinesMatch(t, peering, `^\s*login_callsign:\s*`, `^\s*login_callsign:\s*"G0CLTR-\d+"\s*(#.*)?$`, "peering.yaml login_callsign")
 	assertConfigLinesMatch(t, peering, `^\s*remote_callsign:\s*`, `^\s*remote_callsign:\s*"N0PEER-\d+"\s*(#.*)?$`, "peering.yaml remote_callsign")
 	assertConfigLinesMatch(t, reputation, `^\s*ipinfo_download_enabled:\s*`, `^\s*ipinfo_download_enabled:\s*auto\s*(#.*)?$`, "reputation.yaml ipinfo_download_enabled")
 	assertConfigLinesMatch(t, reputation, `^\s*ipinfo_download_token:\s*`, `^\s*ipinfo_download_token:\s*"file:\.\./secrets/\.env"\s*(#.*)?$`, "reputation.yaml ipinfo_download_token")

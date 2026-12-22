@@ -45,8 +45,8 @@ The config loader expects a complete directory. If you use `DXC_CONFIG_PATH`,
 point it at the whole private config directory, not at one YAML file.
 
 At minimum, replace the public placeholder identity before connecting a real
-node: change `server.node_id` in `app.yaml` from `N0CALL-1`, change the RBN
-login callsigns in `ingest.yaml` from `N0CALL-1`, and update any private
+node: change `server.node_id` in `app.yaml` from `G0CLTR-1`, change the RBN
+login callsigns in `ingest.yaml` from `G0CLTR-1`, and update any private
 upstream telnet `host` and login fields you enable. If peering is enabled,
 also replace the local callsign, peer hosts, login callsigns and passwords
 in `peering.yaml`. Review `advertise_external_ip` before enabling peering.

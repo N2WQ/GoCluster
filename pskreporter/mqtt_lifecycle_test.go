@@ -292,7 +292,7 @@ func TestMQTTModeReceipt(t *testing.T) {
 		before := spot.NextModeReceipt()
 		p := packets.NewControlPacket(packets.Publish).(*packets.PublishPacket)
 		p.TopicName = mqttTestTopic
-		p.Payload = []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":-1,"t":%d,"sc":"K1ABC","rc":"N0CALL"}`, observed))
+		p.Payload = []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":-1,"t":%d,"sc":"K1ABC","rc":"G0CLTR"}`, observed))
 		if err := p.Write(broker); err != nil {
 			t.Fatal(err)
 		}
@@ -319,7 +319,7 @@ func TestMQTTModeReceipt(t *testing.T) {
 func TestModeReceiptAtRead(t *testing.T) {
 	client := mqttTestClient()
 	observed := time.Now().Unix() - 60
-	payload := []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":-1,"t":%d,"sc":"K1ABC","rc":"N0CALL"}`, observed))
+	payload := []byte(fmt.Sprintf(`{"f":14074000,"md":"FT8","rp":-1,"t":%d,"sc":"K1ABC","rc":"G0CLTR"}`, observed))
 	// Process in reverse receipt order. The earliest report was future at
 	// read, even though its timestamp looks old by the time a worker runs.
 	for _, tc := range []struct {

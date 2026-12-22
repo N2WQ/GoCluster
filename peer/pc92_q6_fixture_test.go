@@ -126,7 +126,7 @@ func (p *q6Peer) monitor() {
 					p.spots.Add(1)
 					continue
 				}
-				if strings.HasPrefix(line, "PC92^") && !strings.HasPrefix(line, "PC92^N0CALL^") && !strings.HasPrefix(line, "PC92^GB7PEND^") {
+				if strings.HasPrefix(line, "PC92^") && !strings.HasPrefix(line, "PC92^G0CLTR^") && !strings.HasPrefix(line, "PC92^GB7PEND^") {
 					continue
 				}
 				select {
@@ -175,7 +175,7 @@ func (p *q6Peer) await(t *testing.T, predicate func(string) bool, timeout time.D
 func q6Action(action string) func(string) bool {
 	return func(line string) bool {
 		fields := strings.Split(line, "^")
-		return len(fields) > 3 && fields[0] == "PC92" && fields[1] == "N0CALL" && fields[3] == action
+		return len(fields) > 3 && fields[0] == "PC92" && fields[1] == "G0CLTR" && fields[3] == action
 	}
 }
 
@@ -249,7 +249,7 @@ func newQ6Rig(t *testing.T, zeroTimers bool, maxBytes, tokenCount int) *q6Rig {
 	})
 	localPort, peerPort := q6Port(t), q6Port(t)
 	r.localAddr, r.peerAddr = fmt.Sprintf("127.0.0.1:%d", localPort), fmt.Sprintf("127.0.0.1:%d", peerPort)
-	r.server = telnet.NewServer(telnet.ServerOptions{Port: localPort, ClusterCall: "N0CALL", MaxConnections: 64,
+	r.server = telnet.NewServer(telnet.ServerOptions{Port: localPort, ClusterCall: "G0CLTR", MaxConnections: 64,
 		LoginPrompt: "login:", HandshakeMode: "native", Transport: "native", BroadcastWorkers: 1,
 		BroadcastQueue: 128, WorkerQueue: 128, ClientBuffer: 128, ControlQueue: 32,
 		LoginTimeout: time.Minute, ReadIdleTimeout: time.Hour}, nil)
@@ -257,7 +257,7 @@ func newQ6Rig(t *testing.T, zeroTimers bool, maxBytes, tokenCount int) *q6Rig {
 		t.Fatal(err)
 	}
 	t.Cleanup(r.server.Stop)
-	cfg := config.PeeringConfig{Enabled: true, ListenPort: peerPort, LocalCallsign: "N0CALL",
+	cfg := config.PeeringConfig{Enabled: true, ListenPort: peerPort, LocalCallsign: "G0CLTR",
 		LegacyVersion: "5401", PC92Bitmap: 5, HopCount: 99, MaxLineLength: 65536, PC92MaxBytes: maxBytes,
 		WriteQueueSize: 128, KeepaliveSeconds: 600, ConfigSeconds: 1800, Timeouts: config.PeeringTimeouts{LoginSeconds: 60, InitSeconds: 60, IdleSeconds: 3600}}
 	if zeroTimers {
@@ -268,7 +268,7 @@ func newQ6Rig(t *testing.T, zeroTimers bool, maxBytes, tokenCount int) *q6Rig {
 			Family: config.PeeringPeerFamilyDXSpider, Direction: config.PeeringPeerDirectionInbound})
 	}
 	ingest := make(chan *spot.Spot, 4096)
-	manager, err := NewManager(completeProtocolTestConfig(cfg, "N0CALL"), "N0CALL", newTestSpotIngress(t, ingest), 600, nil)
+	manager, err := NewManager(completeProtocolTestConfig(cfg, "G0CLTR"), "G0CLTR", newTestSpotIngress(t, ingest), 600, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,8 +464,8 @@ func (r *q6Rig) closedBy(peer *q6Peer, deadline time.Time) {
 
 func (r *q6Rig) legacyAlive() {
 	r.t.Helper()
-	r.legacy.send(r.t, "PC51^N0CALL^GB7LEG^1^")
-	r.legacy.await(r.t, func(line string) bool { return line == "PC51^GB7LEG^N0CALL^0^" }, 3*time.Second)
+	r.legacy.send(r.t, "PC51^G0CLTR^GB7LEG^1^")
+	r.legacy.await(r.t, func(line string) bool { return line == "PC51^GB7LEG^G0CLTR^0^" }, 3*time.Second)
 	before := r.ingested.Load()
 	r.legacy.send(r.t, q6Spot(0, time.Now()))
 	r.wait("legacy spot ingestion remains available", 3*time.Second, func(QualificationState) bool { return r.ingested.Load() == before+1 })
@@ -518,7 +518,7 @@ func (r *q6Rig) verifyRecovery(c, a q6Wire) {
 		// Exact socket-captured wires are replayed only after timing assertions.
 		// This establishes receiver semantics without pretending the Perl harness
 		// is a live network daemon or that its execution measured socket latency.
-		ref, _ := startDXReference(r.t, false, "N0CALL")
+		ref, _ := startDXReference(r.t, false, "G0CLTR")
 		before := ref.frameAt(r.seed.line, r.seed.at, "K1USER")
 		referenceOnlyUser(r.t, before, "K1USER", "127.0.0.2")
 		afterC := ref.frameAt(c.line, c.at, "K1USER")

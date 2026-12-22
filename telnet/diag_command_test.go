@@ -95,11 +95,11 @@ func TestFormatSpotForClientSourceDiagPeerNode(t *testing.T) {
 	sp := spot.NewSpot("K1ABC", "W1AW", 14025.0, "CW")
 	sp.Time = time.Date(2025, time.January, 7, 4, 9, 0, 0, time.UTC)
 	sp.SourceType = spot.SourcePeer
-	sp.SourceNode = "n0call-15-extra"
+	sp.SourceNode = "g0cltr-15-extra"
 	sp.DXMetadata.Grid = "FN31"
 
 	line := server.formatSpotForClient(client, &spotEnvelope{spot: sp})
-	if !strings.Contains(line, "P:N0CAL") {
+	if !strings.Contains(line, "P:G0CLT") {
 		t.Fatalf("expected capped peer source diagnostic in output, got %q", line)
 	}
 }

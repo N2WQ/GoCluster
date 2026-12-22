@@ -28,13 +28,13 @@ func TestUnifiedLogCategoriesRouteBeforeDedupe(t *testing.T) {
 	dropped := newUnifiedDroppedCallLogger(cfg.DroppedCalls, e)
 	events := newUnifiedEventFileLogger(cfg, e)
 	for range 2 {
-		dropped.LogBadCall("rbn", "DX", "bad", "N0CALL", "AA1AA", "N0CALL", "CW", "none")
-		events.LogLoginAttempt(eventLogField{key: "peer", value: "N0CALL"})
+		dropped.LogBadCall("rbn", "DX", "bad", "G0CLTR", "AA1AA", "G0CLTR", "CW", "none")
+		events.LogLoginAttempt(eventLogField{key: "peer", value: "G0CLTR"})
 	}
 	if len(e.streams) != 4 || e.streams[0] != streamDroppedBadCall || e.streams[1] != streamLoginAttempts || e.streams[2] != streamDroppedBadCall || e.streams[3] != streamLoginAttempts {
 		t.Fatalf("unexpected category routing: %v", e.streams)
 	}
-	if !strings.Contains(e.lines[0], "source=rbn role=DX reason=bad call=N0CALL") || e.lines[1] != "peer=N0CALL" {
+	if !strings.Contains(e.lines[0], "source=rbn role=DX reason=bad call=G0CLTR") || e.lines[1] != "peer=G0CLTR" {
 		t.Fatalf("category format changed: %v", e.lines)
 	}
 	if dropped.noLicense != nil || dropped.harmonics != nil || events.ingestConnections != nil {

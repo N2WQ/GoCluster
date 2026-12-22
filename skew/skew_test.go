@@ -75,7 +75,7 @@ func TestParseCSVKeepsFactorOne(t *testing.T) {
 // Upstream: RBN/PSKReporter ingest.
 // Downstream: ApplyCorrection.
 func TestApplyCorrectionRoundsTo10HzHalfUp(t *testing.T) {
-	table, err := NewTable([]Entry{{Callsign: "N0CALL", CorrectionFactor: 1.0}})
+	table, err := NewTable([]Entry{{Callsign: "G0CLTR", CorrectionFactor: 1.0}})
 	if err != nil {
 		t.Fatalf("NewTable: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestApplyCorrectionRoundsTo10HzHalfUp(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ApplyCorrection(store, "N0CALL", tt.in)
+			got := ApplyCorrection(store, "G0CLTR", tt.in)
 			if got != tt.want {
 				t.Fatalf("ApplyCorrection(..., %.3f)=%.2f want %.2f", tt.in, got, tt.want)
 			}
@@ -120,13 +120,13 @@ func TestApplyCorrectionDividesByReportedOverReferenceFactor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			table, err := NewTable([]Entry{{Callsign: "N0CALL", CorrectionFactor: tt.factor}})
+			table, err := NewTable([]Entry{{Callsign: "G0CLTR", CorrectionFactor: tt.factor}})
 			if err != nil {
 				t.Fatalf("NewTable: %v", err)
 			}
 			store := NewStore()
 			store.Set(table)
-			if got := ApplyCorrection(store, "N0CALL", tt.in); got != tt.want {
+			if got := ApplyCorrection(store, "G0CLTR", tt.in); got != tt.want {
 				t.Fatalf("ApplyCorrection(factor %.9f, %.2f)=%.2f want %.2f", tt.factor, tt.in, got, tt.want)
 			}
 		})

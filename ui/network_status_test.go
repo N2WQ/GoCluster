@@ -14,8 +14,8 @@ import (
 func TestNetworkColorsTotalsAndScrollableGrid(t *testing.T) {
 	status := NetworkStatus{Callsigns: []NetworkCallsign{
 		{Callsign: "K1ABC/P12345-01", Telnet: true},
-		{Callsign: "N0CALL-01", Web: true},
-		{Callsign: "N0CALL-1", Telnet: true, Web: true},
+		{Callsign: "G0CLTR-01", Web: true},
+		{Callsign: "G0CLTR-1", Telnet: true, Web: true},
 	}}
 	for i := range 65 {
 		status.Callsigns = append(status.Callsigns, NetworkCallsign{Callsign: fmt.Sprintf("W1ABC-%02d", i), Telnet: true})
@@ -33,15 +33,15 @@ func TestNetworkColorsTotalsAndScrollableGrid(t *testing.T) {
 				color       tcell.Color
 			}{
 				{"Telnet only 66", "K1ABC/P12345-01", tcell.NewRGBColor(237, 242, 243)},
-				{"Web UI only 1", "N0CALL-01", tcell.NewRGBColor(112, 184, 255)},
-				{"Both 1", "N0CALL-1", tcell.NewRGBColor(148, 220, 138)},
+				{"Web UI only 1", "G0CLTR-01", tcell.NewRGBColor(112, 184, 255)},
+				{"Both 1", "G0CLTR-1", tcell.NewRGBColor(148, 220, 138)},
 			} {
 				requireNetworkCellColor(t, screen, tc.label, tc.color)
 				requireNetworkCellColor(t, screen, tc.call, tc.color)
 			}
 			if display := simulationScreenText(screen); !strings.Contains(display, "68 connected callsigns") ||
 				!strings.Contains(display, "69 sessions") || !strings.Contains(display, "67 Telnet, 2 Web UI") ||
-				!strings.Contains(display, "K1ABC/P12345-01  N0CALL-01") {
+				!strings.Contains(display, "K1ABC/P12345-01  G0CLTR-01") {
 				t.Fatalf("session totals clipped or incorrect:\n%s", display)
 			}
 			view.ScrollToEnd()

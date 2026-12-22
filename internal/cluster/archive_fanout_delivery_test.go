@@ -67,7 +67,7 @@ func TestArchiveImmutableFanoutDelivered(t *testing.T) {
 		fields := strings.Split(frame, "^")
 		if len(fields) < 9 || fields[0] != "PC61" || fields[1] != "14020" || fields[2] != "K1ABC" ||
 			fields[3] != at.Format("02-Jan-2006") || fields[4] != at.Format("1504Z") || fields[5] != " " ||
-			fields[6] != "N0AAA" || fields[7] != "N0CALL-1" || fields[8] != "192.0.2.1" {
+			fields[6] != "N0AAA" || fields[7] != "G0CLTR-1" || fields[8] != "192.0.2.1" {
 			t.Fatalf("actual peer receipt: %q", frame)
 		}
 	}
