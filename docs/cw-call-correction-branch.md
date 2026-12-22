@@ -49,6 +49,8 @@ The decay comparison ages the exact-slot resolver publication captured before th
 
 All 658 historical WPM retentions had immediate decisions. In the decayed arm, 624 kept the same call, 30 declined a replacement on edit distance and four declined it on confidence. The live burst rule requires positive support for the incoming call in a settled exact slot or an eligible settled neighborhood. It declines a pending, held, delayed or otherwise uncertain comparison. With the live stabilizer and its support store active, only a verified (`V`) original is eligible. A probable (`P`) original can enter a delay if the exact-slot evidence changes before delivery. Frequency separation can also be checked on delayed delivery. When both safeguards would qualify, frequency separation is recorded first. The decision reasons are `cw_frequency_separation_retained` and `cw_burst_wpm_decay_retained`.
 
+Offline replay runs the same safeguard code when its configuration enables them, with archive time standing in for arrival time ([replay notes](rbn_replay.md#cw-retention-safeguards), [ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md)).
+
 ## Work since Thursday, November 19
 
 | Opportunity | Server status | Evidence |

@@ -40,6 +40,9 @@ type replayManifest struct {
 	CustomSCPSeed *replayCustomSCPSeed `json:"custom_scp_seed,omitempty"`
 	// CustomSCP is present when the replay owns a Custom SCP store.
 	CustomSCP *replayCustomSCPSummary `json:"custom_scp,omitempty"`
+	// CWRetention is present when ordinary replay ran the CW retention
+	// safeguards or an experiment guard. Absent means none ran.
+	CWRetention *replayCWRetentionManifest `json:"cw_retention,omitempty"`
 
 	Results struct {
 		Drops struct {

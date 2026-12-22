@@ -26,6 +26,10 @@ func main() {
 		forceDownload       = flag.Bool("force-download", false, "Force re-download of the RBN history zip (overrides replay config)")
 		perSpotOutput       = flag.Bool("per-spot-output", false, "Write per_spot.jsonl with one decision record per accepted CW/RTTY row")
 		customSCPSeed       = flag.String("custom-scp-seed", "", "Output directory of a completed replay of the previous UTC day whose Custom SCP history seeds this run")
+		burstAllFamilies    = flag.Bool("cw-burst-all-families", false, "Replay experiment: CW burst/WPM history admits every receiver family, not only the live 50% cohort")
+		ownSupportK         = flag.Int("own-support-guard", 0, "Replay experiment: keep a CW original reported by at least this many other receivers (0 = off)")
+		ownSupportGapHz     = flag.Float64("own-support-gap-hz", 0, "Replay experiment: keep a CW original whose median frequency is this many Hz from the winner's (0 = off)")
+		ownSupportGapK      = flag.Int("own-support-gap-k", 0, "Replay experiment: other receivers with a known frequency required by -own-support-gap-hz")
 		studyPlan           = flag.String("study-plan", "", "Frozen CCv2 study JSON (local archives only)")
 		studyFreeze         = flag.String("study-freeze", "", "SHA256 of the already frozen study plan")
 		studyArm            = flag.String("study-arm", "", "Study arm: shipped, repaired_off, or repaired_on")
@@ -179,6 +183,8 @@ func main() {
 		forceDownload:    *forceDownload,
 		perSpotOutput:    *perSpotOutput,
 		customSCPSeed:    *customSCPSeed,
+		cwExperiment: replayCWExperiment{BurstAllFamilies: *burstAllFamilies, OwnSupportK: *ownSupportK,
+			OwnSupportGapHz: *ownSupportGapHz, OwnSupportGapK: *ownSupportGapK},
 	}))
 }
 

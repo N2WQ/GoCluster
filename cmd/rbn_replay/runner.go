@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,6 +41,8 @@ type replayRequest struct {
 	forceDownload             bool
 	perSpotOutput             bool   // Write per_spot.jsonl (off by default).
 	customSCPSeed             string // Previous day's completed replay output directory.
+	study                     bool   // Set only by the study entry; ordinary-only features stay off.
+	cwExperiment              replayCWExperiment
 }
 
 // replayRunner owns one deterministic day replay. The fields mirror the
@@ -101,6 +104,7 @@ type replayRunner struct {
 	diagnostics   *studyDiagnosticRun
 	method        *studyMethodRun // Explicit replay-only method; nil preserves ordinary execution.
 	ordinaryGuard bool            // Exposed study only; never consulted on temporal release.
+	cwRetention   replayCWRetention
 }
 
 // runReplay is the public orchestration entry point used by main and tests.
@@ -122,6 +126,9 @@ func newReplayRunner(req replayRequest) *replayRunner {
 }
 
 func (r *replayRunner) run() error {
+	if err := r.request.cwExperiment.validate(); err != nil {
+		return err
+	}
 	if err := r.loadReplayConfig(); err != nil {
 		return err
 	}
@@ -330,6 +337,10 @@ func (r *replayRunner) buildReplayRuntime() error {
 	}
 
 	r.adaptiveMinReports = spot.NewAdaptiveMinReports(cfg.CallCorrection)
+	// Before the seed check, which compares this run's retention settings.
+	if err := r.setupCWRetention(); err != nil {
+		return err
+	}
 	if err := r.openRecentBandStore(); err != nil {
 		return err
 	}
@@ -340,6 +351,7 @@ func (r *replayRunner) buildReplayRuntime() error {
 
 	r.tracker = stats.NewTracker()
 	r.resolver = spot.NewSignalResolver(spot.SignalResolverConfig{
+		CWDecayComparison:         r.cwDecayComparison(),
 		ExpandCWReporterCapacity:  !r.request.frozenStudyResolverLimits,
 		QueueSize:                 shadowResolverQueueSize,
 		MaxActiveKeys:             shadowResolverMaxActiveKeys,
@@ -397,7 +409,7 @@ func (r *replayRunner) openRecentBandStore() error {
 	}
 	if cfg.CallCorrection.CustomSCP.Enabled {
 		if seedSource != "" {
-			if err := validateCustomSCPSeedSource(seedSource, r.dayStart, r.inputHashes); err != nil {
+			if err := validateCustomSCPSeedSource(seedSource, r.dayStart, r.inputHashes, r.cwRetentionSignature()); err != nil {
 				return err
 			}
 		}
@@ -661,7 +673,9 @@ func (r *replayRunner) processCSVRow(row rbnHistoryRow, ok bool) error {
 	}
 	correctionflow.ObserveResolverActivity(spotEntry, r.adaptiveMinReports, now)
 
+	r.observeCWBurst(spotEntry)
 	resolverEvidence, hasResolverEvidence := buildResolverEvidenceSnapshot(spotEntry, r.cfg.CallCorrection, r.adaptiveMinReports, now)
+	r.captureCWDecayPrior(spotEntry, resolverEvidence, hasResolverEvidence)
 	if hasResolverEvidence {
 		if accepted := r.resolver.Enqueue(resolverEvidence); !accepted {
 			return fmt.Errorf("resolver enqueue failed at %s for key=%s", now.Format(time.RFC3339), resolverEvidence.Key.String())
@@ -949,8 +963,14 @@ func (r *replayRunner) temporalReleaseOutcomeMethod(s *spot.Spot, evidence spot.
 		outcome = replayResolverApplyOutcome{Selection: selection,
 			Confidence: replayConfidenceOutcome{Final: normalizeConfidenceGlyph(s.Confidence)}}
 	} else {
-		outcome = maybeApplyResolverCorrectionReplayWithSelectionOverride(s, r.resolver, evidence, hasEvidence,
-			r.cfg.CallCorrection, r.ctyDB, r.tracker, r.adaptiveMinReports, r.recentBandStore, now, &selection)
+		// The overflow entry never permits extra rescue; held releases do.
+		site := replayRetentionOverflow
+		if permitExtra {
+			site = replayRetentionTemporalRelease
+		}
+		outcome = maybeApplyResolverCorrectionReplayDiagnosticCore(s, r.resolver, evidence, hasEvidence,
+			r.cfg.CallCorrection, r.ctyDB, r.tracker, r.adaptiveMinReports, r.recentBandStore, now, &selection, nil,
+			r.cwRetentionHook(s, evidence.Key, now, site))
 	}
 	if permitExtra && decision.Action == correctionflow.TemporalDecisionActionApply && proposalAllowed && saved != nil {
 		outcome = r.applyMethodRescue(s, evidence, hasEvidence, now, outcome, decision.Winner, saved)
@@ -1026,6 +1046,7 @@ func (r *replayRunner) finalize() error {
 	if err := r.perSpot.complete(r.recordsProcessed); err != nil {
 		return err
 	}
+	r.manifest.CWRetention = r.cwRetentionManifest()
 
 	r.manifest.FinishedAtUTC = time.Now().UTC().Format(time.RFC3339Nano)
 	if err := r.writeReplayJSON(r.manifest.Outputs.ManifestJSON, r.manifest); err != nil {
@@ -1106,6 +1127,17 @@ func newReplaySpot(row rbnHistoryRow) *spot.Spot {
 	spotEntry.HasReport = true
 	spotEntry.SourceType = spot.SourceRBN
 	spotEntry.SourceNode = "RBN-HISTORY"
+	// Live's RBN parser marks CQ-class CW reports with their arrival time, the
+	// pre-skew frequency and the keying speed. The archive row time stands in
+	// for arrival; only the CW retention safeguards read these fields.
+	if row.SpotClass == rbnfeed.SpotClassCQ && row.Mode == "CW" {
+		spotEntry.IsHuman = false
+		spotEntry.RBNCQReceivedAt = row.Time.UTC()
+		spotEntry.RBNCQRawKHz = row.FreqKHz
+		if row.SpeedWPM >= 1 && row.SpeedWPM <= 200 {
+			spotEntry.CWSpeeds = []string{strconv.Itoa(row.SpeedWPM) + " WPM"}
+		}
+	}
 	spotEntry.EnsureNormalized()
 	if row.SpotClass.IsBeacon() {
 		spotEntry.BeaconSourceClass = true

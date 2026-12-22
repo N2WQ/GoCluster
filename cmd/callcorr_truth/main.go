@@ -158,8 +158,12 @@ func scoreContest(spec contestSpec, out string, seed int64, iterations int) (con
 		rep.ValidatedTiers[a.Tier] = a.Headline
 	}
 	rep.Metrics = state.metrics.results(bootstrapKey, iterations, seed)
+	caveat, err := replayCaveat(spec.PerSpot)
+	if err != nil {
+		return rep, nil, err
+	}
 	rep.Notes = []string{
-		"Replay outcomes, not the live pipeline: CW retention vetoes, stabilizer rechecks, S floor and suppressor are absent.",
+		caveat,
 		"Truth covers labeled spots only (see coverage); no population-wide accuracy claim.",
 		"Tiers L3/L3b/L4 are headline only where the audit's Wilson lower bound is >= 85%.",
 	}

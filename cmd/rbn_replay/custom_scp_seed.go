@@ -33,7 +33,7 @@ type replayCustomSCPSeed struct {
 
 // validateCustomSCPSeedSource checks the source run's manifest before any
 // scratch state is replaced.
-func validateCustomSCPSeedSource(sourceDir string, dayStart time.Time, current replayInputHashes) error {
+func validateCustomSCPSeedSource(sourceDir string, dayStart time.Time, current replayInputHashes, retention replayCWRetentionSignature) error {
 	var source replayManifest
 	raw, err := os.ReadFile(filepath.Join(sourceDir, "manifest.json"))
 	if err != nil {
@@ -57,6 +57,9 @@ func validateCustomSCPSeedSource(sourceDir string, dayStart time.Time, current r
 	}
 	if same, field := sameReplayInputs(*source.InputHashes, current); !same {
 		return fmt.Errorf("custom SCP seed: source %s hash differs from this run", field)
+	}
+	if got := source.CWRetention.signature(); got != retention {
+		return fmt.Errorf("custom SCP seed: source CW retention %+v differs from this run %+v", got, retention)
 	}
 	return nil
 }

@@ -58,7 +58,10 @@ type replayResolverApplyOutcome struct {
 	// This differs from the later license check of an unchanged subject.
 	replacementRejected bool
 	methodReason        string // Associated experimental substage, not a second ordinary execution.
-	methodWinner        string // Actual first gate-allowed experimental proposal, if any.
+	// retainReason names the safeguard that kept the original call. A
+	// retention is terminal and is not a replacement rejection.
+	retainReason string
+	methodWinner string // Actual first gate-allowed experimental proposal, if any.
 	// Temporal output ownership lasts through this synchronous outcome only.
 	// No request-ID table or retained handoff marker is needed by replay.
 	temporal    bool
@@ -223,7 +226,7 @@ func maybeApplyResolverCorrectionReplayDiagnosticCore(
 	spotEntry *spot.Spot, resolver *spot.SignalResolver, evidence spot.ResolverEvidence, hasEvidence bool,
 	cfg config.CallCorrectionConfig, ctyDB *cty.CTYDatabase, tracker *stats.Tracker, adaptive *spot.AdaptiveMinReports,
 	recentBandStore spot.RecentSupportStore, now time.Time, selectionOverride *correctionflow.ResolverPrimarySelection,
-	capture *studyDiagnosticSelectorCall, retainOriginal func(winner string) bool,
+	capture *studyDiagnosticSelectorCall, retainOriginal func(winner string) string,
 ) replayResolverApplyOutcome {
 	outcome := replayResolverApplyOutcome{}
 	if spotEntry == nil {
@@ -329,10 +332,13 @@ func maybeApplyResolverCorrectionReplayDiagnosticCore(
 		return outcome
 	}
 
-	applied, suppress, reason := applyReplayReplacementGuarded(spotEntry, winnerCall, cfg, ctyDB, now, retainOriginal)
+	applied, suppress, reason, retained := applyReplayReplacementGuarded(spotEntry, winnerCall, cfg, ctyDB, now, retainOriginal)
 	if !applied {
-		outcome.Suppress, outcome.replacementRejected = suppress, reason != studyOrdinaryGuardRetained
+		outcome.Suppress, outcome.replacementRejected = suppress, !retained
 		outcome.Confidence.Final = normalizeConfidenceGlyph(spotEntry.Confidence)
+		if retained {
+			outcome.retainReason = reason
+		}
 		if reason == studyOrdinaryGuardRetained {
 			outcome.methodReason = reason
 		}
@@ -355,13 +361,14 @@ func maybeApplyResolverCorrectionReplayDiagnosticCore(
 // ordinary and experimental proposals. Exactly one gate-allowed candidate may
 // enter it; validation failure is terminal, never a runner-up search signal.
 func applyReplayReplacement(s *spot.Spot, call string, cfg config.CallCorrectionConfig, db *cty.CTYDatabase, now time.Time) (applied, suppress bool, reason string) {
-	return applyReplayReplacementGuarded(s, call, cfg, db, now, nil)
+	applied, suppress, reason, _ = applyReplayReplacementGuarded(s, call, cfg, db, now, nil)
+	return applied, suppress, reason
 }
 
 // Apply the experiment after the ordinary replacement is valid, and before any
 // correction counters, learning or identity mutation can observe its callsign.
 func applyReplayReplacementGuarded(s *spot.Spot, call string, cfg config.CallCorrectionConfig, db *cty.CTYDatabase, now time.Time,
-	retainOriginal func(winner string) bool) (applied, suppress bool, reason string) {
+	retainOriginal func(winner string) string) (applied, suppress bool, reason string, retained bool) {
 	if shouldRejectCTYCall(call) {
 		reason = resolverDecisionInvalidBaseCall
 	} else if db != nil {
@@ -371,19 +378,21 @@ func applyReplayReplacementGuarded(s *spot.Spot, call string, cfg config.CallCor
 	}
 	if reason != "" {
 		if strings.EqualFold(cfg.InvalidAction, "suppress") {
-			return false, true, reason
+			return false, true, reason, false
 		}
 		s.Confidence = "B"
-		return false, false, reason
+		return false, false, reason, false
 	}
 	if rejectReplayDXLicense(db, call, s.IsBeacon || spot.IsBeaconCall(call), now) {
-		return false, false, resolverDecisionLicenseReject
+		return false, false, resolverDecisionLicenseReject, false
 	}
-	if retainOriginal != nil && retainOriginal(call) {
-		return false, false, studyOrdinaryGuardRetained
+	if retainOriginal != nil {
+		if reason := retainOriginal(call); reason != "" {
+			return false, false, reason, true
+		}
 	}
 	s.DXCall, s.DXCallNorm, s.Confidence = call, call, "C"
-	return true, false, ""
+	return true, false, "", false
 }
 
 // Replay checks only DX identity. DE admission, metadata enrichment, and other

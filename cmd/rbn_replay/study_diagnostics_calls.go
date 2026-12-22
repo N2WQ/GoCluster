@@ -68,14 +68,18 @@ func (r *replayRunner) diagnosticSelected(s *spot.Spot) (studyDiagnosticRawBindi
 
 func (r *replayRunner) applyResolverOutcome(s *spot.Spot, evidence spot.ResolverEvidence, hasEvidence bool, now time.Time) replayResolverApplyOutcome {
 	if r.ordinaryGuard && hasEvidence && evidence.Key.Mode == "CW" && r.study != nil && r.study.pending[s] != nil {
-		retain := func(winner string) bool {
-			return r.retainOrdinaryCWOriginal(s, evidence.Key, winner, now)
+		retain := func(winner string) string {
+			if r.retainOrdinaryCWOriginal(s, evidence.Key, winner, now) {
+				return studyOrdinaryGuardRetained
+			}
+			return ""
 		}
 		return maybeApplyResolverCorrectionReplayDiagnosticCore(s, r.resolver, evidence, hasEvidence, r.cfg.CallCorrection, r.ctyDB, r.tracker, r.adaptiveMinReports, r.recentBandStore, now, nil, nil, retain)
 	}
 	binding, selected := r.diagnosticSelected(s)
 	if !selected || r.diagnostics.owner.Err() != nil {
-		ordinary := maybeApplyResolverCorrectionReplay(s, r.resolver, evidence, hasEvidence, r.cfg.CallCorrection, r.ctyDB, r.tracker, r.adaptiveMinReports, r.recentBandStore, now)
+		ordinary := maybeApplyResolverCorrectionReplayDiagnosticCore(s, r.resolver, evidence, hasEvidence, r.cfg.CallCorrection, r.ctyDB, r.tracker,
+			r.adaptiveMinReports, r.recentBandStore, now, nil, nil, r.cwRetentionHook(s, evidence.Key, now, replayRetentionImmediate))
 		return r.applyMethodRescue(s, evidence, hasEvidence, now, ordinary, "", nil)
 	}
 	var capture studyDiagnosticSelectorCall

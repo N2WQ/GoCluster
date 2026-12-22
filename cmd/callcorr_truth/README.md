@@ -161,7 +161,11 @@ counted as a bust.
   needs two or more receiver cells fails there. Scores therefore describe the
   correction method without its long-term call-history support, which the
   live cluster has.
-- Replay lacks some live stages (CW retention vetoes, stabilizer rechecks, the
-  S floor and the bandmap suppressor), so these are replay outcomes.
+- Replay lacks some live stages (stabilizer rechecks, the S floor and the
+  bandmap suppressor), so these are replay outcomes. Replay runs the live CW
+  retention safeguards when its configuration enables them. The report's
+  first note reads each per-spot file's `manifest.json` and states whether
+  they ran; a manifest without a `cw_retention` record means they did not,
+  which is true of runs made before replay supported them.
 - If the spotter priors were trained on a contest's dates, its results may be
   in-sample.

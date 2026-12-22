@@ -21,8 +21,11 @@ Flags:
   accepted CW/RTTY row (see [Per-spot output](#per-spot-output))
 - `-custom-scp-seed <dir>`: start CustomSCP from the history of a completed
   replay of the previous UTC day (see [CustomSCP replay clock](#customscp-replay-clock))
+- Replay-only CW retention experiments (see [CW retention safeguards](#cw-retention-safeguards)):
+  `-cw-burst-all-families`, `-own-support-guard K`, and
+  `-own-support-gap-hz G` with `-own-support-gap-k K2`
 
-Study modes refuse both options.
+Study modes refuse all of these options.
 
 Replay config:
 - `cmd/rbn_replay/replay.yaml`
@@ -102,9 +105,55 @@ differ from runs made before ADR-0445.
 `-custom-scp-seed <dir>` copies `custom_scp_runtime` from a completed replay of
 the previous UTC day into the new run before it starts. The source manifest must
 be complete, use the replay clock and record the same input hashes (config
-files, reliability, CTY and confusion assets, executable); otherwise the run
-refuses to start. The manifest records the seed source and the CustomSCP clock
+files, reliability, CTY and confusion assets, executable) and the same CW
+retention switches and experiment flags; otherwise the run refuses to start. The manifest records the seed source and the CustomSCP clock
 mode, load instant, loaded keys and end-of-day statistics.
+
+### CW retention safeguards
+
+Ordinary replay runs the live RBN CW call-retention safeguards when the
+configuration enables them (`call_correction.cw_frequency_separation_enabled`,
+`call_correction.cw_burst_wpm_enabled`), through the same shared code as the
+live cluster ([ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md)). It
+reads the archive `speed` column and treats each CQ-class CW row as a skimmer
+report that arrived at its archive time with its archive frequency and speed.
+The burst history keeps live's 50% receiver-family split. A retained call is
+emitted unchanged and is final: no later replay method may rename it. With both
+keys false ordinary replay decides as before. Study modes never run them.
+
+Every retention read happens 1 ms after the row's archive second, because
+replay steps its resolver at whole seconds and a read at the same instant would
+see every publication as evidence loss. Remaining differences from live (full
+list in ADR-0446): burst timing uses archive seconds, not arrival time; the
+focal report is not yet in the resolver at the immediate decision and the
+staleness abort never fires; stabilizer-delayed delivery is not simulated (the
+V-only rule applies whenever the stabilizer is configured); separation uses the
+raw archive frequency (no skew correction); live's earlier validation, spotter
+checks, flood control and dedup, and its family suppressor, are absent; and
+licensing uses today's data and replay's own DX license rule.
+
+Experiment flags, recorded in the manifest and applied after the live
+safeguards at the immediate, temporal-release and overflow decisions. They
+cover the same reports as the live safeguards (RBN skimmer CQ CW) and never
+keep an original that fails licensing:
+
+- `-cw-burst-all-families`: the burst history admits every receiver family.
+  Needs `cw_burst_wpm_enabled`.
+- `-own-support-guard K`: keep the original when at least K receivers other
+  than the reporting one currently support it in the decision bucket or its
+  configured neighbors.
+- `-own-support-gap-hz G -own-support-gap-k K2`: keep the original when at
+  least K2 such receivers have a known frequency and their median latest
+  frequency is at least G Hz from the median latest known frequency of the
+  winner's receivers (any receiver, the reporting one included). It abstains
+  when no winner frequency is known. An even count uses the mean of the middle
+  two. G must be finite.
+
+Either own-support guard retaining keeps the original; both abstain when a read
+bucket reports evidence loss. The manifest's `cw_retention` record holds the
+switches, experiment, retentions by reason, decay-confirmation outcomes split by
+whether a neighboring bucket held evidence, and burst-history size and
+evictions. It is absent when nothing ran.
 
 Actual legacy owner requirements must fit its 64-receiver capacity before
 resolver/history construction or scratch replacement. Replay consumes stabilizer
@@ -433,7 +482,8 @@ decision order (a held row is written when it is released; `ord` gives input
 order): date, ordinal, time, spotter, raw call, frequency, SNR, mode, beacon
 flag, emitted call, glyph, whether a correction applied, resolver winner and
 support, gate decision, temporal and stabilizer outcomes, and the terminal path
-(`output`, `suppressed`, `license_rejected` or `beacon`). The last line is a
+(`output`, `suppressed`, `license_rejected` or `beacon`), plus `retain`, the
+safeguard that kept the original call, when one did. The last line is a
 footer with the record count; the run fails if any accepted row has no record.
 A file without its footer is incomplete. `cmd/callcorr_truth` scores these
 records against contest logs.

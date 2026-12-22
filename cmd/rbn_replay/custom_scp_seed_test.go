@@ -60,7 +60,7 @@ func TestCustomSCPSeedSourceValidation(t *testing.T) {
 			m := validSeedManifest(day)
 			tc.mutate(&m)
 			writeSeedManifest(t, dir, m)
-			err := validateCustomSCPSeedSource(dir, day, seedTestHashes())
+			err := validateCustomSCPSeedSource(dir, day, seedTestHashes(), replayCWRetentionSignature{})
 			if tc.want == "" && err != nil {
 				t.Fatalf("valid source rejected: %v", err)
 			}
@@ -69,7 +69,7 @@ func TestCustomSCPSeedSourceValidation(t *testing.T) {
 			}
 		})
 	}
-	if err := validateCustomSCPSeedSource(t.TempDir(), day, seedTestHashes()); err == nil {
+	if err := validateCustomSCPSeedSource(t.TempDir(), day, seedTestHashes(), replayCWRetentionSignature{}); err == nil {
 		t.Fatal("missing manifest must fail")
 	}
 }

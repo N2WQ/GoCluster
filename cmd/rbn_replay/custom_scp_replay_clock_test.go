@@ -103,7 +103,7 @@ func TestReplayCustomSCPRerunInvalidatesPreviousManifest(t *testing.T) {
 	if _, err := os.Stat(manifestPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("previous manifest still present after store replacement: %v", err)
 	}
-	if err := validateCustomSCPSeedSource(outDir, dayStart.Add(24*time.Hour), replayInputHashes{}); err == nil {
+	if err := validateCustomSCPSeedSource(outDir, dayStart.Add(24*time.Hour), replayInputHashes{}, replayCWRetentionSignature{}); err == nil {
 		t.Fatal("a run without a manifest must not be accepted as a seed source")
 	}
 }

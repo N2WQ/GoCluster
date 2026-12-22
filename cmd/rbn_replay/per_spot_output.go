@@ -51,6 +51,7 @@ type perSpotRecord struct {
 	Temporal   string  `json:"temporal,omitempty"`
 	Stabilizer string  `json:"stab,omitempty"`
 	Terminal   string  `json:"term"`
+	Retain     string  `json:"retain,omitempty"` // Safeguard that kept the original call.
 }
 
 // perSpotFooter terminates a complete file; the scorer rejects files without it.
@@ -148,6 +149,7 @@ func (w *perSpotWriter) finish(s *spot.Spot, outcome replayResolverApplyOutcome,
 	rec.Winner = outcome.Winner
 	rec.Terminal = terminal
 	rec.Stabilizer = stabilizer
+	rec.Retain = outcome.retainReason
 	if outcome.GateEvaluated {
 		rec.GateReason, rec.GateAllow = outcome.Gate.Reason, outcome.Gate.Allow
 	}

@@ -30,6 +30,7 @@ type rbnHistoryRow struct {
 	Mode      string
 	SpotClass rbnfeed.SpotClass
 	ReportDB  int
+	SpeedWPM  int // Archive keying speed; 0 when absent or not a number.
 }
 
 // rbnHistoryCSV streams one RBN history CSV member from a zip. It owns both the
@@ -50,6 +51,7 @@ type rbnHistoryCSV struct {
 		date     int
 		spotMode int
 		txMode   int
+		speed    int // Optional; older archives may lack it.
 	}
 }
 
@@ -128,6 +130,7 @@ func (c *rbnHistoryCSV) initColumns() {
 	c.col.date = -1
 	c.col.spotMode = -1
 	c.col.txMode = -1
+	c.col.speed = -1
 
 	for i, name := range c.header {
 		switch strings.ToLower(strings.TrimSpace(name)) {
@@ -147,6 +150,8 @@ func (c *rbnHistoryCSV) initColumns() {
 			c.col.spotMode = i
 		case "tx_mode":
 			c.col.txMode = i
+		case "speed":
+			c.col.speed = i
 		}
 	}
 }
@@ -281,12 +286,25 @@ func (c *rbnHistoryCSV) Read() (rbnHistoryRow, bool, error) {
 		Mode:      mode,
 		SpotClass: spotClass,
 		ReportDB:  report,
+		SpeedWPM:  parseRBNHistorySpeed(get(c.col.speed)),
 	}, true, nil
 }
 
 func parseRBNHistoryTime(raw string) (time.Time, bool) {
 	ts, err := time.ParseInLocation("2006-01-02 15:04:05", raw, time.UTC)
 	return ts, err == nil
+}
+
+// parseRBNHistorySpeed accepts only plain decimal digits; anything else is 0.
+func parseRBNHistorySpeed(raw string) int {
+	if raw == "" || len(raw) > 4 || !strutil.IsAllDigitsASCII(raw) {
+		return 0
+	}
+	speed, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0
+	}
+	return speed
 }
 
 func parseRBNHistoryFrequency(raw string) (float64, bool) {

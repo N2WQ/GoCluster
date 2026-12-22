@@ -69,7 +69,7 @@ func (r *replayRunner) methodEnabled() bool { return r.method != nil && r.method
 func (r *replayRunner) applyMethodRescue(s *spot.Spot, evidence spot.ResolverEvidence, hasEvidence bool, now time.Time,
 	outcome replayResolverApplyOutcome, permitted string, saved *correctionflow.FrequencyLifecycleVector) replayResolverApplyOutcome {
 	if !r.methodEnabled() || s == nil || !hasEvidence || !r.cfg.CallCorrection.Enabled || evidence.Key.Mode != "CW" ||
-		outcome.Applied || outcome.Suppress || outcome.replacementRejected {
+		outcome.Applied || outcome.Suppress || outcome.replacementRejected || outcome.retainReason != "" {
 		return outcome
 	}
 	subject := normalizedDXCall(s)
