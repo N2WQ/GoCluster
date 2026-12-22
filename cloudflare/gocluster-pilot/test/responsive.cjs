@@ -315,9 +315,10 @@ test("default columns match across Spots, History, reset and saved visibility", 
   await button(page, "Search").click();
   await page.locator(".hist .row").first().waitFor();
   assert.deepEqual(await columns(), all);
+  // All 14 columns need 1287px and the list gets about 930, so four step aside.
   await page.setViewportSize({ width: 960, height: 800 });
   await page.locator(".th-cmt").waitFor({ state: "detached" });
-  assert.deepEqual(await columns(), all.filter(k => k !== "cmt"));
+  assert.deepEqual(await columns(), all.filter(k => !["cmt", "distance", "clubRank", "via"].includes(k)));
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.locator(".th-cmt").waitFor();
   await button(page, "Settings").click();
@@ -347,7 +348,8 @@ test("Spotter and Via keep independent preferences and identify the same report"
   await toggle("Show Via").click();
   await toggle("Show Spotter").click();
   await button(settings, "Close settings").click();
-  await spots.locator(".th-de").waitFor();
+  // Via steps aside while Settings is open, so it returns last.
+  await spots.locator(".th-via").waitFor();
   assert.deepEqual((await columns()).slice(0, 4), ["dx", "de", "via", "freq"]);
   assert.equal((await spots.locator(".th-de").boundingBox()).width, 143);
   const confidence = spots.locator(".th-conf .col-label");
@@ -1613,4 +1615,298 @@ test("Heard-in chip shows its count at 1100px and narrower", async t => {
   await page.evaluate(() => { cluster.whoView = now => ({ call: "TEST", windowMin: 10, countries: 0, bands: new Map() }); notify(true); });
   await page.locator(".who-chip.zero").waitFor();
   assert.equal(await chip.locator(".wc-short, .wc-long").count(), 0);
+});
+
+// Columns that fit the list (ADR-0449). Playwright hides scrollbars unless told
+// not to, and a scrollbar takes width from the list.
+let barBrowser;
+after(async () => { await (await barBrowser)?.close(); });
+async function fitPage(t, width, { touch = false, height = 900, count = 70 } = {}) {
+  barBrowser ??= chromium.launch({ channel: process.env.CHROMIUM_CHANNEL || undefined, ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const page = await (await barBrowser).newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: "reduce" });
+  page.setDefaultTimeout(5000);
+  t.after(() => page.close());
+  await page.goto(index);
+  await page.getByRole("dialog", { name: "Connect to GoCluster" }).waitFor();
+  await simulatedNode(page, count);
+  return page;
+}
+const sampleBand = capture.find(record => record[0] === "s")[5];
+const HIDE_ORDER = ["cmt", "distance", "clubRank", "via", "azimuth", "de", "rep", "time", "where", "conf", "mode", "path"];
+const MIN_WIDTHS = { time: 62, mode: 58, dx: 104, freq: 88, rep: 56, conf: 48, path: 44, azimuth: 52, de: 96, via: 66, where: 180, clubRank: 46, cmt: 100, distance: 96 };
+const setMinimum = cols => 35 + 12 * (cols.length - 1) + cols.reduce((sum, k) => sum + MIN_WIDTHS[k], 0);
+const listState = page => page.evaluate(() => {
+  const list = document.querySelector(".stream .spot-scroll");
+  return {
+    cols: [...document.querySelectorAll(".stream .thead > .th")].map(el => el.dataset.column),
+    over: list.scrollWidth - list.clientWidth, bar: list.offsetWidth - list.clientWidth,
+  };
+});
+// Waits until the list's columns and widths have stopped changing for 100 ms, with no redraw queued.
+const settle = page => page.evaluate(() => new Promise(done => {
+  let last = "", since = performance.now();
+  const tick = () => {
+    const list = document.querySelector(".spot-scroll"), rail = document.querySelector(".op-rail");
+    const now = [innerWidth, list.clientWidth, list.clientHeight, rail?.offsetWidth, ...[...document.querySelectorAll(".thead > .th")].map(el => el.dataset.column + el.offsetWidth)].join();
+    if (renderQueued || now !== last) { last = now; since = performance.now(); }
+    if (performance.now() - since > 100) done(); else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}));
+async function showList(page, { width, band = "ALL", drawer = null }) {
+  if (width) await page.setViewportSize({ width, height: page.viewportSize().height });
+  await page.evaluate(({ band, drawer }) => set({ focusBand: band, drawer, selSpot: drawer === "spot" ? cluster.sample.at(-1) : null }), { band, drawer });
+  await settle(page);
+  return listState(page);
+}
+async function dragEdge(page, k, dx, { release = true } = {}) {
+  const grip = await page.locator(`.stream .th-${k} .resize-grip`).boundingBox();
+  const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 4 });
+  if (release) await page.mouse.up();
+  await settle(page);
+}
+
+test("Spots shows the columns that fit, with no sideways scroll", async t => {
+  const page = await fitPage(t, 1440);
+  const cases = {
+    1440: ["time mode dx freq rep conf path azimuth de where clubRank", "time mode dx freq rep conf path azimuth de where", "time mode dx freq rep conf path where",
+      "time mode dx freq rep conf path de where", "mode dx freq conf path where", "mode dx freq conf path"],
+    1280: ["time mode dx freq rep conf path azimuth de where clubRank", "time mode dx freq rep conf path where", "mode dx freq conf path where",
+      "time mode dx freq conf path where", "mode dx freq conf path", "dx freq path"],
+    1024: ["time mode dx freq rep conf path azimuth de where", "time mode dx freq rep conf path azimuth de where", "time mode dx freq rep conf path azimuth de where",
+      "mode dx freq conf path", "mode dx freq conf path where", "mode dx freq conf path where"],
+    900: ["time mode dx freq rep conf path where", "time mode dx freq rep conf path where", "time mode dx freq rep conf path where",
+      "mode dx freq path", "mode dx freq conf path", "mode dx freq conf path"],
+    768: ["time mode dx freq conf path where", "time mode dx freq conf path where", "time mode dx freq conf path where",
+      "dx freq", "mode dx freq path", "mode dx freq path"],
+  };
+  for (const [width, sets] of Object.entries(cases)) {
+    let i = 0;
+    for (const band of ["ALL", sampleBand]) for (const drawer of [null, "spot", "filters"]) {
+      const state = await showList(page, { width: Number(width), band, drawer });
+      const label = `${width}px ${band} ${drawer}`;
+      assert.ok(state.bar > 0, `${label}: the list has no scrollbar, so the case proves less`);
+      assert.equal(state.cols.join(" "), sets[i++], label);
+      assert.equal(state.over, 0, `${label} scrolls sideways`);
+    }
+  }
+  // Columns return as soon as there is room.
+  assert.equal((await showList(page, { width: 1440, band: sampleBand, drawer: "spot" })).cols.length, 6);
+  assert.equal((await showList(page, { band: sampleBand })).cols.length, 9);
+  assert.equal((await showList(page, { width: 1920 })).cols.length, 11);
+});
+
+test("Extra large text fits columns by layout width", async t => {
+  const page = await fitPage(t, 1440);
+  await page.evaluate(() => setPrefs({ textSize: "xl" }));
+  for (const [width, cols] of [[1440, "mode dx freq conf path"], [1280, "mode dx freq path"]]) {
+    const state = await showList(page, { width, band: sampleBand });
+    assert.equal(state.cols.join(" "), cols, `${width}px`);
+    assert.equal(state.over, 0, `${width}px`);
+  }
+});
+
+test("Columns step aside in one order, and History follows it", async t => {
+  const page = await fitPage(t, 1600);
+  assert.deepEqual(await page.evaluate(() => Object.keys(COLUMNS).sort()), [...HIDE_ORDER, "dx", "freq"].sort());
+  await page.evaluate(() => setPrefs({ colShow: { cmt: true, via: true, distance: true } }));
+  let left = (await showList(page, { width: 1600 })).cols;
+  assert.equal(left.length, 14);
+  const hidden = [];
+  for (let width = 1600; width > 760; width -= 20) {
+    const { cols, over } = await showList(page, { width });
+    hidden.push(...HIDE_ORDER.filter(k => left.includes(k) && !cols.includes(k)));
+    assert.equal(over, 0, `${width}px`);
+    const room = await page.locator(".stream .spot-scroll").evaluate(el => el.clientWidth);
+    assert.ok(setMinimum(cols) <= room, `${width}px: too many columns`);
+    const next = HIDE_ORDER.filter(k => !cols.includes(k)).at(-1);
+    if (next) assert.ok(setMinimum([...cols, next]) > room, `${width}px: ${next} would fit`);
+    left = cols;
+  }
+  assert.deepEqual(hidden, HIDE_ORDER.slice(0, hidden.length));
+  assert.ok(hidden.length >= 7);
+  // The rest leave with a band focused.
+  for (const k of HIDE_ORDER.slice(hidden.length)) assert.ok(left.includes(k), k);
+  assert.deepEqual((await showList(page, { width: 768, band: sampleBand })).cols, ["dx", "freq"]);
+  // Stacked phone rows keep every chosen column.
+  assert.equal((await showList(page, { width: 760 })).cols.length, 14);
+
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await view(page, "History").click();
+  await button(page, "Search").click();
+  await page.locator(".hist .row").first().waitFor();
+  for (const width of [1100, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settle(page);
+    const { cols, over } = await listState(page);
+    const room = await page.locator(".hist .spot-scroll").evaluate(el => el.clientWidth);
+    let expected = Object.keys(MIN_WIDTHS);
+    for (const k of HIDE_ORDER) if (setMinimum(expected) > room) expected = expected.filter(c => c !== k);
+    assert.deepEqual([...cols].sort(), expected.sort(), `History at ${width}px`);
+    assert.equal(over, 0);
+  }
+});
+
+test("Saved widths shrink before a column hides and return with room", async t => {
+  const page = await fitPage(t, 1920);
+  const saved = { where: 500, de: 132 };
+  await page.evaluate(widths => setPrefs({ colWidths: widths }), saved);
+  const size = k => page.locator(`.stream .th-${k}`).evaluate(el => el.offsetWidth);
+  const wide = await showList(page, { width: 1920 });
+  assert.deepEqual([await size("where"), await size("de")], [500, 132]);
+  const narrow = await showList(page, { width: 1100 });
+  assert.deepEqual(narrow.cols, wide.cols);
+  assert.equal(narrow.over, 0);
+  assert.equal(await size("de"), 96);
+  assert.ok(await size("where") >= 180 && await size("where") < 500);
+  assert.deepEqual(await page.evaluate(() => S.prefs.colWidths), saved);
+  await showList(page, { width: 1920 });
+  assert.deepEqual([await size("where"), await size("de")], [500, 132]);
+});
+
+test("Dragging a column edge follows the pointer and saves that column only", async t => {
+  // 1090px leaves room for a wider DX beside all 11 columns.
+  const page = await fitPage(t, 1090);
+  assert.equal((await listState(page)).cols.length, 11);
+  const width = () => page.locator(".stream .th-dx").evaluate(el => el.getBoundingClientRect().width);
+  const start = await width();
+  await dragEdge(page, "dx", 24);
+  assert.ok(Math.abs(await width() - start - 24) <= 1, `${start} to ${await width()}`);
+  assert.deepEqual(await page.evaluate(() => Object.keys(S.prefs.colWidths)), ["dx"]);
+  // Text size is page zoom; the edge still moves with the pointer.
+  await page.evaluate(() => setPrefs({ colWidths: {}, textSize: "xl" }));
+  await showList(page, { width: 1920 });
+  const large = await width();
+  await dragEdge(page, "dx", 20, { release: false });
+  assert.ok(Math.abs(await width() - large - 20) <= 1.5, `${large} to ${await width()} while dragging`);
+  await page.mouse.up();
+  await settle(page);
+  assert.ok(Math.abs(await width() - large - 20) <= 1.5, `${large} to ${await width()}`);
+});
+
+test("A drag stops when the columns change under it", async t => {
+  const page = await fitPage(t, 1440);
+  const check = async (k, label) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await settle(page);
+    await dragEdge(page, k, 30, { release: false });
+    const inline = () => page.locator(".stream .spot-grid").evaluate(el => el.style.getPropertyValue("--cols") + el.style.minWidth);
+    assert.notEqual(await inline(), "", `${label}: the drag did not start`);
+    await page.setViewportSize({ width: 850, height: 900 });
+    await settle(page);
+    // Before release: releasing would clean up most cases by itself.
+    assert.equal(await inline(), "", label);
+    // Even with the old columns back, the drag does not resume.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await settle(page);
+    await page.mouse.move(700, 400, { steps: 3 });
+    await settle(page);
+    assert.equal(await inline(), "", `${label} after moving again`);
+    assert.equal((await listState(page)).over, 0, label);
+    await page.mouse.up();
+    await settle(page);
+    assert.deepEqual(await page.evaluate(() => S.prefs.colWidths || {}), {}, `${label} saved a width`);
+  };
+  await check("dx", "Spots, DX");
+  await check("de", "Spots, Spotter");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await view(page, "History").click();
+  await button(page, "Search").click();
+  await page.locator(".hist .row").first().waitFor();
+  await check("dx", "History, DX");
+  await check("de", "History, Spotter");
+});
+
+test("An interrupted drag leaves the list as it was", async t => {
+  const page = await fitPage(t, 1440);
+  const state = () => page.evaluate(() => {
+    const grid = document.querySelector(".stream .spot-grid");
+    return [grid.style.getPropertyValue("--cols") + grid.style.minWidth, document.querySelector(".stream .th-dx").offsetWidth, JSON.stringify(S.prefs.colWidths || {})];
+  });
+  const before = await state();
+  await page.evaluate(() => document.addEventListener("pointerdown", e => { window.pressed = e.pointerId; }, true));
+  await dragEdge(page, "dx", 30, { release: false });
+  assert.notDeepEqual(await state(), before);
+  // What the browser does when it takes over a touch.
+  await page.locator(".stream .th-dx .resize-grip").evaluate(el => el.releasePointerCapture(window.pressed));
+  const grip = await page.locator(".stream .th-dx .resize-grip").boundingBox();
+  await page.mouse.move(grip.x + 2, grip.y + 5, { steps: 3 });
+  await settle(page);
+  assert.deepEqual(await state(), before);
+  await page.mouse.up();
+  await settle(page);
+  assert.deepEqual(await state(), before);
+});
+
+test("Comment cells line up with their headings on small windows", async t => {
+  const page = await fitPage(t, 800);
+  await page.evaluate(() => setPrefs({ colShow: Object.fromEntries(Object.keys(COLUMNS).map(k => [k, ["mode", "dx", "freq", "cmt"].includes(k)])) }));
+  const { cols } = await showList(page, {});
+  assert.deepEqual([...cols].sort(), ["cmt", "dx", "freq", "mode"]);
+  const lefts = await page.evaluate(() => {
+    const x = el => Math.round(el.getBoundingClientRect().left);
+    return [[...document.querySelectorAll(".stream .thead > .th")].map(x), [...document.querySelector(".stream .row").children].filter(el => el.offsetWidth).map(x)];
+  });
+  assert.equal(lefts[1].length, 4);
+  lefts[0].forEach((left, i) => assert.ok(Math.abs(left - lefts[1][i]) <= 1, `${cols[i]}: ${left} and ${lefts[1][i]}`));
+});
+
+test("A focused band keeps the list's height on touch screens", async t => {
+  for (const [width, height] of [[768, 1024], [1024, 768], [844, 390]]) {
+    const page = await fitPage(t, width, { touch: true, height });
+    const box = sel => page.locator(sel).evaluate(el => Math.round(el.getBoundingClientRect().height));
+    await showList(page, {});
+    const all = await box(".stream");
+    for (const collapsed of [false, true]) {
+      await page.evaluate(opCollapsed => setPrefs({ opCollapsed }), collapsed);
+      await showList(page, { band: sampleBand });
+      const label = `${width}x${height} folded=${collapsed}`;
+      for (const sel of [".stream", ".op-rail", ".bm-rail"]) assert.ok(Math.abs(await box(sel) - all) <= 1, `${label} ${sel}: ${await box(sel)}, All ${all}`);
+      assert.ok(await page.locator(".bm-vscroll").evaluate(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight), `${label}: the map does not scroll`);
+      if (!collapsed && height < 500) assert.ok(await page.locator(".op-rail .rail-scroll").evaluate(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight), `${label}: Openings does not scroll`);
+    }
+  }
+});
+
+test("A watched group shows each spotter when Spotter steps aside", async t => {
+  const page = await fitPage(t, 1366);
+  await page.evaluate(sample => {
+    setPrefs({ watch: ["K1ABC"] });
+    ["W3LPL", "K9XYZ", "N2IC"].forEach((spotter, n) => {
+      const record = [...sample];
+      record[1] = 1000 + n;
+      record[2] = String(BigInt(Date.now() - n * 10) * 1000000n);
+      record[18] = ["K1ABC", ...sample[18].slice(1)];
+      record[19] = [spotter, ...sample[19].slice(1)];
+      cluster.session.onJsonLine(JSON.stringify(record));
+    });
+  }, capture.find(record => record[0] === "s"));
+  const { cols } = await showList(page, { band: sampleBand });
+  assert.ok(!cols.includes("de"));
+  await page.locator(".repeat-count").first().click();
+  await page.locator(".repeat-member").nth(2).waitFor();
+  const calls = await page.locator(".repeat-member .repeat-member-call").evaluateAll(items => items.map(el => [el.textContent.trim(), el.clientWidth > 0 && el.scrollWidth <= el.clientWidth]));
+  assert.deepEqual(calls.sort(), [["K9XYZ", true], ["N2IC", true], ["W3LPL", true]]);
+  assert.equal(await page.locator(".repeat-group .wtag").count(), 1);
+});
+
+test("Opening details keeps a paused list where it was", async t => {
+  const page = await fitPage(t, 1440);
+  await page.locator(".stream .spot-scroll").evaluate(el => { el.scrollTop = 400; });
+  await page.waitForFunction(() => S.listPaused);
+  const top = () => page.evaluate(() => {
+    const list = document.querySelector(".stream .spot-scroll"), edge = list.getBoundingClientRect().top + document.querySelector(".stream .thead").offsetHeight;
+    return [...list.querySelectorAll(".row")].find(row => row.getBoundingClientRect().bottom > edge + 2).querySelector(".c-dx b").textContent;
+  });
+  const [before, cols] = [await top(), (await listState(page)).cols.length];
+  await showList(page, { drawer: "spot" });
+  await page.evaluate(() => window.feedSpots(71, 80));
+  await page.waitForFunction(() => !cluster.spotTimer);
+  await settle(page);
+  assert.ok((await listState(page)).cols.length < cols);
+  assert.equal(await page.evaluate(() => S.listPaused), true);
+  assert.equal(await top(), before);
 });

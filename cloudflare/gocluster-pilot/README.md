@@ -218,13 +218,19 @@ The default desktop order is Time, Mode, DX, kHz, SNR, Conf, Path, Azimuth, Spot
 
 On a desktop, drag the vertical separator on a resizable heading such as DX. Fixed columns such as kHz have no separator. Drag the label to reorder it. Spots and History share the layout in this browser. Use **Reset columns** in Settings to restore the default layout. On phones, spots use stacked rows.
 
+On wider screens, Spots and History show the columns that fit the list. The rest are hidden in this order until there is room: Comment, Distance, Club Log, Via, Azimuth, Spotter, SNR, Time, Where, Conf, Mode, Path. DX and kHz always stay; if even they do not fit, the list scrolls sideways. A column you turn on can stay hidden for this reason, so close the details or Filters panel, or fold Openings with **‹**, to make room.
+
+Columns you have widened shrink toward their normal minimum before any column hides, and return to your width when there is room. Dragging an edge saves only that column. Older versions saved every resizable width on the first drag; use **Reset columns** once to clear those.
+
+While Spotter is hidden, or turned off, the count for a repeat group and the spotter of each expanded report appear in the DX column. Expanded reports then leave out the "watch" and "you" tags, which stay on the group's own row. A long callsign can be cut short there; its full form is in the tooltip and the spot details.
+
 **Spotter** is the callsign that reported the spot. **Via** shows where GoCluster got the report, such as **RBN**, **PSKr** (PSK Reporter), **DXs** (DX Summit), a peer node's callsign, or **Local**. Use **Settings → Display → Columns** to show or hide each column independently.
 
 The optional **Club Log** column shows a spot’s Most Wanted rank. A world rank uses the overall list when the band and mode have no separate list. The spot details identify which list supplied the rank. On nodes that advertise support, use a rule such as `CLUBLOG<=50` to show ranked spots in the top 50.
 
 Under **Settings → Display → Columns**, show or hide **Azimuth** and **Distance** independently. Azimuth is on by default and shows the initial short-path bearing clockwise from true north. Distance is off by default. Use **Distance units** to switch between kilometers and miles. Both columns estimate the short path between your operating grid and the DX grid, using the center of each four- or six-character locator. A dash indicates an unavailable value, and `≈` marks an estimate that uses a derived locator.
 
-On a short screen, scroll the page to move between the views and the command console. You can also scroll within the Spots list to read older rows. If new spots arrive while that list is paused, select the **newer spots** button to resume. Scroll within an open drawer or dialog to reach its actions.
+On a short screen, scroll the page to move between the views and the command console. You can also scroll within the Spots list to read older rows. If new spots arrive while that list is paused, select the **newer spots** button to resume. Scroll within an open drawer or dialog to reach its actions. On a short window or a touch screen wider than a phone, a focused band's Openings rail and bandmap match the Spots list's height and scroll on their own.
 
 At the top of Spots, new rows glide in together. A repeat moves its group to the top. Updates wait while you press a row so you can finish the click. Scroll down to pause and return to the top to resume. A large burst catches up in one movement. With reduced motion enabled on your device, updates appear immediately.
 

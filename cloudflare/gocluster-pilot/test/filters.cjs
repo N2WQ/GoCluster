@@ -2920,16 +2920,22 @@ test("single-band Spots uses the local Atkinson pair and preserves the full DX c
     return {
       loaded: [...document.fonts].filter(face => face.status === "loaded").map(face => face.family),
       call: font(".c-dx b"), freq: font(".c-freq"), map: font(".bm-vcall"),
-      continent: font(".op-cname span:last-child"), time: font(".c-time"),
+      continent: font(".op-cname span:last-child"),
     };
   });
   const mono = "Atkinson Hyperlegible Mono", next = "Atkinson Hyperlegible Next";
   assert.ok(type.loaded.includes(mono) && type.loaded.includes(next));
   assert.deepEqual(type.call, [mono, "14px"]);
   assert.deepEqual(type.freq, [mono, "14px"]);
-  assert.deepEqual(type.time, [mono, "14px"]);
   assert.deepEqual(type.map, [mono, "14px"]);
   assert.deepEqual(type.continent, [next, "14px"]);
+  // Time steps aside at 960px with a band focused (ADR-0449).
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await page.locator(".c-time").first().waitFor();
+  assert.deepEqual(await page.locator(".c-time").first().evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.fontFamily.split(",")[0].replaceAll('"', ""), style.fontSize];
+  }), [mono, "14px"]);
 });
 
 // Fixed report timestamps keep the wire boundaries independent of render timing.
@@ -4164,7 +4170,11 @@ test("operational text stays uniform across densities, map labels and Openings",
     }), selectors.split(", "));
     assert.deepEqual(mismatches, []);
   };
-  const spotText = ".bt .bc, .bt-rate, .c-dx b, .c-time, .c-freq, .freq-dec, .row .mode, .c-where .ent";
+  const spotText = ".bt .bc, .bt-rate, .c-dx b, .c-freq, .freq-dec";
+  // Columns that can step aside (ADR-0449) are checked wherever they show.
+  const fitted = { time: ".c-time", mode: ".row .mode", where: ".c-where .ent", rep: ".c-rep .mono", cmt: ".split-tag" };
+  const fittedText = async () => (await page.locator(".stream .th").evaluateAll(heads => heads.map(h => h.dataset.column)))
+    .filter(k => fitted[k]).map(k => fitted[k]);
   const mapText = ".bm-vcall, .bm-vtick, .bm-vmode, .bm-vsplit";
   const railText = ".op-card .n, .op-tag";
   const phonePane = async (name, pane) => {
@@ -4175,22 +4185,31 @@ test("operational text stays uniform across densities, map labels and Openings",
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(d => setPrefs({ density: d === "small" ? "comfortable" : d, smallSpotRows: d === "small" }), density);
     if (height) await page.waitForFunction(h => document.querySelector(".stream .row").offsetHeight === h, height);
-    if (width > 760) await checkSizes([spotText, railText, mapText].join(", "));
+    if (width > 760) await checkSizes([spotText, railText, mapText, ...await fittedText()].join(", "));
     else {
       // Phones show one band pane at a time (ADR-0442).
-      await checkSizes(spotText);
+      await checkSizes([spotText, fitted.time, fitted.mode, fitted.where].join(", "));
       await phonePane("Openings", "op-rail");
       await checkSizes(railText);
       await phonePane("Bandmap", "bm-rail");
       await checkSizes(mapText);
     }
-    if (height) await checkSizes(".c-rep .mono, .split-tag");
     const bounds = await page.locator(".bm-vspot").evaluateAll(items => items.map(el => {
       const rect = el.getBoundingClientRect();
       return [rect.top, rect.bottom, el.scrollWidth <= el.clientWidth + 1];
     }));
     assert.equal(bounds.length, 3);
     assert.ok(bounds.every(([top, , fits], i) => fits && (!i || bounds[i-1][1] <= top)));
+  }
+  // Every column shows on a wide window with all bands.
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await bandTile(page, "All").click();
+  await page.locator(".th-cmt").waitFor();
+  for (const density of ["comfortable", "compact", "small"]) {
+    await page.evaluate(d => setPrefs({ density: d === "small" ? "comfortable" : d, smallSpotRows: d === "small" }), density);
+    await page.waitForFunction(h => document.querySelector(".stream .row").offsetHeight === h, { comfortable: 44, compact: 32, small: 28 }[density]);
+    assert.deepEqual((await fittedText()).sort(), Object.values(fitted).sort());
+    await checkSizes([spotText, ...Object.values(fitted)].join(", "));
   }
   await openOpenings(page);
   await page.locator(".cell .op-tag").first().waitFor();

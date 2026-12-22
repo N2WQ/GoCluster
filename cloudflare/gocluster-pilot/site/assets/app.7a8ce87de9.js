@@ -4680,7 +4680,7 @@ function SubBar({ profile, preview, bands, focusBand }) {
 
 // ---------------------------------------------------------------- stream columns
 // Each column owns its header, width and cell. Order and visibility are per-browser
-// preferences; optional columns also step aside when the list gets narrow.
+// preferences; columns that do not fit the list step aside (FIT_ORDER).
 const CONT_HUE = { NA: "#3b82f6", SA: "#10b981", EU: "#8b5cf6", AF: "#f59e0b", AS: "#ef4444", OC: "#06b6d4", AN: "#94a3b8" };
 
 // ---------------------------------------------------------------- who spots me (ADR-0428)
@@ -4864,19 +4864,19 @@ function clubRankSource(s) {
   return s.clubScope === "world" ? "World list" : s.clubScope === "band_mode" ? "Band and mode list" : "";
 }
 const COLUMNS = {
-  time: { label: "Time", tpl: "62px", minW: 0, cell: (s, r, x) => {
+  time: { label: "Time", tpl: "62px", cell: (s, r, x) => {
     const t = x.receipt ? s.receivedAt : s.t;
     return html`<span class="c-time mono" title=${t != null ? new Date(t).toUTCString() : "No time"}>${fmtTime(t)}</span>`;
   } },
   dx: { label: "DX", tpl: "minmax(104px,140px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
     ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono" title=${s.dxCall}>${s.dxCall}</b>`}${x.ear ? html`<${EarMark} heard=${x.ear} />` : null}
-    ${x.group && !x.showSpotter ? repeatCount(s.dxCall, x) : null}${x.watch ? html`<span class="wtag" title="On your watch list">watch</span>` : null}${x.own ? html`<span class="wtag own">you</span>` : null}${!r.pass ? html`<span class="why" title=${reasonWords(r.by, workingCards())}><${Icon} name="eyeOff" size=${12} />${r.by && r.by.startsWith("REJECT") ? "Hide #" + r.by.slice(7) : r.by === "no PASS matched" ? "no Show" : r.by}</span>` : null}${x.member && !x.showSpotter ? html`<span class="repeat-member-call mono" title=${"Heard by " + s.deCall}>${s.deCall}</span>` : null}</span>` },
+    ${x.group && !x.showSpotter ? repeatCount(s.dxCall, x) : null}${x.watch && !(x.member && !x.showSpotter) ? html`<span class="wtag" title="On your watch list">watch</span>` : null}${x.own && !(x.member && !x.showSpotter) ? html`<span class="wtag own">you</span>` : null}${!r.pass ? html`<span class="why" title=${reasonWords(r.by, workingCards())}><${Icon} name="eyeOff" size=${12} />${r.by && r.by.startsWith("REJECT") ? "Hide #" + r.by.slice(7) : r.by === "no PASS matched" ? "no Show" : r.by}</span>` : null}${x.member && !x.showSpotter ? html`<span class="repeat-member-call mono" title=${"Heard by " + s.deCall}>${s.deCall}</span>` : null}</span>` },
   clubRank: { label: "Club Log", headerIcon: "clublog", tpl: "46px", align: "c", title: "Club Log Most Wanted", cell: s =>
     html`<span class="c-clubrank"><${ClubCell} rank=${s.clubRank} scope=${s.clubScope} display=${S.prefs.clubLogDisplay || "symbols"} style=${S.prefs.clubLogStyle} /></span>` },
   freq: { label: "kHz", tpl: "88px", align: "r", cell: s => html`<span class="c-freq mono"><${FreqVal} freq=${s.freq} /></span>` },
   mode: { label: "Mode", align: "c", tpl: "58px", cell: s => html`<span class="c-mode"><${ModeBadge} mode=${s.mode} /></span>` },
-  rep: { label: "SNR", align: "c", tpl: "56px", minW: 720, cell: (s, r, x) => html`<span class="c-rep" title=${x.best?.snr ? `Best SNR: ${fmtReport(x.best.snr)} dB · ${x.best.snr.deCall}` : undefined}>${s.snr != null ? html`<span class="mono">${fmtReport(s)}</span>` : null}</span>` },
-  where: { label: "Where", tpl: "minmax(140px,1.2fr)", minW: 600, cell: (s, r, x) => html`<span class="c-where"><span class="cont" style=${`--ch:${CONT_HUE[s.dxCont] || "#94a3b8"}`}>${s.dxCont || "?"}</span><span class="ent">${s.dxEntity || ""}</span><span class="grid mono">${s.dxGrid || ""}</span><${SolarIcon} state=${x.solar} size=${12} />${s.events.map(e => html`<span class="ev">${e}</span>`)}</span>` },
+  rep: { label: "SNR", align: "c", tpl: "56px", cell: (s, r, x) => html`<span class="c-rep" title=${x.best?.snr ? `Best SNR: ${fmtReport(x.best.snr)} dB · ${x.best.snr.deCall}` : undefined}>${s.snr != null ? html`<span class="mono">${fmtReport(s)}</span>` : null}</span>` },
+  where: { label: "Where", tpl: "minmax(180px,1.2fr)", cell: (s, r, x) => html`<span class="c-where"><span class="cont" style=${`--ch:${CONT_HUE[s.dxCont] || "#94a3b8"}`}>${s.dxCont || "?"}</span><span class="ent">${s.dxEntity || ""}</span><span class="grid mono">${s.dxGrid || ""}</span><${SolarIcon} state=${x.solar} size=${12} />${s.events.map(e => html`<span class="ev">${e}</span>`)}</span>` },
   azimuth: { label: "Azimuth", headerIcon: "compass", tpl: "52px", align: "r", title: "Initial short-path bearing from true north", cell: (s, r, x) =>
     pathMetric("Azimuth", "azimuth", x.geometry?.bearing == null ? null : `${String(x.geometry.bearing).padStart(3, "0")}°`, x.derived) },
   distance: { label: "Distance", tpl: "96px", align: "r", defaultHidden: true, title: "Short-path distance", cell: (s, r, x) => {
@@ -4884,9 +4884,9 @@ const COLUMNS = {
     const km = x.geometry?.km;
     return pathMetric("Distance", "distance", km == null ? null : `${Math.round(miles ? km / 1.609344 : km)} ${miles ? "mi" : "km"}`, x.derived);
   } },
-  cmt: { label: "Comment", defaultHidden: true, tpl: "minmax(100px,1fr)", minW: 1040, cell: (s, r, x) => html`<span class="c-cmt" title=${x.group ? undefined : x.cmt}>${!x.group && x.split ? html`<span class="split-tag" title=${x.split.detail}>${x.split.tag}</span>` : null}${x.group ? "" : x.cmt}</span>` },
-  de: { label: "Spotter", tpl: "minmax(96px,132px)", minW: 860, cell: (s, r, x) => html`<span class="c-de"><span class="mono" title=${s.deCall || undefined}>${s.deCall}</span>${x.group ? repeatCount(s.dxCall, x) : null}</span>` },
-  via: { label: "Via", defaultHidden: true, tpl: "minmax(66px,96px)", minW: 860, cell: (s, r, x) => {
+  cmt: { label: "Comment", defaultHidden: true, tpl: "minmax(100px,1fr)", cell: (s, r, x) => html`<span class="c-cmt" title=${x.group ? undefined : x.cmt}>${!x.group && x.split ? html`<span class="split-tag" title=${x.split.detail}>${x.split.tag}</span>` : null}${x.group ? "" : x.cmt}</span>` },
+  de: { label: "Spotter", tpl: "minmax(96px,132px)", cell: (s, r, x) => html`<span class="c-de"><span class="mono" title=${s.deCall || undefined}>${s.deCall}</span>${x.group ? repeatCount(s.dxCall, x) : null}</span>` },
+  via: { label: "Via", defaultHidden: true, tpl: "minmax(66px,96px)", cell: (s, r, x) => {
     const summary = x.group ? viaSummary(x.group) : null;
     const label = summary ? summary.text : viaLabel(s);
     return html`<span class="c-via" title=${(summary ? summary.title : label) || undefined}>${label}</span>`;
@@ -5075,39 +5075,77 @@ function diagText(s, mode) {
   }
 }
 const isResizableCol = k => !/^\d+px$/.test(COLUMNS[k].tpl);
-function columnLayout(cols) {
-  const widths = S.prefs.colWidths || {};
-  let minimum = 35 + 12 * (cols.length - 1);
-  const tracks = cols.map(k => {
-    const width = isResizableCol(k) ? widths[k] : null;
-    if (Number.isFinite(width) && width >= 32 && width <= 1600) {
-      minimum += width;
-      return width + "px";
-    }
-    const track = COLUMNS[k].tpl;
-    minimum += Number(track.match(/\d+/)[0]);
-    return track;
-  });
-  return `--cols:${tracks.join(" ")};--grid-min:${minimum}px`;
+// Columns that do not fit the list step aside in this order (ADR-0449). DX and
+// kHz always stay; if even they do not fit, the list scrolls sideways.
+const FIT_ORDER = ["cmt", "distance", "clubRank", "via", "azimuth", "de", "rep", "time", "where", "conf", "mode", "path"];
+// A saved width applies when it fits and shrinks toward the minimum when not.
+function columnSize(k) {
+  const base = Number(COLUMNS[k].tpl.match(/\d+/)[0]);
+  const saved = isResizableCol(k) ? (S.prefs.colWidths || {})[k] : null;
+  return Number.isFinite(saved) && saved >= 32 && saved <= 1600 ? { min: Math.min(base, saved), saved } : { min: base };
 }
-function ColumnHead({ k, drag, setDrag }) {
+const columnsWidth = (cols, size) => 35 + 12 * (cols.length - 1) + cols.reduce((sum, k) => sum + size(k), 0);
+const columnsMin = cols => columnsWidth(cols, k => columnSize(k).min);
+function fitColumns(width) {
+  let cols = colOrder().filter(k => colVisible(k));
+  if (matchMedia(PHONE_QUERY).matches) return cols;
+  for (const k of FIT_ORDER) { if (columnsMin(cols) <= width) break; cols = cols.filter(c => c !== k); }
+  return cols;
+}
+// The inner width leaves out the scrollbar.
+function useListWidth(ref) {
+  const [w, setW] = useState(1400);
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    setW(ref.current.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(es => setW(es[0].contentRect.width));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return w;
+}
+function columnLayout(cols, width) {
+  let short = columnsWidth(cols, k => columnSize(k).saved ?? columnSize(k).min) - width;
+  const tracks = {};
+  for (const k of [...FIT_ORDER, "dx"]) {
+    if (!cols.includes(k)) continue;
+    const { min, saved } = columnSize(k);
+    if (!saved) continue;
+    const cut = Math.max(0, Math.min(short, saved - min));
+    short -= cut;
+    tracks[k] = saved - cut + "px";
+  }
+  return `--cols:${cols.map(k => tracks[k] || COLUMNS[k].tpl).join(" ")};--grid-min:${columnsMin(cols)}px`;
+}
+function ColumnHead({ k, cols, drag, setDrag }) {
   const c = COLUMNS[k];
   const resizable = isResizableCol(k);
   const gesture = useRef(null);
+  // A drag sets inline tracks for the columns it started with, so it ends when
+  // they change.
+  function endDrag() {
+    const g = gesture.current;
+    gesture.current = null;
+    g?.grid.style.removeProperty("--cols");
+    g?.grid.style.removeProperty("min-width");
+  }
+  useLayoutEffect(() => endDrag, [cols]);
   function start(e) {
     if (!resizable || e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     const header = e.currentTarget.parentNode;
     const grid = header.closest(".spot-grid");
     const widths = Object.fromEntries(Array.from(header.parentNode.children, el =>
-      [el.dataset.column, Math.round(el.getBoundingClientRect().width)]));
-    gesture.current = { grid, widths, x: e.clientX, start: widths[k], id: e.pointerId };
+      [el.dataset.column, el.offsetWidth]));
+    const zoom = header.getBoundingClientRect().width / header.offsetWidth || 1;
+    gesture.current = { grid, widths, zoom, x: e.clientX, start: widths[k], id: e.pointerId };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e) {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
-    g.widths[k] = Math.max(32, Math.min(1600, Math.round(g.start + e.clientX - g.x)));
+    g.widths[k] = Math.max(32, Math.min(1600, Math.round(g.start + (e.clientX - g.x) / g.zoom)));
     const sizes = Object.values(g.widths);
     g.grid.style.setProperty("--cols", sizes.map(n => n + "px").join(" "));
     g.grid.style.minWidth = (35 + 12 * (sizes.length - 1) + sizes.reduce((a, b) => a + b, 0)) + "px";
@@ -5116,21 +5154,19 @@ function ColumnHead({ k, drag, setDrag }) {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     if (save) move(e);
-    gesture.current = null;
-    g.grid.style.removeProperty("--cols");
-    g.grid.style.removeProperty("min-width");
+    endDrag();
     if (save && g.widths[k] !== g.start) {
-      const saved = Object.fromEntries(Object.entries(g.widths).filter(([col]) => isResizableCol(col)));
-      setPrefs({ colWidths: { ...S.prefs.colWidths, ...saved } });
+      setPrefs({ colWidths: { ...S.prefs.colWidths, [k]: g.widths[k] } });
     }
   }
+  // Preact drops a trailing "Capture" from handler names, hence lower case below.
   const over = drag && drag.over === k && drag.from !== k ? (drag.after ? "drop-after" : "drop-before") : "";
   return html`<span data-column=${k} class=${cls("th", "th-" + k, c.align === "r" && "r", c.align === "c" && "c", drag && drag.from === k && "dragging", over)} title=${c.title || "Drag to reorder"}
 
     onDragOver=${e => { e.preventDefault(); const rc = e.currentTarget.getBoundingClientRect(); const after = e.clientX > rc.left + rc.width / 2; if (!drag || drag.over !== k || drag.after !== after) setDrag({ ...(drag || {}), over: k, after }); }}
     onDrop=${e => { e.preventDefault(); if (drag && drag.from && drag.from !== k) moveCol(drag.from, k, drag.after); setDrag(null); }}
     onDragEnd=${() => setDrag(null)}><span class="col-label" draggable="true" onDragStart=${e => { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", k); } catch (x) { /* ignore */ } setDrag({ from: k }); }}><span class="grip" aria-hidden="true">⋮⋮</span>${c.headerIcon === "clublog" ? html`<span class="th-icon" aria-label=${c.label}><${ClubLogLogo} size=${16} /></span>` : c.headerIcon === "compass" ? html`<span class="th-icon" aria-label=${c.label}><${Icon} name="compass" size=${15} /></span>` : c.label}</span>${resizable ? html`<span class="resize-grip" role="separator" aria-orientation="vertical" aria-label=${"Resize " + c.label} title=${"Drag to resize " + c.label}
-      onPointerDown=${start} onPointerMove=${move} onPointerUp=${e => finish(e, true)} onLostPointerCapture=${e => finish(e, false)} />` : null}</span>`;
+      onPointerDown=${start} onPointerMove=${move} onPointerUp=${e => finish(e, true)} onlostpointercapture=${e => finish(e, false)} />` : null}</span>`;
 }
 // Animate only the incoming prefix. The stream remains the source of truth:
 // no queued reports, per-row timers, or synthetic scrolling while following.
@@ -5235,7 +5271,6 @@ function useSpotGlide(port, display, enabled, grouped, context) {
 
 function StreamView({ focusBand, preview, rail }) {
   const ref = useRef(null);
-  const secRef = useRef(null);
   const lastScrollSize = useRef(null);
   const repeatIndex = useRef(null);
   const [scrolled, setScrolled] = useState(false);
@@ -5244,14 +5279,8 @@ function StreamView({ focusBand, preview, rail }) {
   // S.freezeId outlives a rebuilt list, so it cannot carry the cue.
   useEffect(() => { if (S.listPaused !== scrolled) set({ listPaused: scrolled }); }, [scrolled]);
   useEffect(() => () => { if (S.listPaused) set({ listPaused: false }); }, []);
-  const [w, setW] = useState(1400);
+  const w = useListWidth(ref);
   const [drag, setDrag] = useState(null);
-  useEffect(() => {
-    if (!secRef.current || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(es => setW(es[0].contentRect.width));
-    ro.observe(secRef.current);
-    return () => ro.disconnect();
-  }, []);
   let rows = rowsForView(focusBand, preview, rail);
   const total = rows.length;
   let newer = 0;
@@ -5266,8 +5295,8 @@ function StreamView({ focusBand, preview, rail }) {
     S.spots, cap, focusBand, S.focusCont, S.search.trim().toUpperCase(),
     preview?.set, preview?.switches, preview && cluster.nearby, preview && cluster.operating,
   ]) : rows.slice(-cap).reverse().map(r => [r.s.id, [r]]);
-  const cols = colOrder().filter(k => colVisible(k));
-  const layout = columnLayout(cols);
+  const cols = fitColumns(w);
+  const layout = columnLayout(cols, w);
   const glide = useSpotGlide(ref, display, !scrolled && !cell && !preview, grouped, [
     S.spots, focusBand, S.focusCont, S.search, grouped, preview?.set, preview?.switches, cell, cap, layout, S.prefs.density,
     S.prefs.smallSpotRows, S.prefs.textSize, w,
@@ -5294,13 +5323,12 @@ function StreamView({ focusBand, preview, rail }) {
     ref.current.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });
   };
   const hiddenN = preview ? rows.slice(-cap).filter(r => !r.pass).length : 0;
-  const auto = [];
   // The footer appears only when it carries a notice: an Openings cell
   // (with its rule notes) or a preview. Routine counts are not shown.
-  return html`<section ref=${secRef} class=${cls("stream", S.prefs.density, S.prefs.smallSpotRows === true && "small-spot-rows", drag && "is-dragging")} style=${layout} aria-label="Spots">
+  return html`<section class=${cls("stream", S.prefs.density, S.prefs.smallSpotRows === true && "small-spot-rows", drag && "is-dragging")} style=${layout} aria-label="Spots">
     ${newer > 0 ? html`<button type="button" class="newer" onClick=${resume}><${Icon} name="chevronDown" size=${14} /> ${plural(newer, "newer spot")}</button>` : null}
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
-    <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} drag=${drag} setDrag=${setDrag} />`)}</div>
+    <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} cols=${cols.join()} drag=${drag} setDrag=${setDrag} />`)}</div>
     <div class="tbody" role="rowgroup" ref=${glide.body}>
       ${glide.display.map(([id, group]) => {
         const r = group[group.length - 1];
@@ -5312,7 +5340,7 @@ function StreamView({ focusBand, preview, rail }) {
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "", openingFocus: null } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
     </div></div></div>
     ${cell || preview ? html`<footer class="tfoot muted small"><span class="tfoot-main">${cell ? openingCellFooter(cell, total, rail) : `Preview of ${plural(Math.min(cluster.sample.length, PREVIEW_LIMIT), "spot")} ${S.snap.conn.mode === "replay" ? "from the capture" : "already received from the node"} · ${hiddenN} dimmed`} · ${grouped ? "latest arrivals first" : "newest first"}</span>
-      <span class="grow"></span><span class="tfoot-hint">${auto.length ? `${auto.map(k => COLUMNS[k].label).join(", ")} hidden to fit · ` : ""}Drag titles to reorder or edges to resize</span></footer>` : null}
+      <span class="grow"></span><span class="tfoot-hint">Drag titles to reorder or edges to resize</span></footer>` : null}
   </section>`;
 }
 
@@ -6442,7 +6470,7 @@ function SettingsDrawer() {
           <${Seg} label="Club Log symbol set" value=${S.prefs.clubLogStyle || "A"} onChange=${v => setPrefs({ clubLogStyle: v })} options=${[["A", html`<span class="cl-opt"><span>Diamonds</span><span class="cl-prev"><${ClubGlyph} rank=${1} style="A" /><${ClubGlyph} rank=${25} style="A" /><${ClubGlyph} rank=${75} style="A" /></span></span>`], ["C", html`<span class="cl-opt"><span>Star & Diamonds</span><span class="cl-prev"><${ClubGlyph} rank=${1} style="C" /><${ClubGlyph} rank=${25} style="C" /><${ClubGlyph} rank=${75} style="C" /></span></span>`]]} />
           <p class="hint">Used for Top 100 tiers (≤ 10, ≤ 50, ≤ 100) in the table and Bandmap.</p>
         </div>
-        <div class="field"><span class="flabel">Columns</span><${ColumnEditor} /><p class="hint">Or drag the column titles in the spot list. Scroll horizontally when columns exceed the visible width.</p></div>
+        <div class="field"><span class="flabel">Columns</span><${ColumnEditor} /><p class="hint">Or drag the column titles in the spot list. Columns that don't fit are hidden until there is room, Comment first.</p></div>
         <div class="field"><span class="flabel">Distance units</span><${Seg} label="Distance units" value=${S.prefs.distanceUnit} onChange=${v => setPrefs({ distanceUnit: v })} options=${[["km", "Kilometers"], ["mi", "Miles"]]} /></div>
         <div class="field">
           <label for="watch">Watch list</label>
@@ -6589,17 +6617,11 @@ const HIST_COUNTS = [5, 10, 25, 50, 100, 250];
 function HistoryView() {
   const h = cluster.history, c = S.snap.conn;
   const live = c.phase === "live";
-  const secRef = useRef(null);
-  const [w, setW] = useState(1400);
+  const listRef = useRef(null);
+  const w = useListWidth(listRef);
   const [drag, setDrag] = useState(null);
   const [sel, setSel] = useState("");
   const [n, setN] = useState("25");
-  useEffect(() => {
-    if (!secRef.current || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(es => setW(es[0].contentRect.width));
-    ro.observe(secRef.current);
-    return () => ro.disconnect();
-  }, []);
   const loading = h.status === "loading" || h.status === "retrying";
   const run = fn => { try { fn(); } catch (x) { toast(x.message, "error"); } };
   const search = e => { e.preventDefault(); run(() => cluster.historySearch({ selector: sel, count: n })); };
@@ -6607,15 +6629,14 @@ function HistoryView() {
   const rows = [];
   for (const p of h.pages) for (let i = p.rows.length - 1; i >= 0; i--) rows.push(p.rows[i]);
   const last = h.pages[h.pages.length - 1];
-  const mobile = window.matchMedia && window.matchMedia("(max-width: 760px)").matches;
-  const cols = colOrder().filter(k => colVisible(k) && (mobile || !COLUMNS[k].minW || w >= COLUMNS[k].minW));
-  const layout = columnLayout(cols);
+  const cols = fitColumns(w);
+  const layout = columnLayout(cols, w);
   const mismatch = h.pages.filter(p => p.countMismatch);
   const status = loading ? (h.note || "Searching the node's archive…")
     : h.status === "failed" || h.status === "interrupted" ? h.note
     : last ? `${plural(rows.length, "spot")}${h.pages.length > 1 ? ` across ${h.pages.length} pages` : ""} · ${CONN.END_WORDS[last.end] || last.end}`
     : live ? "Search the node's archive with your current filters." : c.mode === "replay" ? "The capture's history page appears here when it plays." : "Connect to search the archive.";
-  return html`<section ref=${secRef} class=${cls("stream", "hist", S.prefs.density)} style=${layout} aria-label="History">
+  return html`<section class=${cls("stream", "hist", S.prefs.density)} style=${layout} aria-label="History">
     <div class="hist-head">
       <form class="hist-form" onSubmit=${search}>
         <label class="sr" for="hsel">Call, prefix or country</label>
@@ -6634,8 +6655,8 @@ function HistoryView() {
       ${last && last.unreadable ? html`<div class="lint warn"><${Icon} name="warn" size=${15} /><span>Some archived records could not be read and were skipped by the node.</span></div>` : null}
       ${mismatch.length ? html`<div class="lint warn"><${Icon} name="warn" size=${15} /><span>The node announced ${mismatch.map(p => p.count).join(", ")} row(s) but sent ${mismatch.map(p => p.rows.length).join(", ")}. All received rows are shown.</span></div>` : null}
     </div>
-    <div class="spot-scroll"><div class="spot-grid">
-    <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} drag=${drag} setDrag=${setDrag} />`)}</div>
+    <div class="spot-scroll" ref=${listRef}><div class="spot-grid">
+    <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} cols=${cols.join()} drag=${drag} setDrag=${setDrag} />`)}</div>
     <div class="tbody" role="rowgroup">
       ${rows.map(s => html`<${SpotRow} key=${s.id} cols=${cols} r=${{ s, pass: true, by: "" }} sel=${S.selSpot && S.selSpot.id === s.id} />`)}
       ${!rows.length && !loading ? html`<div class="empty"><${Icon} name="history" size=${28} /><b>${last ? "No matching spots" : "No history loaded"}</b><span>${last ? "Try a different call or a larger count." : status}</span></div>` : null}

@@ -799,9 +799,6 @@ select.txt { appearance: auto; }
 @media (max-width: 1180px) {
   .search kbd { display: none; }
 }
-@media (max-width: 900px) {
-  .c-cmt { display: none; }
-}
 @media (max-width: 760px) {
   .topbar { gap: 8px; padding: 8px; }
   .bwords { display: none; }
@@ -1111,6 +1108,11 @@ select.txt { appearance: auto; }
   .bm-rail { width: 280px; }
   .bm-chip { padding-inline: 3px; }
   .bm-vspot { right: 4px; gap: 2px; padding-inline: 3px; }
+}
+/* Where the page scrolls, the Spots list sets a focused band's height and the
+   rails scroll inside it (ADR-0449). */
+@media (width > 760px) and (max-height: 680px), (width > 760px) and (pointer: coarse) {
+  .split-single-band > .band-panes > :is(.op-rail, .bm-rail) { contain: size; }
 }
 /* Phones show one band pane at a time (ADR-0442). The panes share one box
    with the Spots list's height. Inactive panes keep their layout under
