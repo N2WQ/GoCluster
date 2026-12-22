@@ -2872,11 +2872,11 @@ const CONN = (() => {
       this.emit("history", this.history);
       this.changed();
     }
-    historySearch({ selector = "", count = 20 } = {}, quiet) {
+    historySearch({ selector = "", count = 20, band = "" } = {}, quiet) {
       const n = Math.max(1, Math.min(250, Number(count) || 20));
       const sel = String(selector || "").trim().toUpperCase();
       if (sel && !/^[A-Z0-9/]{1,20}$/.test(sel)) throw new Error("Use a callsign, prefix or country label without spaces.");
-      return this.historyCommand(`SH DX ${sel ? sel + " " : ""}${n}`, quiet);
+      return this.historyCommand(`SH DX ${sel ? sel + " " : ""}${n}${band ? " BAND " + band : ""}`, quiet);
     }
     historyCommand(command, quiet) {
       if (this.mode === "replay") throw new Error(READ_ONLY);
@@ -2890,14 +2890,15 @@ const CONN = (() => {
       this.session.requestOlder();
     }
     onHistoryPage(p) {
+      // The search these rows belong to. A failed newer search has already replaced history.command.
+      const command = (p.request.kind === "next" ? p.request.fresh : p.request.command) || "";
       const page = { rows: p.rows, end: p.end, token: p.token, older: p.older, count: p.count, unreadable: p.unreadable, countMismatch: p.countMismatch, overflow: p.overflow, at: Date.now(), replay: this.mode === "replay" };
       let pages = p.request.kind === "next" ? [...this.history.pages, page] : [page];
       let total = pages.reduce((a, x) => a + x.rows.length, 0);
       while (pages.length > 1 && total > MAX_HISTORY_ROWS) { total -= pages[0].rows.length; pages = pages.slice(1); }
-      const cmd = p.request.kind === "next" ? this.history.command : (p.request.command || "");
-      this.history = { status: "done", note: "", command: cmd, pages, token: p.token, source: this.history.source };
+      this.history = { status: "done", note: "", command, pages, token: p.token, source: this.history.source };
       const n = p.rows.length;
-      this.line("sys", `History${cmd ? " (" + cmd + ")" : ""}: ${n} spot${n === 1 ? "" : "s"}${p.older ? ", older page" : ""}; ${END_WORDS[p.end] || p.end}.${p.unreadable ? " Some archived records could not be read." : ""}${p.countMismatch ? ` The node announced ${p.count}.` : ""}`);
+      this.line("sys", `History${command ? " (" + command + ")" : ""}: ${n} spot${n === 1 ? "" : "s"}${p.older ? ", older page" : ""}; ${END_WORDS[p.end] || p.end}.${p.unreadable ? " Some archived records could not be read." : ""}${p.countMismatch ? ` The node announced ${p.count}.` : ""}`);
       this.emit("history", this.history);
       this.changed();
     }
@@ -3112,6 +3113,13 @@ function fmtAge(t) {
   if (s < 60) return `${s}s`;
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   return `${Math.floor(s / 3600)}h`;
+}
+// Spots shows ages for ten minutes, then the clock time (ADR-0450). fmtAge
+// rounds and serves other panels.
+function spotAge(t) {
+  if (t == null) return fmtTime(t);
+  const s = Math.max(0, Math.floor((S.now - t) / 1000));
+  return s < 60 ? `${s}s` : s < 600 ? `${Math.floor(s / 60)}m` : fmtTime(t);
 }
 const fmtFreq = f => f.toFixed(2);
 const fmtReport = s => (s.snr == null ? "" : (s.snr > 0 && ["FT8", "FT4", "FT2", "JS8"].includes(s.mode) ? "+" : "") + s.snr);
@@ -4866,7 +4874,7 @@ function clubRankSource(s) {
 const COLUMNS = {
   time: { label: "Time", tpl: "62px", cell: (s, r, x) => {
     const t = x.receipt ? s.receivedAt : s.t;
-    return html`<span class="c-time mono" title=${t != null ? new Date(t).toUTCString() : "No time"}>${fmtTime(t)}</span>`;
+    return html`<span class="c-time mono" title=${t != null ? new Date(t).toUTCString() : "No time"}>${x.age ? spotAge(t) : fmtTime(t)}</span>`;
   } },
   dx: { label: "DX", tpl: "minmax(104px,140px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
     ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono" title=${s.dxCall}>${s.dxCall}</b>`}${x.ear ? html`<${EarMark} heard=${x.ear} />` : null}
@@ -4916,7 +4924,7 @@ function moveCol(from, to, after) {
   setPrefs({ colOrder: o });
 }
 
-function SpotRow({ r, sel, cols, group, best, member, expanded, toggle, receipt }) {
+function SpotRow({ r, sel, cols, group, best, member, expanded, toggle, receipt, age, minute }) {
   const s = r.s;
   const userGrid = S.snap.operatingGrid;
   const dxGrid = s.dxGrid || "";
@@ -4931,9 +4939,9 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle, receipt 
   const x = {
     own: SIM.baseCallOf(s.dxCall) === S.snap.baseCall, watch: watchHit(s.dxCall), ear: whoHeard(s),
     cmt: (s.cwSpeeds && s.cwSpeeds.length ? fmtCw(s) + " " : "") + (member && s.human ? "" : s.comment || ""),
-    group, best, member, expanded, toggle, openDetails, receipt, showSpotter: cols.includes("de"), geometry, derived, solar, split,
+    group, best, member, expanded, toggle, openDetails, receipt, age, showSpotter: cols.includes("de"), geometry, derived, solar, split,
   };
-  return html`<div role="row" tabindex=${group ? undefined : "0"} data-call=${s.dxCall} class=${cls("row", group && "repeat-summary", member && "repeat-member", !r.pass && "hidden", sel && "sel", x.own && "own", x.watch && "watch", s.beacon && "beacon")}
+  return html`<div role="row" tabindex=${group ? undefined : "0"} data-call=${s.dxCall} class=${cls("row", group && "repeat-summary", member && "repeat-member", minute && "new-minute", !r.pass && "hidden", sel && "sel", x.own && "own", x.watch && "watch", s.beacon && "beacon")}
       onMouseEnter=${() => highlightCall(s.dxCall)} onMouseLeave=${() => highlightCall(null)}
       onClick=${group ? undefined : openDetails} onKeyDown=${group ? undefined : e => { if (e.key === "Enter") openDetails(); }}>
     ${cols.map(k => COLUMNS[k].cell(k === "rep" && best?.snr ? best.snr : s, r, x))}
@@ -5049,14 +5057,14 @@ function bestRepeatReports(group) {
   return best;
 }
 
-function RepeatGroup({ group, cols }) {
+function RepeatGroup({ group, cols, minute }) {
   const [expanded, setExpanded] = useState(false);
   return html`<div role="presentation" class="repeat-group">
-    <${SpotRow} r=${group[group.length - 1]} cols=${cols} group=${group} receipt=${true} best=${bestRepeatReports(group)}
+    <${SpotRow} r=${group[group.length - 1]} cols=${cols} group=${group} receipt=${true} age=${true} minute=${minute} best=${bestRepeatReports(group)}
       expanded=${expanded} toggle=${() => setExpanded(!expanded)} />
     <div role="presentation" class="repeat-members" id=${"repeat-" + group[0].s.id} hidden=${!expanded}>
       ${expanded ? group.slice().reverse().map(r => html`<div key=${r.s.id}>
-        <${SpotRow} r=${r} cols=${cols} member=${true} sel=${S.selSpot && S.selSpot.id === r.s.id} />
+        <${SpotRow} r=${r} cols=${cols} member=${true} age=${true} sel=${S.selSpot && S.selSpot.id === r.s.id} />
         ${r.s.human && r.s.comment ? html`<div class="repeat-comment">${r.s.comment}</div>` : null}
       </div>`) : null}
     </div>
@@ -5269,6 +5277,7 @@ function useSpotGlide(port, display, enabled, grouped, context) {
   return { body, takeOver, display };
 }
 
+const arrivalMinute = group => Math.floor(group[group.length - 1].s.receivedAt / 60000);
 function StreamView({ focusBand, preview, rail }) {
   const ref = useRef(null);
   const lastScrollSize = useRef(null);
@@ -5330,11 +5339,13 @@ function StreamView({ focusBand, preview, rail }) {
     <div class="spot-scroll" ref=${ref} onScroll=${onScroll}><div class="spot-grid">
     <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} cols=${cols.join()} drag=${drag} setDrag=${setDrag} />`)}</div>
     <div class="tbody" role="rowgroup" ref=${glide.body}>
-      ${glide.display.map(([id, group]) => {
+      ${glide.display.map(([id, group], i, shown) => {
         const r = group[group.length - 1];
+        // The list is in arrival order, so arrival minutes never interleave.
+        const minute = i > 0 && arrivalMinute(group) !== arrivalMinute(shown[i - 1][1]);
         return group.length > 1
-          ? html`<${RepeatGroup} key=${"group-" + id} group=${group} cols=${cols} />`
-          : html`<${SpotRow} key=${r.s.id} cols=${cols} r=${r} receipt=${grouped && canGroup(r)} sel=${S.selSpot && S.selSpot.id === r.s.id} />`;
+          ? html`<${RepeatGroup} key=${"group-" + id} group=${group} cols=${cols} minute=${minute} />`
+          : html`<${SpotRow} key=${r.s.id} cols=${cols} r=${r} receipt=${grouped && canGroup(r)} age=${true} minute=${minute} sel=${S.selSpot && S.selSpot.id === r.s.id} />`;
       })}
       ${!rows.length ? html`<div class="empty"><${Icon} name="radio" size=${28} /><b>${S.snap.conn.phase === "live" || S.snap.conn.mode === "replay" || S.spots.length ? "No spots match right now" : "Not connected"}</b><span>${focusBand !== "ALL" || S.search || S.focusCont ? "Clear the band focus or search to see more." : S.snap.conn.phase === "live" ? "Spots appear here as the node sends them. Quiet periods are normal; if it stays empty, open Filters to check your rules." : S.snap.conn.mode === "replay" ? "The capture's spots appear as it plays." : "Connect to your cluster to see live spots."}</span>
         <button type="button" class="btn" onClick=${() => set(focusBand !== "ALL" || S.search || S.focusCont ? { focusBand: "ALL", search: "", focusCont: "", openingFocus: null } : S.snap.conn.phase === "live" ? { drawer: "filters" } : { connectOpen: true })}>${focusBand !== "ALL" || S.search || S.focusCont ? "Show all" : S.snap.conn.phase === "live" ? "Open filters" : "Connect"}</button></div>` : null}
@@ -6622,19 +6633,22 @@ function HistoryView() {
   const [drag, setDrag] = useState(null);
   const [sel, setSel] = useState("");
   const [n, setN] = useState("25");
+  const band = S.focusBand === "ALL" ? "" : S.focusBand;
   const loading = h.status === "loading" || h.status === "retrying";
   const run = fn => { try { fn(); } catch (x) { toast(x.message, "error"); } };
-  const search = e => { e.preventDefault(); run(() => cluster.historySearch({ selector: sel, count: n })); };
+  const search = e => { e.preventDefault(); run(() => cluster.historySearch({ selector: sel, count: n, band })); };
   // Each page is chronological; show newest first, older pages below.
   const rows = [];
   for (const p of h.pages) for (let i = p.rows.length - 1; i >= 0; i--) rows.push(p.rows[i]);
   const last = h.pages[h.pages.length - 1];
+  // The band of the results shown, which can differ from the band in focus.
+  const searched = h.command ? (/ BAND (\S+)$/.exec(h.command)?.[1] || "all bands") : "";
   const cols = fitColumns(w);
   const layout = columnLayout(cols, w);
   const mismatch = h.pages.filter(p => p.countMismatch);
   const status = loading ? (h.note || "Searching the node's archive…")
     : h.status === "failed" || h.status === "interrupted" ? h.note
-    : last ? `${plural(rows.length, "spot")}${h.pages.length > 1 ? ` across ${h.pages.length} pages` : ""} · ${CONN.END_WORDS[last.end] || last.end}`
+    : last ? `${plural(rows.length, "spot")}${h.pages.length > 1 ? ` across ${h.pages.length} pages` : ""}${searched ? " · " + searched : ""} · ${CONN.END_WORDS[last.end] || last.end}`
     : live ? "Search the node's archive with your current filters." : c.mode === "replay" ? "The capture's history page appears here when it plays." : "Connect to search the archive.";
   return html`<section class=${cls("stream", "hist", S.prefs.density)} style=${layout} aria-label="History">
     <div class="hist-head">
@@ -6643,7 +6657,7 @@ function HistoryView() {
         <input id="hsel" class="txt mono" placeholder="Call or prefix (optional)" value=${sel} disabled=${!live} onInput=${e => setSel(e.target.value.toUpperCase())} />
         <label class="sr" for="hn">How many</label>
         <select id="hn" class="txt" value=${n} disabled=${!live} onChange=${e => setN(e.target.value)}>${HIST_COUNTS.map(x => html`<option value=${x}>${x} spots</option>`)}</select>
-        <button type="submit" class="btn primary" disabled=${!live || loading}><${Icon} name="history" size=${15} /> ${loading ? "Searching…" : "Search"}</button>
+        <button type="submit" class="btn primary" disabled=${!live || loading}><${Icon} name="history" size=${15} /> ${loading ? "Searching…" : band ? "Search " + band : "Search"}</button>
       </form>
       <div class=${cls("hist-status", (h.status === "failed" || h.status === "interrupted") && "bad")} role="status">
         ${loading ? html`<span class="spin" aria-hidden="true"></span>` : null}<span>${status}</span>
@@ -6659,7 +6673,7 @@ function HistoryView() {
     <div class="thead" role="row">${cols.map(k => html`<${ColumnHead} key=${k} k=${k} cols=${cols.join()} drag=${drag} setDrag=${setDrag} />`)}</div>
     <div class="tbody" role="rowgroup">
       ${rows.map(s => html`<${SpotRow} key=${s.id} cols=${cols} r=${{ s, pass: true, by: "" }} sel=${S.selSpot && S.selSpot.id === s.id} />`)}
-      ${!rows.length && !loading ? html`<div class="empty"><${Icon} name="history" size=${28} /><b>${last ? "No matching spots" : "No history loaded"}</b><span>${last ? "Try a different call or a larger count." : status}</span></div>` : null}
+      ${!rows.length && !loading ? html`<div class="empty"><${Icon} name="history" size=${28} /><b>${last ? "No matching spots" : "No history loaded"}</b><span>${last ? band ? "Try another band, a different call or a larger count." : "Try a different call or a larger count." : status}</span></div>` : null}
     </div></div></div>
     <footer class="tfoot muted small"><span>Newest first. Rows come from SH DX with your current filters; history rows carry no path rating.</span><span class="grow"></span>
       ${last && last.token ? html`<button type="button" class="btn sm" disabled=${!live || loading} onClick=${() => run(() => cluster.historyOlder())}><${Icon} name="chevronDown" size=${14} /> Older spots</button>` : null}</footer>

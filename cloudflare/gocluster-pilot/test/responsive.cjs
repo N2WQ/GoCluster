@@ -1910,3 +1910,181 @@ test("Opening details keeps a paused list where it was", async t => {
   assert.equal(await page.evaluate(() => S.listPaused), true);
   assert.equal(await top(), before);
 });
+
+// Spot ages, minute lines and History band search (ADR-0450).
+async function agePage(t, { grouped = true } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, reducedMotion: "reduce" });
+  page.setDefaultTimeout(5000);
+  t.after(() => page.close());
+  await page.clock.setFixedTime(AGE_START);
+  await page.goto(index);
+  await page.getByRole("dialog", { name: "Connect to GoCluster" }).waitFor();
+  await page.evaluate(groupRepeats => setPrefs({ groupRepeats }), grouped);
+  await simulatedNode(page, 1);
+  await page.evaluate(sample => {
+    // Reported time and arrival are set separately.
+    window.report = (id, call, reported, freq = 14000 + id) => {
+      const record = [...sample];
+      record[1] = id;
+      record[2] = String(BigInt(reported) * 1000000n);
+      record[3] = freq;
+      record[18] = [call, ...sample[18].slice(1)];
+      cluster.session.onJsonLine(JSON.stringify(record));
+    };
+  }, capture.find(record => record[0] === "s"));
+  return page;
+}
+const AGE_START = Date.parse("2026-12-20T12:34:05Z");
+const at = async (page, ms) => {
+  await page.clock.setFixedTime(ms);
+  await page.evaluate(() => { S.now = Date.now(); notify(true); });
+  await page.waitForFunction(now => !renderQueued && !cluster.spotTimer && S.now === now, ms);
+};
+const timeOf = (page, call) => page.locator(`.stream .row[data-call="${call}"] .c-time`).first();
+
+test("Spots shows ages for ten minutes, then the clock time", async t => {
+  for (const grouped of [true, false]) {
+    const page = await agePage(t, { grouped });
+    await page.evaluate(now => { report(10, "K1NOW", now); report(11, "K1LATE", now - 180000); report(12, "K1FAST", now + 90000); }, AGE_START);
+    await at(page, AGE_START);
+    // A grouping row keeps its arrival time; otherwise the report's own time counts.
+    assert.equal(await timeOf(page, "K1LATE").innerText(), grouped ? "0s" : "3m");
+    assert.equal(await timeOf(page, "K1FAST").innerText(), "0s");
+    for (const [seconds, text] of [[0, "0s"], [59.9, "59s"], [60, "1m"], [119, "1m"], [599.9, "9m"], [600, "12:34Z"]]) {
+      await at(page, AGE_START + seconds * 1000);
+      assert.equal(await timeOf(page, "K1NOW").innerText(), text, `${seconds} s, grouped ${grouped}`);
+    }
+    assert.equal(await timeOf(page, "K1NOW").getAttribute("title"), "Sun, 20 Dec 2026 12:34:05 GMT");
+    await page.evaluate(() => setPrefs({ timeMode: "local" }));
+    await page.waitForFunction(() => !renderQueued);
+    assert.match(await timeOf(page, "K1NOW").innerText(), /^\d\d:\d\d$/);
+    await view(page, "History").click();
+    await button(page, "Search").click();
+    await page.locator(".hist .row").first().waitFor();
+    // Even a spot from a moment ago shows the clock time here.
+    await page.evaluate(() => { for (const p of cluster.history.pages) for (const s of p.rows) s.t = s.receivedAt = Date.now(); notify(true); });
+    await page.waitForFunction(() => !renderQueued);
+    assert.match(await page.locator(".hist .c-time").first().innerText(), /^\d\d:\d\d$/);
+  }
+});
+
+test("A group's row shows arrival and its reports show their own time", async t => {
+  const page = await agePage(t);
+  await page.evaluate(now => { report(20, "K1GRP", now - 180000, 14020); report(21, "K1GRP", now - 120000, 14020); }, AGE_START);
+  await at(page, AGE_START + 4000);
+  await page.locator('.repeat-summary[data-call="K1GRP"] .repeat-count').click();
+  assert.equal(await page.locator('.repeat-summary[data-call="K1GRP"] .c-time').innerText(), "4s");
+  await page.locator(".repeat-member").nth(1).waitFor();
+  assert.deepEqual(await page.locator(".repeat-member .c-time").allInnerTexts(), ["2m", "3m"]);
+  assert.equal(await page.locator(".repeat-member.new-minute").count(), 0);
+});
+
+test("Ages advance without traffic", async t => {
+  const page = await openPage(t, { width: 1440, height: 900 }, false);
+  await simulatedNode(page, 1);
+  const first = await page.locator(".c-time").first().innerText();
+  await page.waitForFunction(first => parseInt(document.querySelector(".c-time").innerText) >= parseInt(first) + 2, first, { timeout: 4500 });
+});
+
+test("A new arrival minute draws one line without moving rows", async t => {
+  for (const [density, small, height] of [["comfortable", false, 44], ["compact", false, 32], ["comfortable", true, 28]]) {
+    const page = await agePage(t);
+    await page.evaluate(([density, smallSpotRows]) => setPrefs({ density, smallSpotRows }), [density, small]);
+    const minute = Date.parse("2026-12-20T12:35:00Z");
+    for (const [id, call, arrival, reported] of [
+      [30, "K1A", minute - 2000, minute - 2000], [31, "K1B", minute - 1, minute - 1],
+      [32, "K1C", minute, minute], [33, "K1D", minute + 500, minute - 300000], [34, "K1E", minute + 900, minute + 900],
+    ]) {
+      await page.clock.setFixedTime(arrival);
+      await page.evaluate(([id, call, reported]) => report(id, call, reported), [id, call, reported]);
+      await page.evaluate(() => cluster.flushSpots());
+    }
+    await at(page, minute + 1000);
+    const rows = await page.locator(".stream .row").evaluateAll(list => list.map(el => [el.dataset.call, el.offsetHeight, getComputedStyle(el, "::after").content !== "none"]));
+    assert.deepEqual(rows.slice(0, 5).map(([call, , line]) => [call, line]), [["K1E", false], ["K1D", false], ["K1C", false], ["K1B", true], ["K1A", false]]);
+    assert.ok(rows.every(([, h]) => h === height), JSON.stringify(rows));
+    const tops = await page.locator(".stream .row").evaluateAll(list => list.map(el => el.getBoundingClientRect().top));
+    tops.slice(1).forEach((top, i) => assert.equal(Math.round(top - tops[i]), height));
+    // Windows high contrast replaces ordinary colours; the line must still stand out.
+    await page.emulateMedia({ forcedColors: "active" });
+    const [line, border, canvas] = await page.evaluate(() => {
+      const row = document.querySelector(".row.new-minute");
+      return [getComputedStyle(row, "::after").backgroundColor, getComputedStyle(row).borderBottomColor, getComputedStyle(document.body).backgroundColor];
+    });
+    assert.ok(line !== border && line !== canvas, `${line} ${border} ${canvas}`);
+    await page.emulateMedia({ forcedColors: "none" });
+  }
+});
+
+test("Ticking ages leave a paused list and a pressed row alone", async t => {
+  const page = await openPage(t, { width: 1440, height: 900 }, false);
+  await simulatedNode(page, 70);
+  const list = page.locator(".stream .spot-scroll");
+  const text = () => page.locator(".stream .row").evaluateAll(rows => rows.map(row => row.dataset.call).join());
+  await list.evaluate(el => { el.scrollTop = 300; });
+  await page.waitForFunction(() => S.listPaused);
+  await page.evaluate(() => window.feedSpots(71, 75));
+  const paused = [await text(), await list.evaluate(el => el.scrollTop)];
+  await page.waitForTimeout(2300);
+  assert.deepEqual([await text(), await list.evaluate(el => el.scrollTop)], paused);
+  assert.equal(await page.evaluate(() => S.listPaused), true);
+  await list.evaluate(el => { el.scrollTop = 0; });
+  await page.waitForFunction(() => !S.listPaused && !renderQueued);
+  // Without motion, only the held list keeps the row in place.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const row = page.locator(".stream .row").nth(3), box = await row.boundingBox(), call = await row.getAttribute("data-call");
+  await page.mouse.move(box.x + 300, box.y + 15);
+  await page.mouse.down();
+  await page.evaluate(() => window.feedSpots(76, 80));
+  await page.waitForTimeout(2300);
+  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest(".row").dataset.call, [box.x + 300, box.y + 15]), call);
+  await page.mouse.up();
+});
+
+test("History searches the selected band and names it", async t => {
+  const page = await openPage(t, { width: 1440, height: 900 }, false);
+  await simulatedNode(page, 5);
+  const band = capture.find(record => record[0] === "s")[5];
+  const sent = () => page.evaluate(() => window.commands.filter(c => c.startsWith("SH DX")));
+  const status = page.locator(".hist-status");
+  await page.locator(`.bandstrip .bt[data-band="${band}"]`).click();
+  await view(page, "History").click();
+  await button(page, `Search ${band}`).click();
+  await status.getByText(`· ${band} ·`).waitFor();
+  assert.deepEqual(await sent(), [`SH DX 25 BAND ${band}`]);
+  await page.locator("#hsel").fill("k1abc");
+  await button(page, `Search ${band}`).click();
+  await page.waitForFunction(() => window.commands.at(-1) === "SH DX K1ABC 25 BAND 20m" && cluster.history.status === "done");
+  // Older pages keep the search, and so does its label.
+  await page.evaluate(() => { cluster.session.hist.token = cluster.history.token = cluster.history.pages.at(-1).token = "HTOKEN"; notify(true); });
+  await button(page, "Older spots").click();
+  await status.getByText("across 2 pages").waitFor();
+  assert.equal((await sent()).at(-1), "SH DX NEXT HTOKEN");
+  assert.match(await status.innerText(), new RegExp(`· ${band} ·`));
+  // A band button opens Spots; the results keep their own label until the next search.
+  await page.locator(".bandstrip .bt.all").click();
+  await page.locator('.stream[aria-label="Spots"]').waitFor();
+  await view(page, "History").click();
+  assert.match(await status.innerText(), new RegExp(`· ${band} ·`));
+  await button(page, "Search").click();
+  await status.getByText("· all bands ·").waitFor();
+  assert.equal((await sent()).at(-1), "SH DX 25");
+  // A failed search keeps the old results, their label and their older pages.
+  await page.evaluate(() => {
+    const session = cluster.session;
+    session.hist.token = session.hist.lastCompleted.token = cluster.history.token = cluster.history.pages.at(-1).token = "HTOKEN";
+    const pending = session.hist.pending = { command: "SH DX 25 BAND 40m", kind: "fresh", fresh: "SH DX 25 BAND 40m", attempt: 0, restarts: 0 };
+    session.emit("history-request", { ...pending });
+    session.onJsonLine(JSON.stringify(["he", "failed", ""]));
+  });
+  await status.getByText("could not finish").waitFor();
+  await button(page, "Older spots").click();
+  await status.getByText("across 2 pages · all bands ·").waitFor();
+  // Leaving an Openings cell clears its band.
+  await view(page, "Openings").click();
+  await page.locator(".cell:not([disabled])").first().click();
+  await page.waitForFunction(() => S.focusBand !== "ALL" && S.openingFocus);
+  await view(page, "History").click();
+  await button(page, "Search").waitFor();
+  assert.equal(await page.evaluate(() => S.focusBand), "ALL");
+});

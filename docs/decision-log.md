@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0450 | Spot ages and History band search | Accepted | 2026-12-22 | console, ui | none | none | [ADR-0450](decisions/ADR-0450-spot-ages-history-band.md) |
 | ADR-0449 | Spot columns fit the list | Accepted | 2026-12-22 | console, ui | none | none | [ADR-0449](decisions/ADR-0449-fitted-spot-columns.md) |
 | ADR-0448 | Single stabilizer check for resolver-ambiguous spots | Accepted | 2026-12-22 | call-correction, config, stabilizer | none | none | [ADR-0448](decisions/ADR-0448-stabilizer-ambiguous-single-check.md) |
 | ADR-0447 | CW own-support call retention ships enabled | Accepted | 2026-12-22 | call-correction, config, replay | ADR-0446 decisions 4 and 5; amends ADR-0385 release rule | none | [ADR-0447](decisions/ADR-0447-cw-own-support-retention.md) |

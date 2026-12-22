@@ -236,6 +236,10 @@ At the top of Spots, new rows glide in together. A repeat moves its group to the
 
 On the vertical bandmap, switching bands or 10m ranges takes you to the first plotted station, or the start of an empty range. When stations arrive, leave or move, the row at the top of the view stays where it is; if that station leaves, the next row you could see stays instead. A view at the very top stays at the top. Mouse wheel steps glide, while fine scrolling and touch gestures use the browser’s own scrolling. Ctrl+wheel zooms around the center frequency. Reduced motion disables the added glides.
 
+The Time column in Spots shows a spot's age, such as `38s` or `4m`, for ten minutes, then the clock time. Hover for the full UTC time. A row that can group shows when its latest report arrived; reports inside an open group, and rows that never group, show the time the spotter's report carries, so `4s` can open to `3m`. Those ages follow this computer's clock. A thin line marks each new UTC minute of arrival. History always shows clock time.
+
+In **History**, a search covers the band selected in the band strip, or every band with **All**, and the status line names it. Selecting a band button opens Spots, so return to History afterwards. Leaving an Openings cell, or a continent picked in the Openings rail, clears the band.
+
 The call confidence badge shows `B` in red and `C` in blue. `V`, `P` and `S` are neutral badges, and `?` is a dashed outline with no fill. An unrated spot shows a neutral dot. Red is kept for faults, so it never marks a good path (ADR-0439).
 
 In Spots, **Group repeats** combines human and automated reports of the same DX callsign, band and mode. Each matching arrival renews the 60-second window. Reports arriving at 0, 45 and 75 seconds can share a row. After more than 60 seconds of inactivity, a new report starts another row and the old one stays until it leaves the list. The whole group must fit within 250 Hz for CW and RTTY, 500 Hz for USB and LSB, or 100 Hz for other eligible modes. A series of small frequency changes cannot widen that span. If two groups fit, the one created more recently takes the report.
