@@ -90,15 +90,25 @@ type cwBurstBucket struct {
 // bucket owns a fixed ring. A full ring evicts one row. Any overlapping focal
 // lookback fails closed even when the overwritten row was for a colliding call.
 type CWBurstHistory struct {
-	mu        sync.RWMutex
-	order     uint64
-	evictions uint64
-	count     int
-	buckets   [cwBurstBuckets]cwBurstBucket
+	// allFamilies admits every receiver family, not only the predictor
+	// cohort. Immutable after construction; replay experiments only.
+	allFamilies bool
+	mu          sync.RWMutex
+	order       uint64
+	evictions   uint64
+	count       int
+	buckets     [cwBurstBuckets]cwBurstBucket
 }
 
 func NewCWBurstHistory() *CWBurstHistory {
 	return new(CWBurstHistory)
+}
+
+// NewCWBurstHistoryAllFamilies returns a history that admits every receiver
+// family. Live never uses it; offline replay experiments compare it with the
+// shipped predictor-cohort history.
+func NewCWBurstHistoryAllFamilies() *CWBurstHistory {
+	return &CWBurstHistory{allFamilies: true}
 }
 
 // Stats reports actual occupied slots and total overwrites in this bounded
@@ -139,7 +149,7 @@ func (h *CWBurstHistory) Observe(s *spot.Spot) {
 		return
 	}
 	family := CWReceiverFamily(s.DECall)
-	if !cwPredictorFamily(family) {
+	if !h.allFamilies && !cwPredictorFamily(family) {
 		return
 	}
 	original := s.DXCall

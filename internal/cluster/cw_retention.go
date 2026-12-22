@@ -6,19 +6,20 @@ import (
 	"time"
 
 	"dxcluster/config"
+	"dxcluster/cty"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/spot"
 )
 
-// An independently retained call could be renamed again by optional Method C.
-// The same-release certificate is only valid when that extra rescue is off.
+// cwBurstComparisonEnabled reports whether burst history and the decay
+// comparison exist (see correctionflow.CWBurstComparisonEnabled).
 func cwBurstComparisonEnabled(cfg *config.CallCorrectionConfig) bool {
-	return cfg.Enabled && cfg.CWBurstWPMEnabled && !cfg.SelectiveRescueEnabled
+	return correctionflow.CWBurstComparisonEnabled(cfg)
 }
 
 const (
-	cwFrequencyRetained = "cw_frequency_separation_retained"
-	cwBurstRetained     = "cw_burst_wpm_decay_retained"
+	cwFrequencyRetained = correctionflow.CWFrequencySeparationRetained
+	cwBurstRetained     = correctionflow.CWBurstWPMDecayRetained
 )
 
 type cwRetentionRequest struct {
@@ -28,39 +29,58 @@ type cwRetentionRequest struct {
 	admittedAt time.Time
 }
 
+// evaluate adapts one live decision to the shared retention function.
 func (r *cwRetentionRequest) evaluate(key spot.ResolverSignalKey, original, winner string, at time.Time) string {
 	p, ctx := r.pipeline, r.context
-	cfg := &p.correctionCfg
-	s := ctx.spot
-	if key.Mode != "CW" || (!cfg.CWFrequencySeparationEnabled && !cfg.CWBurstWPMEnabled) ||
-		s.SourceType != spot.SourceRBN || s.RBNCQReceivedAt.IsZero() || s.IsHuman || s.IsBeacon {
+	if !correctionflow.CWRetentionCandidate(&p.correctionCfg, ctx.spot, key) {
 		return ""
 	}
-	if cfg.CWFrequencySeparationEnabled {
-		sources := correctionflow.ReadFrequencySources(p.signalResolver, key, *cfg, at)
-		// These independent read-only publications can overlap an owner update.
-		// A newer read cannot establish separation for an earlier release.
-		current := true
-		for i := range sources {
-			if sources[i].Present && sources[i].Snapshot.EvaluatedAt.After(at) {
-				current = false
-				break
-			}
-		}
-		if current && correctionflow.OrdinaryCWSeparation(correctionflow.OrdinaryCWSeparationInput{
-			Key: key, Config: *cfg, Sources: sources, Original: original, Winner: winner,
-			FocalKHz: s.Frequency, At: at, FocalFamily: correctionflow.CWReceiverFamily(s.DECall),
-			ReceiverFamily: correctionflow.CWReceiverFamily,
-		}) && !replacementLicenseRejected(s, original, ctx.ctyDB, p.metaCache) {
-			return cwFrequencyRetained
-		}
+	in := p.cwRetentionInput(ctx, key, at)
+	in.Original, in.Winner, in.Immediate, in.AdmittedAt = original, winner, r.immediate, r.admittedAt
+	reason, _ := correctionflow.EvaluateCWRetention(in)
+	return reason
+}
+
+// cwRetentionInput builds the shared input from live pipeline and spot state.
+func (p *outputPipeline) cwRetentionInput(ctx *outputSpotContext, key spot.ResolverSignalKey, at time.Time) correctionflow.CWRetentionInput {
+	in := correctionflow.CWRetentionInput{
+		Spot: ctx.spot, Key: key, At: at,
+		TemporalResultPresent: ctx.temporalResult != nil,
+		OverflowRelease:       !ctx.resolverReleaseAt.IsZero(),
+		StabilizerHeld:        ctx.stabilizerHeld,
+		StabilizerVOnly:       p.stabilizerEnabled && p.recentBandStore != nil,
+		Config:                &p.correctionCfg,
+		Resolver:              p.signalResolver,
+		Bursts:                p.cwBursts,
+		DecayPrior:            ctx.cwDecayPrior,
+		SetConfidence:         setResolverConfidence,
 	}
-	if cfg.CWBurstWPMEnabled && r.immediate && original == s.CWBurstFocal.Original &&
-		p.cwBursts.Retain(s.CWBurstFocal, winner) {
-		if snapshot, ok := p.cwDecayRetainsImmediate(ctx, key, r.admittedAt); ok {
-			setResolverConfidence(s, snapshot, true, original)
-			return cwBurstRetained
-		}
+	if p.temporal != nil && p.temporal.Enabled() {
+		in.TemporalHold = p.temporal.decoder
 	}
-	return ""
+	if ctx.ctyDB != nil {
+		// Pointers to long-lived owners: nothing is allocated per decision.
+		in.LicenseDB, in.LicenseContext = ctx.ctyDB, p.metaCache
+		in.OriginalLicenseRejected = cwOriginalLicenseRejected
+		in.ProbeLicenseRejected = cwProbeLicenseRejected
+	}
+	return in
+}
+
+// cwLicenseCache recovers the pipeline's metadata cache; nil when absent.
+func cwLicenseCache(context any) *callMetaCache {
+	if cache, ok := context.(*callMetaCache); ok {
+		return cache
+	}
+	return nil
+}
+
+func cwOriginalLicenseRejected(db *cty.CTYDatabase, context any, s *spot.Spot, original string) bool {
+	cache := cwLicenseCache(context)
+	return replacementLicenseRejected(s, original, db, cache)
+}
+
+func cwProbeLicenseRejected(db *cty.CTYDatabase, context any, probe *spot.Spot) bool {
+	cache := cwLicenseCache(context)
+	return applyLicenseGate(probe, db, cache, nil)
 }
