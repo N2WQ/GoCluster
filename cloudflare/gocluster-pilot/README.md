@@ -125,17 +125,18 @@ and Unknown appear when needed so every station belongs to one badge.
 Click a badge to list its stations in Spots, subject to your row limit.
 Clear the continent filter with ×.
 
-A lightning bolt and a bold call mark a station that is active: its latest
-report reached your browser less than three minutes ago. A newer spot starts
-the three minutes again. The header counts them, for example **18 of 43
-active**; select that button to see only active stations, and again to see all.
-Hover over a station to see when it was last spotted. The bolt shows who is
-being spotted and does not prove who is calling: it can stay up to three minutes
-after a station leaves, a weak station can lose it while still calling, and all
-bolts go out within three minutes if the connection drops or live spots are
-paused. The frequency range beside the button is left out where it does not fit;
-hover over the band name to read it. See
-[ADR-0454](../../docs/decisions/ADR-0454-active-station-bolts.md).
+A bold call at full strength marks a station that is active: its latest report
+reached your browser less than three minutes ago. After that the row fades, and
+it fades further after six minutes. A newer spot brings it back. The header
+counts the active stations, for example **18 of 43 active**; select that button
+to see only those, and again to see all. Hover over a station to see when it was
+last spotted. This shows who is being spotted and does not prove who is calling:
+a station can look active for up to three minutes after it leaves, a weak one can
+fade while still calling, and every row fades within three minutes if the
+connection drops or live spots are paused. The frequency range beside the button
+is left out where it does not fit; hover over the band name to read it. See
+[ADR-0454](../../docs/decisions/ADR-0454-active-station-bolts.md) and
+[ADR-0455](../../docs/decisions/ADR-0455-bandmap-fade-replaces-bolts.md).
 
 Fold the Openings section to one line with its eye button, and use the button
 again to show it. The browser remembers this for every band. The folded line

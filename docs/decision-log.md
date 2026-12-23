@@ -27,7 +27,8 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ADR-0454 | Active stations on the bandmap | Accepted | 2026-12-23 | console, ui | none | none | [ADR-0454](decisions/ADR-0454-active-station-bolts.md) |
+| ADR-0455 | Bandmap rows fade when a station stops being active | Accepted | 2026-12-23 | console, ui | ADR-0454 (partially supersedes) | none | [ADR-0455](decisions/ADR-0455-bandmap-fade-replaces-bolts.md) |
+| ADR-0454 | Active stations on the bandmap | Accepted (partially superseded) | 2026-12-23 | console, ui | none | ADR-0455 (partially supersedes) | [ADR-0454](decisions/ADR-0454-active-station-bolts.md) |
 | ADR-0453 | Sparse 160m CW blend | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | none | none | [ADR-0453](decisions/ADR-0453-160m-cw-sparse-blend.md) |
 | ADR-0452 | Generated Replay traffic and guide pictures | Accepted | 2026-12-22 | console, website | none | none | [ADR-0452](decisions/ADR-0452-generated-replay-and-pictures.md) |
 | ADR-0451 | One type and corner scale and named console colours | Accepted | 2026-12-22 | console, ui | none | none | [ADR-0451](decisions/ADR-0451-console-style-scale.md) |

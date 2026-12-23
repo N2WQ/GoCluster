@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-23
 - Decision Origin: Design
+- Superseded in part by: [ADR-0455](ADR-0455-bandmap-fade-replaces-bolts.md) for the bolt, the dark leader line and fading by report time.
 
 ## Context
 

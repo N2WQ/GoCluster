@@ -1088,8 +1088,7 @@ select.txt { appearance: auto; }
 .bm-chips { display: flex; gap: 3px; }
 .bm-chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: var(--r-sm); padding: 2px 6px; font: 600 var(--fs-s) var(--font); }
 .bm-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.bm-active-btn { display: inline-flex; align-items: center; gap: 4px; padding-block: 1px; white-space: nowrap; }
-.bm-bolt { flex: none; }
+.bm-active-btn { padding-block: 1px; white-space: nowrap; }
 .bm-zoom { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
 .bm-zoom button { border: 0; background: transparent; width: 22px; height: 22px; display: grid; place-items: center; font: 700 var(--fs-s)/1 var(--mono); color: var(--text); }
 .bm-zoom button:hover:not(:disabled) { background: var(--sunken); }
@@ -1100,17 +1099,8 @@ select.txt { appearance: auto; }
 .bm-vtick { position: absolute; left: 0; right: 0; transform: translateY(-50%); display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; font: var(--data-size)/1 var(--mono); color: var(--soft); pointer-events: none; }
 .bm-vtick::after { content: ""; position: absolute; right: 0; width: 5px; height: 1px; background: var(--line-2); }
 .bm-vsvg { position: absolute; left: var(--axis-extra); top: 0; width: calc(100% - var(--axis-extra)); pointer-events: none; }
-/* Active stations (ADR-0454): the bolt sits left of the row, so it takes no
-   width from the call, and the leader ends just short of it. */
-.bm-lead { stroke: var(--line-2); opacity: .55; }
-.bm-lead.on { stroke: var(--text); opacity: .8; }
-.bm-vspot .bm-bolt { position: absolute; left: -9px; color: var(--text); }
+/* Active stations (ADR-0454, ADR-0455); the others fade by .age-mid and .age-old. */
 .bm-vspot.bm-active .bm-vcall { font-weight: 700; }
-/* Forced colours do not reach SVG, so name the system colour here. */
-@media (forced-colors: active) {
-  .bm-lead.on { stroke: CanvasText; }
-  .bm-vspot .bm-bolt { color: CanvasText; }
-}
 /* Overview strip beside the map, then the stretched map itself (ADR-0437). */
 .bm-body { flex: 1; display: flex; min-height: 0; }
 .bm-overview { position: relative; flex: none; width: 14px; border-right: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; touch-action: none; }
