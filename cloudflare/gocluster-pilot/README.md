@@ -124,6 +124,19 @@ The total includes stations outside the visible scroll area. Antarctica
 and Unknown appear when needed so every station belongs to one badge.
 Click a badge to list its stations in Spots, subject to your row limit.
 Clear the continent filter with ×.
+
+A lightning bolt and a bold call mark a station that is active: its latest
+report reached your browser less than three minutes ago. A newer spot starts
+the three minutes again. The header counts them, for example **18 of 43
+active**; select that button to see only active stations, and again to see all.
+Hover over a station to see when it was last spotted. The bolt shows who is
+being spotted and does not prove who is calling: it can stay up to three minutes
+after a station leaves, a weak station can lose it while still calling, and all
+bolts go out within three minutes if the connection drops or live spots are
+paused. The frequency range beside the button is left out where it does not fit;
+hover over the band name to read it. See
+[ADR-0454](../../docs/decisions/ADR-0454-active-station-bolts.md).
+
 Fold the Openings section to one line with its eye button, and use the button
 again to show it. The browser remembers this for every band. The folded line
 counts the stations on every continent card. A continent you clicked stays in

@@ -2996,9 +2996,9 @@ test("paired rails share search, edited rules and Unknown focus when a band drop
 
 async function checkRail(page, total) {
   await page.waitForFunction(n => {
-    const count = document.querySelector(".bm-rtop .muted")?.textContent;
+    const count = document.querySelector(".bm-active-btn")?.textContent;
     const badges = [...document.querySelectorAll(".op-card-top .n")];
-    return count?.startsWith(n + " stn") && badges.length >= 6 &&
+    return count?.endsWith(" of " + n + " active") && badges.length >= 6 &&
       badges.reduce((sum, el) => sum + (Number(el.textContent) || 0), 0) === n;
   }, total);
 }
@@ -3851,6 +3851,257 @@ test("bandmap rows are unboxed, one line for four-letter modes, and fit worst-ca
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
   assert.equal(await page.locator(".bm-vspot:focus-visible").evaluate(el => getComputedStyle(el).zIndex), "6");
+});
+
+// ------------------------------------------------ active stations (ADR-0454)
+const activeButton = page => page.locator(".bm-active-btn");
+const boltCalls = page => page.locator(".bm-vspot:has(.bm-bolt)").evaluateAll(els => els.map(el => el.dataset.call).sort());
+// Move the page clock, then wait past the console's own once-a-second redraw.
+async function atTime(page, ms) {
+  await page.clock.setFixedTime(ms);
+  await page.waitForTimeout(1200);
+}
+
+test("a bolt lasts three minutes from arrival, whatever the report's own stamp says", async t => {
+  const page = await repeatPage(t);
+  const base = Date.UTC(2026, 11, 14, 12, 30), minute = String(BigInt(base) * 1_000_000n);
+  await atTime(page, base + 55000);
+  // W1MIN is stamped 12:30:00 and arrives at 12:30:55. W1SEC has full seconds.
+  await feedReports(page, [mapReport("W1MIN", "20m", 14010, { timeNs: minute }), mapReport("W1SEC", "20m", 14020, { age: 0 })]);
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="W1MIN"]').waitFor();
+  // Fading keeps using report time: W1MIN is 125 s old by its stamp, W1SEC 70 s.
+  await atTime(page, base + 125000);
+  assert.deepEqual(await page.locator(".bm-vspot.age-mid").evaluateAll(els => els.map(el => el.dataset.call)), ["W1MIN"]);
+  const weight = call => page.locator(`.bm-vspot[data-call="${call}"] .bm-vcall`).evaluate(el => getComputedStyle(el).fontWeight);
+  await atTime(page, base + 55000 + 179000);
+  assert.deepEqual(await boltCalls(page), ["W1MIN", "W1SEC"]);
+  assert.equal(await activeButton(page).innerText(), "2 of 2 active");
+  assert.equal(await weight("W1MIN"), "700");
+  assert.equal(await page.locator(".bm-lead.on").count(), 2);
+  await atTime(page, base + 55000 + 180000);
+  assert.deepEqual(await boltCalls(page), []);
+  assert.equal(await activeButton(page).innerText(), "0 of 2 active");
+  assert.equal(await weight("W1MIN"), "400");
+  assert.equal(await page.locator(".bm-lead.on").count(), 0);
+  assert.equal(await page.locator(".bm-vspot").count(), 2);
+  // A second report with the same minute stamp relights the bolt. A report
+  // older than the plotted one does not, however late it arrives.
+  await feedReports(page, [mapReport("W1MIN", "20m", 14010, { timeNs: minute }), mapReport("W1SEC", "20m", 14020, { timeNs: minute })]);
+  await atTime(page, base + 55000 + 180000);
+  assert.deepEqual(await boltCalls(page), ["W1MIN"]);
+});
+
+test("the active button counts, filters and stays with the band view", async t => {
+  const page = await repeatPage(t);
+  const base = Date.UTC(2026, 11, 14, 12, 30);
+  await atTime(page, base);
+  await feedReports(page, pile("K", "20m", 14005, 2, 60, "CW"));
+  await atTime(page, base + 200000);
+  await feedReports(page, [...pile("F", "20m", 14006, 4, 30, "CW"), ["G0AA", "40m", "CW", 1000, false, germanyDX, { freq: 7010 }]]);
+  await bandTile(page, "20m").click();
+  const button = activeButton(page), rows = page.locator(".bm-vspot");
+  await page.waitForFunction(() => document.querySelectorAll(".bm-vspot").length === 90);
+  await page.waitForTimeout(700); // the landing glide
+  assert.equal(await button.innerText(), "30 of 90 active");
+  assert.equal(await button.getAttribute("aria-pressed"), "false");
+  // The reader's row keeps its place while other rows go and come back.
+  const call = pileCall("F", 12);
+  await page.locator(".bm-vscroll").evaluate((el, call) => {
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    el.scrollTop = parseFloat(document.querySelector(`.bm-vspot[data-call="${call}"]`).style.top);
+  }, call);
+  await page.waitForTimeout(100);
+  const before = await rowOffset(page, call);
+  const cards = await page.locator(".op-card-top .n").allTextContents();
+  const strip = () => page.locator(".bm-overview canvas").evaluate(el => el.toDataURL());
+  const allStrip = await strip();
+  await button.click();
+  await page.waitForFunction(() => document.querySelectorAll(".bm-vspot").length === 30);
+  assert.ok((await rows.evaluateAll(els => els.map(el => el.dataset.call))).every(c => c.startsWith("F")));
+  assert.equal(await button.innerText(), "30 of 90 active");
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  assert.ok(Math.abs(await rowOffset(page, call) - before) < 1);
+  assert.deepEqual(await page.locator(".op-card-top .n").allTextContents(), cards);
+  await page.waitForTimeout(100);
+  assert.notEqual(await strip(), allStrip, "the overview strip shows what is plotted");
+  await button.click();
+  await page.waitForFunction(() => document.querySelectorAll(".bm-vspot").length === 90);
+  assert.ok(Math.abs(await rowOffset(page, call) - before) < 1);
+  // It stays on across bands and is off after leaving the band view.
+  await button.click();
+  await bandTile(page, "40m").click();
+  await page.locator('.bm-vspot[data-call="G0AA"]').waitFor();
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  assert.equal(await button.innerText(), "1 of 1 active");
+  await atTime(page, base + 200000 + 180000);
+  assert.equal(await button.innerText(), "0 of 1 active");
+  assert.equal(await rows.count(), 0);
+  await bandTile(page, "All").click();
+  await bandTile(page, "40m").click();
+  await page.locator('.bm-vspot[data-call="G0AA"]').waitFor();
+  assert.equal(await button.getAttribute("aria-pressed"), "false");
+  // The total follows the continent choice, as the station count did.
+  await feedReports(page, [["K5USA", "40m", "CW", 0, false, usaDX, { freq: 7020 }]]);
+  await page.waitForFunction(() => document.querySelector(".bm-active-btn").innerText === "1 of 2 active");
+  await page.evaluate(() => set({ focusCont: "NA" }));
+  await page.waitForFunction(() => document.querySelectorAll(".bm-vspot").length === 1);
+  assert.equal(await button.innerText(), "1 of 1 active");
+});
+
+test("bandmap hover text counts from arrival and follows its station", async t => {
+  const page = await repeatPage(t);
+  const base = Date.UTC(2026, 11, 14, 12, 30);
+  await atTime(page, base);
+  await feedReports(page, [mapReport("W1AA", "20m", 14010, { age: 40000 }), mapReport("W1BB", "20m", 14020, { age: 0 })]);
+  await bandTile(page, "20m").click();
+  const row = page.locator('.bm-vspot[data-call="W1AA"]'), tip = page.locator(".bm-tooltip:not(.bm-ov-tip)");
+  await row.waitFor();
+  await page.waitForTimeout(700); // the landing glide closes hover text
+  await row.hover();
+  assert.match(await tip.innerText(), /^W1AA - 14010\.\d+ kHz · DE .* · last spotted 0 s ago/);
+  for (const [ms, text] of [[59999, "59 s ago"], [60000, "1 min ago"], [119999, "1 min ago"], [179000, "2 min ago"]]) {
+    await atTime(page, base + ms);
+    assert.match(await tip.innerText(), new RegExp("last spotted " + text), String(ms));
+  }
+  // A new report of the station keeps the row, its focus and its hover text.
+  await row.focus();
+  await feedReports(page, [mapReport("W1AA", "20m", 14010, { age: 0 })]);
+  await atTime(page, base + 179000);
+  assert.match(await tip.innerText(), /last spotted 0 s ago/);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.call), "W1AA");
+  // Rows that change order keep the focus, whichever of them moves.
+  for (const [call, freq] of [["W1BB", 14005], ["W1AA", 14100], ["W1AA", 14002], ["W1AA", 14010]]) {
+    await feedReports(page, [mapReport(call, "20m", freq, { age: 0 })]);
+    await atTime(page, base + 179000);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.call), "W1AA", call + " to " + freq);
+  }
+  // Under "only active" an expiring row closes its hover text and hands
+  // keyboard focus to the button. The hover text does not return with the row.
+  await activeButton(page).evaluate(el => el.click());
+  await row.focus();
+  await row.hover();
+  await tip.waitFor();
+  await atTime(page, base + 179000 + 180000);
+  assert.equal(await row.count(), 0);
+  assert.equal(await tip.count(), 0);
+  assert.ok(await activeButton(page).evaluate(el => el === document.activeElement));
+  await page.mouse.move(5, 5);
+  await feedReports(page, [mapReport("W1AA", "20m", 14010, { age: 0 }), ...pile("K", "20m", 14020, .5, 60, "CW")]);
+  await row.waitFor();
+  assert.equal(await tip.count(), 0);
+  // The lowest visible row's text stays inside the window at every text size.
+  for (const textSize of ["normal", "xl"]) {
+    await page.evaluate(textSize => setPrefs({ textSize }), textSize);
+    await page.waitForTimeout(200);
+    const port = await page.locator(".bm-vscroll").boundingBox();
+    await page.mouse.move(port.x + port.width / 2, Math.min(port.y + port.height, 700) - 6);
+    await tip.waitFor();
+    const box = await tip.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 700, textSize + " " + JSON.stringify(box));
+    await page.mouse.move(5, 5);
+  }
+});
+
+test("scrolling a crowded active map never moves focus to the button", async t => {
+  const page = await repeatPage(t);
+  await feedReports(page, ["K", "W"].flatMap((p, i) => pile(p, "20m", 14005 + i * 100, .4, 240, "CW")));
+  await bandTile(page, "20m").click();
+  await activeButton(page).click();
+  await page.waitForFunction(() => document.querySelector(".bm-active-btn").innerText === "480 of 480 active");
+  await page.waitForTimeout(700); // the landing glide
+  await page.locator(".bm-vspot").first().focus();
+  await page.locator(".bm-vscroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.waitForFunction(() => !document.querySelector('.bm-vspot[data-call="K0AA"]'));
+  await page.waitForTimeout(200);
+  assert.equal(await activeButton(page).evaluate(el => el === document.activeElement), false);
+});
+
+test("bolts sit level with the call, clear of it and the axis, and the header never clips its button", async t => {
+  const page = await repeatPage(t, 1400);
+  await feedReports(page, [
+    mapReport("VP2MXYZ", "20m", 14025, { mode: "CW" }),
+    ["W1SPL", "20m", "CW", 1000, false, [], { freq: 14030, comment: "UP 2" }],
+    ...pile("K", "20m", 14040, .5, 118, "CW"),
+    ["W2VHF", "2m", "CW", 1000, false, [], { freq: 144050 }],
+  ]);
+  await page.evaluate(() => {
+    cluster.cfg.settings.grid = "EN61";
+    for (const s of cluster.sample) if (s.dxCall === "W1SPL") { s.clubRank = 7; s.clubScope = "world"; }
+    cluster.whoView = () => ({ bands: new Map([["20m", { byAdif: new Map([[291, 3]]), total: 3 }]]), labels: { 291: "K" }, windowMin: 10, countries: 1 });
+    cluster.changed();
+  });
+  await bandTile(page, "20m").click();
+  await page.locator('.bm-vspot[data-call="W1SPL"] .ear-mark').waitFor();
+  const look = () => page.evaluate(() => {
+    const box = el => el.getBoundingClientRect(), zoom = box(document.querySelector(".bm-overview")).width / 14;
+    const axis = box(document.querySelector(".bm-vaxis")).right;
+    const svg = box(document.querySelector(".bm-vsvg")).top;
+    const leads = [...document.querySelectorAll(".bm-lead.on")].map(el => ({ x: box(el).right, y: Number(el.getAttribute("d").split(" ").at(-1)) * zoom + svg }));
+    const rows = [...document.querySelectorAll(".bm-vspot")].slice(0, 6).map((el, i) => {
+      const bolt = box(el.querySelector(".bm-bolt")), call = el.querySelector(".bm-vcall"), first = box(call.previousElementSibling.matches(".bm-bolt") ? call : call.previousElementSibling);
+      const mid = bolt.top + bolt.height / 2, c = box(call);
+      return { call: el.dataset.call, axis: (bolt.left - axis) / zoom, text: (first.left - bolt.right) / zoom, level: (mid - (c.top + c.height / 2)) / zoom,
+        lead: (mid - leads[i].y) / zoom, gap: (bolt.left - leads[i].x) / zoom, clipped: call.scrollWidth > call.clientWidth };
+    });
+    const top = document.querySelector(".bm-rtop"), r = box(top), h2 = box(top.children[0]), button = box(top.children[1]), slot = box(top.children[2]), range = box(top.children[2].lastElementChild);
+    return { rows, wrapped: button.top >= h2.bottom - 1, whole: button.right <= r.right + 1 && top.children[1].scrollWidth <= top.children[1].clientWidth + 1 && top.children[0].scrollWidth <= top.children[0].clientWidth + 1,
+      range: range.bottom <= slot.bottom + 1 && range.left >= slot.left - 1 && range.right <= slot.right + 1 ? "shown" : range.top >= slot.bottom - 1 ? "hidden" : "cut" };
+  });
+  await page.evaluate(() => choosePhonePane("bandmap"));
+  const seen = {};
+  for (const [name, width, prefs, cont, wraps] of [["wide", 1400, {}, ""], ["wide-cont", 1400, {}, "NA"], ["narrow", 1024, {}, ""], ["narrow-cont", 1024, {}, "NA"],
+    ["large", 1400, { textSize: "xl" }, ""], ["phone", 360, { phonePane: "bandmap" }, ""], ["phone-cont", 360, {}, "NA"],
+    ["tiny", 320, {}, ""], ["tiny-worst", 320, { textSize: "xl" }, "NA", true]]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(({ prefs, cont }) => { setPrefs({ textSize: "normal", ...prefs }); set({ focusCont: cont }); }, { prefs, cont });
+    await page.waitForTimeout(200);
+    const got = await look(), detail = name + " " + JSON.stringify(got);
+    seen[name] = got.range;
+    assert.ok(got.whole && got.range !== "cut", detail);
+    if (!wraps) assert.equal(got.wrapped, false, detail);
+    for (const r of got.rows) {
+      assert.ok(r.axis >= 2 && r.text >= .5 && r.gap >= .5 && Math.abs(r.level) <= 1.5 && Math.abs(r.lead) <= 1 && (wraps || !r.clipped), name + " " + JSON.stringify(r));
+    }
+  }
+  assert.equal(seen.wide, "shown");
+  // Around the width where the button just fits, the range never takes a line.
+  await page.evaluate(() => { setPrefs({ textSize: "xl" }); set({ focusCont: "NA" }); });
+  for (let width = 340; width <= 400; width += 3) {
+    await page.setViewportSize({ width, height: 800 });
+    const [head, button] = await page.locator(".bm-rtop").evaluate(el => [el, el.children[1]].map(e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; }));
+    assert.ok(head[1] - button[1] < 6, "empty header line at " + width);
+  }
+  assert.equal(seen["narrow-cont"], "hidden");
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.evaluate(() => { setPrefs({ textSize: "normal" }); set({ focusCont: "" }); });
+  await bandTile(page, "2m").click();
+  await page.locator('.bm-vspot[data-call="W2VHF"] .bm-bolt').waitFor();
+  const vhf = await look();
+  assert.ok(vhf.whole && !vhf.wrapped && vhf.range !== "cut" && vhf.rows[0].axis >= 2, JSON.stringify(vhf));
+  assert.match(await page.locator(".bm-rtop h2").getAttribute("title"), /^\d+–\d+ kHz$/);
+  // Windows high contrast replaces colours. Compare drawn pixels, not markup.
+  // The light theme's text colour would vanish on the dark system background.
+  await page.evaluate(() => setPrefs({ theme: "light" }));
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+  const light = colour => colour.match(/\d+/g).slice(0, 3).reduce((sum, v) => sum + Number(v), 0);
+  const drawn = await page.evaluate(() => {
+    const row = document.querySelector(".bm-vspot");
+    const back = getComputedStyle(document.querySelector(".bm-vscroll")).backgroundColor;
+    return { back, bolt: getComputedStyle(row.querySelector(".bm-bolt path")).fill, button: getComputedStyle(document.querySelector(".bm-active-btn .bm-bolt path")).fill, lead: getComputedStyle(document.querySelector(".bm-lead.on")).stroke };
+  });
+  for (const part of ["bolt", "button", "lead"]) assert.ok(Math.abs(light(drawn[part]) - light(drawn.back)) > 300, part + " " + JSON.stringify(drawn));
+  const bolt = await page.locator(".bm-vspot .bm-bolt").first().screenshot();
+  const shades = await page.evaluate(async data => {
+    const img = new Image(); img.src = "data:image/png;base64," + data; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data, lum = [];
+    for (let i = 0; i < px.length; i += 4) lum.push(px[i] + px[i + 1] + px[i + 2]);
+    return Math.max(...lum) - Math.min(...lum);
+  }, bolt.toString("base64"));
+  assert.ok(shades > 300, "bolt pixels blend into the background: " + shades);
+  assert.equal(await page.locator(".bm-vspot").first().getByRole("img", { name: "Active now" }).count(), 1);
 });
 
 test("rolling repeats use receipt time through delays, exact timeout and new activity", async t => {

@@ -1077,12 +1077,19 @@ select.txt { appearance: auto; }
 
 .bm-rail { width: 314px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--surface); }
 .bm-rail-head { display: flex; flex-direction: column; gap: 7px; padding: 10px 10px 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
-.bm-rtop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.bm-rtop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* The range takes the room left on its line. The empty first item makes a range
+   that does not fit wrap to a second line, which is clipped whole. The margin
+   cancels the header's gap, so an empty range never needs a line of its own. */
+.bm-range { flex: 1 1 0; min-width: 0; margin-left: -6px; height: 18px; line-height: 18px; display: flex; flex-wrap: wrap; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
+.bm-range i { width: 7px; height: 18px; }
 .bm-rtop h2 { font: 700 var(--data-size) var(--font); display: flex; align-items: center; gap: 6px; }
 .bm-controls { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .bm-chips { display: flex; gap: 3px; }
 .bm-chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: var(--r-sm); padding: 2px 6px; font: 600 var(--fs-s) var(--font); }
 .bm-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.bm-active-btn { display: inline-flex; align-items: center; gap: 4px; padding-block: 1px; white-space: nowrap; }
+.bm-bolt { flex: none; }
 .bm-zoom { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
 .bm-zoom button { border: 0; background: transparent; width: 22px; height: 22px; display: grid; place-items: center; font: 700 var(--fs-s)/1 var(--mono); color: var(--text); }
 .bm-zoom button:hover:not(:disabled) { background: var(--sunken); }
@@ -1093,6 +1100,17 @@ select.txt { appearance: auto; }
 .bm-vtick { position: absolute; left: 0; right: 0; transform: translateY(-50%); display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; font: var(--data-size)/1 var(--mono); color: var(--soft); pointer-events: none; }
 .bm-vtick::after { content: ""; position: absolute; right: 0; width: 5px; height: 1px; background: var(--line-2); }
 .bm-vsvg { position: absolute; left: var(--axis-extra); top: 0; width: calc(100% - var(--axis-extra)); pointer-events: none; }
+/* Active stations (ADR-0454): the bolt sits left of the row, so it takes no
+   width from the call, and the leader ends just short of it. */
+.bm-lead { stroke: var(--line-2); opacity: .55; }
+.bm-lead.on { stroke: var(--text); opacity: .8; }
+.bm-vspot .bm-bolt { position: absolute; left: -9px; color: var(--text); }
+.bm-vspot.bm-active .bm-vcall { font-weight: 700; }
+/* Forced colours do not reach SVG, so name the system colour here. */
+@media (forced-colors: active) {
+  .bm-lead.on { stroke: CanvasText; }
+  .bm-vspot .bm-bolt { color: CanvasText; }
+}
 /* Overview strip beside the map, then the stretched map itself (ADR-0437). */
 .bm-body { flex: 1; display: flex; min-height: 0; }
 .bm-overview { position: relative; flex: none; width: 14px; border-right: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; touch-action: none; }
@@ -1116,7 +1134,7 @@ select.txt { appearance: auto; }
 .bm-vspot.sel { background: var(--row-sel); box-shadow: inset 2px 0 0 var(--accent); z-index: 5; }
 .bm-vspot:focus-visible { z-index: 6; }
 .bm-vspot.watch { background: var(--warn-soft); }
-.bm-vcall { font: 600 var(--data-size) var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.bm-vcall { font: 400 var(--data-size) var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .bm-vaz { font: 500 var(--data-size) var(--mono); color: var(--muted); flex: none; }
 .bm-vmode { font: 600 var(--data-size) var(--mono); color: var(--soft); flex: none; }
 .bm-tooltip { max-width: min(304px, 95vw); overflow-wrap: anywhere; position: fixed; z-index: 80; pointer-events: none; padding: 6px 9px; border-radius: var(--r-sm); background: var(--tip); color: var(--tip-text); border: 1px solid var(--white-a18); box-shadow: var(--shadow-lg); font: 500 var(--data-size)/1.35 var(--mono); }

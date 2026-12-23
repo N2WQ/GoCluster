@@ -5711,7 +5711,7 @@ const BM_TICK_STEPS = [1, 2, 5, 10, 25, 50, 100];
 const BM_TICK_GAP = 18;
 const BM_TICK_REQUIRED = 60;
 const BM_COMPACT_QUERY = "(width > 760px) and (pointer: fine)";
-const bandMapRowHeights = compact => compact ? { one: 20, two: 38 } : { one: 24, two: 46 };
+const bandMapRowHeights = compact => compact ? { one: 20, two: 38, call: 10 } : { one: 24, two: 46, call: 12 }; // call: the middle of a two-line row's first line
 const bandMapShownMode = m => !m || m === "UNKNOWN" ? "—" : m;
 const bandMapKey = s => s.dxCall + "@" + s.freq;
 
@@ -5833,6 +5833,20 @@ function continentLabel(c) {
 
 function railContinent(s) {
   return OPENINGS_CONT_SET.has(s.dxCont) || s.dxCont === "AN" ? s.dxCont : "?";
+}
+
+// A plotted station is active for three minutes after its report arrived here
+// (ADR-0454). Arrival, not s.t: RBN and human reports carry no seconds, so
+// their time can already be almost a minute old on arrival.
+const BM_ACTIVE_MS = 3 * 60e3;
+const bandMapActive = (s, now) => now - s.receivedAt < BM_ACTIVE_MS;
+function bandMapSince(s, now) {
+  const sec = Math.max(0, Math.floor((now - s.receivedAt) / 1000));
+  return Number.isNaN(sec) ? "" : "last spotted " + (sec < 60 ? sec + " s ago" : Math.floor(sec / 60) + " min ago");
+}
+// Filled with the text colour, so it stays visible in Windows high contrast.
+function ActiveBolt({ label, top }) {
+  return html`<svg class="bm-bolt" style=${top == null ? "" : `top:${top}px`} width="9" height="13" viewBox="0 0 9 13" role=${label ? "img" : null} aria-label=${label} aria-hidden=${label ? null : "true"}><path d="M5.8 0 L0 7.3 H3.9 L2.4 13 L9 5 H5 Z" fill="currentColor" /></svg>`;
 }
 
 // Select the winner before applying continent focus. Otherwise clicking a
@@ -5959,6 +5973,8 @@ function SingleBandView({ band, preview }) {
 function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes }) {
   const [zoom, setZoom] = useState(2);
   const [tip, setTip] = useState(null);
+  const [onlyActive, setOnlyActive] = useState(false);
+  const activeBtnRef = useRef(null);
   const scrollRef = useRef(null);
   const centerFreqRef = useRef(null);
   const layoutRef = useRef(null);
@@ -5968,7 +5984,9 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
   useEffect(() => { setTip(null); centerFreqRef.current = null; }, [band]);
   const toggleBmMode = k => setBmModes(m => ({ ...m, [k]: !m[k] }));
 
-  const { now, range, ordered } = rail;
+  const { now, range } = rail;
+  const active = rail.ordered.filter(s => bandMapActive(s, now));
+  const ordered = onlyActive ? active : rail.ordered;
   const focusCont = S.focusCont;
   const { lo, hi } = range;
   const scrollKey = band + "|" + lo;
@@ -5982,8 +6000,8 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
   // A second line only for rows whose readings can crowd the call: a split,
   // or a bearing with a ranked club glyph, the 2m axis or a mode over four
   // characters. Placement and CSS read the same row heights.
+  const heights = bandMapRowHeights(compact);
   const items = useMemo(() => {
-    const heights = bandMapRowHeights(compact);
     return ordered.slice().sort((a, b) => a.freq - b.freq || (a.dxCall < b.dxCall ? -1 : a.dxCall > b.dxCall ? 1 : 0)).map(s => {
       const split = parseSplit(s.comment);
       const bearing = shortPath(userGrid, s.dxGrid || "")?.bearing;
@@ -6024,13 +6042,40 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
     if (crowded) setPage(Math.floor(port.scrollTop / pageHeight));
   };
 
-  const hoverText = (s, split, solar, az) => {
+  const hoverText = ({ s, split, az }) => {
+    const solar = spotSolarState(s, now), heard = whoHeard(s), since = bandMapSince(s, now);
     const snr = s.snr != null ? `${fmtReport(s)} dB` : "—";
     const parts = [`${fmtFreq(s.freq)} kHz`, `DE ${s.deCall}`, snr, az || "—"];
     if (split) parts.push(split.detail);
     if (solar) parts.push(solar.label);
-    return parts.join(" · ");
+    if (since) parts.push(since);
+    if (heard) parts.push(heard.text);
+    return s.dxCall + " - " + parts.join(" · ");
   };
+  // The hover text follows its station, so its age keeps counting, and closes
+  // when the station is no longer plotted.
+  const tipItem = tip && placed.find(item => item.s.dxCall === tip.call);
+  const tipRef = useRef(null);
+  useLayoutEffect(() => {
+    if (tip && !tipItem) { highlightCall(null); setTip(null); }
+    // Keep the whole text above the window's bottom edge, at any text size.
+    const box = tipRef.current;
+    if (!box) return;
+    box.style.top = tip.y + "px";
+    const r = box.getBoundingClientRect(), over = r.bottom + 8 - window.innerHeight;
+    if (over > 0) box.style.top = Math.max(8, tip.y - over * box.offsetHeight / r.height) + "px";
+  });
+  // Moving or removing a focused row drops keyboard focus. Note the station
+  // before this render, then return to its row, or to the button when the
+  // station has just expired under "only active".
+  const focusedCall = el?.contains(document.activeElement) ? document.activeElement.dataset.call : null;
+  useLayoutEffect(() => {
+    if (!focusedCall || document.activeElement !== document.body) return;
+    const row = el.querySelector(`[data-call="${CSS.escape(focusedCall)}"]`);
+    if (row) row.focus({ preventScroll: true });
+    // Still plotted but not drawn: a crowded map scrolled away from it.
+    else if (onlyActive && !ordered.some(s => s.dxCall === focusedCall) && rail.ordered.some(s => s.dxCall === focusedCall)) activeBtnRef.current?.focus({ preventScroll: true });
+  });
   const steps = [1, 2, 4, 8, 16];
   const stepZoom = dir => {
     motion.stop();
@@ -6075,8 +6120,9 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
   return html`<aside class=${cls("bm-rail", !compact && "bm-touch")} aria-label=${"Bandmap for " + band}>
     <div class="bm-rail-head">
       <div class="bm-rtop">
-        <h2><span class="bdot" style=${`--bc:${BAND_COLOR[band] || "var(--accent)"}`}></span>${band}${focusCont ? html`<button type="button" class="bm-cont-pill" title=${"Clear " + focusCont + " filter"} onClick=${() => set({ focusCont: "", openingFocus: null })}>${focusCont} ×</button>` : null}</h2>
-        <span class="muted small mono">${ordered.length} stn · ${lo}–${hi}</span>
+        <h2 title=${`${lo}–${hi} kHz`}><span class="bdot" style=${`--bc:${BAND_COLOR[band] || "var(--accent)"}`}></span>${band}${focusCont ? html`<button type="button" class="bm-cont-pill" title=${"Clear " + focusCont + " filter"} onClick=${() => set({ focusCont: "", openingFocus: null })}>${focusCont} ×</button>` : null}</h2>
+        <button type="button" ref=${activeBtnRef} class=${cls("bm-chip bm-active-btn", onlyActive && "on")} aria-pressed=${onlyActive ? "true" : "false"} title=${onlyActive ? "Show all stations" : "Show only stations spotted in the last 3 minutes"} onClick=${() => setOnlyActive(v => !v)}><${ActiveBolt} />${active.length} of ${rail.ordered.length} active</button>
+        <span class="bm-range muted small mono"><i></i><span>${lo}–${hi}</span></span>
       </div>
       <div class="bm-controls">
         <div class="bm-chips" role="group" aria-label="Mode filter">
@@ -6103,20 +6149,25 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
           </div>
           <svg class="bm-vsvg" height=${totalH} style=${`height:${totalH}px`} aria-hidden="true">
             ${ticks.map(t => html`<line key=${"g" + t.f} class="bm-vgrid" x1="52" x2="100%" y1=${t.y.toFixed(1)} y2=${t.y.toFixed(1)} />`)}
-            ${visible.map(({ s, trueY, center }) => html`<path key=${s.id} d=${`M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke="var(--line-2)" stroke-width="1" opacity=".55" />`)}
+            ${visible.map(({ s, trueY, center, pillY, stacked }) => {
+              const on = bandMapActive(s, now), boltY = (pillY + (stacked ? heights.call : heights.one / 2)).toFixed(1);
+              return html`<path key=${s.id} class=${cls("bm-lead", on && "on")} d=${on ? `M 52 ${trueY.toFixed(1)} L 54 ${trueY.toFixed(1)} L 57 ${boltY}` : `M 52 ${trueY.toFixed(1)} L 59 ${trueY.toFixed(1)} L 64 ${center.toFixed(1)} L 68 ${center.toFixed(1)}`} fill="none" stroke-width="1" />`;
+            })}
           </svg>
           ${visible.map(({ s, pillY, stacked, split, az }) => {
+            const on = bandMapActive(s, now);
             const isWatch = watchHit(s.dxCall);
             const isSel = S.selSpot && S.selSpot.id === s.id;
             const ageMs = now - s.t;
             const ageCls = ageMs > 360_000 ? "age-old" : ageMs > 120_000 ? "age-mid" : "";
             const solar = spotSolarState(s, now);
             const heard = whoHeard(s);
-            const text = s.dxCall + " - " + hoverText(s, split, solar, az) + (heard ? " · " + heard.text : "");
-            return html`<button type="button" key=${s.id} data-call=${s.dxCall} class=${cls("bm-vspot", stacked && "stacked", isWatch && "watch", isSel && "sel", ageCls)} style=${`top:${pillY}px`}
-              onMouseEnter=${e => { highlightCall(s.dxCall); const r = e.currentTarget.getBoundingClientRect(); setTip({ text, x: Math.min(window.innerWidth - 320, r.right + 8), y: Math.max(8, r.top - 2) }); }}
+            // Keyed by call: a new report of the station keeps its row, focus and hover.
+            return html`<button type="button" key=${s.dxCall} data-call=${s.dxCall} class=${cls("bm-vspot", on && "bm-active", stacked && "stacked", isWatch && "watch", isSel && "sel", ageCls)} style=${`top:${pillY}px`}
+              onMouseEnter=${e => { highlightCall(s.dxCall); const r = e.currentTarget.getBoundingClientRect(); setTip({ call: s.dxCall, x: Math.min(window.innerWidth - 320, r.right + 8), y: Math.max(8, r.top - 2) }); }}
               onMouseLeave=${() => { highlightCall(null); setTip(null); }}
               onClick=${() => { setTip(null); set({ selSpot: s, drawer: "spot" }); }}>
+              ${on ? html`<${ActiveBolt} label="Active now" top=${(stacked ? heights.call : heights.one / 2) - 7} />` : null}
               ${showClubOnBm ? html`<${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} />` : null}
               <span class="bm-vcall">${s.dxCall}</span>${heard ? html`<${EarMark} size=${11} heard=${heard} />` : null}
               ${split ? html`<span class="bm-vsplit" title=${split.detail}>${split.tag}</span>` : null}
@@ -6131,7 +6182,7 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
         </div>
       </div>
     </div>
-    ${tip ? html`<div class="bm-tooltip show" role="tooltip" style=${`left:${tip.x}px;top:${tip.y}px`}>${tip.text}</div>` : null}
+    ${tipItem ? html`<div class="bm-tooltip show" ref=${tipRef} role="tooltip" style=${`left:${tip.x}px;top:${tip.y}px`}>${hoverText(tipItem)}</div>` : null}
   </aside>`;
 }
 
