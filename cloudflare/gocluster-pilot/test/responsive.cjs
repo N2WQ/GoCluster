@@ -1911,7 +1911,7 @@ test("Opening details keeps a paused list where it was", async t => {
   assert.equal(await top(), before);
 });
 
-// Spot ages, minute lines and History band search (ADR-0450).
+// Spot ages and History band search (ADR-0450).
 async function agePage(t, { grouped = true } = {}) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(5000);
@@ -1976,7 +1976,6 @@ test("A group's row shows arrival and its reports show their own time", async t 
   assert.equal(await page.locator('.repeat-summary[data-call="K1GRP"] .c-time').innerText(), "4s");
   await page.locator(".repeat-member").nth(1).waitFor();
   assert.deepEqual(await page.locator(".repeat-member .c-time").allInnerTexts(), ["2m", "3m"]);
-  assert.equal(await page.locator(".repeat-member.new-minute").count(), 0);
 });
 
 test("Ages advance without traffic", async t => {
@@ -1984,36 +1983,6 @@ test("Ages advance without traffic", async t => {
   await simulatedNode(page, 1);
   const first = await page.locator(".c-time").first().innerText();
   await page.waitForFunction(first => parseInt(document.querySelector(".c-time").innerText) >= parseInt(first) + 2, first, { timeout: 4500 });
-});
-
-test("A new arrival minute draws one line without moving rows", async t => {
-  for (const [density, small, height] of [["comfortable", false, 44], ["compact", false, 32], ["comfortable", true, 28]]) {
-    const page = await agePage(t);
-    await page.evaluate(([density, smallSpotRows]) => setPrefs({ density, smallSpotRows }), [density, small]);
-    const minute = Date.parse("2026-12-20T12:35:00Z");
-    for (const [id, call, arrival, reported] of [
-      [30, "K1A", minute - 2000, minute - 2000], [31, "K1B", minute - 1, minute - 1],
-      [32, "K1C", minute, minute], [33, "K1D", minute + 500, minute - 300000], [34, "K1E", minute + 900, minute + 900],
-    ]) {
-      await page.clock.setFixedTime(arrival);
-      await page.evaluate(([id, call, reported]) => report(id, call, reported), [id, call, reported]);
-      await page.evaluate(() => cluster.flushSpots());
-    }
-    await at(page, minute + 1000);
-    const rows = await page.locator(".stream .row").evaluateAll(list => list.map(el => [el.dataset.call, el.offsetHeight, getComputedStyle(el, "::after").content !== "none"]));
-    assert.deepEqual(rows.slice(0, 5).map(([call, , line]) => [call, line]), [["K1E", false], ["K1D", false], ["K1C", false], ["K1B", true], ["K1A", false]]);
-    assert.ok(rows.every(([, h]) => h === height), JSON.stringify(rows));
-    const tops = await page.locator(".stream .row").evaluateAll(list => list.map(el => el.getBoundingClientRect().top));
-    tops.slice(1).forEach((top, i) => assert.equal(Math.round(top - tops[i]), height));
-    // Windows high contrast replaces ordinary colours; the line must still stand out.
-    await page.emulateMedia({ forcedColors: "active" });
-    const [line, border, canvas] = await page.evaluate(() => {
-      const row = document.querySelector(".row.new-minute");
-      return [getComputedStyle(row, "::after").backgroundColor, getComputedStyle(row).borderBottomColor, getComputedStyle(document.body).backgroundColor];
-    });
-    assert.ok(line !== border && line !== canvas, `${line} ${border} ${canvas}`);
-    await page.emulateMedia({ forcedColors: "none" });
-  }
 });
 
 test("Ticking ages leave a paused list and a pressed row alone", async t => {

@@ -64,7 +64,7 @@ const SHOW = "MODE=CW,LSB,USB,UNKNOWN,RTTY,MSK144,PSK31,SSTV AND SOURCE=HUMAN,SK
       set({ connectOpen: false });
       records.filter(r => r[0] !== "s").forEach(feed);
       cluster.refreshConfig();
-      // Each spot arrives at its own time, so ages and minute lines are real.
+      // Each spot arrives at its own time, so ages are real.
       const clock = Date.now;
       for (const record of records) if (record[0] === "s") { const t = Number(BigInt(record[2]) / 1000000n); Date.now = () => t; feed(record); }
       Date.now = clock;

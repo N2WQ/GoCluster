@@ -46,7 +46,6 @@ test("Replay fills the list, band counts, Openings and bandmap, and Live keeps r
   // 350 ms a record. A 40 s stop on the way shows the list aging.
   await page.clock.runFor(40000);
   assert.match(await page.locator(".stream .c-time").first().innerText(), /^[0-2]s$/);
-  assert.ok(await page.locator(".stream .row.new-minute").count() >= 1, "no minute line");
   for (let i = 0; i < 12 && await page.evaluate(() => cluster.phase !== "replay-done"); i++) await page.clock.runFor(10000);
   await page.clock.runFor(1500);
   assert.equal(await page.evaluate(() => cluster.phase), "replay-done");

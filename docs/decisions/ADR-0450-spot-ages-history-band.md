@@ -27,9 +27,9 @@ The owner chose, on 2026-12-22:
    for the reports inside an open group.
 3. **Tick.** Ages advance on the redraw the console already does once a
    second. No timer is added.
-4. **Minute line.** A row whose arrival minute differs from the row above draws
-   a 1 px line over the border between them. Arrival is the list's order, so
-   lines never interleave. Row heights do not change.
+4. **No minute line.** The first version drew a thin line at each new UTC
+   minute. The owner had it removed the same day after using it: the ages are
+   enough.
 5. **History band.** With a band selected, a search sends
    `SH DX [call] <count> BAND <band>`. The status line names the band of the
    results shown, even after a later search fails. The startup search and the spot details search stay
@@ -41,9 +41,7 @@ The owner chose, on 2026-12-22:
    out the age.
 2. Ages from arrival on every row. A report delayed at its source would look
    new when grouping is off.
-3. Lines from the report time. Late reports would scatter lines through the
-   list.
-4. Keeping band buttons inside History. It changes what they do elsewhere.
+3. Keeping band buttons inside History. It changes what they do elsewhere.
 
 ## Consequences
 
@@ -57,8 +55,6 @@ on 40m" without a filter change.
 - A group's row can say `4s` and open to reports that say `3m`.
 - Ages from report time follow this computer's clock. A fast clock shows spots
   as older than they are.
-- A quiet list can have a line above almost every row.
-- With grouping off, a line can sit away from where the printed minute changes.
 - A node without band search answers in plain text, and History then keeps
   saying "Searching…" until the operator reconnects. GoCluster nodes have had
   it since 2026-10-08.
@@ -79,7 +75,7 @@ None for operators.
 id: spot-ages-history-band
 title: Spots show their age and History searches the selected band
 audience: [console, website]
-summary: Spots shows ages such as 38s for ten minutes, then UTC, with a thin line at each new minute; a History search covers only the band selected in the band strip.
+summary: Spots shows ages such as 38s for ten minutes, then UTC; a History search covers only the band selected in the band strip.
 reason: On a busy feed every row showed the same minute, and History ignored the selected band.
 operator_action: none
 impact: Hover over a time for full UTC. To search every band in History, select All first.
