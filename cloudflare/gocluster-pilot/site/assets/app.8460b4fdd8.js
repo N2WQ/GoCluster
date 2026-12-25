@@ -2155,7 +2155,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCP;
 //
 // Deployment settings are <meta> tags in index.html, so the page needs no
 // inline script: gocluster-socket-path (default /ws), gocluster-replay-url,
-// gocluster-startup-history and gocluster-access-check.
+// and gocluster-startup-history.
 "use strict";
 
 const CONN = (() => {
@@ -2164,7 +2164,6 @@ const CONN = (() => {
     socketPath: meta("gocluster-socket-path") || "/ws",
     replayUrl: meta("gocluster-replay-url") || "replay/session.jsonl",
     startupHistory: Math.max(0, Math.min(250, Number(meta("gocluster-startup-history") || 5) || 0)),
-    accessCheck: (meta("gocluster-access-check") || "on") !== "off", // Cloudflare Access in front of the page
   };
   function socketUrl() {
     const p = DEPLOY.socketPath.startsWith("/") ? DEPLOY.socketPath : "/" + DEPLOY.socketPath;
@@ -2261,7 +2260,7 @@ const CONN = (() => {
       this.session = null; this.ws = null;
       this.connectionAttempt = 0; this.liveSince = null;
       this.retry = { attempt: 0, timer: null, at: 0 };
-      this.manual = false; this.fatal = false; this.stale = false; this.accessExpired = false;
+      this.manual = false; this.fatal = false; this.stale = false; this.signInHint = false;
       this.pausedUntil = 0;
       this.writing = ""; this.needsReview = false;
       this.history = { status: "idle", note: "", command: "", pages: [], token: null, source: "" };
@@ -2311,7 +2310,7 @@ const CONN = (() => {
           switchDefaults: DATA.SWITCH_DEFAULTS, presetLimit: 20,
         },
         conn: {
-          mode: this.mode, phase: this.phase, error: this.error, stale: this.stale, accessExpired: this.accessExpired,
+          mode: this.mode, phase: this.phase, error: this.error, stale: this.stale, signInHint: this.signInHint,
           retryAt: this.retry.timer ? this.retry.at : 0, attempt: this.retry.attempt, maxAttempts: RETRY_DELAYS.length,
           configLoaded: !!c, cfgError: this.cfgError, activeDialect: c ? c.activeDialect : "", writing: this.writing, needsReview: this.needsReview,
           replay: this.replay ? { name: this.replay.name, generated: this.replay.generated, total: this.replay.total, done: this.replay.done } : null,
@@ -2330,7 +2329,7 @@ const CONN = (() => {
       if (this.ws) this.closeSocket();
       if (this.mode !== "live" || call !== this.loginCall) this.resetData();
       this.loginCall = call; LS.set("gcui.login", call);
-      this.mode = "live"; this.manual = false; this.fatal = false; this.accessExpired = false; this.error = null;
+      this.mode = "live"; this.manual = false; this.fatal = false; this.error = null;
       this.retry.attempt = 0;
       this.open();
     }
@@ -2372,7 +2371,6 @@ const CONN = (() => {
       if (ws) try { ws.close(1000, "bye"); } catch (e) { /* already closing */ }
     }
     onSocketGone(opened, code, reason) {
-      const attempt = this.connectionAttempt;
       this.finishLiveInterval();
       const s = this.session; this.session = null;
       if (s) s.close("connection lost");
@@ -2387,31 +2385,16 @@ const CONN = (() => {
       if (this.manual) { this.line("sys", "Disconnected."); this.setPhase("disconnected"); return; }
       if (this.fatal) { this.setPhase("failed"); return; }
       this.line("sys", `Connection closed${why}.`);
-      if (!opened) {
-        this.checkAccess().then(expired => {
-          if (attempt !== this.connectionAttempt || this.mode !== "live" || this.manual || this.fatal || this.ws) return;
-          if (expired) {
-            this.accessExpired = true;
-            this.error = { code: "access", message: "Your Cloudflare sign-in has expired." };
-            this.setPhase("disconnected");
-          } else this.scheduleRetry();
-        });
-      } else this.scheduleRetry();
+      // A failed handshake cannot tell us whether Access needs a new login.
+      // Offer help only on the protected origin. Never gate a retry on HTTP.
+      this.signInHint = !opened && location.origin === "https://gocluster-pilot.n2wq-api.workers.dev";
+      this.scheduleRetry();
     }
     // A brief successful login still spends a retry. Settle the current socket's
     // uninterrupted Live interval on exit, before deciding whether to retry.
     finishLiveInterval() {
       if (this.liveSince !== null && performance.now() - this.liveSince >= RETRY_RESET_MS) this.retry.attempt = 0;
       this.liveSince = null;
-    }
-    // A WebSocket to an Access-protected host fails without a status when the
-    // Access session has expired. A same-origin request shows the redirect.
-    async checkAccess() {
-      if (!this.deploy.accessCheck || !/^https?:$/.test(location.protocol)) return false;
-      try {
-        const r = await fetch(location.origin + "/", { method: "GET", cache: "no-store", redirect: "manual", credentials: "same-origin" });
-        return r.type === "opaqueredirect" || r.status === 401 || r.status === 403;
-      } catch (e) { return false; }
     }
     scheduleRetry() {
       if (this.mode !== "live" || this.manual || this.fatal || this.ws || this.retry.timer !== null) return;
@@ -2432,11 +2415,15 @@ const CONN = (() => {
       this.retry.timer = timer;
       this.setPhase("disconnected");
     }
-    cancelRetry() { if (this.retry.timer) clearTimeout(this.retry.timer); this.retry.timer = null; this.retry.at = 0; }
+    cancelRetry() {
+      if (this.retry.timer) clearTimeout(this.retry.timer);
+      this.retry.timer = null; this.retry.at = 0;
+      this.signInHint = false;
+    }
     retryNow() {
       if (!this.loginCall) return;
       this.cancelRetry();
-      this.manual = false; this.fatal = false; this.accessExpired = false; this.error = null; this.retry.attempt = 0;
+      this.manual = false; this.fatal = false; this.error = null; this.retry.attempt = 0;
       if (this.mode !== "live") this.resetData();
       this.mode = "live";
       if (this.ws) this.closeSocket();
@@ -2558,7 +2545,7 @@ const CONN = (() => {
       }
     }
     onLive() {
-      this.stale = false; this.error = null; this.accessExpired = false;
+      this.stale = false; this.error = null;
       this.line("sys", `Live on ${this.nodeCall || "the node"} as ${(this.hello && this.hello.login) || this.loginCall}.`);
       this.setPhase("live");
       // A new session always reloads the profile from the node.
@@ -6727,6 +6714,10 @@ function HistoryView() {
 }
 
 // ---------------------------------------------------------------- connection banner
+function SignInHint() {
+  return html`<span>If you need to sign in to Cloudflare again, <a href="/" target="_top" rel="noopener">reopen the console</a>.</span>`;
+}
+
 function ConnectionBanner() {
   const c = S.snap.conn;
   const [, tick] = useState(0);
@@ -6737,10 +6728,6 @@ function ConnectionBanner() {
     kind = "replay";
     body = html`<b>Replay</b> of <span class="mono">${c.replay ? c.replay.name : "a capture"}</span>: ${c.replay?.generated ? "generated spots" : "recorded data"}, not live.${c.replay ? ` ${c.replay.done} of ${c.replay.total} records${c.phase === "replay-done" ? ", finished" : ""}.` : ""}`;
     acts = [["Connect Live", openPanel], ["Stop replay", () => cluster.disconnect()]];
-  } else if (c.accessExpired) {
-    kind = "error";
-    body = html`Your Cloudflare sign-in has expired. <a href=${location.origin + "/"} target="_top" rel="noopener">Reopen the pilot page</a> to sign in again, then connect.`;
-    acts = [["Retry", () => cluster.retryNow()]];
   } else if (c.mode === "live" && c.phase === "failed") {
     kind = "error";
     body = html`${(c.error && c.error.message) || "The connection failed."}`;
@@ -6767,7 +6754,7 @@ function ConnectionBanner() {
   } else return null;
   return html`<div class=${"conn-banner " + kind} role=${kind === "error" ? "alert" : "status"}>
     <${Icon} name=${kind === "error" ? "error" : kind === "warn" ? "warn" : kind === "replay" ? "play" : "info"} size=${16} />
-    <span class="cb-text">${body}</span>
+    <span class="cb-text">${body}${c.signInHint ? html` <${SignInHint} />` : null}</span>
     ${acts.map(([l, fn]) => html`<button type="button" class="btn sm" onClick=${fn}>${l}</button>`)}
   </div>`;
 }
@@ -6778,7 +6765,6 @@ const ERROR_HELP = {
   "login-refused": call => `The cluster did not accept ${call}.`,
   "json-refused": () => "The cluster refused JSON mode.",
   version: () => "This cluster speaks a different JSON version.",
-  access: () => "Your Cloudflare sign-in has expired.",
   "gave-up": () => "The pilot's WebSocket bridge may not be running yet.",
 };
 function ConnectPanel() {
@@ -6836,7 +6822,8 @@ function ConnectPanel() {
           const st = stepState(i);
           return html`<li class=${"st-" + st}><span class="st-ic">${st === "done" ? html`<${Icon} name="check" size=${13} stroke=${2.6} />` : st === "now" ? html`<span class="spin"></span>` : null}</span>${label}</li>`;
         })}</ol>` : null}
-        ${failed || (c.mode === "live" && c.error) ? html`<div class="lint error" role="alert"><${Icon} name="error" size=${15} /><span>${ERROR_HELP[code] ? ERROR_HELP[code](S.snap.loginCall) + " " : ""}${c.error.message}${c.retryAt ? " Retrying automatically." : ""}${code === "access" ? html` <a href=${location.origin + "/"} target="_top" rel="noopener">Reopen the pilot page</a>.` : null}</span></div>` : null}
+        ${failed || (c.mode === "live" && c.error) ? html`<div class="lint error" role="alert"><${Icon} name="error" size=${15} /><span>${ERROR_HELP[code] ? ERROR_HELP[code](S.snap.loginCall) + " " : ""}${c.error.message}${c.retryAt ? " Retrying automatically." : ""}</span></div>` : null}
+        ${c.signInHint ? html`<p class="hint"><${SignInHint} /></p>` : null}
         ${c.phase === "live" ? html`<div class="btn-row"><span class="badge ok">Live</span><span class="muted small">as ${S.snap.loginCall} on ${S.snap.nodeCall}</span><span class="grow"></span><button type="button" class="btn ghost sm" onClick=${() => cluster.disconnect()}>Disconnect</button></div>` : null}
         <section class="cp-replay">
           <h3>Replay a capture</h3>

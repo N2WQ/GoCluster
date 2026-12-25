@@ -19,11 +19,21 @@ after(async () => { await browser?.close(); });
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
 const view = (page, name) => page.getByRole("link", { name, exact: true });
 
-async function openPage(t, viewport, touch = true) {
+async function openPage(t, viewport, touch = true, origin) {
   const page = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch });
   page.setDefaultTimeout(5000);
   t.after(() => page.close());
-  await page.goto(index);
+  if (origin) {
+    // Serve the real assets at the requested origin, entirely offline.
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname === "/") return route.fulfill({ path: path.join(site, "index.html") });
+      if (url.pathname.startsWith("/assets/")) return route.fulfill({ path: path.join(site, url.pathname) });
+      return route.abort();
+    });
+  }
+  await page.goto(origin || index);
   await page.getByRole("dialog", { name: "Connect to GoCluster" }).waitFor();
   return page;
 }
@@ -78,17 +88,26 @@ async function simulatedNode(page, count = 70, grid = "") {
 
 const legacyReplacement = "Another login with your call. This session is being closed (multiple logins are not allowed).";
 
-async function controlledConnection(t) {
-  const page = await openPage(t, { width: 1440, height: 900 }, false);
+const protectedOrigin = "https://gocluster-pilot.n2wq-api.workers.dev";
+
+async function controlledConnection(t, { origin = "https://ui.n2wq.com", form = false, response = "hang" } = {}) {
+  const page = await openPage(t, { width: 1440, height: 900 }, false, origin);
   const time = Date.parse("2026-11-24T00:00:00Z");
   await page.clock.install({ time: new Date(time) });
   await page.clock.pauseAt(new Date(time + 1000));
-  await page.evaluate(schemas => {
+  await page.evaluate(({ schemas, form, response }) => {
     window.sockets = [];
-    window.accessChecks = [];
+    window.probes = [];
+    window.fetch = async input => {
+      const url = new URL(input.url || input, location.href);
+      if (url.href === location.origin + "/visitor-ip") return Response.json({ ipv4: null });
+      window.probes.push(url.href);
+      if (response === "hang") return new Promise(() => {});
+      if (response === "redirect") return { type: "opaqueredirect", status: 0 };
+      return new Response(null, { status: response });
+    };
     Math.random = () => 0.5;
     cluster.deploy.startupHistory = 0;
-    cluster.checkAccess = () => new Promise(resolve => window.accessChecks.push(resolve));
     class ControlledSocket {
       constructor() { this.readyState = 0; window.sockets.push(this); }
       open() { this.readyState = 1; this.onopen(); }
@@ -101,13 +120,14 @@ async function controlledConnection(t) {
       }
       send(text) {
         if (!text.startsWith("GET YAML CONFIG")) return;
-        queueMicrotask(() => this.record(["yaml", JSON.stringify({
-          schema_version: 7, request_id: text.split(" ").at(-1), revision: "1",
-          configuration: { settings: { dialect: "go" }, filters: { go: {
+        this.reply = (revision, grid) => this.record(["yaml", JSON.stringify({
+          schema_version: 7, request_id: text.split(" ").at(-1), revision,
+          configuration: { settings: { dialect: "go", grid }, filters: { go: {
             include_beacons: "DEFAULT", allow_wwv: "DEFAULT", allow_wcy: "DEFAULT", allow_announce: "DEFAULT",
             allow_self: "DEFAULT", allow_toxic: "DEFAULT", rules: [],
           } } },
-        })]));
+        })]);
+        if (!this.holdProfile) queueMicrotask(() => this.reply("1", "FN31"));
       }
     }
     window.WebSocket = ControlledSocket;
@@ -124,11 +144,128 @@ async function controlledConnection(t) {
       socket.message("K1ABC-7 de N0DE-1>");
       window.finishJSONLogin();
     };
-    cluster.connectLive("K1ABC-7");
-    set({ connectOpen: false });
-  }, capture.filter(row => row[0] === "schema"));
+    if (!form) {
+      cluster.connectLive("K1ABC-7");
+      set({ connectOpen: false });
+    }
+  }, { schemas: capture.filter(row => row[0] === "schema"), form, response });
+  if (form) {
+    await page.getByLabel("Callsign with SSID").fill("K1ABC-7");
+    await button(page.getByRole("dialog"), "Connect").click({ force: true });
+  }
   return page;
 }
+
+async function expectRetry(page, delay, count) {
+  await page.clock.runFor(delay - 1);
+  assert.deepEqual(await page.evaluate(() => [sockets.length, probes, !!cluster.snapshot().conn.retryAt]), [count, [], true]);
+  await page.clock.runFor(1);
+  assert.equal(await page.evaluate(() => sockets.length), count + 1);
+}
+
+for (const [origin, response, hint] of [
+  ["https://ui.n2wq.com", "hang", false],
+  [protectedOrigin, "redirect", true],
+  ["https://abc-gocluster-pilot.n2wq-api.workers.dev", 403, false],
+  [protectedOrigin + ":8443", 401, false],
+  [protectedOrigin.replace("https:", "http:"), "hang", false],
+  ["http://127.0.0.1:8000", 403, false],
+]) {
+  test("pre-open failure retries without a probe at " + origin, async t => {
+    const page = await controlledConnection(t, { origin, response, form: true });
+    if (hint) await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => sockets[0].drop());
+    await page.clock.runFor(50);
+    assert.deepEqual(await page.evaluate(() => [probes, cluster.error, cluster.phase]), [[], null, "disconnected"]);
+    const dialog = page.getByRole("dialog");
+    for (const scope of [dialog, page.locator(".conn-banner")]) {
+      const link = scope.getByRole("link", { name: "reopen the console" });
+      assert.doesNotMatch(await scope.innerText(), /expired/i);
+      assert.equal(await link.isVisible(), hint);
+      if (hint) {
+        assert.equal(await link.evaluate(a => a.href), protectedOrigin + "/");
+        await link.scrollIntoViewIfNeeded();
+        assert.ok(await link.evaluate(a => Array.from(a.getClientRects()).every(r => r.left >= 0 && r.right <= innerWidth)));
+      }
+      if (scope === dialog) {
+        await button(dialog, "Close").click({ force: true });
+        await page.clock.runFor(50);
+      }
+    }
+    await expectRetry(page, 900, 1);
+    await page.clock.runFor(50); // Let the pending render reflect the new attempt.
+    assert.equal(await page.getByText(/reopen the console/i).count(), 0);
+  });
+}
+
+test("recovery after a failed second socket applies the third socket's profile", async t => {
+  const page = await controlledConnection(t, { origin: protectedOrigin, response: 403 });
+  await page.evaluate(() => window.ready());
+  assert.equal(await page.evaluate(() => cluster.cfg.revision), "1");
+  await page.evaluate(() => sockets[0].drop());
+  await page.clock.runFor(50);
+  assert.equal(await page.getByText(/reopen the console/i).count(), 0);
+  await expectRetry(page, 950, 1);
+  await page.evaluate(() => sockets[1].drop());
+  assert.equal(await page.evaluate(() => cluster.stale), true);
+  await expectRetry(page, 2000, 2);
+  await page.evaluate(() => { sockets[2].holdProfile = true; window.ready(); });
+  assert.deepEqual(await page.evaluate(() => [typeof sockets[2].reply, cluster.cfg.revision, cluster.canWrite]), ["function", "1", false]);
+  await page.evaluate(() => sockets[2].reply("2", "EM12"));
+  await page.clock.runFor(100);
+  assert.deepEqual(await page.evaluate(() => [cluster.live, cluster.stale, cluster.cfg.revision, cluster.cfg.settings.grid, cluster.canWrite, probes]),
+    [true, false, "2", "EM12", true, []]);
+  assert.equal(await page.locator(".conn-banner").count(), 0);
+});
+
+test("pre-open failures share the retry limit and preserve the optional sign-in link", async t => {
+  const page = await controlledConnection(t, { origin: protectedOrigin, form: true });
+  for (const [i, delay] of [1000, 2000, 5000, 10000, 20000, 30000, 60000, 60000].entries()) {
+    await page.evaluate(() => sockets.at(-1).drop());
+    await expectRetry(page, delay, i + 1);
+  }
+  await page.evaluate(() => sockets.at(-1).drop());
+  await page.clock.runFor(120000);
+  assert.deepEqual(await page.evaluate(() => [sockets.length, cluster.error.code, probes]), [9, "gave-up", []]);
+  const dialog = page.getByRole("dialog");
+  assert.ok(await dialog.getByRole("link", { name: "reopen the console" }).isVisible());
+  await button(dialog, "Close").click({ force: true });
+  await page.clock.runFor(50);
+  assert.match(await page.locator(".conn-banner").innerText(), /Automatic retries have stopped.*reopen the console/is);
+});
+
+test("opening failure in the socket constructor uses the next delay", async t => {
+  const page = await controlledConnection(t);
+  await page.evaluate(() => {
+    const Socket = window.WebSocket;
+    window.WebSocket = class { constructor() { window.WebSocket = Socket; throw Error("offline"); } };
+    sockets[0].drop();
+  });
+  await page.clock.runFor(1000);
+  assert.equal(await page.evaluate(() => cluster.error.message), "offline");
+  await expectRetry(page, 2000, 1);
+});
+
+test("Stop, a fresh login and Replay retire pre-open retries", async t => {
+  const page = await controlledConnection(t, { origin: protectedOrigin });
+  await page.evaluate(() => sockets[0].drop());
+  await page.clock.runFor(50);
+  await button(page.locator(".conn-banner"), "Stop").click({ force: true });
+  await page.clock.runFor(2000);
+  assert.equal(await page.getByText(/reopen the console/i).count(), 0);
+  assert.equal(await page.evaluate(() => sockets.length), 1);
+  await page.evaluate(() => {
+    cluster.retryNow();
+    sockets[1].drop();
+    cluster.connectLive("W1AW-1");
+  });
+  await page.clock.runFor(2000);
+  assert.deepEqual(await page.evaluate(() => [sockets.length, cluster.loginCall, cluster.snapshot().conn.retryAt]), [3, "W1AW-1", 0]);
+  await page.evaluate(text => { sockets[2].drop(); cluster.startReplay(text, "offline"); }, JSON.stringify(capture.find(row => row[0] === "hello")));
+  await page.clock.runFor(5000);
+  assert.deepEqual(await page.evaluate(() => [sockets.length, cluster.mode, probes]), [3, "replay", []]);
+  assert.equal(await page.getByText(/reopen the console/i).count(), 0);
+});
 
 for (const [description, message] of [
   ["typed with custom prose", JSON.stringify(["notice", "session-replaced", "Your browser was replaced."])],
@@ -207,22 +344,25 @@ test("JSON renegotiation interrupts the Live interval without spending a retry",
   assert.equal(await page.evaluate(() => window.sockets.length), 3);
 });
 
-test("retired socket and Access callbacks cannot change or duplicate the current retry", async t => {
+test("retired socket callbacks cannot change or duplicate the current retry", async t => {
   const page = await controlledConnection(t);
-  await page.evaluate(async () => {
+  assert.deepEqual(await page.evaluate(() => {
     const first = window.sockets.at(-1);
     first.drop();
     cluster.retryNow();
     const second = window.sockets.at(-1);
+    // A queued close must not retire the replacement even before it opens.
+    first.drop();
+    return [cluster.ws === second, cluster.phase, cluster.snapshot().conn.retryAt];
+  }), [true, "connecting", 0]);
+  await page.evaluate(() => {
+    const [first, second] = window.sockets;
     second.drop();
     first.message("Another login with your call.\n");
     first.drop();
-    window.accessChecks[0](true);
-    window.accessChecks[1](false);
-    await Promise.resolve();
     cluster.scheduleRetry();
   });
-  assert.deepEqual(await page.evaluate(() => [cluster.snapshot().conn.attempt, cluster.snapshot().conn.accessExpired]), [1, false]);
+  assert.deepEqual(await page.evaluate(() => [cluster.snapshot().conn.attempt, cluster.error]), [1, null]);
   await page.clock.runFor(1000);
   assert.equal(await page.evaluate(() => window.sockets.length), 3);
   await page.clock.runFor(5000);

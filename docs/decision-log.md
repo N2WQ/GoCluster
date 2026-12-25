@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0456 | Keep browser retries independent of sign-in checks | Accepted | 2026-12-25 | Browser console recovery | extends ADR-0379 | none | [ADR-0456](decisions/ADR-0456-browser-retry-recovery.md) |
 | ADR-0455 | Bandmap rows fade when a station stops being active | Accepted | 2026-12-23 | console, ui | ADR-0454 (partially supersedes) | none | [ADR-0455](decisions/ADR-0455-bandmap-fade-replaces-bolts.md) |
 | ADR-0454 | Active stations on the bandmap | Accepted (partially superseded) | 2026-12-23 | console, ui | none | ADR-0455 (partially supersedes) | [ADR-0454](decisions/ADR-0454-active-station-bolts.md) |
 | ADR-0453 | Sparse 160m CW blend | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | none | none | [ADR-0453](decisions/ADR-0453-160m-cw-sparse-blend.md) |

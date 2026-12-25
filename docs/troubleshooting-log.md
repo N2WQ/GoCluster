@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0167 | Browser retries stall before the socket opens | Monitoring | 2026-12-25 | Browser console recovery | ADR-0456 | `docs/troubleshooting/TSR-0167-browser-retry-stall.md` |
 | TSR-0166 | Geography startup test removes data during logout | Monitoring | 2026-12-20 | Geography startup tests | none | `docs/troubleshooting/TSR-0166-geography-startup-cleanup.md` |
 | TSR-0165 | Peer allocation test counts unrelated heap activity | Monitoring | 2026-12-20 | Peer allocation tests | none | `docs/troubleshooting/TSR-0165-peer-allocation-test.md` |
 | TSR-0164 | Skimmer skew correction applied in the wrong direction | Monitoring | 2026-12-19 | skew, RBN and PSKReporter ingest | none | `docs/troubleshooting/TSR-0164-skew-correction-direction.md` |

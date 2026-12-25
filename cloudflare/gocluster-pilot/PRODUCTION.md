@@ -86,6 +86,19 @@ $env:CHROMIUM_CHANNEL = "msedge"
 node --test test/filters.cjs test/responsive.cjs test/whospotsme.cjs test/replay.cjs
 ```
 
+For browser recovery, run `node --test test/responsive.cjs` with the browser
+dependencies above. The tests serve local files under simulated origins.
+Verify a failed opening schedules a retry without a home page request and
+that only the protected address offers a link to reopen the console.
+Check that a failed reconnect followed by a successful one loads a fresh
+profile. Keep failure simulations local.
+
+The browser ignores the former `gocluster-access-check` tag. Remove it and
+the matching `access_check` manifest entry from custom copies. Publish the
+index, fingerprinted script and manifest together. Refresh open tabs after
+publication or rollback. This browser fix needs no cluster restart or change
+to Cloudflare Access.
+
 For any stylesheet change, also run `node --test test/stylesheet.test.cjs`. It needs no browser and rejects text sizes, corner radii and colours that are not on the console's scale.
 
 For a responsive release, check the candidate bundle in a desktop browser at 400% zoom from a 1280 CSS-pixel viewport. Tab through the toolbar, a drawer and a dialog. Check that focused controls can be seen and operated, and that horizontal scrolling stays inside content that needs it, such as the Openings grid.

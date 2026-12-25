@@ -6,6 +6,9 @@ Use when a telnet user or node operator reports connection refused, timeout,
 missing login prompt, local-only success, remote-only failure, or asks which
 port controls telnet. Also use for an invalid-input response or a disconnect
 after malformed, overlong or incomplete human input.
+For a stalled browser connection or a sign-in warning, check the loaded
+console version and distinguish the public and protected addresses using
+the console README and TSR-0167.
 For browser replacement or repeated reconnects, use the shared-SSID rules in
 the browser console README and the evidence in TSR-0146.
 
@@ -60,4 +63,5 @@ rejection/disconnect log first; use the recovery contract in `telnet/README.md`.
 - `data/config/README.md`
 - `telnet/README.md`
 - `cloudflare/gocluster-pilot/README.md`
+- `docs/troubleshooting/TSR-0167-browser-retry-stall.md`
 - `docs/troubleshooting/TSR-0146-session-eviction-retry-and-telnet-nop.md`

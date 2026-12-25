@@ -6,6 +6,8 @@ The dot on the turquoise GoCluster signal at the top left shows your cluster con
 
 A second browser using the same callsign and SSID takes over the browser connection. The logger stays connected. The displaced browser offers **Reconnect** so you can take over manually. For an ordinary connection loss the browser tries to reconnect automatically, with up to eight attempts shared across short-lived reconnects. A connection that stays live for 60 seconds earns a fresh set of attempts.
 
+If a connection fails to open, the console schedules the next attempt without checking the home page. The public console needs no Cloudflare sign-in. Only the older protected address offers **reopen the console** in the Connect dialog and connection banner. Use that link if you need to sign in again. It reloads the page in the same tab. You can also wait for the next retry or choose **Retry now** in the banner.
+
 For routine changes, releases, verification and rollback, follow the [production update runbook](PRODUCTION.md). The setup instructions below are for provisioning or restoring the cluster host.
 
 ## Save filter edits
