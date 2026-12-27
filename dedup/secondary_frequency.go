@@ -206,9 +206,7 @@ func secondaryFrequencyKey(s *spot.Spot, deDXCC int, mode SecondaryKeyMode) [32]
 func (d *SecondaryDeduper) baselineLocked(shard *secondaryShard, key [32]byte, s *spot.Spot) bool {
 	shard.processedCount++
 	dup, last := isSecondaryDuplicateLocked(shard.cache, key, s.Time, d.window)
-	upgradeToReported := s.HasReport && !last.hasReport
-	stronger := d.preferStronger && s.Report > last.snr
-	if dup && !upgradeToReported && !stronger {
+	if dup && !reportUpgrade(s, last.hasReport, last.snr, d.preferStronger) {
 		shard.duplicateCount++
 		return false
 	}
@@ -248,7 +246,7 @@ func (d *SecondaryDeduper) candidateLocked(shard *frequencyShard, key [32]byte, 
 	}
 	evidence := spot.SecondaryDedupeEvidence{Enabled: true, HasAnchor: true, AnchorHz: entry.anchorHz, ModeID: mode}
 	outside := distanceHz(hz, entry.anchorHz) > d.toleranceHz(class)
-	if (s.HasReport && !entry.hasReport) || (d.preferStronger && s.Report > entry.snr) {
+	if reportUpgrade(s, entry.hasReport, entry.snr, d.preferStronger) {
 		entry.when, entry.snr, entry.hasReport = s.Time, s.Report, s.HasReport
 		if outside {
 			entry.anchorHz, entry.anchorMinute = hz, anchorMinuteUnix(s.Time)
@@ -285,7 +283,7 @@ func (d *SecondaryDeduper) invalidFrequencyLocked(shard *frequencyShard, key [32
 		shard.updatePeak()
 		return true, frequencyNewEntry, spot.SecondaryDedupeEvidence{}
 	}
-	if (s.HasReport && !entry.hasReport) || (d.preferStronger && s.Report > entry.snr) {
+	if reportUpgrade(s, entry.hasReport, entry.snr, d.preferStronger) {
 		entry.when, entry.snr, entry.hasReport = s.Time, s.Report, s.HasReport
 		shard.cache[key] = entry
 		return true, frequencyReportException, spot.SecondaryDedupeEvidence{}

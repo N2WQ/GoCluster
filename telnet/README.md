@@ -1554,6 +1554,10 @@ representative still passes under the configured report policy at any
 frequency; an outside-tolerance report exception moves the anchor and renews
 the window without spending or replenishing the change allowance.
 
+A missing signal report never counts as stronger. A real 0 dB can beat
+−10 dB when the node prefers stronger reports. A frequency change without
+an SNR can still appear and uses one of the ordinary changes.
+
 These rules recognize reported differences, not verified QSYs. Bad reports can
 add repeats. Report renewal can also change expiry timing, so a spot admitted
 by the historical engine may be suppressed and shown later by the candidate.

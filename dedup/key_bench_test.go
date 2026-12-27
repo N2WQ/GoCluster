@@ -5,6 +5,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"dxcluster/spot"
 )
 
 func BenchmarkDedupeCompleteKeyDuplicate(b *testing.B) {
@@ -34,6 +36,38 @@ func BenchmarkDedupeCompleteKeyDuplicate(b *testing.B) {
 			}
 		}
 	})
+}
+
+// Equal negative reports exercise the enabled strength comparison with
+// identical suppression work before and after a report-policy change.
+func BenchmarkReportedDuplicate(b *testing.B) {
+	s := frequencySpot(14025000, 120, true, -20, "CW", spot.SourceRBN)
+	b.Run("primary", func(b *testing.B) {
+		d := NewDeduplicator(120*time.Second, true, 1)
+		d.processSpot(s)
+		<-d.outputChan
+		b.ReportAllocs()
+		for b.Loop() {
+			d.processSpot(s)
+		}
+		if processed, duplicates, size := d.GetStats(); processed != uint64(b.N)+1 || duplicates != uint64(b.N) || size != 1 {
+			b.Fatal("reported duplicate admitted")
+		}
+	})
+	for _, state := range []string{"off", "shadow", "on"} {
+		b.Run(state, func(b *testing.B) {
+			d := frequencyDeduper(b, state, true)
+			if !d.ShouldForward(s) {
+				b.Fatal("first report suppressed")
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if d.ShouldForward(s) {
+					b.Fatal("reported duplicate admitted")
+				}
+			}
+		})
+	}
 }
 
 func BenchmarkDedupeCleanupPopulated(b *testing.B) {

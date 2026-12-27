@@ -389,6 +389,15 @@ event=flood source=PEER rule=decall actor=W1ABC threshold=12 window=1m0s observe
 
 See [ADR-0425](../../docs/decisions/ADR-0425-flood-event-log.md).
 
+### Missing and stronger signal reports
+
+Primary dedupe and each secondary lane accept the first actual signal
+report for a duplicate that previously had none. When both spots have a
+report, only a strictly higher SNR qualifies for this exception, and only
+with the corresponding stronger-SNR preference enabled. The shipped
+`dedupe.yaml` enables it for primary and disables it for FAST, MED and SLOW.
+A reported 0 dB beats −10 dB. A missing report never does.
+
 ### Secondary frequency-change policy
 
 `dedupe.yaml` requires this complete startup-owned subtree, including when off:
@@ -425,6 +434,11 @@ whole Hz. Equality at the tolerance is still a repeat. The positive
 lifetime, excluding initial mode admissions and report exceptions. A report
 exception outside tolerance moves anchor frequency/time without changing the
 count. It renews the existing report window; the count resets only on expiry.
+
+A spot without SNR can still qualify as an ordinary frequency change.
+It spends one change, moves the anchor and leaves the original expiry
+intact. The new anchor has no report, so its first actual report qualifies
+even if weaker than the one at the previous frequency.
 
 Expect more repeats if enabled. This is reported-change policy, not verified
 QSY detection. Skimmer canonical modes have separate candidate entries, while

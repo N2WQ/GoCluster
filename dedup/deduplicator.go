@@ -48,6 +48,13 @@ type cachedEntry struct {
 	hasReport bool
 }
 
+// reportUpgrade gives the first real report priority even when strength
+// comparisons are disabled. Only HasReport distinguishes zero dB from an
+// absent report. A non-upgrade can still qualify as a frequency change.
+func reportUpgrade(s *spot.Spot, hadReport bool, previousSNR int, preferStronger bool) bool {
+	return s.HasReport && (!hadReport || (preferStronger && s.Report > previousSNR))
+}
+
 // shardCount must remain a power of two so we can use bit masking for fast shard selection.
 const shardCount = 64
 
@@ -185,10 +192,7 @@ func (d *Deduplicator) processSpot(s *spot.Spot) {
 
 	dup, lastSeen := isDuplicateLocked(shard.cache, key, s.Time, d.window)
 	if dup {
-		upgradeToReported := s.HasReport && !lastSeen.hasReport
-		// Optionally favor the stronger SNR when a duplicate collides within the window.
-		stronger := d.preferStronger && s.Report > lastSeen.snr
-		if upgradeToReported || stronger {
+		if reportUpgrade(s, lastSeen.hasReport, lastSeen.snr, d.preferStronger) {
 			// Replace the cached timestamp/SNR with the stronger or newly reported spot and forward it.
 			shard.cache[key] = cachedEntry{when: s.Time, snr: s.Report, hasReport: s.HasReport}
 			d.updateShardPeakLocked(shard)

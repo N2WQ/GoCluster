@@ -155,9 +155,7 @@ func (d *SecondaryDeduper) ShouldForward(s *spot.Spot) bool {
 
 	dup, lastSeen := isSecondaryDuplicateLocked(shard.cache, key, s.Time, d.window)
 	if dup {
-		upgradeToReported := s.HasReport && !lastSeen.hasReport
-		stronger := d.preferStronger && s.Report > lastSeen.snr
-		if upgradeToReported || stronger {
+		if reportUpgrade(s, lastSeen.hasReport, lastSeen.snr, d.preferStronger) {
 			// Track and forward the stronger or newly reported representative.
 			shard.cache[key] = secondaryEntry{when: s.Time, snr: s.Report, hasReport: s.HasReport}
 			d.updateShardPeakLocked(shard)
