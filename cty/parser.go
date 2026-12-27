@@ -222,12 +222,8 @@ func (db *CTYDatabase) LookupCallsign(cs string) (*PrefixInfo, bool) {
 	return info, ok
 }
 
-// LookupCallsignPortable resolves CTY metadata for portable callsigns with slash segments.
-// Key aspects: Chooses the shortest slash segment that matches CTY, order-independent.
-// Upstream: main.go CTY gate/enrichment, RBN/PSKReporter clients.
-// Downstream: lookupCallsignNoCache.
-// LookupCallsignPortable prefers location prefixes (e.g., N2WQ/VE3 -> VE3) while
-// preserving the full callsign. It assumes cs is already normalized.
+// LookupCallsignPortable resolves a normalized call. Explicit full-call
+// exceptions take precedence over inferred portable locations (N2WQ/VE3).
 func (db *CTYDatabase) LookupCallsignPortable(cs string) (*PrefixInfo, bool) {
 	cs = strings.TrimSpace(cs)
 	if cs == "" {
@@ -259,18 +255,24 @@ func (db *CTYDatabase) lookupCallsignNoCache(cs string) (*PrefixInfo, bool) {
 	return nil, false
 }
 
-// Purpose: Resolve CTY metadata for slash calls without using the cache.
-// Key aspects: Picks the shortest matching segment; ignores /B beacon suffix; falls back to full callsign.
-// Upstream: LookupCallsignPortable.
-// Downstream: lookupCallsignNoCache.
+// Only exact exceptions can displace a portable segment. An ordinary prefix
+// of the complete string could select the home country instead. A beacon may
+// have its own coordinates even when it shares the bare call's country.
 func (db *CTYDatabase) lookupCallsignPortableNoCache(cs string) (*PrefixInfo, bool) {
 	if db == nil || cs == "" {
 		return nil, false
 	}
-	lookup := cs
-	lookup = strings.TrimSuffix(lookup, "/B")
+	lookup, beacon := strings.CutSuffix(cs, "/B")
+	if beacon {
+		if info, ok := db.Data[cs]; ok && info.ExactCallsign {
+			return clonePrefix(info), true
+		}
+	}
 	if !strings.Contains(lookup, "/") {
 		return db.lookupCallsignNoCache(lookup)
+	}
+	if info, ok := db.Data[lookup]; ok && info.ExactCallsign {
+		return clonePrefix(info), true
 	}
 	var (
 		bestSeg  string

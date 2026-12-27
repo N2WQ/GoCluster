@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"dxcluster/config"
+	"dxcluster/cty"
 )
 
 func stationGate(t *testing.T) (*Gate, time.Time) {
@@ -52,6 +53,36 @@ func stationState(gate *Gate) callState {
 
 func stationCheck(gate *Gate, call, band string, now time.Time) Decision {
 	return gate.Check(Request{Call: call, Band: band, IP: "203.0.113.1", Now: now})
+}
+
+func TestExactPortableCountryRamp(t *testing.T) {
+	db, err := cty.LoadCTYDatabase("../cty/testdata/portable.plist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		call     string
+		mismatch bool
+	}{
+		{"W1AW/7OR", false}, {"W1ABC/7OR", true},
+	} {
+		t.Run(tc.call, func(t *testing.T) {
+			gate, start := stationGate(t)
+			gate.store = nil // Fresh login without persisted ASN or country history.
+			gate.ctyLookup = func() *cty.CTYDatabase { return db }
+			gate.RecordLogin(tc.call, "203.0.113.1", start) // US fixture IP.
+			// Both attempts must be in the window that starts at 70s. The
+			// mismatch delays the limit increase, not the window reset.
+			first := stationCheck(gate, tc.call, "20m", start.Add(70*time.Second))
+			if !first.Allow || first.CountryCode != "US" || first.Flags.Has(PenaltyCountryMismatch) != tc.mismatch {
+				t.Fatalf("first allowance: %+v", first)
+			}
+			second := stationCheck(gate, tc.call, "20m", start.Add(71*time.Second))
+			if tc.mismatch && second.Reason != DropBandCap || !tc.mismatch && !second.Allow {
+				t.Fatalf("allowance after ordinary ramp: %+v", second)
+			}
+		})
+	}
 }
 
 func TestStationReconnectPreservesAllowanceAndNaturalBoundary(t *testing.T) {

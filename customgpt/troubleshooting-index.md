@@ -254,6 +254,13 @@ live paths and no-p50 prior-only paths retain their respective handling.
 
 ## CTY grids and classification
 
+For a portable call or beacon showing the wrong country, zones or location,
+compare `SHOW DXCC` and the active CTY record following
+[TSR-0168](../docs/troubleshooting/TSR-0168-portable-cty-exceptions.md).
+Check the node version and CTY date. An exact `/B` entry can have its own
+coordinates. A saved grid can still supply the location for `SHOW PROP`.
+Reconnect to pick up changed operating geography for GO rules.
+
 For mirrored CTY estimates, wrong country exceptions, accidental JJ00 after
 expiry/purge, or grid-store rebuild questions, route to
 [TSR-0126](../docs/troubleshooting/TSR-0126-cty-grid-classification.md) and the

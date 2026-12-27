@@ -458,6 +458,18 @@ func TestShowDXCCPortableCall(t *testing.T) {
 	}
 }
 
+func TestShowDXCCExactPortable(t *testing.T) {
+	db, err := cty.LoadCTYDatabase("../cty/testdata/portable.plist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := NewProcessor(nil, nil, nil, func() *cty.CTYDatabase { return db }, nil, nil)
+	resp := p.ProcessCommandForClient("SHOW DXCC W1AW/7OR", "N2WQ", "", nil, "go")
+	if !strings.Contains(resp, "W1AW/7OR -> ADIF 291 | United States (NA) | Prefix: K | CQ 3 | ITU 6") {
+		t.Fatal(resp)
+	}
+}
+
 func TestShowDXCCMobileSuffix(t *testing.T) {
 	ctyDB := loadTestCTY(t)
 	ctyLookup := func() *cty.CTYDatabase { return ctyDB }

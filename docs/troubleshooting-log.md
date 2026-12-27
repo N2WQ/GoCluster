@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0168 | Portable CTY exceptions lost to shorter segments | Monitoring | 2026-12-27 | CTY classification | ADR-0457 | `docs/troubleshooting/TSR-0168-portable-cty-exceptions.md` |
 | TSR-0167 | Browser retries stall before the socket opens | Monitoring | 2026-12-25 | Browser console recovery | ADR-0456 | `docs/troubleshooting/TSR-0167-browser-retry-stall.md` |
 | TSR-0166 | Geography startup test removes data during logout | Monitoring | 2026-12-20 | Geography startup tests | none | `docs/troubleshooting/TSR-0166-geography-startup-cleanup.md` |
 | TSR-0165 | Peer allocation test counts unrelated heap activity | Monitoring | 2026-12-20 | Peer allocation tests | none | `docs/troubleshooting/TSR-0165-peer-allocation-test.md` |

@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0457 | Honor exact portable CTY calls before location segments | Accepted | 2026-12-27 | CTY classification | ADR-0340 portable and beacon precedence | none | [ADR-0457](decisions/ADR-0457-portable-cty-exceptions.md) |
 | ADR-0456 | Keep browser retries independent of sign-in checks | Accepted | 2026-12-25 | Browser console recovery | extends ADR-0379 | none | [ADR-0456](decisions/ADR-0456-browser-retry-recovery.md) |
 | ADR-0455 | Bandmap rows fade when a station stops being active | Accepted | 2026-12-23 | console, ui | ADR-0454 (partially supersedes) | none | [ADR-0455](decisions/ADR-0455-bandmap-fade-replaces-bolts.md) |
 | ADR-0454 | Active stations on the bandmap | Accepted (partially superseded) | 2026-12-23 | console, ui | none | ADR-0455 (partially supersedes) | [ADR-0454](decisions/ADR-0454-active-station-bolts.md) |
@@ -140,7 +141,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0343 | Corrected Grid Precedence and Missing-Grid Output | Accepted | 2026-11-11 | corrected location, reported/derived authority, bounded output accounting | ADR-0341 grid retention/provenance only | ADR-0345 late-hydration limitation, ADR-0395 (counter placement), ADR-0399 (new output precision) | [ADR-0343](decisions/ADR-0343-corrected-grid-precedence.md) |
 | ADR-0342 | Repo-Owned Unattended Execution Skill | Accepted | 2026-11-11 | Codex skills, unattended planning/execution, validation and recovery | none | none | [ADR-0342](decisions/ADR-0342-unattended-execution.md) |
 | ADR-0341 | Stabilizer Live Output Retention and Acceptance | Accepted | 2026-11-11 | confidence, corrected grid, age, bounded telemetry | Refines ADR-0311/0148 | ADR-0343 grid portion only | [ADR-0341](decisions/ADR-0341-stabilizer-live-output.md) |
-| ADR-0340 | CTY Coordinate and Classification Authority | Accepted | 2026-11-11 | CTY matching, coordinates, cache identity, persistence/rebuild | none | ADR-0345 late-hydration limitation only | [ADR-0340](decisions/ADR-0340-cty-grid-authority.md) |
+| ADR-0340 | CTY Coordinate and Classification Authority | Accepted | 2026-11-11 | CTY matching, coordinates, cache identity, persistence/rebuild | none | ADR-0345 late hydration, ADR-0457 portable and beacon precedence | [ADR-0340](decisions/ADR-0340-cty-grid-authority.md) |
 | ADR-0339 | Stable Ordinary Broadcast Session Affinity | Accepted | 2026-11-11 | telnet workers, ordering, session membership | none | none | [ADR-0339](decisions/ADR-0339-stable-broadcast-affinity.md) |
 | ADR-0338 | Complete Grid Store Retirement | Accepted | 2026-11-11 | cluster runtime, grid lifecycle, maintenance, recovery, storage ownership | none; refines ADR-0275 | none | [ADR-0338](decisions/ADR-0338-grid-store-retirement.md) |
 | ADR-0337 | Short HELP And Task Guides | Accepted | 2026-11-10 | commands, HELP, operator documentation | ADR-0264 landing-page presentation | none | [ADR-0337](decisions/ADR-0337-short-help-and-task-guides.md) |

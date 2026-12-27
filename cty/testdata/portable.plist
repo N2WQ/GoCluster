@@ -1,0 +1,31 @@
+<plist version="1.0"><dict>
+<key>W</key><dict><key>Country</key><string>United States</string><key>ADIF</key><integer>291</integer><key>CQZone</key><integer>5</integer></dict>
+<key>7O</key><dict><key>Country</key><string>Yemen</string><key>ADIF</key><integer>492</integer><key>Continent</key><string>AS</string></dict>
+<key>W1AW/7OR</key><dict>
+  <key>ExactCallsign</key><true/>
+  <key>Country</key><string>United States</string>
+  <key>Prefix</key><string>K</string>
+  <key>ADIF</key><integer>291</integer>
+  <key>Continent</key><string>NA</string>
+  <key>CQZone</key><integer>3</integer>
+  <key>ITUZone</key><integer>6</integer>
+  <key>Latitude</key><real>41.30</real>
+  <key>Longitude</key><real>116.60</real>
+</dict>
+<key>W1AW/7OX</key><dict><key>ExactCallsign</key><false/><key>Country</key><string>Ordinary</string></dict>
+<key>W1AW/7OX/B</key><dict><key>Country</key><string>Ordinary beacon</string></dict>
+<key>W1ABC/7OR</key><dict>
+  <key>ExactCallsign</key><true/>
+  <key>Country</key><string>England</string>
+  <key>ADIF</key><integer>223</integer>
+  <key>Continent</key><string>EU</string>
+</dict>
+<key>W1ABC/7OR/B</key><dict>
+  <key>ExactCallsign</key><true/>
+  <key>Country</key><string>Canada</string>
+  <key>Latitude</key><real>45.42</real>
+  <key>Longitude</key><real>75.70</real>
+</dict>
+<key>VE3</key><dict><key>Country</key><string>Canada</string></dict>
+<key>FO/</key><dict><key>Country</key><string>Slash prefix</string></dict>
+</dict></plist>

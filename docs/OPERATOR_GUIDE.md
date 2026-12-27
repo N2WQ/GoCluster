@@ -372,6 +372,15 @@ Log in with your callsign. Useful first commands:
 
 - `SHOW MYDX` or `SHOW DX`: show filtered spot history.
 - `SHOW DXCC <call>`: look up DXCC/ADIF and zones.
+  After callsign normalization, an exact portable or beacon entry in the
+  active CTY file takes priority. Normalization can remove `/P` or `/MM`.
+  For example, the W1AW/7OR exception gives the United States even though
+  7O is Yemen. Without a beacon entry, lookup drops one trailing `/B` and
+  checks the remaining call. Ordinary portable calls such as N2WQ/VE3
+  still use the shorter matching location segment. Check the CTY date in
+  **Caches & Data Freshness** if an exception is missing. A changed country
+  can affect filters and how soon manual spotting limits increase.
+  [CTY checks and examples](troubleshooting/TSR-0168-portable-cty-exceptions.md)
 - `SHOW PROP <call|prefix|grid> [band] [mode]`: show a band x hour
   propagation outlook from your grid to a target.
 - `SHOW OWN`: show your login call and baseline own call.
