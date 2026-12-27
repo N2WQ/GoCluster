@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0170 | CW retention allocation counts vary in race builds | Monitoring | 2026-12-27 | CW retention tests | none | `docs/troubleshooting/TSR-0170-cw-retention-allocation-sampling.md` |
 | TSR-0169 | Missing SNR treated as a stronger report | Monitoring | 2026-12-27 | Duplicate suppression | none | `docs/troubleshooting/TSR-0169-missing-snr-dedupe.md` |
 | TSR-0168 | Portable CTY exceptions lost to shorter segments | Monitoring | 2026-12-27 | CTY classification | ADR-0457 | `docs/troubleshooting/TSR-0168-portable-cty-exceptions.md` |
 | TSR-0167 | Browser retries stall before the socket opens | Monitoring | 2026-12-25 | Browser console recovery | ADR-0456 | `docs/troubleshooting/TSR-0167-browser-retry-stall.md` |

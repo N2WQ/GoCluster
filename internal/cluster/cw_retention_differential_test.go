@@ -4,6 +4,7 @@ package cluster
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -220,13 +221,32 @@ func TestCWRetentionAllocationsDoNotGrow(t *testing.T) {
 					p.temporal = newRuntimeTemporalController(p.correctionCfg)
 				}
 				req := &cwRetentionRequest{pipeline: p, context: ctx, immediate: true, admittedAt: at}
-				newAllocs := testing.AllocsPerRun(50, func() { _ = req.evaluate(key, "K1ABC", tc.winner, at) })
-				oldAllocs := testing.AllocsPerRun(50, func() { _ = req.legacyEvaluate(key, "K1ABC", tc.winner, at) })
-				if newAllocs > oldAllocs {
-					t.Fatalf("allocations grew: new %.1f, legacy %.1f", newAllocs, oldAllocs)
+				live := func() string { return req.evaluate(key, "K1ABC", tc.winner, at) }
+				legacy := func() string { return req.legacyEvaluate(key, "K1ABC", tc.winner, at) }
+				if tc.name == "separation" && (live() != cwFrequencyRetained || legacy() != cwFrequencyRetained) {
+					t.Fatal("allocation fixture did not reach frequency retention")
 				}
-				t.Logf("allocations: new %.1f, legacy %.1f", newAllocs, oldAllocs)
+				newAllocs := cwRetentionAllocs(live)
+				oldAllocs := cwRetentionAllocs(legacy)
+				if math.Round(newAllocs-oldAllocs) > 0 {
+					t.Fatalf("allocations grew: new %.3f, legacy %.3f", newAllocs, oldAllocs)
+				}
+				t.Logf("allocations: new %.3f, legacy %.3f", newAllocs, oldAllocs)
 			})
 		}
 	}
+}
+
+// Race builds randomly discard pooled regexp machines during receiver
+// callsign checks. AllocsPerRun truncates to whole allocations, so two
+// samples straddling the same integer can look one allocation apart.
+// Measure 1,024 decisions in batches for eighth-allocation resolution
+// and round only the difference. One extra allocation per call still fails.
+func cwRetentionAllocs(evaluate func() string) float64 {
+	const batch = 8
+	return testing.AllocsPerRun(128, func() {
+		for range batch {
+			evaluate()
+		}
+	}) / batch
 }
