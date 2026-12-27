@@ -4712,14 +4712,128 @@ test("the first keystroke of a new draft does not blank Openings before the paus
   assert.equal(await openingsCell(page, "10m to Europe: 0 stations").count(), 1);
 });
 
+test("recentSample selects eligible arrivals in order across gaps without changing the buffer", async t => {
+  const page = await editor(t);
+  await page.clock.setFixedTime(new Date("2026-12-27T12:00:00Z"));
+  const cases = await page.evaluate(() => {
+    const now = Date.now(), original = cluster.sample;
+    function sample(times) {
+      const rows = times.map((t, id) => Object.freeze({ t, id }));
+      cluster.sample = Object.freeze(rows);
+      const selected = recentSample();
+      if (cluster.sample !== rows) throw new Error("Preview replaced the retained reports");
+      return { ids: selected.map(row => row.id), capped: selected.capped };
+    }
+    const expired = now - 900001, recent = now - 1000;
+    const invalid = [NaN, Infinity, -Infinity, null, undefined, String(now)];
+    const full = Array(4000).fill(recent);
+    try {
+      return [
+        sample([]), sample(Array(30000).fill(expired)),
+        sample([now, now - 899999, now - 900000, now + 1, ...invalid]),
+        sample([expired, ...full, expired]),
+        sample([now, expired, ...full, expired]),
+        sample(Array.from({ length: 30000 }, (_, i) => [recent, expired, NaN, now + 1, now][i % 5])),
+      ];
+    } finally { cluster.sample = original; }
+  });
+  const ids = first => Array.from({ length: 4000 }, (_, i) => first + i);
+  assert.deepEqual(cases, [
+    { ids: [], capped: false }, { ids: [], capped: false },
+    { ids: [0, 1], capped: false },
+    { ids: ids(1), capped: false }, { ids: ids(2), capped: true },
+    { ids: Array.from({ length: 2000 }, (_, i) => [20000 + i * 5, 20004 + i * 5]).flat(), capped: true },
+  ]);
+});
+
+test("Live filter meter keeps recent arrivals when the last report expires", async t => {
+  const page = await editor(t);
+  const time = Date.parse("2026-12-27T12:00:00Z");
+  await page.clock.setFixedTime(time);
+  await page.evaluate(() => {
+    const send = cluster.session.send.bind(cluster.session);
+    window.sent = [];
+    cluster.session.send = command => { sent.push(command); return send(command); };
+  });
+  await feedReports(page, [...fill(50), ...fill(50, 1000, "40m")]);
+  await page.waitForFunction(() => cluster.sample.length === 100);
+  await feedReports(page, [usaCW("K1LATE", 240000)]);
+  await page.waitForFunction(() => cluster.sample.length === 101);
+  await page.clock.setFixedTime(time + 5000);
+  const meter = page.locator(".meter");
+  await meter.getByText("101 of 101", { exact: true }).waitFor();
+  await editRule(page, 1, "MODE=CW AND BAND=20m");
+  await meter.getByText("51 of 101", { exact: true }).waitFor();
+  await page.clock.setFixedTime(time + 661000);
+  await meter.getByText("50 of 100", { exact: true }).waitFor();
+  assert.equal(await card(page, 1).locator(".rc-count").textContent(), "+50");
+  assert.equal(await meter.locator(".delta").textContent(), "-50vs applied");
+  assert.deepEqual(await page.evaluate(() => [previewStats().current, cluster.sample.length, sent]), [100, 101, []]);
+  await page.evaluate(() => discardDraft());
+  await meter.getByText("100 of 100", { exact: true }).waitFor();
+});
+
+test("Live filter meter waits for future timestamps and uses receipt for missing wire times", async t => {
+  const time = Date.parse("2026-12-27T12:00:00Z");
+  const page = await editor(t);
+  await page.clock.setFixedTime(time);
+  await feedReports(page, [usaCW("K1FAST", -10000), ["K1MISS", "20m", "CW", 0, false, usaDX, { timeNs: null }]]);
+  await page.waitForFunction(() => cluster.sample.length === 2);
+  await page.clock.setFixedTime(time + 5000);
+  await page.locator(".meter").getByText("1 of 1", { exact: true }).waitFor();
+  await page.clock.setFixedTime(time + 10000);
+  await page.locator(".meter").getByText("2 of 2", { exact: true }).waitFor();
+});
+
+test("Replay filter meter ages the same delayed reports from receipt", async t => {
+  const time = Date.parse("2026-12-27T12:00:00Z");
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.clock.install({ time: time - 1000 });
+  await page.clock.pauseAt(time);
+  await page.goto(site);
+  await page.evaluate(records => {
+    const wire = records.find(r => r[0] === "s");
+    const rows = Array.from({ length: 101 }, (_, i) => {
+      const row = [...wire];
+      row[1] = i + 1;
+      row[2] = String(BigInt(Date.now() - (i === 100 ? 240000 : 1000)) * 1000000n);
+      return row;
+    });
+    cluster.startReplay([...records.filter(r => ["hello", "schema"].includes(r[0])), ...rows]
+      .map(r => JSON.stringify(r)).join("\n"), "delayed.jsonl");
+    set({ connectOpen: false, drawer: "filters", filterTab: "rules" });
+  }, capture);
+  await page.clock.runFor(42000);
+  const meter = page.locator(".meter .big");
+  assert.equal(await meter.textContent(), "101 of 101");
+  await page.clock.fastForward(660000);
+  await page.clock.runFor(1000);
+  assert.equal(await meter.textContent(), "101 of 101");
+  await page.clock.fastForward(240000);
+  await page.clock.runFor(1000);
+  assert.equal(await meter.textContent(), "0 of 0");
+});
+
 test("the filter meter keeps reading the newest 4,000 reports and says so when capped", async t => {
   const page = await editor(t);
   const meter = page.getByRole("region", { name: "Rule preview", exact: true });
-  await feedReports(page, fill(100));
+  const time = Date.parse("2026-12-27T12:00:00Z");
+  await page.clock.setFixedTime(time);
+  // An expired report separates the 4,001st eligible arrival from the newest 4,000.
+  await feedReports(page, [usaCW("K1EARLY"), usaCW("K1OLD", 901000), ...fill(4000)]);
+  await page.waitForFunction(() => cluster.sample.length === 4002);
+  await page.clock.setFixedTime(time + 5000);
+  const capped = meter.getByText("of the newest 4,000 spots in the last 15 minutes would reach you", { exact: true });
+  await capped.waitFor();
+  assert.equal(await meter.locator(".big").textContent(), "4,000 of 4,000");
+  await page.clock.setFixedTime(time + 900000);
   await meter.getByText("recent spots would reach you (last 15 minutes)", { exact: true }).waitFor();
+  assert.equal(await meter.locator(".big").textContent(), "0 of 0");
   await feedReports(page, fill(5000));
-  // The meter refreshes on a five-second cadence.
-  await meter.getByText("of the newest 4,000 spots in the last 15 minutes would reach you", { exact: true }).waitFor({ timeout: 15000 });
+  await page.waitForFunction(() => cluster.sample.length === 9002);
+  await page.clock.setFixedTime(time + 905000);
+  await capped.waitFor();
   assert.match(await meter.locator(".big").textContent(), /of 4,000$/);
 });
 

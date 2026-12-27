@@ -3521,13 +3521,20 @@ function decideWith(set, sw, s, allowSelf = true) {
   if (allowSelf && SIM.baseCallOf(s.dxCall) === cluster.baseCall && switchOn(sw, "self")) return { pass: true, by: "SELF" };
   return GC.decideRules(set, s, { pathClass: s.path, nearby: cluster.nearby, operating: cluster.operating });
 }
-// The filter meter keeps today's input: at most the newest RECENT_WINDOW_REPORTS
-// reports of the window. `capped` says more in-window reports were left out.
+// Arrival order determines which reports fit the meter. Live timestamps can
+// go backwards, so an expired report says nothing about earlier arrivals.
 function recentSample(minutes = 15) {
-  const arr = cluster.sample, cutoff = Date.now() - minutes * 60e3, floor = Math.max(0, arr.length - RECENT_WINDOW_REPORTS);
-  let i = arr.length; while (i > floor && arr[i - 1].t >= cutoff) i--;
-  const list = arr.slice(i);
-  list.capped = i === floor && floor > 0 && arr[floor - 1].t >= cutoff;
+  const arr = cluster.sample, now = Date.now(), cutoff = now - minutes * 60e3;
+  const list = [];
+  list.capped = false;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const spot = arr[i];
+    if (!Number.isFinite(spot.t) || spot.t <= cutoff || spot.t > now) continue;
+    // Only another eligible report warrants the "newest 4,000" label.
+    if (list.length === RECENT_WINDOW_REPORTS) { list.capped = true; break; }
+    list.push(spot);
+  }
+  list.reverse();
   return list;
 }
 const _setMemo = { key: null, val: null };

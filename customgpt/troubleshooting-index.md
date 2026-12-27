@@ -23,6 +23,11 @@ that changes during a filter draft, use the [browser band-count guide](../cloudf
 Check the draft label and whether the spot passed ordinary rules or was delivered
 solely because of SELF.
 
+If **Filters** shows fewer recent spots than expected, check the
+[preview limits](../cloudflare/gocluster-pilot/README.md#toolbar-and-band-counts)
+and the loaded console version. For counts that drop suddenly after an older
+report arrives, see [TSR-0171](../docs/troubleshooting/TSR-0171-filter-preview-arrival-order.md).
+
 For a missing Openings row or a question about the prefixes in a cell, use the
 [Openings guide](../cloudflare/gocluster-pilot/README.md#read-the-openings-grid)
 for band eligibility, the recent report window, country, CQ zone or ITU zone

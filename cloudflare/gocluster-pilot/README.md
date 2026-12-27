@@ -63,14 +63,20 @@ selection.
 
 A valid draft updates the summary and the band strip under **Previewing unapplied
 rules**. An invalid, stale, or conflicting draft leaves both on the last confirmed
-rules. The rule preview meter in **Filters** checks at most the newest 4,000
-reports from the last 15 minutes and says so when more arrived. On a live
-connection the browser holds only spots your applied filters let through, so
+rules. The rule preview meter in **Filters** checks up to 4,000 reports
+from the browser's buffer, choosing the most recent arrivals that are less
+than 15 minutes old. It says **newest 4,000** when more reports qualify.
+Live uses the reported time when available. Replay uses the time the spot
+arrived in the browser. Future reports count only once their time arrives.
+The meter can take about five seconds to reflect arrivals or expiry.
+
+On a live connection the browser holds only spots your applied filters let through, so
 when a draft can let in more (a new or wider Show rule, a removed or narrower
 Hide rule, or a switch turned on) the meter drops its "vs applied" change and
 says those spots can't be counted until you apply. Drafts that only narrow
-keep the change. Replay has no applied profile and compares against the whole
-capture. See [ADR-0440](../../docs/decisions/ADR-0440-quiet-console-machinery.md).
+keep the change. Replay has no applied profile and uses the same time and
+report limits on the capture as it plays. See [ADR-0440](../../docs/decisions/ADR-0440-quiet-console-machinery.md)
+and [ADR-0458](../../docs/decisions/ADR-0458-filter-preview-window.md).
 
 During a valid draft preview, Spots automatically dims the received spots the
 draft would hide and labels each with the reason. Apply or discard the draft to
