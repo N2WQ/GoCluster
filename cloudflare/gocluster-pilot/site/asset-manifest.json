@@ -6,9 +6,9 @@
     "startup_history": "5"
   },
   "files": {
-    "assets/app.a29c5e99a0.js": {
-      "bytes": 430086,
-      "sha256": "a29c5e99a092510bc0c2c61f940ba14ae1ea0d8aff3fe1daca6ed12c8c994fe1"
+    "assets/app.0482bdc879.js": {
+      "bytes": 430224,
+      "sha256": "0482bdc879a4f454440c0c9aaf0e8e9ffb815e937ec076cd962ebbcf7cd980f8"
     },
     "assets/app.a8ae9149f0.css": {
       "bytes": 119739,
@@ -88,7 +88,7 @@
     },
     "index.html": {
       "bytes": 1073,
-      "sha256": "934e13668ef3f6ff93ac510ce36d3cf437377e7b5f57a4eb0726ea9cc50dbb2b"
+      "sha256": "92ec316431ee19a8c1e5f97513d1662c9607a9092fe521d313b397cfd7ee6634"
     },
     "replay/session.jsonl": {
       "bytes": 108486,

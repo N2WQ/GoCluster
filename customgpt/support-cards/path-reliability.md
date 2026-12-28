@@ -36,8 +36,13 @@ inspect user-visible diagnostics:
   Each tracked receiver needs at least one accepted aged unit, summing the same
   identity across disjoint selected populations. 0.6+0.6 qualifies once; shared
   0.6 does not. These are volume/aging gates, not calibrated confidence.
-  Fewer observed glyphs and more existing forecast fallbacks are expected.
-  Fusion can also produce CLOSED. See ADR-0309.
+  PATHSAMPLES raises the minimum for ratings from live reports alone.
+  It leaves the separate receiver requirement unchanged. Below that minimum
+  the node may blend reports with SondaML, use another fallback or leave
+  the path unrated. A rating can rise or fall, even to CLOSED, changing
+  PATH filter matches. A higher minimum does not guarantee better accuracy.
+  `SET PATHSAMPLES DEFAULT` restores the node's station and beacon defaults.
+  See ADR-0309 and ADR-0408.
 
 - Minute stale purging and hourly path-map compaction retain their existing
   cadence. Compaction also handles contraction spread across small shards,

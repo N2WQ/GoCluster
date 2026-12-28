@@ -305,10 +305,17 @@ It's giving you a statistical estimate based on what thousands of other stations
 
 **New paths take time**: If a band just opened to a new area, there might not be data yet. A space character doesn't mean the path is bad - it means the prediction system is still learning.
 
-**You can require more samples**: `SET PATHSAMPLES 30` makes your session wait
-for at least 30 recent report units before showing a path tag. 21 fresh unit
-reports become 10.5 after one half-life. Lifetime raw counts remain diagnostics. Use
-`SET PATHSAMPLES DEFAULT` to return to the cluster default.
+**Ratings from live reports alone.** With the shipped station minimum of 21,
+a path with 24 recent report units can qualify for a live rating if it passes
+the other checks. With `SET PATHSAMPLES 30`, the same path falls below your
+minimum. GoCluster may then blend those reports with SondaML, use another
+available fallback or leave the path unrated. The rating can rise or fall,
+even to CLOSED. This can change which spots pass your PATH filters.
+
+Older reports count less. For example, 21 fresh units become 10.5 after one
+half-life. Raising the minimum does not guarantee better accuracy. Choose a
+number above the cluster default or use `SET PATHSAMPLES DEFAULT` to restore
+the node's station and beacon defaults.
 
 **One receiver cannot carry a bucket by itself**: receiver contribution caps
 limit one receiving station to the configured decayed effective observation and
@@ -353,8 +360,8 @@ The system is highly configurable (see [path_reliability.yaml](path_reliability.
 - **Freshness gate**: Maximum selected evidence age as a multiple of band half-life
 - **Noise penalties**: receive-side dB adjustments per environment type
 - **Mode thresholds**: What signal strength qualifies as high/medium/low for each mode
-- **Minimum observation count**: How much recent usable/admitted report evidence is needed before showing a prediction; receiver diversity is checked separately when receiver caps are enforced
-- **Minimum weight**: How much data is needed before showing a prediction
+- **Minimum observation count**: How much recent report evidence a rating from live reports alone requires. Enforced receiver caps also require sufficient receiver diversity.
+- **Minimum weight**: The minimum signal weight for a rating from live reports alone.
 - **Receiver contribution caps**: Whether capped receiver evidence is off, shadowed, or enforced, how many receiver slots are tracked in fine/coarse buckets, and how many decayed effective observations one receiver can contribute per bucket
 - **Sparse-path Bayesian fusion** (`prop_prior_fallback.bayesian_fusion`): When live evidence is fresh but below the live sample floor (including below a user's `SET PATHSAMPLES` override and on sparse beacon RX-only paths), fuses the SondaML prior `(SNR, sigma)` with the sparse live median (`p50`) weighted by receiver diversity (using admitted support in enforce mode, raw usable support in off/shadow). Well-observed live paths remain 100% pure live; empty or stale paths remain on the prior-only rules. `SET DIAG PATH` tags fused paths as `ppbay|post|p50/prior` (or `ppbayc|...` when posterior is closed; prefixed with `b` for beacon RX). Setting `bayesian_fusion.enabled: false` restores the discrete fallback after restart; configuration is loaded at startup.
 

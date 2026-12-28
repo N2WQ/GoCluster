@@ -23,6 +23,38 @@ func loadHelpExampleTaxonomy(t *testing.T) {
 	t.Cleanup(func() { spot.ConfigureTaxonomy(previous) })
 }
 
+func TestHelpPathSamplesExplainsLiveMinimum(t *testing.T) {
+	p := NewProcessor(nil, nil, nil, nil, nil, nil)
+	for _, dialect := range []string{"go", "cc"} {
+		for _, tc := range []struct {
+			command string
+			want    []string
+		}{
+			{"HELP SETTINGS", []string{"HELP SET PATHSAMPLES", "path rating from live reports alone"}},
+			{"HELP COMMANDS", []string{"SET PATHSAMPLES Set the minimum for live reports alone."}},
+			{"HELP SET PATHSAMPLES", []string{
+				"For live reports alone", "above the cluster default",
+				"Age and receiver caps", "may blend reports with SondaML", "or give no rating",
+				"rise or fall, even to CLOSED", "Accuracy may not improve",
+				"DEFAULT clears your personal override",
+			}},
+		} {
+			page := p.ProcessCommandForClient(tc.command, "G0CLTR", "", nil, dialect)
+			assertHelpWidth(t, page)
+			// A longer reply could trigger a live spot pause at a new row threshold.
+			if tc.command == "HELP SET PATHSAMPLES" && strings.Count(strings.TrimSuffix(page, "\n"), "\n")+1 != 8 {
+				t.Errorf("%s PATHSAMPLES help must retain its eight rows", dialect)
+			}
+			text := strings.Join(strings.Fields(page), " ")
+			for _, want := range tc.want {
+				if !strings.Contains(text, want) {
+					t.Errorf("%s %s omits %q", dialect, tc.command, want)
+				}
+			}
+		}
+	}
+}
+
 func TestHelpQualifiesPersistenceAndHistory(t *testing.T) {
 	p := NewProcessor(nil, nil, nil, nil, nil, nil)
 	for _, dialect := range []string{"go", "cc"} {

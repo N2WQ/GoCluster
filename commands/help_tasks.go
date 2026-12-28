@@ -45,7 +45,7 @@ func installTaskHelp(catalog *helpCatalog, dialect string) {
 			"  HELP SET DEDUPE", "  Choose how often repeated spots appear.",
 			"  HELP SET CWSPEED", "  Show or hide CW speed in reports.",
 			"  HELP SET SOLAR", "  Choose when to receive solar summaries.",
-			"  HELP SET PATHSAMPLES", "  Set the minimum recent reports for path ratings.",
+			"  HELP SET PATHSAMPLES", "  Set the minimum for a path rating from live reports alone.",
 			"  HELP SHOW PROP", "  View the path outlook to a station or place.",
 			"  HELP DIALECT", "  View or change your command style.",
 			"", "In text and VE7CC, reading settings pauses live spots.",

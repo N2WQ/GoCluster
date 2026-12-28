@@ -1206,6 +1206,19 @@ test("a taller viewport can fit the paused list without resuming it", async t =>
   await page.locator(".stream .row").first().getByText("W1A06").waitFor();
 });
 
+test("PATHSAMPLES explains the live minimum without promising better accuracy", async t => {
+  const page = await openPage(t, { width: 320, height: 568 });
+  await simulatedNode(page);
+  await button(page, "Settings").click();
+  const minimum = page.getByLabel("Path ratings from live reports alone", { exact: true });
+  await minimum.scrollIntoViewIfNeeded();
+  await inViewport(minimum);
+  assert.deepEqual(await minimum.locator("option").evaluateAll(list => list.map(o => o.value)), ["0", "25", "30", "40", "60"]);
+  const hint = await minimum.locator("xpath=../..").locator(".hint").innerText();
+  assert.match(hint, /may blend reports with SondaML or leave the path unrated/);
+  assert.match(hint, /up or down and does not guarantee better accuracy/);
+});
+
 test("320 CSS-pixel reflow retains toolbar actions, filter edits and keyboard focus", async t => {
   const page = await openPage(t, { width: 320, height: 568 }, false);
   await simulatedNode(page);

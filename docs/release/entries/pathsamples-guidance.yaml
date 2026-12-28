@@ -1,0 +1,7 @@
+id: pathsamples-guidance
+title: What PATHSAMPLES changes
+audience: [server, console, website]
+summary: HELP and the web controls explain when GoCluster can rate a path using live reports alone.
+reason: Raising the minimum can bring SondaML into the rating and move it up or down. It does not guarantee better accuracy.
+operator_action: none
+references: [ADR-0309, ADR-0408]

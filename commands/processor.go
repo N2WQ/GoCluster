@@ -553,14 +553,14 @@ func buildHelpCatalog(dialect string, dedupeHelp DedupeHelpConfig, whoSpotsMeHel
 		[]string{"SET PATHSAMPLES <count|DEFAULT>"},
 		nil,
 		[]string{
-			"Count must be higher than the cluster default.",
-			"Requires recent usable reports, reduced by aging.",
-			"Receiver caps also reduce units in enforce mode.",
-			"21 fresh unit reports become 10.5 after one half-life.",
+			"For live reports alone, set a minimum above the cluster default.",
+			"Age and receiver caps can reduce how much each report counts.",
+			"Below that minimum, we may blend reports with SondaML or give no rating.",
+			"Ratings may rise or fall, even to CLOSED. Accuracy may not improve.",
 			"DEFAULT clears your personal override.",
 		},
 	)
-	add("SET PATHSAMPLES", "SET PATHSAMPLES - Set path sample floor.", setPathSamplesLines)
+	add("SET PATHSAMPLES", "SET PATHSAMPLES - Set the minimum for live reports alone.", setPathSamplesLines)
 
 	nearbyLines := helpEntryLines(
 		"NEARBY - Boolean proximity predicate.",
