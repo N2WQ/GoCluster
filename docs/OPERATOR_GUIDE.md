@@ -979,6 +979,69 @@ until the process is restarted. Existing sessions can continue, so check
 the affected listening port from the host. For the policy, see
 [ADR-0396](decisions/ADR-0396-inbound-tcp-accept-backoff.md).
 
+### Inbound peer addresses
+
+Passwordless partners can be recognized by the address in their `host` or
+`allow_ips`. The node starts in warning mode and admits partners as before.
+See the [settings table](../data/config/README.md#inbound-peer-addresses).
+
+To turn enforcement on:
+
+1. Turn on `logging.peer_connections` and restart.
+2. Watch the peer log for `action=address_check` with `outcome=observed`.
+   Those callers would be refused by enforcement. `reason=address_mismatch`
+   means a different address, `address_unresolved` means DNS has no answer yet
+   and `address_required` means the record has no address.
+3. Ask the partner which addresses they call from. A logged address may belong
+   to someone using their callsign, so do not copy it without confirmation.
+4. Correct `host`, or list every confirmed address in the partner's `allow_ips`.
+5. Set `peering.acl.enforce_peer_address: true` and restart.
+
+The system log summarizes at startup which partners rely on a host, have no
+address or use only a password. A password-only partner keeps the login prompt
+open to every address.
+
+| Reason | Meaning |
+| --- | --- |
+| `address_not_allowed` | No partner could be admitted from this address. Closed before login, so the callsign is unknown |
+| `address_mismatch` | The partner's callsign came from another address |
+| `address_unresolved` | The partner's hostname has never resolved |
+| `address_required` | The partner has no host, password or `allow_ips` |
+| `too_many_unfinished` | This address already has three unfinished logins |
+| `unknown_callsign`, `bad_password` | The login itself was wrong |
+| `duplicate_session`, `pc9x_gated` | The partner is already connected, or PC9x links are paused |
+| `login_timeout`, `handshake_error` | The caller did not finish login or setup |
+
+`outcome=refused` means the connection was closed. `outcome=observed` means the
+address did not stop the login, though setup can still fail. `addresses` lists
+up to eight callers with their counts and `other` counts the rest. The first
+event appears at once. Repeats appear as one counted line per minute, written
+when the next event arrives. Two identical counted lines in a row can be merged
+by the log's own repeat filter, which adds `suppressed` to the next one.
+
+If a partner is refused with `address_not_allowed`, check the `unresolved`
+names on that line first. To learn which callsign is calling, set
+`enforce_peer_address: false`, restart and look for `address_check`. This does
+not relax a partner's `allow_ips`, so check that list separately.
+
+`hint=proxy_or_nat` means the node saw a private or local address. A proxy or
+container network may be hiding the real caller. Pass the real address through
+or use a password. Do not allow the proxy's address, since every caller shares it.
+
+During a DNS outage the node keeps the last addresses it found. After a restart
+with DNS down, partners that depend on a hostname are refused under enforcement
+until a lookup succeeds. No further restart is needed. A partner whose address
+changed is normally admitted within about two minutes of its first refused call.
+If DNS is unreliable, use an IP address in `host` or `allow_ips`. IPv6
+link-local addresses (`fe80::`) are not supported for address checks, so use a
+routable address.
+
+A partner that disconnects badly during login several times may wait about
+three minutes before it can try again.
+
+To roll back, set `enforce_peer_address: false` and restart. See
+[ADR-0459](decisions/ADR-0459-inbound-peer-address-checks.md).
+
 ### Canonical DXCC filter and history inputs
 
 Use `PASS RULE 0 DXDXCC=K,VE,248`, `REJECT RULE 9 DXDXCC=IT9`, or

@@ -462,6 +462,7 @@ func collectStructPresenceDiagnostics(raw map[string]any, t reflect.Type, prefix
 		// sections still require their complete operator contract.
 		if !present && (joined == "web" || joined == "rbn_node_locations" || joined == "logging.flood_events" ||
 			joined == "peering.advertise_external_ip" || joined == "server.discover_public_ipv4" ||
+			joined == "peering.acl.enforce_peer_address" ||
 			joined == "bandmap_cleanup") {
 			continue
 		}

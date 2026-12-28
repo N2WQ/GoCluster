@@ -1,5 +1,7 @@
 package peer
 
+import "net/netip"
+
 // Pending reservations bound handshakes; owner reservations continue through
 // established service and terminal callbacks until Run releases all ownership.
 // Keeping the configured N+128 transport allowance until final cleanup prevents
@@ -30,20 +32,36 @@ func (m *Manager) reserveCandidateSlotsLocked() bool {
 }
 
 func (m *Manager) releaseUnstartedCandidateSlots() {
+	m.releaseUnstartedInboundSlots(netip.Prefix{})
+}
+
+// releaseUnstartedInboundSlots also returns the per-address count. Outbound
+// dials have no source key.
+func (m *Manager) releaseUnstartedInboundSlots(source netip.Prefix) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	<-m.pendingSlots
 	<-m.ownerSlots
+	m.releaseSourceLocked(source)
+}
+
+// releasePendingLocked ends the unfinished-login phase, whether the session was
+// established or retired. The slot and per-address count always move together.
+func (m *Manager) releasePendingLocked(s *session) {
+	if !s.pendingReserved {
+		return
+	}
+	<-m.pendingSlots
+	s.pendingReserved = false
+	m.releaseSourceLocked(s.sourceKey)
+	s.sourceKey = netip.Prefix{}
 }
 
 // releaseCandidateSlotsLocked runs only after terminal work, or before Run
 // acquired ownership. Successful establishment releases just pendingReserved;
 // ownerReserved always survives until this final release.
 func (m *Manager) releaseCandidateSlotsLocked(s *session) {
-	if s.pendingReserved {
-		<-m.pendingSlots
-		s.pendingReserved = false
-	}
+	m.releasePendingLocked(s)
 	if s.ownerReserved {
 		<-m.ownerSlots
 		s.ownerReserved = false

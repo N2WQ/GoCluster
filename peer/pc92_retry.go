@@ -167,9 +167,13 @@ func (m *Manager) finishRetryDial(call string, generation uint64, s *session, no
 // one-candidate identity reservation and globally paced startup grant.
 func (m *Manager) waitRetryStartup(s *session, deadline time.Time) error {
 	m.mu.Lock()
-	if m.stopping || (s.preferPC9x && m.pc9xGated.Load()) {
+	if m.stopping {
 		m.mu.Unlock()
-		return fmt.Errorf("PC9x startup gated")
+		return fmt.Errorf("peer manager stopping")
+	}
+	if s.preferPC9x && m.pc9xGated.Load() {
+		m.mu.Unlock()
+		return fmt.Errorf("startup: %w", errPC9xGated)
 	}
 	// Publish negotiation intent through the manager-owned candidate, rather
 	// than making global closure race reader-owned handshake fields.
@@ -184,7 +188,7 @@ func (m *Manager) waitRetryStartup(s *session, deadline time.Time) error {
 	if r.owner != s {
 		if r.owner != nil || r.dialing {
 			m.mu.Unlock()
-			return fmt.Errorf("duplicate recovery candidate")
+			return fmt.Errorf("duplicate recovery candidate: %w", errDuplicatePeerSession)
 		}
 		m.retryAttemptLocked(r, s)
 	}
@@ -207,9 +211,13 @@ func (m *Manager) waitRetryStartup(s *session, deadline time.Time) error {
 		m.mu.RLock()
 		valid := r.owner == s && !r.failed && !r.interrupted && !m.stopping && !m.pc9xGated.Load()
 		granted := valid && r.granted
+		stopping := m.stopping
 		m.mu.RUnlock()
+		if stopping {
+			return fmt.Errorf("peer manager stopping")
+		}
 		if !valid {
-			return fmt.Errorf("PC9x recovery attempt retired or gated")
+			return fmt.Errorf("recovery attempt retired: %w", errPC9xGated)
 		}
 		if !time.Now().Before(deadline) {
 			return context.DeadlineExceeded

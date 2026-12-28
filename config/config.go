@@ -846,6 +846,10 @@ type PeeringTopology struct {
 type PeeringACL struct {
 	AllowIPs       []string `yaml:"allow_ips"`
 	AllowCallsigns []string `yaml:"allow_callsigns"`
+	// EnforcePeerAddress refuses passwordless inbound peers that do not call from
+	// their configured host. False only logs them; peer allow_ips always applies.
+	// Live admission must not change the RBN replay pipeline fingerprint.
+	EnforcePeerAddress bool `yaml:"enforce_peer_address" json:"-"`
 }
 
 // SubscriptionTopics builds MQTT subscription topics based on configured modes.
@@ -1645,6 +1649,11 @@ func LoadWithDiagnostics(path string) (*Config, LoadDiagnostics, error) {
 	if v, present := yamlValueAt(raw, "peering", "advertise_external_ip"); present && v != nil {
 		if _, ok := v.(bool); !ok {
 			diagnostics.addError("peering.advertise_external_ip must be true or false")
+		}
+	}
+	if v, present := yamlValueAt(raw, "peering", "acl", "enforce_peer_address"); present && v != nil {
+		if _, ok := v.(bool); !ok {
+			diagnostics.addError("peering.acl.enforce_peer_address must be true or false")
 		}
 	}
 	if v, present := yamlValueAt(raw, "server", "discover_public_ipv4"); present && v != nil {

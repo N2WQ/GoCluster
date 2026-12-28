@@ -719,6 +719,28 @@ address to ipify. Check that incoming peer connections use that same address,
 especially behind a NAT gateway, load balancer or multiple network interfaces.
 See [discovery and failure handling](../../peer/README.md#public-ipv4-discovery).
 
+### Inbound peer addresses
+
+`peering.acl.enforce_peer_address` is an optional boolean. Omitted means false,
+which is also the shipped value. Null, quoted or numeric values stop startup.
+Restart after changing it.
+
+| Peer record has | false | true |
+| --- | --- | --- |
+| `allow_ips` | Only those addresses | Only those addresses |
+| `password`, no `allow_ips` | Any address | Any address |
+| `host` only | Any address, mismatch logged | Only the host's addresses |
+| None of these | Any address, logged | Refused inbound |
+
+`allow_ips` replaces `host` and takes effect after a restart in both settings.
+List every address the partner calls from. It accepts IP addresses and CIDR
+ranges, not hostnames. The global `peering.acl.allow_ips` and `allow_callsigns`
+lists still filter every inbound peer and do not count as a partner's address.
+
+The limit of three unfinished logins per address has no setting. Before
+enabling enforcement, follow the
+[operator guide](../../docs/OPERATOR_GUIDE.md#inbound-peer-addresses).
+
 PC18/PC92 active wire configuration:
 - `local_callsign` and every effective peer `login_callsign` must normalize to
   the same valid receiver identity, at most15 canonical bytes. Enabled peer

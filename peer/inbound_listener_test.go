@@ -1,12 +1,10 @@
 package peer
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"strings"
@@ -106,14 +104,15 @@ func TestInboundListenerRejectsPeerIPBeforePC18(t *testing.T) {
 	defer conn.Close()
 
 	reader := NewLineReader(conn, 4096, 4096, nil)
-	writer := bufio.NewWriter(conn)
 
-	line, err := reader.ReadLine(time.Now().UTC().Add(250 * time.Millisecond))
-	if err != nil {
-		t.Fatalf("read login prompt: %v", err)
+	// No partner can be admitted from loopback, so not even the prompt is sent.
+	line, err := reader.ReadLine(time.Now().UTC().Add(500 * time.Millisecond))
+	if err == nil {
+		t.Fatalf("refused address received %q", line)
 	}
-	if line != "login:" {
-		t.Fatalf("expected login prompt, got %q", line)
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		t.Fatal("refused address was left connected")
 	}
 	for _, want := range []string{
 		"action=accept_failed reason=network_error detail=injected_accept_failure count=1",
@@ -127,22 +126,6 @@ func TestInboundListenerRejectsPeerIPBeforePC18(t *testing.T) {
 		default:
 			t.Fatalf("missing peer accept diagnostic %q", want)
 		}
-	}
-
-	if _, err := writer.WriteString("N1REM\r\n"); err != nil {
-		t.Fatalf("write callsign: %v", err)
-	}
-	if err := writer.Flush(); err != nil {
-		t.Fatalf("flush callsign: %v", err)
-	}
-
-	line, err = reader.ReadLine(time.Now().UTC().Add(500 * time.Millisecond))
-	if err == nil {
-		t.Fatalf("expected connection close before PC18, got %q", line)
-	}
-	var netErr net.Error
-	if !errors.Is(err, io.EOF) && (!errors.As(err, &netErr) || !netErr.Timeout()) && !strings.Contains(strings.ToLower(err.Error()), "closed") && !strings.Contains(strings.ToLower(err.Error()), "reset") {
-		t.Fatalf("expected connection close/timeout after blocked peer IP, got %v", err)
 	}
 
 	manager.mu.RLock()

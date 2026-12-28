@@ -243,7 +243,7 @@ func (m *Manager) stagePC92Record(s *session, f *Frame, r *PC92Record) error {
 	}
 	c.pc9x = true
 	if m.pc9xGated.Load() {
-		return fmt.Errorf("PC9x admission gated")
+		return fmt.Errorf("admission: %w", errPC9xGated)
 	}
 	if c.staged == nil {
 		// A fixed backing array has no append-growth overlap. Its pointer-bearing
@@ -311,7 +311,7 @@ func (p *protocolController) request(req protocolRequest) error {
 		return nil
 	case "initial", "cc_response":
 		if p.clockGate || p.capacityGate || !p.manager.retrySessionAllowed(s) {
-			return fmt.Errorf("PC9x publication gated")
+			return fmt.Errorf("publication: %w", errPC9xGated)
 		}
 		p.manager.mu.Lock()
 		candidate := p.manager.candidates.Value(s)
@@ -351,7 +351,7 @@ func (p *protocolController) request(req protocolRequest) error {
 		return p.sendRecordBefore([]*session{s}, "K", nil, req.deadline)
 	case "establish":
 		if s.pc9x && (p.clockGate || p.capacityGate || !p.manager.retrySessionAllowed(s)) {
-			return fmt.Errorf("PC9x establishment gated")
+			return fmt.Errorf("establishment: %w", errPC9xGated)
 		}
 		p.manager.mu.RLock()
 		candidate := p.manager.candidates.Value(s)
@@ -381,7 +381,7 @@ func (p *protocolController) request(req protocolRequest) error {
 		return nil
 	case "K", "C":
 		if p.clockGate || p.capacityGate {
-			return fmt.Errorf("PC9x publication gated")
+			return fmt.Errorf("publication: %w", errPC9xGated)
 		}
 		if _, pending := p.recovering.Get(s); pending {
 			return nil

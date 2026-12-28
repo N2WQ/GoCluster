@@ -28,6 +28,7 @@ type ConnectionEvent struct {
 	Peer      string
 	Endpoint  string
 	Reason    string
+	Detail    string
 }
 
 type Manager struct {
@@ -56,10 +57,13 @@ type Manager struct {
 	mu                  sync.RWMutex
 	allowIPs            []*net.IPNet
 	allowCalls          map[string]struct{}
+	admission           *inboundAdmission // immutable policy with separately bounded mutable state
 	dedupe              *dedupeCache
 	ctx                 context.Context
 	cancel              context.CancelFunc
 	listener            net.Listener
+	// listen opens the inbound socket. Tests replace it to supply source addresses.
+	listen func(ctx context.Context, network, address string) (net.Listener, error)
 	// Stop closes acceptStop before withdrawal, while the context stays live.
 	acceptStop chan struct{}
 
@@ -174,7 +178,10 @@ func NewManager(cfg config.PeeringConfig, localCall string, ingress *SpotIngress
 		blockedPeers:   newFixedIndex[string, bool](cfg.MaxPeers),
 		diagnostics:    diagnostics,
 		acceptStop:     make(chan struct{}),
+		listen:         (&net.ListenConfig{}).Listen,
 	}
+	m.admission = newInboundAdmission(&cfg, inboundPeers, allowCalls)
+	m.admission.lookup = newAddressLookup(m.admission, m.emitDiagnostic)
 	m.admissionFailures = newFixedIndex[string, admissionFailure](cfg.MaxPeers)
 	m.pendingSlots = make(chan struct{}, 128)
 	m.ownerSlots = make(chan struct{}, cfg.MaxPeers+128)
@@ -230,6 +237,13 @@ func (m *Manager) start(ctx context.Context, loopback bool, discovery *http.Clie
 			cancel()
 		}
 	}()
+	inbound := !loopback && m.cfg.ListenPort > 0
+	// Begin DNS before the startup clock wait so partners are usually known when
+	// the listener opens. Nothing here waits for the result; Stop joins the worker.
+	if inbound && m.admission.lookup != nil {
+		parent, stop := context.WithCancel(startCtx)
+		m.wg.Go(func() { defer stop(); m.admission.lookup.run(parent) })
+	}
 	if err := m.protocol.waitStartupSecond(startCtx); err != nil {
 		m.Stop()
 		return err
@@ -253,13 +267,15 @@ func (m *Manager) start(ctx context.Context, loopback bool, discovery *http.Clie
 		m.Stop()
 		return err
 	}
+	if inbound {
+		m.warnInboundAddresses()
+	}
 	if loopback || m.cfg.ListenPort > 0 {
 		network, address := "tcp", fmt.Sprintf(":%d", m.cfg.ListenPort)
 		if loopback {
 			network, address = "tcp4", "127.0.0.1:0"
 		}
-		var lc net.ListenConfig
-		ln, err := lc.Listen(startCtx, network, address)
+		ln, err := m.listen(startCtx, network, address)
 		if err != nil {
 			m.Stop()
 			return fmt.Errorf("peering listen: %w", err)
@@ -412,7 +428,11 @@ func (m *Manager) handleFrameAt(frame *Frame, sess *session, receivedAt time.Tim
 			select {
 			case m.legacyCh <- legacyWork{frame: &Frame{Type: strings.Clone(frame.Type)}, ts: now}:
 			default:
-				m.reportDiagnostic("legacy_queue_full", sessionLabel(sess), frame.Type)
+				if sess != nil && sess.manager == m {
+					sess.reportEvent("legacy_queue_full", sessionLabel(sess), frame.Type, sess.remoteCall)
+				} else {
+					m.reportDiagnostic("legacy_queue_full", sessionLabel(sess), frame.Type)
+				}
 			}
 		}
 	case "PC26", "PC11", "PC61":
@@ -473,7 +493,7 @@ func (m *Manager) registerSessionAttempt(s *session, attempt *establishmentAttem
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if existing, ok := m.sessions.Get(key); ok && existing != s {
-		return fmt.Errorf("duplicate peer session: %s", key)
+		return fmt.Errorf("%w: %s", errDuplicatePeerSession, key)
 	}
 	if m.stopping || m.sessions.Len() >= m.cfg.MaxPeers {
 		return fmt.Errorf("established peer capacity or stopping")
@@ -482,7 +502,7 @@ func (m *Manager) registerSessionAttempt(s *session, attempt *establishmentAttem
 		return s.ctx.Err()
 	}
 	if s.pc9x && !m.retrySessionAllowedLocked(s) {
-		return fmt.Errorf("PC9x establishment gated")
+		return fmt.Errorf("establishment: %w", errPC9xGated)
 	}
 	if !attempt.commit() {
 		return context.DeadlineExceeded
@@ -536,7 +556,7 @@ func (m *Manager) reportConnection(ev ConnectionEvent) {
 	if m.diagnostics == nil {
 		return
 	}
-	m.diagnostics.Emit(peerdiag.Connection, peerdiag.Fields{Direction: ev.Direction, Action: ev.Action, Peer: ev.Peer, Endpoint: ev.Endpoint, Reason: ev.Reason})
+	m.diagnostics.Emit(peerdiag.Connection, peerdiag.Fields{Direction: ev.Direction, Action: ev.Action, Peer: ev.Peer, Endpoint: ev.Endpoint, Reason: ev.Reason, Detail: ev.Detail})
 }
 
 // reportDiagnostic accepts only borrowed primitive values. The peer producer
@@ -546,6 +566,10 @@ func (m *Manager) reportDiagnostic(action, peer, reason string) {
 }
 
 func (m *Manager) emitDiagnostic(fields peerdiag.Fields) {
+	m.emitPeerRecord(peerdiag.Diagnostic, fields)
+}
+
+func (m *Manager) emitPeerRecord(kind peerdiag.Kind, fields peerdiag.Fields) {
 	if m == nil {
 		return
 	}
@@ -554,7 +578,7 @@ func (m *Manager) emitDiagnostic(fields peerdiag.Fields) {
 	if m.diagnostics == nil {
 		return
 	}
-	m.diagnostics.Emit(peerdiag.Diagnostic, fields)
+	m.diagnostics.Emit(kind, fields)
 }
 
 func (m *Manager) DiagnosticStats() peerdiag.Stats {
@@ -751,22 +775,6 @@ func remoteAddrIP(addr net.Addr) net.IP {
 	return net.ParseIP(host)
 }
 
-func ipAllowed(blocks []*net.IPNet, addr net.Addr) bool {
-	if len(blocks) == 0 {
-		return true
-	}
-	ip := remoteAddrIP(addr)
-	if ip == nil {
-		return false
-	}
-	for _, block := range blocks {
-		if block.Contains(ip) {
-			return true
-		}
-	}
-	return false
-}
-
 func (m *Manager) hasActiveSession(id string) bool {
 	if m == nil || strings.TrimSpace(id) == "" {
 		return false
@@ -775,32 +783,6 @@ func (m *Manager) hasActiveSession(id string) bool {
 	defer m.mu.RUnlock()
 	_, ok := m.sessions.Get(id)
 	return ok
-}
-
-func (m *Manager) authorizeInbound(call string, addr net.Addr) (PeerEndpoint, error) {
-	call = strutil.NormalizeUpper(call)
-	if len(m.allowCalls) > 0 {
-		if _, ok := m.allowCalls[call]; !ok {
-			return PeerEndpoint{}, fmt.Errorf("unauthorized inbound peer: %s", call)
-		}
-	}
-	if !ipAllowed(m.allowIPs, addr) {
-		return PeerEndpoint{}, fmt.Errorf("unauthorized inbound peer ip: %s", addr.String())
-	}
-	peer, ok := m.inboundPeers[call]
-	if !ok {
-		return PeerEndpoint{}, fmt.Errorf("unauthorized inbound peer: %s", call)
-	}
-	if !ipAllowed(peer.allowIPs, addr) {
-		return PeerEndpoint{}, fmt.Errorf("unauthorized inbound peer ip: %s", addr.String())
-	}
-	if m.hasActiveSession(peer.ID()) || (peer.preferPC9x && m.pc9xGated.Load()) {
-		return PeerEndpoint{}, fmt.Errorf("duplicate peer session: %s", call)
-	}
-	if strings.TrimSpace(peer.host) == "" {
-		peer.host = addr.String()
-	}
-	return peer, nil
 }
 
 func (m *Manager) acceptLoop() {
@@ -816,37 +798,47 @@ func (m *Manager) acceptLoop() {
 			}
 			return
 		}
-		if isTCP, enableErr, periodErr := netutil.EnableTCPKeepAlive(conn, 2*time.Minute); isTCP {
-			if enableErr != nil {
-				m.reportDiagnostic("keepalive_enable_failed", "", "network_error")
-			}
-			if periodErr != nil {
-				m.reportDiagnostic("keepalive_period_failed", "", "network_error")
-			}
-		}
-		if !m.reserveCandidateSlots() {
+		// Refuse impossible sources first: they must cost no slot, goroutine or prompt.
+		source := sourceAddr(conn.RemoteAddr())
+		sourceKey, admitted := m.admitInbound(source)
+		if !admitted {
 			_ = conn.Close()
 			continue
 		}
+		if isTCP, enableErr, periodErr := netutil.EnableTCPKeepAlive(conn, 2*time.Minute); isTCP {
+			if enableErr != nil {
+				m.recordInbound(inboundRecord{action: "keepalive_enable_failed", reason: "network_error", ip: source})
+			}
+			if periodErr != nil {
+				m.recordInbound(inboundRecord{action: "keepalive_period_failed", reason: "network_error", ip: source})
+			}
+		}
 		operation := m.beginContextOperation()
 		if operation == nil {
-			m.releaseUnstartedCandidateSlots()
+			m.releaseUnstartedInboundSlots(sourceKey)
 			_ = conn.Close()
 			continue
 		}
 		peer := PeerEndpoint{host: conn.RemoteAddr().String(), port: 0}
-		m.reportConnection(ConnectionEvent{Direction: "inbound", Action: "accepted", Endpoint: conn.RemoteAddr().String(), Reason: "none"})
+		m.recordInbound(inboundRecord{action: "accepted", reason: "none", ip: source})
 		settings := m.sessionSettings(peer)
 		sess := newSession(conn, dirInbound, m, peer, settings)
 		sess.operation = operation
 		sess.pendingReserved = true
 		sess.ownerReserved = true
+		sess.sourceKey = sourceKey
 		sess.id = conn.RemoteAddr().String()
 		m.wg.Add(1)
 		go func() {
 			defer m.wg.Done()
-			if err := sess.Run(); err != nil && m.ctx.Err() == nil {
+			err := sess.Run()
+			if err == nil || m.ctx.Err() != nil {
+				return
+			}
+			if sess.established {
 				m.reportDiagnostic("inbound_session_ended", "", "session_error")
+			} else if !sess.failureReported {
+				m.recordInbound(inboundRecord{action: "inbound_session_ended", reason: "session_error", peer: sess.remoteCall, ip: source, outcome: outcomeRefused})
 			}
 		}()
 	}

@@ -149,10 +149,7 @@ func (p *protocolController) beginReplay(s *session, req protocolRequest) error 
 	c := m.candidates.Value(s)
 	if c != nil {
 		m.candidates.Delete(s)
-		if s.pendingReserved {
-			<-m.pendingSlots
-			s.pendingReserved = false
-		}
+		m.releasePendingLocked(s)
 	}
 	if c != nil && len(c.staged) != 0 {
 		c.replayDone = req.done

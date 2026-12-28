@@ -25,8 +25,44 @@ Inbound admission is explicit:
 
 - the global `peering.acl.*` block is only a coarse prefilter
 - a connecting peer must also match an enabled peer record by `remote_callsign`
-- `allow_ips` on a peer record optionally pins that peer to specific source IPs/CIDRs
+- the caller's address is checked against that record as described in [inbound addresses](#inbound-addresses)
 - if `direction: both` produces simultaneous inbound/outbound attempts, the first established session wins and later duplicates are rejected
+
+### Inbound addresses
+
+Each partner has one expected address. The first match below decides it:
+
+1. `allow_ips` on the peer record. It always applies and replaces `host`.
+2. `password` without `allow_ips`. The address is not checked.
+3. `host`, as an IP address or as every address its name resolves to.
+4. Neither. The partner has no expected address.
+
+`peering.acl.enforce_peer_address` controls the last two. When false, a
+mismatch is logged and the partner is admitted. When true, it is refused. The
+global `peering.acl` lists only add restrictions. They never count as a
+partner's address. Outbound dials and established sessions are unaffected.
+
+These controls apply in both settings:
+
+- A connection closes before `login:` when no partner could be admitted from
+  its address. It uses no pending place.
+- An address can hold three unfinished logins. IPv6 callers are grouped by
+  /64. Loopback, private and link-local addresses are exempt because a proxy
+  or container NAT can present them for every caller.
+
+One worker resolves hostnames in the background. Startup, the listener and
+logins never wait for it. A pass runs every five minutes and every
+minute while a name has never resolved. An address refusal requests an extra
+pass. At most one pass starts per minute. It looks up four names at a time with
+five seconds for each. A failed lookup keeps the last good addresses. `Stop`
+cancels and joins the worker.
+
+Peer-log records for connections that have not become a session show the first
+occurrence, then one counted summary per minute for each reason and partner.
+The next event triggers a summary, so the last count can wait. See
+[inbound peer addresses](../docs/OPERATOR_GUIDE.md#inbound-peer-addresses) for
+the reasons and [ADR-0459](../docs/decisions/ADR-0459-inbound-peer-address-checks.md)
+for the policy.
 
 In receive-only mode:
 

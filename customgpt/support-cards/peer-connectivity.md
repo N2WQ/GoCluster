@@ -3,7 +3,8 @@
 ## Match
 
 Use for failed peering, CCCluster startup stalls, repeated peer disconnects or
-questions about PC20, PC22 and startup pings.
+questions about PC20, PC22 and startup pings. Also use when an inbound partner is disconnected
+before the login prompt or refused because of its address.
 
 ## First Safe Check
 
@@ -28,8 +29,20 @@ evidence. Keep private hosts, passwords and topology redacted.
   support different claims. Short successful sessions do not prove complete
   CCCluster interoperability or sustained-resource qualification.
 
+- An inbound close with no login prompt can mean no partner is accepted from
+  that address, or that address has three unfinished logins. Read `reason` and
+  `outcome` in the peer log.
+- `outcome=observed` is a warning. The address did not stop the login, though
+  setup can still fail later. `outcome=refused` is a refusal.
+- A partner's `allow_ips` replaces its `host` in both settings.
+  `enforce_peer_address` affects passwordless records without `allow_ips`.
+- Hostname partners recover after DNS returns without a restart.
+
 ## Must Avoid
 
+- Do not tell an operator to copy a logged address into `allow_ips` until the
+  partner confirms it. The caller may be an impostor.
+- Do not suggest allowing a proxy or NAT address shared by every caller.
 - Do not add diagnostic PC18 banners or suggest extending timeouts as the fix.
 - Do not attribute every failed login to protocol compatibility.
 - Do not infer establishment from TCP reachability, PC18 or initial A/K alone.
@@ -37,6 +50,8 @@ evidence. Keep private hosts, passwords and topology redacted.
 ## Sources
 
 - [Peer control plane](../../peer/README.md#control-plane)
+- [Inbound peer addresses](../../docs/OPERATOR_GUIDE.md#inbound-peer-addresses)
+- [ADR-0459](../../docs/decisions/ADR-0459-inbound-peer-address-checks.md)
 - [ADR-0260](../../docs/decisions/ADR-0260-cccluster-outbound-handshake.md)
 - [TSR-0045](../../docs/troubleshooting/TSR-0045-cccluster-outbound-handshake.md)
 - [PC92 qualification](../../docs/pc92-qualification.md)

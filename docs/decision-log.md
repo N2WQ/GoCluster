@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0459 | Check inbound peers by address instead of a secret | Accepted | 2026-12-28 | Peer admission, DNS refresh, peer log | none | none | [ADR-0459](decisions/ADR-0459-inbound-peer-address-checks.md) |
 | ADR-0458 | Filter preview window and arrival order | Accepted | 2026-12-27 | Browser console filters | none | none | [ADR-0458](decisions/ADR-0458-filter-preview-window.md) |
 | ADR-0457 | Honor exact portable CTY calls before location segments | Accepted | 2026-12-27 | CTY classification | ADR-0340 portable and beacon precedence | none | [ADR-0457](decisions/ADR-0457-portable-cty-exceptions.md) |
 | ADR-0456 | Keep browser retries independent of sign-in checks | Accepted | 2026-12-25 | Browser console recovery | extends ADR-0379 | none | [ADR-0456](decisions/ADR-0456-browser-retry-recovery.md) |

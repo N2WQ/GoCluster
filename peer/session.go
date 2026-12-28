@@ -10,8 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -42,6 +44,10 @@ type session struct {
 	qualificationWriter  qualificationWriterState
 	pendingReserved      bool
 	ownerReserved        bool
+	sourceKey            netip.Prefix // manager.mu: counted with pendingReserved, released together
+	observed             netip.Addr   // actual inbound source; peer.host is configuration
+	serving              atomic.Bool  // set with established; readable by writer goroutines
+	failureReported      bool         // Run owns: a specific inbound record already exists
 	operation            *contextOperation
 	id                   string
 	diagnosticLabel      string
@@ -118,13 +124,13 @@ func newSession(conn net.Conn, dir direction, manager *Manager, peer PeerEndpoin
 	useZiutek := strings.EqualFold(settings.telnetTransport, "ziutek")
 	writerConn := conn
 	readFn := conn.Read
+	wrapFailed := false
 	if useZiutek {
 		if tconn, err := ztelnet.NewConn(conn); err == nil {
 			writerConn = tconn
 			readFn = tconn.Read
 		} else {
-			manager.reportDiagnostic("telnet_wrap_failed", diagnosticLabel, "transport_error")
-			useZiutek = false
+			useZiutek, wrapFailed = false, true
 		}
 	}
 	writer := bufio.NewWriter(writerConn)
@@ -157,6 +163,12 @@ func newSession(conn net.Conn, dir direction, manager *Manager, peer PeerEndpoin
 		dir:             dir,
 		logKeepalive:    settings.logKeepalive,
 		logLineTooLong:  settings.logLineTooLong,
+	}
+	if dir == dirInbound {
+		s.observed = sourceAddr(conn.RemoteAddr())
+	}
+	if wrapFailed {
+		s.reportEvent("telnet_wrap_failed", diagnosticLabel, "transport_error", "")
 	}
 	s.initializeOutputBudgetLocked()
 	if useZiutek {
@@ -270,22 +282,30 @@ func (s *session) Run() error {
 		err = errors.New("peer: invalid session direction")
 	}
 	if err != nil {
-		s.manager.reportConnection(ConnectionEvent{
-			Direction: directionLabel(s.dir),
-			Action:    "rejected",
-			Peer:      s.remoteCall,
-			Endpoint:  s.peer.host,
-			Reason:    "handshake_error",
-		})
+		if s.dir == dirInbound {
+			s.manager.reportInboundFailure(s, err)
+		} else {
+			s.manager.reportConnection(ConnectionEvent{
+				Direction: directionLabel(s.dir),
+				Action:    "rejected",
+				Peer:      s.remoteCall,
+				Endpoint:  s.peer.host,
+				Reason:    reasonHandshakeError,
+			})
+		}
 		s.close()
 		return err
 	}
 
 	if err := s.manager.establishSession(s); err != nil {
+		if s.dir == dirInbound {
+			s.manager.reportInboundFailure(s, err)
+		}
 		s.close()
 		return err
 	}
 	s.established = true
+	s.serving.Store(true)
 	s.manager.retryEstablished(s, time.Now())
 	s.manager.reportConnection(ConnectionEvent{
 		Direction: directionLabel(s.dir),
@@ -293,6 +313,7 @@ func (s *session) Run() error {
 		Peer:      s.remoteCall,
 		Endpoint:  s.peer.host,
 		Reason:    "none",
+		Detail:    observedDetail(s.observed),
 	})
 
 	if s.keepalive > 0 || s.configEvery > 0 {
@@ -409,13 +430,13 @@ func (s *session) handlePing(frame *Frame) error {
 	call := strings.TrimSpace(s.localCall)
 	if call != "" && !strings.EqualFold(toNode, call) && toNode != "*" && toNode != "" {
 		if s.logKeepalive {
-			s.manager.reportDiagnostic("pc51_other_destination", toNode, "skipped")
+			s.reportEvent("pc51_other_destination", toNode, "skipped", s.remoteCall)
 		}
 		return nil
 	}
 	resp := fmt.Sprintf("PC51^%s^%s^0^", fromNode, toNode)
 	if s.logKeepalive {
-		s.manager.reportDiagnostic("pc51_ping", fromNode, "ack")
+		s.reportEvent("pc51_ping", fromNode, "ack", s.remoteCall)
 	}
 	// Startup liveness uses the same destination rules without extending the
 	// phase deadline or granting establishment. All output has one bounded
@@ -427,7 +448,7 @@ func (s *session) handlePing(frame *Frame) error {
 		err = s.sendHandshakeLine(resp)
 	}
 	if err != nil && s.logKeepalive {
-		s.manager.reportDiagnostic("pc51_ack_failed", toNode, "queue_error")
+		s.reportEvent("pc51_ack_failed", toNode, "queue_error", s.remoteCall)
 	}
 	return err
 }
@@ -497,8 +518,11 @@ func (s *session) runOutboundHandshake() error {
 func (s *session) sendBlankPassword() error {
 	s.manager.mu.RLock()
 	defer s.manager.mu.RUnlock()
-	if s.manager.stopping || (s.preferPC9x && !s.manager.retrySessionAllowedLocked(s)) {
-		return errors.New("PC9x startup gated")
+	if s.manager.stopping {
+		return errors.New("peer manager stopping")
+	}
+	if s.preferPC9x && !s.manager.retrySessionAllowedLocked(s) {
+		return fmt.Errorf("startup: %w", errPC9xGated)
 	}
 	return s.enqueueStartupLineLocked("", false)
 }
@@ -513,8 +537,11 @@ func (s *session) sendOutboundStartup() (err error) {
 			s.close()
 		}
 	}()
-	if s.manager.stopping || (s.preferPC9x && !s.manager.retrySessionAllowedLocked(s)) {
-		return errors.New("PC9x startup gated")
+	if s.manager.stopping {
+		return errors.New("peer manager stopping")
+	}
+	if s.preferPC9x && !s.manager.retrySessionAllowedLocked(s) {
+		return fmt.Errorf("startup: %w", errPC9xGated)
 	}
 	if s.localCall != "" {
 		if err := s.enqueueStartupLineLocked(s.localCall, true); err != nil {
@@ -598,11 +625,11 @@ func (s *session) runInboundHandshake() error {
 	var call string
 	for call == "" {
 		if time.Now().After(loginDeadline) {
-			return errors.New("login timeout")
+			return refuseInbound(reasonLoginTimeout, "", "login timeout")
 		}
 		line, err := s.reader.ReadLine(loginDeadline)
 		if err != nil {
-			return err
+			return loginPhaseError("", err)
 		}
 		call = strings.TrimSpace(line)
 	}
@@ -623,10 +650,10 @@ func (s *session) runInboundHandshake() error {
 		}
 		line, err := s.reader.ReadLine(s.phaseDeadline)
 		if err != nil {
-			return err
+			return loginPhaseError(s.remoteCall, err)
 		}
 		if strings.TrimSpace(line) != s.password {
-			return errors.New("unauthorized password")
+			return refuseInbound(reasonBadPassword, s.remoteCall, "unauthorized password")
 		}
 	}
 	deadline := time.Now().Add(s.initTimeout)
@@ -666,8 +693,11 @@ func (s *session) sendInboundStartup() (err error) {
 			s.close()
 		}
 	}()
-	if s.manager.stopping || (s.preferPC9x && !s.manager.retrySessionAllowedLocked(s)) {
-		return errors.New("PC9x startup gated")
+	if s.manager.stopping {
+		return errors.New("peer manager stopping")
+	}
+	if s.preferPC9x && !s.manager.retrySessionAllowedLocked(s) {
+		return fmt.Errorf("startup: %w", errPC9xGated)
 	}
 	return s.enqueueStartupLineLocked(line, true)
 }

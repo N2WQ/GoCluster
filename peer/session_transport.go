@@ -101,7 +101,7 @@ func (s *session) controlAgeLoop() {
 			expired := s.lineTimes.expired(now) || s.rawTimes.expired(now)
 			s.queueMu.Unlock()
 			if expired {
-				s.manager.reportDiagnostic("control_queue_age", s.diagnosticLabel, "expired")
+				s.reportEvent("control_queue_age", s.diagnosticLabel, "expired", "")
 				s.close()
 				return
 			}
@@ -467,7 +467,7 @@ func (s *session) handleWriterError(kind string, err error) {
 	if err == nil || s.ctx != nil && s.ctx.Err() != nil {
 		return
 	}
-	s.manager.reportDiagnostic("writer_failed", s.diagnosticLabel, kind)
+	s.reportEvent("writer_failed", s.diagnosticLabel, kind, "")
 	if s.manager != nil {
 		// Record a genuine writer failure before closing this session. The
 		// coordinator deduplicates the later terminal Run report and handles

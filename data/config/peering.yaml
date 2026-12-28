@@ -35,6 +35,9 @@ peering:
       prefer_pc9x: true            # Prefer PC9x (PC92/PC61) over legacy PC19/PC11
       login_callsign: "G0CLTR-1"   # Callsign used to log in to the remote
       remote_callsign: "N0PEER-1"  # Expected remote node callsign
+      # allow_ips:                 # Optional exact inbound addresses. Replaces host for inbound checks, so list every address the partner uses
+      #   - "192.0.2.10/32"        # An IPv4 or IPv6 address or CIDR range
+      #   - "2001:db8:10::/64"
     - enabled: false
       family: "dxspider"
       direction: "both"
@@ -101,5 +104,6 @@ peering:
     retention_hours: 24            # Retention window for topology records
     persist_interval_seconds: 300  # How often to persist topology to disk
   acl:
-    allow_ips: []                  # Optional inbound allowlist (CIDRs)
+    enforce_peer_address: false    # Optional, omitted = false. True refuses passwordless inbound peers not calling from their host; restart to change
+    allow_ips: []                  # Optional extra filter for all inbound peers (CIDRs); not a peer's own address
     allow_callsigns: []            # Optional inbound callsign allowlist

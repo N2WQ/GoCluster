@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `6b2eb8cf65093184`
+- Source fingerprint: `36d35abd880165b9`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -13,7 +13,7 @@
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
 | `dxcluster/internal/cluster` | `internal/cluster` | 68 | 247 |
-| `dxcluster/peer` | `peer` | 65 | 145 |
+| `dxcluster/peer` | `peer` | 68 | 147 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 212 |
 
@@ -481,6 +481,8 @@ Test files:
 
 Source files:
 - `peer/acl.go`
+- `peer/address_lookup.go`
+- `peer/admission.go`
 - `peer/allocation_charge.go`
 - `peer/backoff.go`
 - `peer/bounded_index.go`
@@ -490,6 +492,7 @@ Source files:
 - `peer/external_ip.go`
 - `peer/format.go`
 - `peer/forwarding_policy.go`
+- `peer/inbound_report.go`
 - `peer/keys.go`
 - `peer/manager.go`
 - `peer/mode.go`
@@ -547,6 +550,8 @@ Source files:
 - `peer/wwv.go`
 
 Test files:
+- `peer/address_lookup_test.go`
+- `peer/admission_test.go`
 - `peer/allocation_charge_test.go`
 - `peer/backoff_test.go`
 - `peer/bounded_index_test.go`
@@ -1161,6 +1166,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0459](../decisions/ADR-0459-inbound-peer-address-checks.md) | Accepted | 2026-12-28 | Peer admission, DNS refresh, peer log | `area:peer, path:peer` |
 | [ADR-0453](../decisions/ADR-0453-160m-cw-sparse-blend.md) | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | `area:telnet, path:telnet` |
 | [ADR-0448](../decisions/ADR-0448-stabilizer-ambiguous-single-check.md) | Accepted | 2026-12-22 | call-correction, config, stabilizer | `path:internal/cluster, path:spot` |
 | [ADR-0447](../decisions/ADR-0447-cw-own-support-retention.md) | Accepted | 2026-12-22 | call-correction, config, replay | `path:internal/cluster` |
