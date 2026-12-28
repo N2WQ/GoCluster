@@ -126,7 +126,7 @@ func familyQualifiedRefusedSELF(t *testing.T, release bool) {
 		}
 	})
 	gate := spot.NewSpot("K1GATE", "N0AAA", 14100, "CW")
-	gate.Comment = gateComment
+	gate.Comment, gate.PeerComment = gateComment, gateComment
 	// No lane is allowed and K1GATE does not match the live client. Once its
 	// receive callback blocks, the single consumer cannot drain any later slot.
 	srv.BroadcastSpotOwned(gate.SealForAsync(), false, false, false)
@@ -395,7 +395,7 @@ func familyQualifiedConcurrentAdmission(t *testing.T, firstStrong, firstRelease,
 
 func familyQualifiedSpot(call string, at time.Time) *spot.Spot {
 	s := spot.NewSpot(call, call, 14030, "CW")
-	s.SourceType, s.Comment, s.Time = spot.SourceManual, "offer "+call, at
+	s.SourceType, s.Comment, s.PeerComment, s.Time = spot.SourceManual, "offer "+call, "offer "+call, at
 	s.DEMetadata.ADIF, s.DEMetadata.CQZone, s.DEMetadata.Grid = 291, 5, "FN31"
 	return s
 }

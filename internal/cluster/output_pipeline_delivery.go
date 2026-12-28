@@ -3,6 +3,7 @@
 package cluster
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -435,7 +436,8 @@ func (p *outputPipeline) emitSpot(ctx *outputSpotContext, plan outputDeliveryPla
 		ctx.temporalResult.observeHandoff()
 		p.telnet.DeliverSelfSpotOwned(normalizedDXCall(shared), shared)
 	}
-	if p.peerManager != nil && plan.allowMed && ctx.peerOriginal != nil && p.peerManager.ShouldPublishLocalSpot(shared) {
+	if p.peerManager != nil && plan.allowMed && ctx.peerOriginal != nil && p.peerManager.ShouldPublishLocalSpot(shared) &&
+		!p.correctedOriginalRejected(ctx.peerOriginal, shared) {
 		original := ctx.peerOriginal.publicationSpot()
 		ctx.temporalResult.observeHandoff()
 		if p.peerManager.PublishDX(&original) {
@@ -446,6 +448,16 @@ func (p *outputPipeline) emitSpot(ctx *outputSpotContext, plan outputDeliveryPla
 		p.lastOutput.Store(time.Now().UTC().UnixNano())
 	}
 	return true
+}
+
+// correctedOriginalRejected applies the license policy to the call the user
+// typed when a correction replaced it. The final gate checked only the new call,
+// but peers receive the original. This also runs for holds released at shutdown.
+func (p *outputPipeline) correctedOriginalRejected(original *originalPeerPublication, final *spot.Spot) bool {
+	if spot.NormalizeSpotDXCallsign(original.dxCall) == normalizedDXCall(final) {
+		return false
+	}
+	return p.localLicense.rejects(context.Background(), original.dxCall, original.comment, p.ctyLookup(), p.metaCache, p.peerManager)
 }
 
 // selectFamilyEvidenceAt reads one existing eligible selection for the final

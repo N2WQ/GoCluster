@@ -4,6 +4,7 @@ package cluster
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,7 +39,15 @@ func TestSelectiveRescuePrecedesUnchangedSubjectFinalLicense(t *testing.T) {
 				if rejections != 0 {
 					t.Fatal("unchanged-subject licensing ran before legal C rescue")
 				}
-				f.check(t, correctionEvidenceDeliveryCase{subject: "K1ABD", wantCall: "K1ABC", wantGlyph: "C", wantPercent: 66, wantCorrections: 1}, at)
+				f.checkLocal(t, correctionEvidenceDeliveryCase{subject: "K1ABD", wantCall: "K1ABC", wantGlyph: "C", wantPercent: 66, wantCorrections: 1}, at)
+				// Peers would receive the unlicensed original, so it stays local.
+				// The marker follows it in the same queue and must arrive first.
+				if !p.peerManager.PublishDX(newDeliveryTestSpot("K1XYZ", "N0AAA", at)) {
+					t.Fatal("peer marker refused")
+				}
+				if got := peerAdmissionReadSpot(t, f.peer); !strings.Contains(got, "^K1XYZ^") {
+					t.Fatalf("unlicensed original reached the peer: %q", got)
+				}
 			} else if rejections != 1 || f.ring.GetCount() != 0 || p.tracker.CallCorrections() != 0 {
 				t.Fatal("off control must reach the unchanged subject's final license rejection")
 			}

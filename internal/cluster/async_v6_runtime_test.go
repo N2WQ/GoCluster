@@ -144,8 +144,17 @@ func TestCWRetentionRecoveryFromStatsTicker(t *testing.T) {
 				waitForCWRetentionSystemLog(t, path, "Telnet command pacing waits: 0", 1)
 			}
 			waitForCWRetentionSystemLog(t, path, "Telnet CW retention recovered offers: 0 cumulative", 1)
+			waitForCWRetentionSystemLog(t, path, "Peer license (relayed): 0 checked / 0 rejected / 0 skipped unavailable / 0 skipped time limit", 1)
 			tracker.IncrementCWRetentionRecoveredOffer()
 			tracker.IncrementCWRetentionRecoveredOffer()
+			tracker.RecordPeerLicenseCompleted(stats.PeerLicenseRelayed, false)
+			tracker.RecordPeerLicenseCompleted(stats.PeerLicenseRelayed, true)
+			tracker.RecordPeerLicenseSkippedUnavailable(stats.PeerLicenseRelayed)
+			for range 3 {
+				tracker.RecordPeerLicenseSkippedTime(stats.PeerLicenseCorrectedLocal)
+			}
+			waitForCWRetentionSystemLog(t, path, "Peer license (relayed): 2 checked / 1 rejected / 1 skipped unavailable / 0 skipped time limit", 1)
+			waitForCWRetentionSystemLog(t, path, "Peer license (corrected local): 0 checked / 0 rejected / 0 skipped unavailable / 3 skipped time limit", 1)
 			waitForCWRetentionSystemLog(t, path, "Telnet CW retention recovered offers: 2 cumulative", 2)
 		})
 	}

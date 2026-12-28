@@ -49,6 +49,12 @@ func (s *Spot) RefreshBeaconFlag() {
 	s.IsBeacon = s.BeaconSourceClass || IsBeaconCall(s.DXCall) || commentContainsBeaconKeyword(s.Comment)
 }
 
+// IsBeaconReport applies the same call and comment rule to a report as received,
+// for policy checks that must not depend on a later correction or parsed comment.
+func IsBeaconReport(call, comment string) bool {
+	return IsBeaconCall(call) || commentContainsBeaconKeyword(comment)
+}
+
 // EnsureBlankBeaconComment stores the display fallback for a caller-owned beacon spot.
 // Callers should use this only before an archive/history snapshot or another
 // owned handoff where synthetic comment text is intended to become durable.

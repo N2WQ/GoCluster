@@ -312,6 +312,9 @@ func (s *qualificationSocket) observe(line []byte, at time.Time) {
 	} else if i := bytes.Index(line, []byte("DX de ")); i >= 0 {
 		dx, spotLine = qualificationField(line[i:], ' ', 4), true
 	}
+	if qualificationMixed && bytes.Contains(line, []byte(qualificationFeedMarker)) {
+		return // Background load; only peer inputs are measured.
+	}
 	if bytes.Contains(line, []byte("QID")) || spotLine {
 		id, ok := qualificationTokenBytes(line)
 		if !ok {

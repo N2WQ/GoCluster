@@ -150,8 +150,11 @@ func parsePC26(fields []string, hop int, fallbackOrigin string) (*spot.Spot, err
 	return parsePC11(fields, hop, fallbackOrigin)
 }
 
+// skimmerMarker ends the callsign of an automated receiver.
+const skimmerMarker = "-#"
+
 func stripTerminalSkimmerMarker(call string) string {
-	return strings.TrimSuffix(call, "-#")
+	return strings.TrimSuffix(call, skimmerMarker)
 }
 
 // Purpose: Parse PC date/time tokens into a UTC timestamp.

@@ -36,6 +36,7 @@ type Tracker struct {
 	floodSuppressed      atomic.Uint64
 	floodDropped         atomic.Uint64
 	floodOverflow        atomic.Uint64
+	peerLicense          peerLicenseCounters
 	floodReasonActions   sync.Map // "action|reason" -> *atomic.Uint64
 	floodOverflowReason  sync.Map // string -> *atomic.Uint64
 	corrDecisionTotal    atomic.Uint64

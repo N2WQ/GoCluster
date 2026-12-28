@@ -452,6 +452,9 @@ func (o *qualificationOracle) results(enforceLatency bool) []qualificationRecipi
 func qualificationDXCall(id int) string {
 	var call [11]byte
 	copy(call[:], "DL1")
+	if qualificationNeedsLicense(id) {
+		copy(call[:], "WB1")
+	}
 	for i := 3; i >= 0; i-- {
 		letter := byte('A' + id%26)
 		id /= 26

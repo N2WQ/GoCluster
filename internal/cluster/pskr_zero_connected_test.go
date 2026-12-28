@@ -26,6 +26,7 @@ import (
 	"dxcluster/pathreliability"
 	"dxcluster/pskreporter"
 	"dxcluster/spot"
+	"dxcluster/stats"
 	"dxcluster/telnet"
 )
 
@@ -133,7 +134,7 @@ func TestPSKRZeroConnectedRoutes(t *testing.T) {
 	}
 	policy := config.SpotPolicy{MaxAgeSeconds: 300}
 	pipeline := &outputPipeline{buf: ring, archiveWriter: writer, telnet: display,
-		peerManager: peerWire.Manager(), ctyLookup: func() *cty.CTYDatabase { return nil },
+		peerManager: peerWire.Manager(), localLicense: newPeerLicenseGuard(stats.PeerLicenseCorrectedLocal, nil), ctyLookup: func() *cty.CTYDatabase { return nil },
 		pathPredictor: predictor, pathReport: metrics, allowedBands: allowed, spotPolicy: policy}
 	host, port := broker.Endpoint()
 	client := pskreporter.NewClient(host, port, []string{"s5/reports"}, "S5-loopback", 1, 1, 64, 0, nil, nil, false, 64, 0)
@@ -192,7 +193,7 @@ func TestPSKRZeroConnectedRoutes(t *testing.T) {
 	pskrZeroWait(t, forwardDone, "normal forward completion")
 	pskrZeroWait(t, pathDone, "path-only completion")
 	manual := spot.NewSpot("K1BAR", "N1MAN", 14020, "CW")
-	manual.Time, manual.Comment, manual.SpotterIP = observed, " ", "192.0.2.1"
+	manual.Time, manual.Comment, manual.PeerComment, manual.SpotterIP = observed, " ", " ", "192.0.2.1"
 	manual.DXMetadata.Grid, manual.DEMetadata.Grid = "FN31", "DM79"
 	manual.InvalidateMetadataCache()
 	manual.EnsureNormalized()

@@ -67,7 +67,7 @@ func peerSpotResourceWire(kind, shape string) string {
 		shape = strings.TrimPrefix(shape, "space_padded_")
 	}
 	prefix := kind + "^14074.019^K1RSC" + kind[2:] + "-123^" + date + "^1200Z^"
-	suffix := "^W1RSC" + kind[2:] + "-#^N1RSC"
+	suffix := "^W1RSC" + kind[2:] + "-7^N1RSC"
 	switch kind {
 	case "PC61":
 		suffix += "^192.0.2.1"

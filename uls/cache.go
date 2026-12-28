@@ -62,6 +62,19 @@ func (c *ttlCache) get(key licenseCacheKey, generation uint64, day int64, now ti
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.getLocked(key, generation, day, now)
+}
+
+// tryGet reports a miss instead of waiting for another cache user.
+func (c *ttlCache) tryGet(key licenseCacheKey, generation uint64, day int64, now time.Time) (LookupResult, bool) {
+	if !c.mu.TryLock() {
+		return LookupResult{}, false
+	}
+	defer c.mu.Unlock()
+	return c.getLocked(key, generation, day, now)
+}
+
+func (c *ttlCache) getLocked(key licenseCacheKey, generation uint64, day int64, now time.Time) (LookupResult, bool) {
 	entry := c.entries[key]
 	if entry == nil {
 		return LookupResult{}, false
@@ -80,6 +93,19 @@ func (c *ttlCache) set(key licenseCacheKey, generation uint64, day int64, value 
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.setLocked(key, generation, day, value, now)
+}
+
+// trySet leaves the cache unchanged instead of waiting for another user.
+func (c *ttlCache) trySet(key licenseCacheKey, generation uint64, day int64, value LookupResult, now time.Time) {
+	if !c.mu.TryLock() {
+		return
+	}
+	defer c.mu.Unlock()
+	c.setLocked(key, generation, day, value, now)
+}
+
+func (c *ttlCache) setLocked(key licenseCacheKey, generation uint64, day int64, value LookupResult, now time.Time) {
 	if entry := c.entries[key]; entry != nil {
 		entry.value = value
 		entry.at = now

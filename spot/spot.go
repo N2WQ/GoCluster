@@ -75,6 +75,7 @@ type Spot struct {
 	RBNCQRawKHz         float64        `json:"-"` // Same line's frequency before skimmer skew correction.
 	CWBurstFocal        CWBurstFocal   `json:"-"` // Original admission in the branch-local CW history, preserved across holds.
 	Comment             string         // User comment or additional info
+	PeerComment         string         `json:"-"` // Exact DX command comment for peers, set only by that command; empty refuses peer publication.
 	CWDisplayAvailable  bool           // RBN CW source-order display projection is available.
 	CWDisplayComment    string         // Display text without recognized CW speed pairs.
 	CWSpeeds            []string       // Complete source-order CW speed labels; bounded by RBN line size.
@@ -595,6 +596,7 @@ func (s *Spot) CloneWithComment(comment string) *Spot {
 		RBNCQRawKHz:         s.RBNCQRawKHz,
 		CWBurstFocal:        s.CWBurstFocal,
 		Comment:             comment,
+		PeerComment:         s.PeerComment,
 		CWDisplayAvailable:  s.CWDisplayAvailable,
 		CWDisplayComment:    s.CWDisplayComment,
 		CWSpeeds:            append([]string(nil), s.CWSpeeds...),

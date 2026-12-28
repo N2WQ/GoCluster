@@ -349,7 +349,7 @@ func TestCustomSCPConsumerStabilizerCountDoesNotChangeDeliveredFTFloor(t *testin
 				p.ftRecentBandStore.Record("K1FLO", "20m", "FT8", receiver, at.Add(-time.Minute))
 			}
 			s := spot.NewSpot("K1FLO", "N0CCC", 14074.13, "FT8")
-			s.SourceType, s.Time, s.Comment, s.SpotterIP = spot.SourceManual, at, " ", "192.0.2.1"
+			s.SourceType, s.Time, s.Comment, s.PeerComment, s.SpotterIP = spot.SourceManual, at, " ", " ", "192.0.2.1"
 			p.processSpot(s, nil)
 			if p.ftConfidence.pendingSpots != 1 || f.ring.GetCount() != 0 {
 				t.Fatal("production single FT report must enter the bounded burst before support-floor evaluation")

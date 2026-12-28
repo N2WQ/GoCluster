@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `36d35abd880165b9`
+- Source fingerprint: `e28a3d245e7527b9`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,8 +12,8 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 68 | 247 |
-| `dxcluster/peer` | `peer` | 68 | 147 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 251 |
+| `dxcluster/peer` | `peer` | 68 | 148 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 212 |
 
@@ -201,6 +201,7 @@ Source files:
 - `internal/cluster/path_grid_lookup.go`
 - `internal/cluster/path_report_metrics.go`
 - `internal/cluster/path_reporting.go`
+- `internal/cluster/peer_license_guard.go`
 - `internal/cluster/peer_publication.go`
 - `internal/cluster/prop_capture.go`
 - `internal/cluster/prop_capture_dx.go`
@@ -305,6 +306,7 @@ Test files:
 - `internal/cluster/diagnostic_wrapper_windows_test.go`
 - `internal/cluster/drop_log_dedupe_test.go`
 - `internal/cluster/dropped_call_log_test.go`
+- `internal/cluster/dx_comment_peer_delivery_test.go`
 - `internal/cluster/event_file_log_test.go`
 - `internal/cluster/f1_f2_delivery_test.go`
 - `internal/cluster/family_admission_delivery_test.go`
@@ -393,6 +395,7 @@ Test files:
 - `internal/cluster/pc92_runtime_mapping_other_test.go`
 - `internal/cluster/pc92_runtime_mapping_windows_test.go`
 - `internal/cluster/pc92_runtime_missing_evidence_test.go`
+- `internal/cluster/pc92_runtime_mixed_test.go`
 - `internal/cluster/pc92_runtime_oracle_test.go`
 - `internal/cluster/pc92_runtime_process_test.go`
 - `internal/cluster/pc92_runtime_profile_test.go`
@@ -411,6 +414,8 @@ Test files:
 - `internal/cluster/pc92_runtime_warm_test.go`
 - `internal/cluster/peer_flood_delivery_test.go`
 - `internal/cluster/peer_ingress_driver_test.go`
+- `internal/cluster/peer_license_delivery_test.go`
+- `internal/cluster/peer_license_guard_test.go`
 - `internal/cluster/peer_original_delivery_test.go`
 - `internal/cluster/peer_original_hold_delivery_test.go`
 - `internal/cluster/peer_publication_bench_test.go`
@@ -673,6 +678,7 @@ Test files:
 - `peer/session_ownership_test.go`
 - `peer/session_ping_test.go`
 - `peer/session_test.go`
+- `peer/spot_forwarding_loss_test.go`
 - `peer/spot_ingress_driver_test.go`
 - `peer/spot_ingress_test.go`
 - `peer/spot_parse_budget_test.go`
@@ -1166,6 +1172,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0460](../decisions/ADR-0460-faithful-peer-spot-forwarding.md) | Accepted | 2026-12-28 | Peer relay, local publication, license checks | `area:peer, path:internal/cluster, path:peer` |
 | [ADR-0459](../decisions/ADR-0459-inbound-peer-address-checks.md) | Accepted | 2026-12-28 | Peer admission, DNS refresh, peer log | `area:peer, path:peer` |
 | [ADR-0453](../decisions/ADR-0453-160m-cw-sparse-blend.md) | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | `area:telnet, path:telnet` |
 | [ADR-0448](../decisions/ADR-0448-stabilizer-ambiguous-single-check.md) | Accepted | 2026-12-22 | call-correction, config, stabilizer | `path:internal/cluster, path:spot` |

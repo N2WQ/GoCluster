@@ -46,6 +46,7 @@ type outputPipeline struct {
 	clubLogRank            func(adif int, band, mode string) (rank uint16, world bool)
 	telnet                 *telnet.Server
 	peerManager            *peer.Manager
+	localLicense           *peerLicenseGuard // Original calls of corrected local spots; shared with stabilizer release.
 	tracker                *stats.Tracker
 	signalResolver         *spot.SignalResolver
 	cwBursts               *correctionflow.CWBurstHistory
@@ -182,6 +183,7 @@ func newOutputPipeline(
 		buf:                    buf,
 		telnet:                 telnet,
 		peerManager:            peerManager,
+		localLicense:           newPeerLicenseGuard(stats.PeerLicenseCorrectedLocal, tracker),
 		tracker:                tracker,
 		signalResolver:         signalResolver,
 		correctionCfg:          correctionCfg,

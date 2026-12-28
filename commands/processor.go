@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"dxcluster/archive"
 	"dxcluster/buffer"
@@ -214,7 +215,7 @@ func (p *Processor) ProcessCommandForClient(cmd string, spotter string, spotterI
 		return ""
 	}
 	if strings.EqualFold(fields[0], "DX") {
-		return p.handleDX(fields, spotter, spotterIP)
+		return p.handleDX(fields, cmd, spotter, spotterIP)
 	}
 	if strings.EqualFold(fields[0], "WHOSPOTSME") {
 		return p.handleWhoSpotsMe(fields[1:], spotter)
@@ -1370,11 +1371,45 @@ func manualDXMode(fields []string, freq float64) string {
 	return spot.ParseHumanSpotComment(comment, freq).Mode
 }
 
+// ProcessDXCommand runs a DX command whose line was already normalized by the
+// session reader. original is the same accepted line before capitalization; only
+// its comment is used, and only for peers. An original without a DX comment
+// boundary leaves the peer comment unset, which refuses peer publication.
+func (p *Processor) ProcessDXCommand(line, original, spotter, spotterIP string) string {
+	if strings.TrimSpace(spotter) == "" {
+		return noLoggedUserMsg
+	}
+	return p.handleDX(strings.Fields(line), original, spotter, spotterIP)
+}
+
+// exactDXComment returns the text after the DX verb and its two arguments with
+// case, spacing and punctuation kept. Only the separator and end-of-line spaces
+// go. An absent comment is one space, matching what DXSpider sends. A line
+// without all three leading words yields "", which peers must never receive.
+func exactDXComment(original string) string {
+	rest := original
+	for range 3 {
+		rest = strings.TrimLeftFunc(rest, unicode.IsSpace)
+		if rest == "" {
+			return ""
+		}
+		end := strings.IndexFunc(rest, unicode.IsSpace)
+		if end < 0 {
+			end = len(rest)
+		}
+		rest = rest[end:]
+	}
+	if rest = strings.TrimSpace(rest); rest == "" {
+		return " "
+	}
+	return strings.Clone(rest)
+}
+
 // Purpose: Handle the DX command and enqueue a human spot.
 // Key aspects: Validates callsign/frequency; parses comment for mode/report.
 // Upstream: ProcessCommandForClient (DX).
 // Downstream: spot.ParseHumanSpotComment, spot.NewSpot, spotInput channel.
-func (p *Processor) handleDX(fields []string, spotter string, spotterIP string) string {
+func (p *Processor) handleDX(fields []string, original, spotter, spotterIP string) string {
 	spotterRaw := strings.TrimSpace(spotter)
 	if spotterRaw == "" {
 		return "DX command requires a logged-in callsign.\n"
@@ -1465,6 +1500,7 @@ func (p *Processor) handleDX(fields []string, spotter string, spotterIP string) 
 		s.ModeProvenance = spot.ModeProvenanceCommentExplicit
 	}
 	s.Comment = parsed.Comment
+	s.PeerComment = exactDXComment(original)
 	s.Events = parsed.Events
 	s.Report = parsed.Report
 	s.HasReport = parsed.HasReport

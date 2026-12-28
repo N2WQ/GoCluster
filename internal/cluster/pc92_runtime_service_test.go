@@ -30,6 +30,7 @@ func TestPC92RuntimeService(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	qualificationMixed = profile.mixed
 	repo, output := os.Getenv("GOCLUSTER_PC92_RUNTIME_REPO"), os.Getenv("GOCLUSTER_PC92_RUNTIME_OUTPUT")
 	if !filepath.IsAbs(repo) || !filepath.IsAbs(output) {
 		t.Fatal("child requires absolute repository and evidence paths")
@@ -168,12 +169,20 @@ func (s *qualificationChild) handle(ctx context.Context, request qualificationRe
 		if err := s.armStages(); err != nil {
 			return reply, err
 		}
+		if s.profile.mixed {
+			feedContext, stop := context.WithCancel(s.t.Context())
+			s.t.Cleanup(stop)
+			go feedMixedQualification(feedContext, s.runtime.ingestInput)
+		}
 		reply.Clock = s.oracle.clockNow().UnixNano()
 	case "profile-stop":
 		if s.stopProfile != nil {
 			reply.Profile = s.stopProfile()
 		}
 	case "results":
+		if s.profile.mixed {
+			logMixedQualification(s.t, s.runtime)
+		}
 		reply.Stages = s.finishStages(request.Used)
 		rows, err := s.oracle.enqueueResults(request.Used)
 		if err != nil {

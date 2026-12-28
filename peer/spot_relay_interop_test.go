@@ -360,17 +360,23 @@ func TestDXSpiderReferenceBroaderOriginalSpotterRejected(t *testing.T) {
 				if kind == "PC61" {
 					payload += "^203.0.113.7"
 				}
-				wire, local := captureSpotRelayWriter(t, kind+"^"+payload+"^H3^~", true)
 				want := kind + "^" + payload + "^H2^~\r\n"
-				if string(wire) != want || local.DECall != strings.TrimSuffix(de, "-#") {
-					t.Fatalf("GoCluster did not admit and preserve its broader original syntax: local=%s wire=%q", local.DECall, wire)
+				wire := []byte(want)
+				if !strings.HasSuffix(de, skimmerMarker) {
+					// Skimmer reports are never relayed, so their frame is supplied
+					// directly: this case keeps only the receiver's evidence.
+					var local *spot.Spot
+					wire, local = captureSpotRelayWriter(t, kind+"^"+payload+"^H3^~", true)
+					if string(wire) != want || local.DECall != de {
+						t.Fatalf("GoCluster did not admit and preserve its broader original syntax: local=%s wire=%q", local.DECall, wire)
+					}
 				}
 				reference.frame(wire, at)
 				result := reference.step(map[string]any{"command": "tick", "at": at.Add(3 * time.Second).Unix()})
 				if result.TotalSpots != 0 || len(result.SpotsBase64) != 0 || result.DiskBase64 != "" {
 					t.Fatalf("pinned receiver unexpectedly accepted its unsupported spotter syntax: %+v", result)
 				}
-				t.Logf("GoCluster admitted and preserved %s; unmodified pinned DXSpider stored no spot", de)
+				t.Logf("unmodified pinned DXSpider stored no spot from %s", de)
 			})
 		}
 	}

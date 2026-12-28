@@ -273,6 +273,13 @@ The same wrapper exposes `q1`, `q2`, `q3` and `shipped-q1` with their fixed
 approved durations. Full runs await final source freeze and coordinated
 qualification; a passing short test still records `Qualified: false`.
 
+The `peer-license` profile is a 20-second comparison workload for peer license
+checks. Half of its peer spots need a lookup in a populated license database,
+and about 360 RBN, FT8, PSKReporter and local spots a second share the input.
+Flood control counts without suppressing, because one generated spotter exceeds
+the shipped limits. The older profiles still use those limits and currently
+deliver no spots, so they cannot qualify a source until their fixture changes.
+
 ## Available cache evidence
 
 Run from the repository root with the qualified runtime settings

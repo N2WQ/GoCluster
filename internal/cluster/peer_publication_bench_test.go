@@ -15,7 +15,7 @@ var peerPublicationSpotSink spot.Spot
 // adapting that record must not allocate a cloned Spot or formatting state.
 func BenchmarkOriginalPeerPublication(b *testing.B) {
 	s := spot.NewSpot("K1ABD", "N0AAA", 14020.13, "CW")
-	s.SourceType, s.Comment, s.SpotterIP = spot.SourceManual, "  original comment  ", "2001:db8::1"
+	s.SourceType, s.PeerComment, s.SpotterIP = spot.SourceManual, "  original comment  ", "2001:db8::1"
 	s.Time = time.Date(2026, 10, 11, 6, 7, 0, 0, time.UTC)
 	original := captureOriginalPeerPublication(s)
 	b.Run("capture", func(b *testing.B) {

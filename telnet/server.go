@@ -4325,7 +4325,7 @@ func (s *Server) handleAcceptedClient(conn net.Conn, ticket *preloginTicket, acc
 		}
 		// The ordinary command limit also bounds GO rule headers. The reader
 		// controls when a rule gets its separate expression allowance.
-		line, err := client.readCommandLine(s.commandLineLimit)
+		line, original, err := client.readSessionCommand(s.commandLineLimit)
 		if err != nil {
 			// Recognized machine intent must be handled before the ordinary timeout
 			// and validation recovery paths: its unread tail can contain a body.
@@ -4551,7 +4551,7 @@ func (s *Server) handleAcceptedClient(conn net.Conn, ticket *preloginTicket, acc
 			matches, _, _ := s.matchSnapshot(matching, spotEntry)
 			return matches
 		}
-		response := s.processRegisteredCommand(client, line, filterFn)
+		response := s.processRegisteredCommand(client, line, original, filterFn)
 
 		// Check for disconnect signal
 		if response == "BYE" {
@@ -7301,7 +7301,9 @@ func (c *Client) logRejectedInput(context, reason string) {
 	log.Printf("Rejected %s input from %s: %s", context, id, reason)
 }
 
-func (s *Server) processRegisteredCommand(c *Client, line string, match func(*spot.Spot) bool) string {
+// processRegisteredCommand runs the remaining commands. original is the DX line
+// before capitalization and is ignored for every other command.
+func (s *Server) processRegisteredCommand(c *Client, line, original string, match func(*spot.Spot) bool) string {
 	command := ""
 	for field := range strings.FieldsSeq(line) {
 		command = field
@@ -7315,6 +7317,7 @@ func (s *Server) processRegisteredCommand(c *Client, line string, match func(*sp
 			return ""
 		}
 		defer release()
+		return s.processor.ProcessDXCommand(line, original, c.callsign, spotterIP(c.address))
 	}
 	_, dialect := c.configurationBankSelection()
 	return s.processor.ProcessCommandForClient(line, c.callsign, spotterIP(c.address), match, string(dialect))

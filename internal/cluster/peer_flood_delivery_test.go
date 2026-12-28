@@ -214,30 +214,28 @@ func TestPeerFloodSingleVerdictActualRecipients(t *testing.T) {
 	}
 }
 
+// A completed local rejection of the calls, country or spotter license keeps the
+// spot away from peers as well as local users, and never charges flood control.
 func TestPeerFloodValidationRejectTransitAndCancellation(t *testing.T) {
-	for _, reject := range []string{"cty", "license"} {
-		t.Run(reject, func(t *testing.T) {
-			var r *clusterRuntime
-			var source, modern *peerAdmissionSocket
-			if reject == "license" {
-				r, source, modern, _ = consumerPeerRuntime(t, true, false)
-			} else {
-				r, source, modern, _ = floodPeerRuntime(t, config.FloodActionSuppress)
-			}
+	for _, tc := range []struct{ name, dx, de string }{
+		{"dx_identity", "W1/1A", "DL1AAA"}, {"de_identity", "K1REJ", "W1/1A"},
+		{"dx_cty", "ZZ0MISS", "DL1AAA"}, {"de_cty", "K1REJ", "ZZ0MISS"},
+		{"spotter_license", "K1REJ", "K1AAA"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, source, modern, legacy := consumerPeerRuntime(t, true, false)
 			at := time.Now().UTC().Truncate(time.Minute)
-			fields := peerAdmissionFields("PC11", "K1REJ", at)
-			fields[5] = "K1AAA"
-			if reject == "cty" {
-				fields[1] = "ZZ0MISS"
-			}
+			fields := peerAdmissionFields("PC11", tc.dx, at)
+			fields[5] = tc.de
 			peerAdmissionWrite(t, source, peerAdmissionSentence("PC11", fields, 5))
-			if got, want := peerAdmissionReadSpot(t, modern), peerAdmissionSentence("PC11", fields, 4); got != want {
-				t.Fatalf("existing rejected transit %q want %q", got, want)
-			}
 			marker := peerAdmissionFields("PC11", "K1DONE", at)
 			marker[5] = "DL1BAR"
 			peerAdmissionWrite(t, source, peerAdmissionSentence("PC11", marker, 5))
-			peerAdmissionReadSpot(t, modern)
+			for _, dst := range []*peerAdmissionSocket{modern, legacy} {
+				if got, want := peerAdmissionReadSpot(t, dst), peerAdmissionSentence("PC11", marker, 4); got != want {
+					t.Fatalf("rejected spot preceded the accepted marker: %q want %q", got, want)
+				}
+			}
 			select {
 			case s := <-r.deduplicator.GetOutputChannel():
 				if s.DXCall != "K1DONE" {
@@ -335,12 +333,14 @@ func TestPeerFloodPrimaryPressureStopsRelay(t *testing.T) {
 	fields[5] = "DL1AAA"
 	peerAdmissionSendAndAck(t, source, peerAdmissionSentence("PC11", fields, 5))
 	activityWiringWait(t, func() bool { n, _ := r.peerIngress.Usage(); return n == 0 })
-	// A CTY-rejected original retains transit without needing the full primary
-	// queue. Its data receipt is a FIFO marker for absence of the pressure drop.
-	marker := peerAdmissionFields("PC11", "ZZ0DONE", time.Now().UTC().Truncate(time.Minute))
-	marker[5] = "DL1BAR"
-	peerAdmissionWrite(t, source, peerAdmissionSentence("PC11", marker, 5))
-	if got, want := peerAdmissionReadSpot(t, modern), peerAdmissionSentence("PC11", marker, 4); got != want {
+	// Local publication shares the destination's data FIFO without needing the
+	// full primary queue, so its receipt proves the pressure drop was not relayed.
+	marker := spot.NewSpot("K1LOCAL", "DL1BAR", 14020, "CW")
+	marker.Comment, marker.SpotterIP = "CQ local marker", "192.0.2.1"
+	if !r.peerManager.PublishDX(marker) {
+		t.Fatal("local marker publication refused")
+	}
+	if got := peerAdmissionReadSpot(t, modern); !strings.Contains(got, "^K1LOCAL^") {
 		t.Fatalf("pressure-refused relay preceded marker: %q", got)
 	}
 	processed, _, suppressed, dropped, _, _ := r.floodController.GetStats()

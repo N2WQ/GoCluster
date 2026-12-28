@@ -34,6 +34,12 @@ func (c *Client) readCommandLine(maxLen int) (string, error) {
 	return c.readBooleanCommandLine(maxLen)
 }
 
+// readSessionCommand is the live session form of readCommandLine. original is
+// set only for DX, whose comment peers must receive exactly as typed.
+func (c *Client) readSessionCommand(maxLen int) (line, original string, err error) {
+	return c.readInputLineKeepingDX(maxLen, "command", true, true, true, true, true, true)
+}
+
 // readInputLine preserves the established human/login editing and echo rules.
 // Only recognized machine headers retain their original case. Human commands
 // admit taxonomy underscores after login and '+' within manual DX comments;
@@ -43,6 +49,15 @@ func (c *Client) readInputLine(maxLen int, context string, allowComma, allowWild
 }
 
 func (c *Client) readInputLineWithRuleSyntax(maxLen int, context string, allowComma, allowWildcard, allowConfidence, allowDot, machineAware, ruleSyntax bool) (string, error) {
+	line, _, err := c.readInputLineKeepingDX(maxLen, context, allowComma, allowWildcard, allowConfidence, allowDot, machineAware, ruleSyntax)
+	return line, err
+}
+
+// readInputLineKeepingDX also returns the accepted DX command as the user left
+// it after editing, before capitalization. Peers receive that comment; every
+// other consumer uses the capitalized line. original is empty for any other
+// command, so no caller can mistake it for general input.
+func (c *Client) readInputLineKeepingDX(maxLen int, context string, allowComma, allowWildcard, allowConfidence, allowDot, machineAware, ruleSyntax bool) (accepted, original string, err error) {
 	if maxLen <= 0 {
 		maxLen = defaultCommandLineLimit
 	}
@@ -62,21 +77,23 @@ func (c *Client) readInputLineWithRuleSyntax(maxLen int, context string, allowCo
 		c.inputExposure.enabled = true
 		defer func() { c.inputExposure.enabled = false }()
 	}
-	fail := func(err error) (string, error) {
+	fail := func(err error) (string, string, error) {
 		if machineAware {
 			if verb := machineIntent(line); verb != "" {
-				return "", &machineInputError{Verb: verb, Err: err, Terminal: true}
+				return "", "", &machineInputError{Verb: verb, Err: err, Terminal: true}
 			}
 		}
 		var validationErr *InputValidationError
 		if errors.As(err, &validationErr) {
-			return c.rejectHumanInput(err)
+			rejected, err := c.rejectHumanInput(err)
+			return rejected, "", err
 		}
 		wireProgress := c.inputWire != nil && (c.inputWire.progress != wireStart || c.inputWire.state != 0)
 		if progress || wireProgress {
-			return c.terminalHumanInput(err)
+			rejected, err := c.terminalHumanInput(err)
+			return rejected, "", err
 		}
-		return "", err
+		return "", "", err
 	}
 	for {
 		b, err := c.reader.ReadByte()
@@ -201,6 +218,9 @@ func (c *Client) readInputLineWithRuleSyntax(maxLen int, context string, allowCo
 		}
 	}
 	if machineAware && machineIntent(line) == "" {
+		if dxCommand(line) {
+			original = string(line)
+		}
 		end := len(line)
 		if ruleSyntax {
 			if start, _, ok := booleanRuleExpressionStart(line); ok {
@@ -211,7 +231,20 @@ func (c *Client) readInputLineWithRuleSyntax(maxLen int, context string, allowCo
 			line[i] = uppercaseInputByte(line[i])
 		}
 	}
-	return string(line), nil
+	return string(line), original, nil
+}
+
+// dxCommand reports whether the first word is DX in any letter case.
+func dxCommand(line []byte) bool {
+	start := 0
+	for start < len(line) && line[start] == ' ' {
+		start++
+	}
+	end := start
+	for end < len(line) && line[end] != ' ' {
+		end++
+	}
+	return asciiWordEqual(line[start:end], "DX")
 }
 
 func (c *Client) editInputLine(line *[]byte, b byte) (bool, error) {

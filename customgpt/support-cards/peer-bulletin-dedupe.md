@@ -102,6 +102,15 @@ for startup, expiration and byte limits.
   age, local ingest refusal, existing primary/peer duplicate suppression,
   source exclusion and destination restrictions before diagnosing lost relay.
   PC11/61 retain the second original-timestamp age check.
+- A spot rejected locally for its callsigns, country or spotter license is not
+  relayed. Neither is one whose original spotter call ends in `-#`, or whose
+  original DX call is an unlicensed US or Canadian call. The last two remain
+  available locally. See [what is not relayed](../../peer/README.md#what-is-not-relayed).
+- `license_check_paused` in the peer log means license lookups were slow.
+  Spots are still published, unchecked, during the 30-second pause. Compare the
+  `Peer license` totals on the console or in the system log.
+- `spot_dropped` with `queue_full` means that peer reads too slowly.
+  `session_closed` counts queued spots lost when the connection ended.
 - Relay ends in `^Hn^~` plus CRLF and refuses oversized variants without
   truncating payloads or changing existing queue/cache budgets. A fitting
   legacy conversion may still be sent if modern PC61 does not fit.
@@ -126,9 +135,12 @@ for startup, expiration and byte limits.
   expected PC11/PC61 payload.
 - For a local `DX` spot, original means the accepted source `Spot` after primary
   normalization and any applicable admission checks, before output changes.
-  It does not mean literal command-line whitespace, case or pre-parser frequency
-  precision. A compact immutable record follows existing temporal, FT and
-  stabilizer holds; release does not recapture the corrected spot.
+  Its comment is the exception: peers receive it exactly as typed, including
+  case, inner spaces and mode or report words. No comment is sent as one space.
+  Frequency keeps the parsed value. A compact immutable record follows existing
+  temporal, FT and stabilizer holds; release does not recapture the corrected spot.
+- If correction changed the call and the typed call is an unlicensed US or
+  Canadian one, the corrected spot is delivered locally and nothing is sent to peers.
 - Exact representable comments reach peers without inferred-mode fallback,
   trimming or sanitization. An empty comment, caret or prohibited byte refuses
   that destination variant while local delivery can still proceed. Permitted

@@ -582,6 +582,24 @@ func formatFloodSummary(tracker *stats.Tracker) string {
 	)
 }
 
+// formatPeerLicenseSummary shows how many spots were checked before going to
+// peers. Skipped checks were published, so they may include unlicensed calls.
+func formatPeerLicenseSummary(tracker *stats.Tracker, path stats.PeerLicensePath) string {
+	label := "Peer license (relayed)"
+	if path == stats.PeerLicenseCorrectedLocal {
+		label = "Peer license (corrected local)"
+	}
+	counts := tracker.PeerLicense(path)
+	return fmt.Sprintf(
+		"%s: %s checked / %s rejected / %s skipped unavailable / %s skipped time limit",
+		label,
+		humanize.Comma(int64(counts.Completed)),
+		humanize.Comma(int64(counts.Rejected)),
+		humanize.Comma(int64(counts.SkippedUnavailable)),
+		humanize.Comma(int64(counts.SkippedTime)),
+	)
+}
+
 func formatStabilizerGlyphSummary(tracker *stats.Tracker) string {
 	if tracker == nil {
 		return "Stabilizer Glyph: n/a"
@@ -1008,6 +1026,8 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		shadowReporter.report(now, secondaryPolicyEngines{secondaryFast, secondaryMed, secondarySlow}, func(line string) { log.Print(line) })
 		// Use the shared system logger in both headless and console UI modes.
 		log.Printf("Telnet CW retention recovered offers: %d cumulative", tracker.CWRetentionRecoveredOffers())
+		log.Print(formatPeerLicenseSummary(tracker, stats.PeerLicenseRelayed))
+		log.Print(formatPeerLicenseSummary(tracker, stats.PeerLicenseCorrectedLocal))
 		if bm := tracker.BandmapCleanupSnapshot(); bm.SlabCapacity > 0 {
 			log.Printf("Bandmap cleanup: cw(eval=%d pass=%d supp=%d shad_pass=%d shad_supp=%d quiet=%d warc=%d) rtty(eval=%d pass=%d supp=%d shad_pass=%d shad_supp=%d) slab=%d/%d evict=%d",
 				bm.CW.Evaluated, bm.CW.PassedMultiSkim+bm.CW.PassedOwnerRescue, bm.CW.SuppressedSingleSkim+bm.CW.SuppressedHopping,
@@ -4129,6 +4149,8 @@ func buildDashboardStatsSnapshot(
 			humanize.Comma(int64(reputationTotal)),
 		),
 		fmt.Sprintf("[yellow]Flood[-]: %s", strings.TrimPrefix(formatFloodSummary(tracker), "Flood: ")),
+		formatPeerLicenseSummary(tracker, stats.PeerLicenseRelayed),
+		formatPeerLicenseSummary(tracker, stats.PeerLicenseCorrectedLocal),
 		"",
 	)
 	lines = append(lines, formatStabilizerMatrix(tracker)...)

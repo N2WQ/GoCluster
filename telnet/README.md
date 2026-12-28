@@ -795,6 +795,8 @@ whole edited DX command uses the node's command-byte limit (128 by default),
 excluding its line ending. Mode/report tokens may be parsed from the comment.
 The `+` exception applies only to the comment after both DX arguments; it does
 not broaden login, frequency/callsign arguments or other command grammars.
+Other clusters receive the comment exactly as typed. The local spot shows it in
+capitals and can drop punctuation or rearrange mode and report words.
 
 Human shorthand reports require an immediately adjacent signed integer after
 the first selected FT8 or FT4 mode, within -30 through +30 and allowed by the

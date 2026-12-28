@@ -118,7 +118,7 @@ func TestOriginalPeerPublicationDoesNotInventModeComment(t *testing.T) {
 func TestOriginalPeerPublicationPreservesExactComment(t *testing.T) {
 	src := spot.NewSpot("K1ABC", "W1XYZ", 7074.0, "")
 	src.Mode = "FT8"
-	src.Comment = "  cq\ttest  "
+	src.Comment, src.PeerComment = "test", "  cq\ttest  "
 
 	comment := captureOriginalPeerPublication(src).publicationSpot().Comment
 	if comment != "  cq\ttest  " {

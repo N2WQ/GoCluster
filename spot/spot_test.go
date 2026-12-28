@@ -340,6 +340,7 @@ func TestCloneWithCommentResetsFormatting(t *testing.T) {
 		Frequency:           7014.0,
 		Mode:                "CW",
 		Comment:             "ORIG",
+		PeerComment:         "ORIG  as typed",
 		ConfidencePercent:   67,
 		ConfidencePercentOK: true,
 		Time:                time.Date(2025, time.November, 22, 4, 54, 0, 0, time.UTC),
@@ -361,6 +362,9 @@ func TestCloneWithCommentResetsFormatting(t *testing.T) {
 	cloneLine := clone.FormatDXCluster()
 	if !strings.Contains(cloneLine, "DIAG") {
 		t.Fatalf("expected clone comment, got %q", cloneLine)
+	}
+	if clone.PeerComment != "ORIG  as typed" {
+		t.Fatalf("expected the comment for peers to be cloned unchanged, got %q", clone.PeerComment)
 	}
 	if clone.ConfidencePercent != 67 || !clone.ConfidencePercentOK {
 		t.Fatalf("expected confidence percent metadata to be cloned, got percent=%d ok=%v", clone.ConfidencePercent, clone.ConfidencePercentOK)

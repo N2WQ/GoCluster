@@ -80,6 +80,9 @@ func (q *SpotIngress) Ready() <-chan struct{} { return q.ready }
 // Done cancels active validation when this manager's ingress retires.
 func (q *SpotIngress) Done() <-chan struct{} { return q.ctx.Done() }
 
+// Context ends with Done, for work that must stop when this ingress retires.
+func (q *SpotIngress) Context() context.Context { return q.ctx }
+
 // Usage reports conservative owned backing, including fixed metadata and all
 // reservations. It is not a whole-process heap/RSS measurement.
 func (q *SpotIngress) Usage() (count, backing int) {
@@ -177,17 +180,30 @@ func (q *SpotIngress) Take() *SpotAdmission {
 // TakeSpot transfers local mutable ownership before any primary channel send.
 func (j *SpotAdmission) TakeSpot() *spot.Spot { s := j.local; j.local = nil; return s }
 
-// Relay uses only immutable captured fields. Validation rejection may retain
-// transit eligibility; cancellation and pressure refusal must not call Relay.
+// Original returns the DX call and comment exactly as the peer sent them.
+func (j *SpotAdmission) Original() (dxCall, comment string) {
+	return j.original.Fields[1], j.original.Fields[4]
+}
+
+// Relayable reports whether Relay could send this record, so callers can avoid
+// policy work for one that will not leave. Skimmer reports reach peers from
+// their own feeds; relaying our copy would only add load and duplicates.
+func (j *SpotAdmission) Relayable() bool {
+	return j.original.Hop > 1 && j.manager.shouldRelayDataFrame(j.original.Type) &&
+		!strings.HasSuffix(j.original.Fields[5], skimmerMarker) && j.owner.ctx.Err() == nil
+}
+
+// ReportLicensePause writes the relay path's pause to this peer manager's log.
+func (j *SpotAdmission) ReportLicensePause(path string, total int64) {
+	j.manager.ReportLicensePause(path, total)
+}
+
+// Relay uses only immutable captured fields. Validation or license rejection,
+// cancellation and pressure refusal must not call Relay.
 func (j *SpotAdmission) Relay() {
 	m := j.manager
-	if j.original.Hop <= 1 || !m.shouldRelayDataFrame(j.original.Type) {
+	if !j.Relayable() {
 		return
-	}
-	select {
-	case <-j.owner.Done():
-		return
-	default:
 	}
 	if m.dedupe.markSeen(j.key, j.received) {
 		m.relayOriginalPeerSpotIdentity(&j.original, j.stamp, j.original.Hop-1, j.identity)

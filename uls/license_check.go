@@ -59,6 +59,7 @@ type licenseSnapshot struct {
 	loggedError  atomic.Bool
 	generation   atomic.Uint64
 	stateCapable atomic.Bool
+	detached     atomic.Int32 // Peer lookups still running, including late ones.
 }
 
 var (
@@ -319,11 +320,7 @@ func lookupSourceWithClocks(source *licenseSnapshot, call string, cacheClock, el
 			return LookupResult{}
 		}
 	} else {
-		query := "SELECT '' FROM AM WHERE call_sign = ? LIMIT 1;"
-		if hasState {
-			query = "SELECT state FROM AM WHERE call_sign = ? LIMIT 1;"
-		}
-		result = queryLicenseContext(ctx, db, query, canonical, generation)
+		result = queryLicenseContext(ctx, db, fccLicenseQuery(hasState), canonical, generation)
 	}
 	return finishLookup(source, cache, key, generation, day, result, now, eligibilityClock)
 }
@@ -350,24 +347,23 @@ func queryLicense(db *sql.DB, query, canonical string) LookupResult {
 	return queryLicenseContext(ctx, db, query, canonical, fccSnapshot.generation.Load())
 }
 
+func fccLicenseQuery(hasState bool) string {
+	if hasState {
+		return "SELECT state FROM AM WHERE call_sign = ? LIMIT 1;"
+	}
+	return "SELECT '' FROM AM WHERE call_sign = ? LIMIT 1;"
+}
+
 // The query budget includes pool wait and lock retries; no cold lookup may
 // remain queued indefinitely behind the finite connection pool.
 func queryLicenseContext(ctx context.Context, db *sql.DB, query, canonical string, generation uint64) LookupResult {
 	delay := 100 * time.Millisecond
 	for attempt := 0; attempt < 5; attempt++ {
-		var rawState sql.NullString
-		err := db.QueryRowContext(ctx, query, canonical).Scan(&rawState)
+		result, err := queryFCCOnce(ctx, db, query, canonical)
 		if err == nil {
-			state := strings.ToUpper(strings.TrimSpace(rawState.String))
-			if !spot.IsFCCState(state) {
-				state = ""
-			}
-			return LookupResult{Available: true, Found: true, State: state}
+			return result
 		}
-		if errors.Is(err, sql.ErrNoRows) {
-			return LookupResult{Available: true}
-		}
-		if strings.Contains(strings.ToLower(err.Error()), "database is locked") && attempt < 4 {
+		if licenseDatabaseLocked(err) && attempt < 4 {
 			timer := time.NewTimer(delay)
 			select {
 			case <-ctx.Done():
@@ -382,6 +378,28 @@ func queryLicenseContext(ctx context.Context, db *sql.DB, query, canonical strin
 		return LookupResult{}
 	}
 	return LookupResult{}
+}
+
+// queryFCCOnce leaves lock retries to the caller: ordinary admission can wait
+// for a brief lock, peer publication cannot.
+func queryFCCOnce(ctx context.Context, db *sql.DB, query, canonical string) (LookupResult, error) {
+	var rawState sql.NullString
+	err := db.QueryRowContext(ctx, query, canonical).Scan(&rawState)
+	if errors.Is(err, sql.ErrNoRows) {
+		return LookupResult{Available: true}, nil
+	}
+	if err != nil {
+		return LookupResult{}, err
+	}
+	state := strings.ToUpper(strings.TrimSpace(rawState.String))
+	if !spot.IsFCCState(state) {
+		state = ""
+	}
+	return LookupResult{Available: true, Found: true, State: state}, nil
+}
+
+func licenseDatabaseLocked(err error) bool {
+	return strings.Contains(strings.ToLower(err.Error()), "database is locked")
 }
 
 func (s *licenseSnapshot) logError(err error) {

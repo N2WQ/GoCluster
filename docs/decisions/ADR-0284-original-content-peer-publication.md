@@ -4,6 +4,10 @@
 - Date: 2026-10-11
 - Decision Origin: Design
 
+[ADR-0460](ADR-0460-faithful-peer-spot-forwarding.md) supersedes the comment
+boundary, which now keeps the DX command's comment as typed, and adds a license
+check for corrected spots. The rest remains in force.
+
 ## Context
 
 Native PC11/PC61/PC26 transit already owns and relays validated original fields

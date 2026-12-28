@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"dxcluster/internal/peerdiag"
 )
 
 const (
@@ -183,6 +185,9 @@ func (s *session) writeQueuedLine(line string, control bool) bool {
 	}
 	s.queueMu.Lock()
 	s.activeBytes, s.activeControl = 0, false
+	if err != nil && isPeerSpotLine(line) {
+		s.spotsDiscarded++
+	}
 	recovered := false
 	if err == nil && control {
 		// Only a successful local Flush advances the FIFO receipt. Raw Telnet
@@ -243,7 +248,10 @@ func (s *session) discardQueuedOutput() {
 	defer s.queueMu.Unlock()
 	for {
 		select {
-		case <-s.writeCh:
+		case line := <-s.writeCh:
+			if isPeerSpotLine(line) {
+				s.spotsDiscarded++
+			}
 		case <-s.priorityLineCh:
 		case <-s.priorityRawCh:
 		default:
@@ -262,6 +270,53 @@ func (s *session) discardQueuedOutput() {
 	}
 }
 
+const (
+	spotDropReportInterval = time.Minute
+	spotDropQueueFull      = "queue_full"
+	spotDropSessionClosed  = "session_closed"
+)
+
+func isPeerSpotLine(line string) bool {
+	return strings.HasPrefix(line, "PC11^") || strings.HasPrefix(line, "PC61^") || strings.HasPrefix(line, "PC26^")
+}
+
+// recordRefusedSpotLocked counts under queueMu so teardown cannot miss a refusal.
+// The first is reported at once, later ones at most once a minute.
+func (s *session) recordRefusedSpotLocked(line string, now time.Time) (total int64, report bool) {
+	if !isPeerSpotLine(line) {
+		return 0, false
+	}
+	s.spotsRefused++
+	if !s.spotDropReported.IsZero() && now.Sub(s.spotDropReported) < spotDropReportInterval {
+		return 0, false
+	}
+	s.spotDropReported = now
+	return s.spotsRefused, true
+}
+
+// reportSpotDrops emits outside queueMu. Bytes the operating system accepted
+// cannot be counted: a lost TCP connection does not say what the peer read.
+func (s *session) reportSpotDrops(reason string, total int64) {
+	if total == 0 {
+		return
+	}
+	partner := s.remoteCall              // Fixed before a session can receive spots.
+	if partner == "" || partner == "*" { // An outbound peer without a configured callsign.
+		partner = sessionLabel(s)
+	}
+	s.manager.emitDiagnostic(peerdiag.Fields{Action: "spot_dropped", Peer: partner, Reason: reason, Count: total})
+}
+
+// reportFinalSpotDrops runs after queued output is discarded and before the
+// session leaves the registry, while the manager's peer log is still open.
+func (s *session) reportFinalSpotDrops() {
+	s.queueMu.Lock()
+	refused, discarded := s.spotsRefused, s.spotsDiscarded
+	s.queueMu.Unlock()
+	s.reportSpotDrops(spotDropQueueFull, refused)
+	s.reportSpotDrops(spotDropSessionClosed, discarded)
+}
+
 // sendLine refuses data overload without disconnecting. PC92 callers cannot
 // accidentally bypass the single ordered control lane.
 func (s *session) sendLine(line string) error {
@@ -275,7 +330,20 @@ func (s *session) sendLine(line string) error {
 		return errSessionWriteQueueFull
 	}
 	s.queueMu.Lock()
-	defer s.queueMu.Unlock()
+	err := s.enqueueDataLineLocked(line)
+	var total int64
+	var report bool
+	if errors.Is(err, errSessionWriteQueueFull) {
+		total, report = s.recordRefusedSpotLocked(line, time.Now())
+	}
+	s.queueMu.Unlock()
+	if report {
+		s.reportSpotDrops(spotDropQueueFull, total)
+	}
+	return err
+}
+
+func (s *session) enqueueDataLineLocked(line string) error {
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}

@@ -77,7 +77,7 @@ func TestCallCorrectionDeliveredAttributionControls(t *testing.T) {
 				s.Mode, s.ModeNorm, s.Confidence = "FT8", "FT8", "P"
 				unavailable, comment, outputMode = true, "FT8", "FT8"
 			case "beacon_owned":
-				s.BeaconSourceClass, s.Comment = true, "BEACON"
+				s.BeaconSourceClass, s.Comment, s.PeerComment = true, "BEACON", "BEACON"
 				want.wantGlyph, unavailable, comment = "V", true, "CW BEACON"
 			}
 			if unavailable {

@@ -12,6 +12,7 @@ import (
 	"dxcluster/cty"
 	"dxcluster/dedup"
 	"dxcluster/spot"
+	"dxcluster/stats"
 	"dxcluster/telnet"
 )
 
@@ -161,6 +162,7 @@ func newDeliveryTestPipeline(ring *buffer.RingBuffer, writer *archive.Writer, sr
 		buf:             ring,
 		archiveWriter:   writer,
 		telnet:          srv,
+		localLicense:    newPeerLicenseGuard(stats.PeerLicenseCorrectedLocal, nil),
 		ctyLookup:       func() *cty.CTYDatabase { return nil },
 		recentBandStore: newRecentBandStoreForStabilizerAdmissionTests(),
 		correctionCfg: config.CallCorrectionConfig{
@@ -189,6 +191,7 @@ func newDeliveryTestSpot(dx, de string, at time.Time) *spot.Spot {
 	// Complete accepted input for positive PC61 fixtures. Empty comments/IPs
 	// are refusal cases, not evidence that a receiving peer can admit a spot.
 	s.Comment = " " // Representable peer whitespace; local display still infers CW.
+	s.PeerComment = " "
 	s.SpotterIP = "192.0.2.1"
 	s.Time = at
 	s.Confidence = "?"

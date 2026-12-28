@@ -16,6 +16,7 @@ import (
 	"dxcluster/internal/ratelimit"
 	"dxcluster/peer"
 	"dxcluster/spot"
+	"dxcluster/stats"
 	"dxcluster/uls"
 )
 
@@ -34,6 +35,7 @@ type ingestValidator struct {
 	started              bool
 	peerIngress          *peer.SpotIngress     // Installed before Start, same single CTY owner.
 	peerAdmit            func(*spot.Spot) bool // Direct policy + primary admission, never flood input.
+	relayLicense         *peerLicenseGuard     // Transit policy, owned by the same single worker.
 	input                chan *spot.Spot
 	cwBursts             *correctionflow.CWBurstHistory
 	dedupInput           chan<- *spot.Spot
@@ -85,6 +87,7 @@ func newIngestValidator(
 		lookupUS:             uls.LookupUS,
 		licenseChecksEnabled: uls.LicenseChecksEnabled,
 		requireCTY:           requireCTY,
+		relayLicense:         newPeerLicenseGuard(stats.PeerLicenseRelayed, nil), // Runtime adds the tracker.
 		ctyDropDXCounter:     ratelimit.NewCounterWithRetry(defaultIngestDropLogInterval),
 		ctyDropDECounter:     ratelimit.NewCounterWithRetry(defaultIngestDropLogInterval),
 		invalidDropDX:        ratelimit.NewCounterWithRetry(defaultIngestDropLogInterval),
@@ -200,17 +203,31 @@ func (v *ingestValidator) processPeer(j *peer.SpotAdmission) {
 		return
 	default:
 	}
-	if result == ingestRejected {
-		j.Relay()
-		return
-	}
+	// A spot refused here for its calls, country or spotter license is not worth
+	// passing on either: only accepted spots remain eligible for peers.
 	if result != ingestAccepted {
 		return
 	}
-	// peerAdmit captures identity before send. No Spot access follows success.
-	if v.peerAdmit != nil && v.peerAdmit(s) {
-		j.Relay()
+	// peerAdmit captures identity before send. No Spot access follows success:
+	// the license check reads only the frame as it arrived.
+	if v.peerAdmit == nil || !v.peerAdmit(s) || !j.Relayable() || v.relayLicenseRejected(j) {
+		return
 	}
+	j.Relay()
+}
+
+// relayLicenseRejected stops transit only; the local copy is already admitted.
+// Shutdown or ingress closure ends the check early and Relay is then refused.
+func (v *ingestValidator) relayLicenseRejected(j *peer.SpotAdmission) bool {
+	if v.ctyLookup == nil {
+		return false
+	}
+	ctx, cancel := context.WithCancel(v.peerIngress.Context())
+	defer cancel()
+	defer context.AfterFunc(v.ctx, cancel)()
+	call, comment := j.Original()
+	rejected := v.relayLicense.rejects(ctx, call, comment, v.ctyLookup(), v.metaCache, j)
+	return rejected || ctx.Err() != nil
 }
 
 type ingestResult uint8

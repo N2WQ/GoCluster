@@ -388,6 +388,12 @@ func newAmbiguityDeliveryFixtureWithPeer(t *testing.T, resolver *spot.SignalReso
 
 func (f ambiguityDeliveryFixture) check(t *testing.T, want correctionEvidenceDeliveryCase, at time.Time) {
 	t.Helper()
+	f.checkLocal(t, want, at)
+	correctionEvidenceAssertOriginalPeer(t, f.peer, want.subject, at)
+}
+
+func (f ambiguityDeliveryFixture) checkLocal(t *testing.T, want correctionEvidenceDeliveryCase, at time.Time) {
+	t.Helper()
 	if got := f.pipeline.tracker.CallCorrections(); got != want.wantCorrections {
 		t.Errorf("accepted identity changes=%d want %d", got, want.wantCorrections)
 	}
@@ -404,7 +410,6 @@ func (f ambiguityDeliveryFixture) check(t *testing.T, want correctionEvidenceDel
 			t.Errorf("%s delivered:\n got %q\nwant %q", dst.name, got, expected)
 		}
 	}
-	correctionEvidenceAssertOriginalPeer(t, f.peer, want.subject, at)
 	rows := f.ring.GetRecent(2)
 	if len(rows) != 1 {
 		t.Errorf("buffer count=%d want 1", len(rows))

@@ -1,6 +1,10 @@
 package uls
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+)
 
 func BenchmarkLookupWarm(b *testing.B) {
 	defer SetLicenseDBPath("")
@@ -30,4 +34,30 @@ func BenchmarkLookupCold(b *testing.B) {
 		cache.mu.Unlock()
 		LookupUS("K1ABC")
 	}
+}
+
+// The peer-publication lookups against a warm cache and an open database.
+func BenchmarkBoundedLookup(b *testing.B) {
+	defer SetLicenseDBPath("")
+	SetLicenseDBPath(fixtureDB(b, false))
+	LookupUS("K1ABC")
+	b.Run("cached", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, status := LookupCachedForADIF(291, "K1ABC"); status != BoundedAnswer {
+				b.Fatal(status)
+			}
+		}
+	})
+	b.Run("database", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			ctx, cancel := context.WithTimeout(b.Context(), 50*time.Millisecond)
+			_, status := QueryForADIF(ctx, 291, "K1ABC")
+			cancel()
+			if status != BoundedAnswer {
+				b.Fatal(status)
+			}
+		}
+	})
 }

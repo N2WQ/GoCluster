@@ -9,6 +9,7 @@ import (
 	"dxcluster/dxsummit"
 	"dxcluster/pskreporter"
 	"dxcluster/spot"
+	"dxcluster/stats"
 	"dxcluster/ui"
 )
 
@@ -135,9 +136,27 @@ func TestOverviewFreshnessFooterOmitsVOACAP(t *testing.T) {
 	}
 }
 
+func TestOverviewShowsPeerLicenseTotalsAfterFlood(t *testing.T) {
+	tracker := stats.NewTracker()
+	tracker.RecordPeerLicenseCompleted(stats.PeerLicenseRelayed, true)
+	tracker.RecordPeerLicenseSkippedUnavailable(stats.PeerLicenseCorrectedLocal)
+	text := strings.Join(buildDashboardSnapshotWithTracker(tracker).OverviewLines, "\n")
+	_, after, ok := strings.Cut(text, "[yellow]Flood[-]: ")
+	_, after, _ = strings.Cut(after, "\n")
+	const want = "Peer license (relayed): 1 checked / 1 rejected / 0 skipped unavailable / 0 skipped time limit\n" +
+		"Peer license (corrected local): 0 checked / 0 rejected / 1 skipped unavailable / 0 skipped time limit\n"
+	if !ok || !strings.HasPrefix(after, want) {
+		t.Fatalf("license totals must follow the flood totals: %s", text)
+	}
+}
+
 func buildDashboardSnapshotForStatsTest() ui.Snapshot {
+	return buildDashboardSnapshotWithTracker(nil)
+}
+
+func buildDashboardSnapshotWithTracker(tracker *stats.Tracker) ui.Snapshot {
 	return buildDashboardStatsSnapshot(
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		tracker, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		"N2WQ-2",
 		rbnFeedDisabled, false, false,
 		nil,

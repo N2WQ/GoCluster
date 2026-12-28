@@ -21,12 +21,15 @@ type originalPeerPublication struct {
 	isTestSpotter                      bool
 }
 
+// captureOriginalPeerPublication takes the comment the user typed, never the
+// parsed local Comment. A Spot that lost PeerComment keeps an empty comment, and
+// the peer formatter refuses it: silence is safer than sending changed text.
 func captureOriginalPeerPublication(s *spot.Spot) *originalPeerPublication {
 	if s == nil {
 		return nil
 	}
 	return &originalPeerPublication{
-		dxCall: s.DXCall, deCall: s.DECall, comment: s.Comment, spotterIP: s.SpotterIP,
+		dxCall: s.DXCall, deCall: s.DECall, comment: s.PeerComment, spotterIP: s.SpotterIP,
 		frequency: s.Frequency, stamp: s.Time, source: s.SourceType, isTestSpotter: s.IsTestSpotter,
 	}
 }

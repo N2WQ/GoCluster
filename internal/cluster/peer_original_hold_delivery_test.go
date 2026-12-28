@@ -80,7 +80,7 @@ func peerOriginalDeliveryBarrier(t *testing.T, f ambiguityDeliveryFixture, at ti
 	t.Helper()
 	s := newDeliveryTestSpot("K1XYZ", "N0AAA", at)
 	s.SourceType, s.Frequency, s.ToxicityStatus = spot.SourceManual, 14030, spot.ToxicitySafe
-	s.Comment = "CW"
+	s.Comment, s.PeerComment = "local only", "CW"
 	f.pipeline.processSpot(s, nil)
 	peerOriginalAssertTCP(t, f, "K1XYZ", "?")
 	peerOriginalAssertFields(t, f.peer, []string{
@@ -93,7 +93,7 @@ func TestPeerOriginalTemporalProductionHoldDelivery(t *testing.T) {
 	p := f.pipeline
 	s := newDeliveryTestSpot("K1ABD", "N0AAA", at)
 	s.SourceType = spot.SourceManual
-	s.Comment = "  original temporal\tcomment  "
+	s.Comment, s.PeerComment = "local only", "  original temporal\tcomment  "
 	s.SpotterIP = "2001:db8::1"
 	want := []string{"14020", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"), "  original temporal\tcomment  ", "N0AAA", "G0CLTR-1", "2001:db8::1"}
 	p.processSpot(s, nil)
@@ -104,7 +104,7 @@ func TestPeerOriginalTemporalProductionHoldDelivery(t *testing.T) {
 	peerOriginalDeliveryBarrier(t, f, at)
 	// Mutate only the local payload after capture. Release must not recapture
 	// these values, even though the normal release processes this same pointer.
-	s.Comment, s.SpotterIP = "local payload after hold", "203.0.113.2"
+	s.Comment, s.PeerComment, s.SpotterIP = "local payload after hold", "peer payload after hold", "203.0.113.2"
 	s.Time = at.Add(time.Minute)
 	due, ok := p.temporal.NextDue()
 	if !ok {
@@ -140,10 +140,10 @@ func TestPeerOriginalFTProductionHoldDelivery(t *testing.T) {
 	}
 	for _, source := range sources {
 		s := spot.NewSpot("K1ABC", source.receiver, 14074.13, "FT8")
-		s.SourceType, s.Time, s.Comment, s.SpotterIP = spot.SourceManual, source.stamp, source.comment, source.ip
+		s.SourceType, s.Time, s.PeerComment, s.SpotterIP = spot.SourceManual, source.stamp, source.comment, source.ip
 		p.processSpot(s, nil)
 		// Holding follows process arrival time, not the display timestamp.
-		s.Comment, s.SpotterIP = "local held FT payload", "203.0.113.40"
+		s.Comment, s.PeerComment, s.SpotterIP = "local held FT payload", "peer held FT payload", "203.0.113.40"
 	}
 	if f.ring.GetCount() != 0 || p.ftConfidence.pendingSpots != 2 || len(p.ftConfidence.pending) != 1 {
 		t.Fatalf("both production FT inputs must remain in one held burst: ring=%d pending=%d groups=%d",
@@ -200,6 +200,7 @@ func TestPeerOriginalToxicityProductionReentryDelivery(t *testing.T) {
 	t.Cleanup(p.toxicityClassifier.Stop)
 	s := newDeliveryTestSpot("K1ABD", "N0AAA", at)
 	s.SourceType, s.Comment, s.SpotterIP = spot.SourceManual, "  please preserve\tthis comment  ", "2001:db8::31"
+	s.PeerComment = "  Please preserve\tthis comment  "
 	p.processSpot(s, nil)
 	select {
 	case classified := <-client.entered:
@@ -228,7 +229,7 @@ func TestPeerOriginalToxicityProductionReentryDelivery(t *testing.T) {
 	}
 	peerOriginalAssertTCP(t, f, "K1ABC", "C")
 	peerOriginalAssertFields(t, f.peer, []string{
-		"14020", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"), "  please preserve\tthis comment  ", "N0AAA", "G0CLTR-1", "2001:db8::31",
+		"14020", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"), "  Please preserve\tthis comment  ", "N0AAA", "G0CLTR-1", "2001:db8::31",
 	})
 	p.toxicityClassifier.Stop()
 	if snapshot := p.toxicityClassifier.Snapshot(); snapshot.Pending != 0 || snapshot.ResultBacklog != 0 {
@@ -252,7 +253,7 @@ func TestPeerOriginalAbsentReleaseDoesNotInventPublication(t *testing.T) {
 	// there is no negative socket deadline or scheduling assumption here.
 	barrier := newDeliveryTestSpot("K1XYZ", "N0AAA", at)
 	barrier.SourceType, barrier.Frequency = spot.SourceManual, 14030
-	barrier.Comment = "CW"
+	barrier.PeerComment = "CW"
 	f.pipeline.processSpot(barrier, nil)
 	peerOriginalAssertFields(t, f.peer, []string{
 		"14030", "K1XYZ", at.Format("02-Jan-2006"), at.Format("1504Z"), "CW", "N0AAA", "G0CLTR-1", "192.0.2.1",
@@ -262,13 +263,14 @@ func TestPeerOriginalAbsentReleaseDoesNotInventPublication(t *testing.T) {
 func TestPeerOriginalPublicationOwnedFields(t *testing.T) {
 	at := time.Date(2026, 10, 11, 6, 7, 8, 0, time.UTC)
 	s := newDeliveryTestSpot("K1ABD", "N0AAA", at)
-	s.SourceType, s.Comment = spot.SourceManual, "  original\tcomment "
+	s.SourceType, s.Comment, s.PeerComment = spot.SourceManual, "local only", "  original\tcomment "
 	s.Confidence, s.ConfidencePercent, s.ConfidencePercentOK = "C", 75, true
 	s.SealForAsync()
 	if s.SnapshotForAsync() != s {
 		t.Fatal("fixture must exercise a sealed spot whose async snapshot aliases it")
 	}
 	original := captureOriginalPeerPublication(s)
+	s.PeerComment = "changed"
 	s.DXCall, s.DECall, s.Comment, s.SpotterIP, s.Frequency, s.Time = "K1ABC", "N0BBB", "changed", "203.0.113.9", 14100, at.Add(time.Hour)
 	got := original.publicationSpot()
 	if got.DXCall != "K1ABD" || got.DECall != "N0AAA" || got.Comment != "  original\tcomment " || got.SpotterIP != "192.0.2.1" || got.Frequency != 14020 || !got.Time.Equal(at) {
@@ -284,9 +286,9 @@ func TestPeerOriginalPublicationOwnedFields(t *testing.T) {
 
 func TestPeerOriginalStabilizerSchedulerPreservesRecord(t *testing.T) {
 	s := newDeliveryTestSpot("K1ABD", "N0AAA", time.Now().UTC())
-	s.SourceType, s.Comment = spot.SourceManual, "CW"
+	s.SourceType, s.Comment, s.PeerComment = spot.SourceManual, "local only", "CW"
 	original := captureOriginalPeerPublication(s)
-	s.DXCall, s.Comment = "K1ABC", "local later value"
+	s.DXCall, s.Comment, s.PeerComment = "K1ABC", "local later value", "peer later value"
 	scheduler := newTelnetSpotStabilizer(time.Nanosecond, 1)
 	scheduler.Start()
 	t.Cleanup(scheduler.Stop)
@@ -329,7 +331,7 @@ func TestPeerOriginalFinalSuppressionGatesActualPeer(t *testing.T) {
 			// Establish the existing gate through a real delivered source, not a
 			// manually denied plan. Both sources are valid manual peer inputs.
 			seed := newDeliveryTestSpot(seedCall, "N0AAA", at)
-			seed.SourceType, seed.Frequency, seed.Comment = spot.SourceManual, 14030, "seed peer gate"
+			seed.SourceType, seed.Frequency, seed.PeerComment = spot.SourceManual, 14030, "seed peer gate"
 			p.processSpot(seed, nil)
 			peerOriginalAssertTCP(t, f, seedCall, "?")
 			peerOriginalAssertFields(t, f.peer, []string{
@@ -339,7 +341,7 @@ func TestPeerOriginalFinalSuppressionGatesActualPeer(t *testing.T) {
 				t.Fatal("gate seed was not actually delivered locally")
 			}
 			denied := newDeliveryTestSpot(deniedCall, "N0AAA", at.Add(time.Second))
-			denied.SourceType, denied.Frequency, denied.Comment = spot.SourceManual, 14030, "denied peer gate"
+			denied.SourceType, denied.Frequency, denied.PeerComment = spot.SourceManual, 14030, "denied peer gate"
 			spot.ApplySourceHumanFlag(denied)
 			if !p.peerManager.ShouldPublishLocalSpot(denied) {
 				t.Fatal("gate fixture must be eligible for local peer publication")
@@ -375,7 +377,8 @@ func TestPeerOriginalRefusalKeepsActualLocalDelivery(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _, at := peerOriginalCorrectionFixture(t, false)
 			s := newDeliveryTestSpot("K1ABD", "N0AAA", at)
-			s.SourceType, s.Comment = spot.SourceManual, tc.comment
+			// A usable local comment must never stand in for the missing original.
+			s.SourceType, s.Comment, s.PeerComment = spot.SourceManual, "CW", tc.comment
 			f.pipeline.processSpot(s, nil)
 			if f.pipeline.tracker.CallCorrections() != 1 {
 				t.Fatal("peer refusal fixture must actually accept its local correction")

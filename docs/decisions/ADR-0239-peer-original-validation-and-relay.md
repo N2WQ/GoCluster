@@ -6,7 +6,8 @@
 
 The initial-enqueue-only relay boundary is superseded by
 [ADR-0354](ADR-0354-peer-flood-verdict-and-retirement.md). Original content and
-encoding contracts remain in force.
+encoding contracts remain in force. [ADR-0460](ADR-0460-faithful-peer-spot-forwarding.md)
+supersedes relaying originals from skimmers and originals this node rejects.
 
 ## Context
 

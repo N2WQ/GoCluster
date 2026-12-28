@@ -61,6 +61,9 @@ type session struct {
 	priorityRawCh        chan []byte
 	writeMu              sync.Mutex
 	queueMu              sync.Mutex
+	spotsRefused         int64     // Spots refused by a full data lane; queueMu.
+	spotsDiscarded       int64     // Accepted spots never handed to the OS; queueMu.
+	spotDropReported     time.Time // Last refusal report; queueMu.
 	dataBytes            int
 	controlBytes         int
 	dataFixedBytes       int
@@ -243,6 +246,7 @@ func (s *session) Run() error {
 		s.close()
 		s.workers.Wait()
 		s.discardQueuedOutput()
+		s.reportFinalSpotDrops()
 		s.manager.unregisterSession(s)
 		// Once registry ownership is gone, stale queued input may still retain
 		// this identity but cannot require its potentially large remote metadata.

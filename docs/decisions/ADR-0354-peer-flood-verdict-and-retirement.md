@@ -4,6 +4,9 @@
 - Date: 2026-11-15
 - Decision Origin: Design
 
+[ADR-0460](ADR-0460-faithful-peer-spot-forwarding.md) supersedes relaying spots
+after a completed CTY or license rejection. Flood charges and limits are unchanged.
+
 ## Context
 
 Original peer relay followed initial local enqueue, before shared validation

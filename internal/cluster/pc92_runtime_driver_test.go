@@ -24,6 +24,7 @@ type qualificationProfile struct {
 	load, drain                      time.Duration
 	peers                            int
 	full, shipped, burst, diagnostic bool
+	mixed                            bool // License lookups plus the other feeds.
 }
 
 func runtimeQualificationProfile(name string) (qualificationProfile, error) {
@@ -38,6 +39,8 @@ func runtimeQualificationProfile(name string) (qualificationProfile, error) {
 		p.shipped = true
 	case "preflight":
 		p.load, p.drain, p.diagnostic = 20*time.Second, 5*time.Second, true
+	case "peer-license":
+		p.load, p.drain, p.diagnostic, p.mixed = 20*time.Second, 5*time.Second, true, true
 	case "warm-diagnostic":
 		p.load, p.diagnostic = 15*time.Minute, true
 	case "diagnostic-full":
@@ -59,6 +62,7 @@ func TestPC92RuntimeQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	qualificationMixed = profile.mixed
 	output := os.Getenv("GOCLUSTER_PC92_RUNTIME_OUTPUT")
 	if !filepath.IsAbs(output) {
 		t.Fatal("runtime evidence path must be absolute")
@@ -205,6 +209,9 @@ func configureRuntimeQualification(t *testing.T, cfg *config.Config, repo string
 	cfg.PSKReporter.Enabled, cfg.DXSummit.Enabled = false, false
 	cfg.FCCULS.Enabled, cfg.Reputation.Enabled, cfg.Skew.Enabled = false, false, false
 	configureFCCQualificationSource(t, cfg)
+	if p.mixed {
+		configureMixedQualification(t, cfg)
+	}
 	cfg.SolarWeather.Enabled, cfg.PropReport.Enabled = false, false
 	if cfg.PathReliability.PropPriorFeeds != nil {
 		cfg.PathReliability.PropPriorFeeds.Enabled = false

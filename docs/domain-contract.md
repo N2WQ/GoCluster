@@ -625,19 +625,35 @@ These rules must be explicit, deterministic, and testable.
 - A node that is shedding inbound peer spots locally must not continue acting as
   a transit hop for those same frames.
 - Locally valid peer spots receive one flood charge/verdict and primary-input
-  admission attempt. Suppress/drop and queue pressure stop both paths. Completed
-  CTY/license rejection retains existing original transit without a flood charge;
-  cancellation/closure forbids relay. Retire peer FIFO work before primary/output.
-  See [ADR-0354](decisions/ADR-0354-peer-flood-verdict-and-retirement.md).
+  admission attempt. Suppress/drop and queue pressure stop both paths. A spot
+  rejected for its callsigns, country or spotter license is not relayed and takes
+  no flood charge. Cancellation/closure forbids relay. Retire peer FIFO work before
+  primary/output. See [ADR-0354](decisions/ADR-0354-peer-flood-verdict-and-retirement.md).
+- After flood admission, apply the existing DX-license policy to the original DX
+  call and comment. Rejection stops relay only. Never relay an original whose
+  spotter call ends in `-#`, and refuse it before recording its relay key.
+- Apply the same policy to a local `DX` spot's original call before publication
+  when correction changed the call. Rejection stops only the peer copy.
+- Bound each path separately to 50 ms for a database check and 250 ms in 30
+  seconds, then pause database checks for 30 seconds. Never wait for an
+  in-process lock or open a database. Publish when there is no answer. Use every
+  answer that arrives in time. Count each needed check exactly once.
+- Count spots refused by a full peer queue and queued spots discarded at close.
+  Report totals without holding the queue lock or disconnecting the peer.
+  See [ADR-0460](decisions/ADR-0460-faithful-peer-spot-forwarding.md).
 
 ### Original-content local peer publication
 
 - Peer publication of locally accepted human/manual spots uses their accepted
   source fields, not the final locally corrected spot. Capture after primary
   normalization and completion of toxicity classification, before output
-  preparation, call correction or frequency averaging. This is the accepted
-  `Spot` boundary, not a promise to preserve literal DX command-line spelling,
-  whitespace or frequency precision already consumed by the command parser.
+  preparation, call correction or frequency averaging. Callsigns and frequency
+  keep the command parser's accepted values.
+- Publish the DX command's comment as typed after editing: case, inner spacing
+  and mode or report words included, without the spaces that separate or end it.
+  Send one space when there is none. Local display, filters, history and archive
+  keep the parsed comment. A record without the typed comment is refused, never
+  replaced by the parsed one.
 - Own a compact immutable publication record. Carry it with the existing
   temporal, FT and stabilizer pending owners through release, retry, overflow
   and shutdown; never reconstruct it from the mutated local spot. No provenance

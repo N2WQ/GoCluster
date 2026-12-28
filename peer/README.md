@@ -74,7 +74,7 @@ In receive-only mode:
 With `forward_spots: true`:
 
 - normal transit forwarding is re-enabled
-- local acceptance still gates whether relayed traffic continues onward
+- a spot this node rejects is not forwarded either; see [what is not relayed](#what-is-not-relayed)
 
 ## Original Spot Admission And Relay
 
@@ -200,14 +200,75 @@ Original peer spots use one bounded FIFO: 64 outstanding jobs including builders
 and active validation, and an 8 MiB conservative backing budget. Full or closed
 admission refuses local processing and transit, even with observe-only actions.
 Locally valid spots receive one flood evaluation and primary-admission attempt.
-Suppress/drop or primary-input pressure stops both paths. Completed local
-CTY/license rejection retains existing transit without a flood charge;
-cancellation is distinct and forbids relay. Copies retain their current charges.
+Suppress/drop or primary-input pressure stops both paths. A spot rejected for
+its callsigns, country or spotter license is not relayed and takes no flood
+charge. Cancellation also forbids relay. Copies retain their current charges.
 Admitted work survives source disconnect; replacement has distinct exclusion
 identity. Maintenance remains independent. `SpotIngress.Usage()` and `Refusals()`
 expose count/backing and refusal evidence; bounded `peer_ingress_refused`
 diagnostics name the guard. Reported origin is not the connected transport.
 See [ADR-0354](../docs/decisions/ADR-0354-peer-flood-verdict-and-retirement.md).
+
+### What is not relayed
+
+A frame that passes original validation is still kept from other peers when:
+
+- this node rejects it for an invalid callsign, unknown country or unlicensed spotter
+- flood control suppresses or drops it, or the primary input is full
+- its original spotter call ends in the skimmer marker `-#`. It stays available
+  locally and does not block a human copy of the same spot.
+- its original DX call is in the United States or Canada and is not licensed
+
+The DX license check uses the ordinary policy. Beacons, allowlisted calls and
+disabled checks pass. The country, call and beacon status come from the frame as
+received. The check runs after flood admission, so the local copy is unaffected.
+
+The same check covers a local `DX` spot whose call was corrected. Peers receive
+the call as typed, so an unlicensed one stays local. This applies with
+`forward_spots` on or off and to spots released from a hold or at shutdown.
+
+### License check limits
+
+License lookups must not slow the feeds. Relayed spots and corrected local spots
+have separate limits:
+
+- 50 ms for one database check
+- 250 ms of database checks in 30 seconds, starting with the first check
+- a 30-second pause in database checks after either limit is reached
+
+A spot is published without a check when the database is missing, not open yet,
+refreshing or busy, when time runs out and during a pause. A cached answer is
+still used during a pause. An answer that arrives in time always counts. The check never
+waits for a lock held by another part of the program.
+
+When time runs out the feed moves on and the lookup finishes in the background.
+At most two lookups can be outstanding for each license database. Beyond that,
+checks are skipped as unavailable.
+
+Each pause writes `action=license_check_paused` with the path and a running
+count to the peer log. The console and the system log show two lines:
+
+```text
+Peer license (relayed): 120 checked / 3 rejected / 1 skipped unavailable / 0 skipped time limit
+Peer license (corrected local): 4 checked / 1 rejected / 0 skipped unavailable / 0 skipped time limit
+```
+
+Rejected is part of checked. Skipped spots were published. Beacons, allowlisted
+calls, other countries and checks cancelled by shutdown are not counted.
+
+### Spots lost to a slow peer
+
+A peer that reads too slowly fills its queue and misses spots. The connection
+stays up. `action=spot_dropped` in the peer log names the peer, a running total
+in `count` and one of two reasons:
+
+- `queue_full`: refused because the queue was full. The first is reported at
+  once, then at most one record a minute.
+- `session_closed`: queued but not sent before the connection ended.
+
+Both totals are reported when the session ends if they are not zero. Spots the
+operating system accepted for sending cannot be confirmed as received.
+See [ADR-0460](../docs/decisions/ADR-0460-faithful-peer-spot-forwarding.md).
 
 ### Ownership and support evidence
 
@@ -269,15 +330,18 @@ The runtime is intentionally conservative about what it republishes to peers.
 
 Eligible local publication preserves the accepted source `Spot` after primary
 normalization and any applicable admission checks, before local output
-preparation, call correction or frequency averaging. It does not preserve the
-literal command line: command parsing may already normalize calls, comment
-spacing and frequency. A local display can show corrected B while peers receive
+preparation, call correction or frequency averaging. Command parsing may already
+normalize calls and frequency. The comment is sent as typed after editing, with
+its case, inner spaces and mode or report words. The spaces that separate or end
+it are dropped. A local display can show corrected B while peers receive
 original A. Ring history and archive retain the local result; PC11/PC61 do not
-carry its local confidence percentage or rejection reason.
+carry its local confidence percentage or rejection reason. If the typed call was
+corrected and is unlicensed, [nothing is sent to peers](#what-is-not-relayed).
 
-Comments are exact when representable under the field rules above. Blank
-comments are not replaced with inferred mode, spaces are not trimmed, and
-delimiters are not sanitized. Empty comments, carets and prohibited bytes refuse
+Comments are exact when representable under the field rules above. A `DX`
+command without a comment sends one space, as DXSpider does. The local parsed
+comment is never used as a substitute, and delimiters are not sanitized. Missing
+typed comments, carets and prohibited bytes refuse
 peer publication for that destination; local delivery can still proceed.
 Nonempty whitespace and permitted tabs remain valid. Captured numeric frequency
 is encoded without additional one-decimal rounding, and valid captured IP text
@@ -295,7 +359,8 @@ stabilizer pending owners through retry, overflow and shutdown. Source
 eligibility, shared final MED admission, suppression, queue limits and
 post-stabilizer timing remain unchanged. A refused variant is not repaired,
 truncated or retried automatically. See
-[ADR-0284](../docs/decisions/ADR-0284-original-content-peer-publication.md).
+[ADR-0284](../docs/decisions/ADR-0284-original-content-peer-publication.md) and
+[ADR-0460](../docs/decisions/ADR-0460-faithful-peer-spot-forwarding.md).
 
 ## Control Plane
 

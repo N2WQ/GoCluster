@@ -43,7 +43,7 @@ type familyDeliveryInput struct {
 func (in familyDeliveryInput) spot() *spot.Spot {
 	s := spot.NewSpot(in.call, in.receiver, 14030, "CW")
 	s.SourceType = spot.SourceManual
-	s.Time, s.Comment, s.SpotterIP = in.at, in.comment, "192.0.2.1"
+	s.Time, s.Comment, s.PeerComment, s.SpotterIP = in.at, in.comment, in.comment, "192.0.2.1"
 	s.Report, s.HasReport = 10, true
 	s.DEMetadata.ADIF, s.DEMetadata.CQZone, s.DEMetadata.Continent = 291, 5, "NA"
 	return s

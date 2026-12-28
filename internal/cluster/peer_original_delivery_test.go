@@ -28,7 +28,7 @@ func TestB0OriginalPeerDeliveredAfterLocalCorrection(t *testing.T) {
 	s := newDeliveryTestSpot("K1ABD", "N0AAA", at)
 	s.SourceType = spot.SourceManual
 	s.Frequency = 14020.12
-	s.Comment = "  CW\t~CQ~  "
+	s.Comment, s.PeerComment = "~CQ~", "  CW\t~CQ~  " // Peers must not see the parsed local text.
 	s.SpotterIP = "2001:0DB8:0:0:0:0:0:1"
 	// Independent constants are fixed before the production pipeline mutates s.
 	originalFields := []string{"14020.12", "K1ABD", at.Format("02-Jan-2006"), at.Format("1504Z"),

@@ -10,7 +10,7 @@ import (
 )
 
 func originalSpotTestWire(kind string, comment string) string {
-	fields := []string{"14074.0249", "K1ABC-123", "01-oCt-2026", "1200Z", comment, "W1XYZ-#", "H1ABC"}
+	fields := []string{"14074.0249", "K1ABC-123", "01-oCt-2026", "1200Z", comment, "W1XYZ", "H1ABC"}
 	switch kind {
 	case "PC61":
 		fields = append(fields, "2001:0db8:0:0::0001")

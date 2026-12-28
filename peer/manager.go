@@ -565,6 +565,12 @@ func (m *Manager) reportDiagnostic(action, peer, reason string) {
 	m.emitDiagnostic(peerdiag.Fields{Action: action, Peer: peer, Reason: reason})
 }
 
+// ReportLicensePause records that license checks before publication reached
+// their time limit and are paused. total counts pauses on that path since start.
+func (m *Manager) ReportLicensePause(path string, total int64) {
+	m.emitDiagnostic(peerdiag.Fields{Action: "license_check_paused", Reason: "time_limit", Detail: path, Count: total})
+}
+
 func (m *Manager) emitDiagnostic(fields peerdiag.Fields) {
 	m.emitPeerRecord(peerdiag.Diagnostic, fields)
 }

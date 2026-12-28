@@ -1042,6 +1042,27 @@ three minutes before it can try again.
 To roll back, set `enforce_peer_address: false` and restart. See
 [ADR-0459](decisions/ADR-0459-inbound-peer-address-checks.md).
 
+### Forwarding spots to peers
+
+`peering.forward_spots` is false in the shipped configuration. Local `DX`
+spots reach peers either way. Set it to true and restart to pass on spots from
+other peers as well. Callsigns, frequency, time and comment go out exactly as they
+arrived.
+
+Before turning it on:
+
+1. Turn on `logging.peer_connections` and restart so losses are visible.
+2. Check that US and Canadian license data is loaded. Without it, spots of
+   unlicensed calls are forwarded.
+3. Tell your partners. Each may see a spot by more than one route.
+
+Afterwards, look at the two `Peer license` lines on the console or in the
+system log, and at `spot_dropped` and `license_check_paused` in the peer log.
+[What is not relayed](../peer/README.md#what-is-not-relayed) explains them.
+
+To roll back, set `forward_spots: false` and restart. See
+[ADR-0460](decisions/ADR-0460-faithful-peer-spot-forwarding.md).
+
 ### Canonical DXCC filter and history inputs
 
 Use `PASS RULE 0 DXDXCC=K,VE,248`, `REJECT RULE 9 DXDXCC=IT9`, or
