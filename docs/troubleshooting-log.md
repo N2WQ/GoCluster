@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0172 | Custom SCP same-batch eviction | Monitoring | 2026-12-27 | Custom SCP observation persistence | none | `docs/troubleshooting/TSR-0172-custom-scp-same-batch-eviction.md` |
 | TSR-0171 | Delayed reports hid recent filter matches | Monitoring | 2026-12-27 | Browser console filters | ADR-0458 | `docs/troubleshooting/TSR-0171-filter-preview-arrival-order.md` |
 | TSR-0170 | CW retention allocation counts vary in race builds | Monitoring | 2026-12-27 | CW retention tests | none | `docs/troubleshooting/TSR-0170-cw-retention-allocation-sampling.md` |
 | TSR-0169 | Missing SNR treated as a stronger report | Monitoring | 2026-12-27 | Duplicate suppression | none | `docs/troubleshooting/TSR-0169-missing-snr-dedupe.md` |

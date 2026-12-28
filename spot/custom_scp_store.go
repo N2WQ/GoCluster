@@ -574,14 +574,14 @@ func (s *CustomSCPStore) RecordSpotAt(sp *Spot, now time.Time) {
 	defer s.dbMu.RUnlock()
 	s.diskMu.Lock()
 	defer s.diskMu.Unlock()
-	var batch *pebble.Batch
+	var batch customSCPRecordBatch
 	if key != "" {
 		s.recordObservationWithDiskLocked(key, band, mode, spotter, cell, sp.Report, sp.HasReport, seenAt, now, &batch)
 	}
 	if baseKey != "" {
 		s.recordObservationWithDiskLocked(baseKey, band, mode, spotter, cell, sp.Report, sp.HasReport, seenAt, now, &batch)
 	}
-	s.commitAndCloseBatchLocked(batch)
+	s.commitAndCloseBatchLocked(batch.writes)
 }
 
 // recordObservation owns the mutation path for one retained observation. It
@@ -595,16 +595,16 @@ func (s *CustomSCPStore) recordObservation(call, band, mode, spotter string, cel
 	defer s.dbMu.RUnlock()
 	s.diskMu.Lock()
 	defer s.diskMu.Unlock()
-	var batch *pebble.Batch
+	var batch customSCPRecordBatch
 	s.recordObservationWithDiskLocked(call, band, mode, spotter, cellRes1, report, hasReport, seenAt, time.Now().UTC(), &batch)
-	s.commitAndCloseBatchLocked(batch)
+	s.commitAndCloseBatchLocked(batch.writes)
 }
 
 // Callers hold dbMu and diskMu, including for memory-only stores after Close.
 // In-memory state mutates under s.mu; all Pebble staging happens after s.mu is
 // released while diskMu still serializes persistence against cleanup.
 // now is the admission instant that anchors the horizon cutoffs.
-func (s *CustomSCPStore) recordObservationWithDiskLocked(call, band, mode, spotter string, cellRes1 uint16, report int, hasReport bool, seenAt, now time.Time, batch **pebble.Batch) {
+func (s *CustomSCPStore) recordObservationWithDiskLocked(call, band, mode, spotter string, cellRes1 uint16, report int, hasReport bool, seenAt, now time.Time, batch *customSCPRecordBatch) {
 	call = NormalizeCallsign(call)
 	band = NormalizeBand(band)
 	bucket, ok := customSCPBucketForMode(mode)
@@ -1138,11 +1138,21 @@ func (s *CustomSCPStore) loadFromDB(loadAt time.Time) error {
 	return nil
 }
 
-func (s *CustomSCPStore) ensureBatchLocked(batch **pebble.Batch) *pebble.Batch {
-	if *batch == nil {
-		*batch = s.db.NewBatch()
+// customSCPRecordBatch belongs to one synchronous recording operation.
+// RecordSpotAt processes at most two families. Each deletes victims before
+// staging its only observation, so at any eviction only one earlier Set can
+// be pending. Revisit this bound before adding more writes or families.
+type customSCPRecordBatch struct {
+	writes         *pebble.Batch
+	pendingKey     customSCPKey
+	pendingSpotter string
+}
+
+func (s *CustomSCPStore) ensureBatchLocked(batch *customSCPRecordBatch) *pebble.Batch {
+	if batch.writes == nil {
+		batch.writes = s.db.NewBatch()
 	}
-	return *batch
+	return batch.writes
 }
 
 func (s *CustomSCPStore) commitAndCloseBatchLocked(batch *pebble.Batch) {
@@ -1165,7 +1175,7 @@ func (s *CustomSCPStore) persistStaticLocked(call string, seenUnix int64) {
 	ignoreCustomSCPDiskError(s.db.Set(appendStaticKey(keyBuf[:0], call), value[:], pebble.NoSync))
 }
 
-func (s *CustomSCPStore) stagePersistStaticLocked(call string, seenUnix int64, batch **pebble.Batch) {
+func (s *CustomSCPStore) stagePersistStaticLocked(call string, seenUnix int64, batch *customSCPRecordBatch) {
 	if s == nil || s.db == nil || call == "" {
 		return
 	}
@@ -1175,7 +1185,7 @@ func (s *CustomSCPStore) stagePersistStaticLocked(call string, seenUnix int64, b
 	ignoreCustomSCPDiskError(s.ensureBatchLocked(batch).Set(appendStaticKey(keyBuf[:0], call), value[:], nil))
 }
 
-func (s *CustomSCPStore) stagePersistObservationLocked(key customSCPKey, spotter string, obs customSCPSpotterObs, batch **pebble.Batch) {
+func (s *CustomSCPStore) stagePersistObservationLocked(key customSCPKey, spotter string, obs customSCPSpotterObs, batch *customSCPRecordBatch) {
 	if s == nil || s.db == nil {
 		return
 	}
@@ -1183,7 +1193,11 @@ func (s *CustomSCPStore) stagePersistObservationLocked(key customSCPKey, spotter
 	var value [10]byte
 	binary.BigEndian.PutUint64(value[:8], uint64(obs.seenUnix))
 	binary.BigEndian.PutUint16(value[8:10], obs.cellRes1)
-	ignoreCustomSCPDiskError(s.ensureBatchLocked(batch).Set(appendObservationKey(keyBuf[:0], key, spotter), value[:], nil))
+	if err := s.ensureBatchLocked(batch).Set(appendObservationKey(keyBuf[:0], key, spotter), value[:], nil); err != nil {
+		ignoreCustomSCPDiskError(err)
+		return
+	}
+	batch.pendingKey, batch.pendingSpotter = key, spotter
 }
 
 func (s *CustomSCPStore) evictOldestKeyMemoryOnlyLocked() (customSCPKey, bool) {
@@ -1441,7 +1455,7 @@ func (s *CustomSCPStore) deleteObservationSpotterLocked(key customSCPKey, entry 
 	return true
 }
 
-func (s *CustomSCPStore) stageDeleteObservationSpottersLocked(key customSCPKey, spotters []string, batch **pebble.Batch) {
+func (s *CustomSCPStore) stageDeleteObservationSpottersLocked(key customSCPKey, spotters []string, batch *customSCPRecordBatch) {
 	if s == nil || s.db == nil || len(spotters) == 0 {
 		return
 	}
@@ -1456,14 +1470,27 @@ func (s *CustomSCPStore) stageDeleteObservationSpottersLocked(key customSCPKey, 
 }
 
 func (s *CustomSCPStore) deleteObservationPrefixLocked(key customSCPKey) {
-	var batch *pebble.Batch
+	var batch customSCPRecordBatch
 	s.stageDeleteObservationPrefixLocked(key, &batch)
-	s.commitAndCloseBatchLocked(batch)
+	s.commitAndCloseBatchLocked(batch.writes)
 }
 
-func (s *CustomSCPStore) stageDeleteObservationPrefixLocked(key customSCPKey, batch **pebble.Batch) {
+func (s *CustomSCPStore) stageDeleteObservationPrefixLocked(key customSCPKey, batch *customSCPRecordBatch) {
 	if s == nil || s.db == nil {
 		return
+	}
+	// The committed iterator cannot see a new reporter in this batch.
+	// Cancel the known write first, even if the scan fails. A refresh can
+	// also appear on disk; skip its row only after a successful Delete.
+	var deleted []byte
+	var keyBuf [96]byte
+	if batch.pendingSpotter != "" && batch.pendingKey == key {
+		pending := appendObservationKey(keyBuf[:0], key, batch.pendingSpotter)
+		if err := batch.writes.Delete(pending, nil); err != nil {
+			ignoreCustomSCPDiskError(err)
+		} else {
+			deleted = pending
+		}
 	}
 	var prefixBuf [80]byte
 	prefix := appendObservationPrefix(prefixBuf[:0], key)
@@ -1479,6 +1506,9 @@ func (s *CustomSCPStore) stageDeleteObservationPrefixLocked(key customSCPKey, ba
 	}
 	defer iter.Close()
 	for iter.First(); iter.Valid(); iter.Next() {
+		if deleted != nil && bytes.Equal(iter.Key(), deleted) {
+			continue
+		}
 		ignoreCustomSCPDiskError(s.ensureBatchLocked(batch).Delete(iter.Key(), nil))
 	}
 }
