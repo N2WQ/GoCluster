@@ -55,8 +55,12 @@ A later increment uses a fresh ID referencing the earlier decision. Use
 `supersedes: [old-id]` for a replaced outcome and verify the final behavior.
 Keep a reverted outcome accounted for even when its effect disappears.
 
-For ordinary copy edits use `Release-Impact: site-copy`, for tests use
-`Release-Impact: tests` and for agent instructions use
+For ordinary website wording edits use `Release-Impact: site-copy`. This
+covers HTML, Markdown and sitemap.xml under `cloudflare/gocluster-site/`
+and the public summary at `cloudflare/gocluster-site/site/llms.txt`.
+Other text files such as `robots.txt` need a website outcome.
+
+For tests use `Release-Impact: tests` and for agent instructions use
 `Release-Impact: agent-docs`. These are explicit classifications with
 shared descriptions. Check the diff before using them. Mixed changes need
 additional coverage. Commit titles and installed hooks stay unchanged.

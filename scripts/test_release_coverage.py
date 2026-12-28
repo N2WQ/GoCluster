@@ -158,14 +158,40 @@ class CoverageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unaccepted"):
             self.outcomes("worktree", ["peer-prompts"])
 
-    def test_site_copy_does_not_cover_console_or_script(self):
-        commit({"cloudflare/gocluster-site/site/index.html": "New wording"}, "site-copy")
-        for path in ["cloudflare/gocluster-pilot/site/index.html", "cloudflare/gocluster-site/site/app.js"]:
+    def test_site_copy_covers_llms_and_page_edits(self):
+        site = "cloudflare/gocluster-site/site/"
+        write(site + "llms.txt", "New wording")
+        self.assertEqual(self.outcomes("worktree", ["site-copy"]), ["site-copy"])
+        commit({site + name: "Updated guidance" for name in (
+            "llms.txt", "features/index.html", "node-operators/index.html", "sondaml/index.html", "sitemap.xml",
+        )}, "site-copy")
+        self.assertEqual(self.outcomes(), ["site-copy"])
+
+    def test_llms_requires_website_coverage(self):
+        path = "cloudflare/gocluster-site/site/llms.txt"
+        write(path, "New wording")
+        with self.assertRaisesRegex(ValueError, "missing Release-Impact"):
+            self.outcomes("worktree")
+        with self.assertRaises(ValueError) as error:
+            self.outcomes("worktree", ["tests"])
+        self.assertEqual(str(error.exception), f"worktree: outcome does not cover {path}")
+        commit({coverage.ENTRY + "site-guide.yaml": (
+            "id: site-guide\ntitle: Site guide\naudience: [website]\nsummary: Explain path ratings.\n"
+            "reason: Clarify the bands in use.\noperator_action: none\n"
+        )})
+        self.assertEqual(self.outcomes(), ["site-guide"])
+
+    def test_site_copy_rejects_unrelated_files_alongside_llms(self):
+        site = "cloudflare/gocluster-site/site/"
+        write(site + "llms.txt", "New wording")
+        for path in (site + "robots.txt", site + "other.txt", site + "nested/llms.txt",
+                     site + "app.js", "cloudflare/gocluster-pilot/site/index.html"):
             with self.subTest(path=path):
                 write(path, "unrelated change")
-                with self.assertRaisesRegex(ValueError, "outcome does not cover"):
+                with self.assertRaises(ValueError) as error:
                     self.outcomes("worktree", ["site-copy"])
-                Path(path).unlink()
+                self.assertEqual(str(error.exception), f"worktree: outcome does not cover {path}")
+            Path(path).unlink()
 
     def test_yaml_requires_all_keys(self):
         fields = ("configuration:\n  - file: app.yaml\n    setting: logging.flood_events\n"

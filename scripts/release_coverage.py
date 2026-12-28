@@ -140,7 +140,10 @@ def allowed(path, ids, audiences):
     if is_test(path):
         return "tests" in ids or bool(audiences)
     if path.startswith("cloudflare/gocluster-site/"):
-        return ("website" in audiences or ("site-copy" in ids and path.endswith((".html", ".md", "/sitemap.xml"))))
+        # The public summary is website copy. Other text files can control crawler behavior.
+        copy_path = (path.endswith((".html", ".md", "/sitemap.xml"))
+                     or path == "cloudflare/gocluster-site/site/llms.txt")
+        return "website" in audiences or ("site-copy" in ids and copy_path)
     if path.startswith("cloudflare/gocluster-pilot/"):
         return "console" in audiences
     if path.startswith("data/config/") and path.endswith((".yaml", ".yml")):
