@@ -15,7 +15,7 @@ import (
 
 // probeCanadianDatabase verifies both projections and the publication manifest.
 // It is a cold handle/startup probe; no schema work runs on cached lookup paths.
-func probeCanadianDatabase(ctx context.Context, db *sql.DB) error {
+func probeCanadianDatabase(ctx context.Context, db licenseReader) error {
 	var version int
 	if err := db.QueryRowContext(ctx, "PRAGMA user_version;").Scan(&version); err != nil {
 		return err
@@ -50,7 +50,7 @@ func probeCanadianDatabase(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-func canadianSourcePair(ctx context.Context, db *sql.DB) (mainSHA, specialSHA string, err error) {
+func canadianSourcePair(ctx context.Context, db licenseReader) (mainSHA, specialSHA string, err error) {
 	err = db.QueryRowContext(ctx, "SELECT main_sha,special_sha FROM SourceMeta WHERE id=1;").Scan(&mainSHA, &specialSHA)
 	return mainSHA, specialSHA, err
 }
@@ -75,10 +75,23 @@ func (e *canadianEvidence) add(state string) {
 	}
 }
 
-// queryCanadianLicense touches a primary-key assignment and at most three
+// queryCanadianLicense answers from one connection within the time allowed by ctx.
+func queryCanadianLicense(ctx context.Context, db *sql.DB, canonical string, now time.Time) (LookupResult, error) {
+	var result LookupResult
+	err := readLicenseDB(ctx, db, func(ctx context.Context, reader licenseReader) (err error) {
+		result, err = readCanadianLicense(ctx, reader, canonical, now)
+		return err
+	})
+	if err != nil {
+		return LookupResult{}, err
+	}
+	return result, nil
+}
+
+// readCanadianLicense touches a primary-key assignment and at most three
 // indexed event keys. The base/trustee joins are primary-key probes, avoiding a
 // registry scan and nested queries while a row cursor owns the SQL connection.
-func queryCanadianLicense(ctx context.Context, db *sql.DB, canonical string, now time.Time) (LookupResult, error) {
+func readCanadianLicense(ctx context.Context, db licenseReader, canonical string, now time.Time) (LookupResult, error) {
 	var evidence canadianEvidence
 	var ordinary string
 	err := db.QueryRowContext(ctx, "SELECT state FROM CA WHERE call_sign=?;", canonical).Scan(&ordinary)
@@ -102,6 +115,10 @@ func queryCanadianLicense(ctx context.Context, db *sql.DB, canonical string, now
 	defer rows.Close()
 	day := now.UTC().Format("2006-01-02")
 	for rows.Next() {
+		// The statement itself cannot be canceled, so check between its rows.
+		if err := ctx.Err(); err != nil {
+			return LookupResult{}, err
+		}
 		var special, start, end, useBy string
 		var uncertain, prefixKind int
 		var trusteeState, baseState sql.NullString

@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0174 | License file left open after a slow lookup | Monitoring | 2026-12-28 | License lookups | none | `docs/troubleshooting/TSR-0174-license-file-left-open.md` |
 | TSR-0173 | Website copy check rejected llms.txt | Monitoring | 2026-12-28 | Release coverage | none | `docs/troubleshooting/TSR-0173-site-copy-llms.md` |
 | TSR-0172 | Custom SCP same-batch eviction | Monitoring | 2026-12-27 | Custom SCP observation persistence | none | `docs/troubleshooting/TSR-0172-custom-scp-same-batch-eviction.md` |
 | TSR-0171 | Delayed reports hid recent filter matches | Monitoring | 2026-12-27 | Browser console filters | ADR-0458 | `docs/troubleshooting/TSR-0171-filter-preview-arrival-order.md` |
