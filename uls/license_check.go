@@ -238,13 +238,19 @@ func LicenseDatabaseAvailableForADIF(adif int) bool {
 		return false
 	}
 	if source.id == fccSource && hasState {
-		rows, err := db.QueryContext(ctx, "SELECT call_sign,state FROM AM LIMIT 0;")
-		if err != nil {
-			return false
-		}
-		return rows.Close() == nil
+		return fccColumnsReady(ctx, db)
 	}
 	return true
+}
+
+func fccColumnsReady(ctx context.Context, db *sql.DB) bool {
+	return readLicenseDB(ctx, db, func(ctx context.Context, reader licenseReader) error {
+		rows, err := reader.QueryContext(ctx, "SELECT call_sign,state FROM AM LIMIT 0;")
+		if err != nil {
+			return err
+		}
+		return rows.Close()
+	}) == nil
 }
 
 // LicenseChecksEnabledForADIF keeps source-specific rejection independent.
@@ -354,6 +360,57 @@ func fccLicenseQuery(hasState bool) string {
 	return "SELECT '' FROM AM WHERE call_sign = ? LIMIT 1;"
 }
 
+// licenseReader is what license statements need from a database or connection.
+type licenseReader interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// uninterruptedReader lets a statement that has started run to its end. The
+// SQLite driver abandons a statement whose context ends just as its result
+// arrives, and that keeps the file open after the database is closed. Windows
+// then refuses to replace the file at the next refresh.
+type uninterruptedReader struct{ conn *sql.Conn }
+
+func (r uninterruptedReader) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return r.conn.QueryContext(statementContext(ctx), query, args...)
+}
+
+func (r uninterruptedReader) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return r.conn.QueryRowContext(statementContext(ctx), query, args...)
+}
+
+// statementContext hands on a context that has already ended, so the driver
+// refuses the statement before starting it.
+func statementContext(ctx context.Context) context.Context {
+	if ctx.Err() != nil {
+		return ctx
+	}
+	return context.WithoutCancel(ctx)
+}
+
+// readLicenseDB runs read within the time allowed by ctx. Waiting for a pool
+// connection can be canceled, and no statement starts once time is up, but a
+// running statement finishes in the caller; see uninterruptedReader. An answer
+// that arrives too late is replaced by the context's error.
+func readLicenseDB(ctx context.Context, db *sql.DB, read func(context.Context, licenseReader) error) error {
+	if ctx.Done() == nil {
+		return read(ctx, db) // Peer checks bound their own wait; see bounded_lookup.go.
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	err = read(ctx, uninterruptedReader{conn})
+	// Not deferred: after a panic in the driver, Close would wait forever and
+	// hide the panic from the caller that recovers from it.
+	_ = conn.Close()
+	if ctx.Err() != nil && (err == nil || !licenseDatabaseLocked(err)) {
+		return ctx.Err()
+	}
+	return err
+}
+
 // The query budget includes pool wait and lock retries; no cold lookup may
 // remain queued indefinitely behind the finite connection pool.
 func queryLicenseContext(ctx context.Context, db *sql.DB, query, canonical string, generation uint64) LookupResult {
@@ -384,7 +441,9 @@ func queryLicenseContext(ctx context.Context, db *sql.DB, query, canonical strin
 // for a brief lock, peer publication cannot.
 func queryFCCOnce(ctx context.Context, db *sql.DB, query, canonical string) (LookupResult, error) {
 	var rawState sql.NullString
-	err := db.QueryRowContext(ctx, query, canonical).Scan(&rawState)
+	err := readLicenseDB(ctx, db, func(ctx context.Context, reader licenseReader) error {
+		return reader.QueryRowContext(ctx, query, canonical).Scan(&rawState)
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return LookupResult{Available: true}, nil
 	}
@@ -448,17 +507,20 @@ func (s *licenseSnapshot) getDatabase(ctx context.Context) (*sql.DB, bool) {
 	db.SetMaxOpenConns(4)
 	db.SetMaxIdleConns(4)
 	var version int
-	if err = db.QueryRowContext(ctx, "PRAGMA user_version;").Scan(&version); err == nil {
-		if s.id == canadianSource {
-			err = probeCanadianDatabase(ctx, db)
-		} else {
-			var dummy string
-			err = db.QueryRowContext(ctx, "SELECT call_sign FROM AM LIMIT 1;").Scan(&dummy)
-			if errors.Is(err, sql.ErrNoRows) {
-				err = nil
-			}
+	err = readLicenseDB(ctx, db, func(ctx context.Context, reader licenseReader) error {
+		if err := reader.QueryRowContext(ctx, "PRAGMA user_version;").Scan(&version); err != nil {
+			return err
 		}
-	}
+		if s.id == canadianSource {
+			return probeCanadianDatabase(ctx, reader)
+		}
+		var dummy string
+		err := reader.QueryRowContext(ctx, "SELECT call_sign FROM AM LIMIT 1;").Scan(&dummy)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	})
 	if err != nil {
 		_ = db.Close()
 		s.logError(err)
