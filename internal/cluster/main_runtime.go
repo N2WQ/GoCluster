@@ -323,6 +323,7 @@ func (r *clusterRuntime) loadPathReliabilityConfig() bool {
 			return r.failStartup("Prop prior fallback config failed: %v", err)
 		}
 		r.propPriorFallback = fallback
+		log.Printf("SondaML model policy: %s", model.Policy())
 	}
 	return true
 }

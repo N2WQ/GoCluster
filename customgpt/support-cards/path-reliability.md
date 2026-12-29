@@ -44,6 +44,11 @@ inspect user-visible diagnostics:
   `SET PATHSAMPLES DEFAULT` restores the node's station and beacon defaults.
   See ADR-0309 and ADR-0408.
 
+- The startup model policy identifies embedded FR and the v4.4 fallback.
+  See [ADR-0464](../../docs/decisions/ADR-0464-sondaml-fr.md) for geographic limits
+  and rollback. FR can improve estimates of heard CW signals while rating
+  weak paths too highly. A rating alone cannot establish a contact.
+
 - Minute stale purging and hourly path-map compaction retain their existing
   cadence. Compaction also handles contraction spread across small shards,
   preserving live buckets and prediction data. A lower retained Go heap does

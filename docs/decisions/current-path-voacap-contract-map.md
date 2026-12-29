@@ -68,9 +68,9 @@ current source/tests.
   beacon offset (`beacon_snr_offset_db`), and Option R3 mode-floor `REL`
   evaluation are in
   [ADR-0402](ADR-0402-sondaml-mode-offsets-and-option-r3-rel.md).
-- Embedded SondaML v4.4 weights use HFPR format/schema 4 with pinned payload
-  CRC32 `0x08ab5d77`; see [ADR-0403](ADR-0403-sondaml-v44-weights-cutover.md).
-  An external weight file can contain different valid format-4 bytes.
+- SondaML uses embedded FR with v4.4 for requests outside the FR domain.
+  Both use HFPR format and schema 4. See [ADR-0464](ADR-0464-sondaml-fr.md)
+  for the selection rule and external replay weights.
 - Sparse-path Bayesian fusion and its current operational annotation are in
   [ADR-0408](ADR-0408-bayesian-sparse-path-fusion.md).
 - Bounded live GFZ/NOAA space-weather feed pollers (`prop_prior_feeds`),

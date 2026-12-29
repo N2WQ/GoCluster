@@ -48,6 +48,10 @@ func TestScorecardCLIProvenance(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := crc32.ChecksumIEEE(weights[:len(weights)-4])
+	renamed := filepath.Join(dir, "renamed.bin")
+	if err := os.WriteFile(renamed, weights, 0600); err != nil {
+		t.Fatal(err)
+	}
 	binary.LittleEndian.PutUint32(weights[len(weights)-8:len(weights)-4], math.Float32bits(0.25))
 	alternate := crc32.ChecksumIEEE(weights[:len(weights)-4])
 	if alternate == original {
@@ -65,7 +69,12 @@ func TestScorecardCLIProvenance(t *testing.T) {
 	for _, tc := range []struct {
 		name, path string
 		crc        uint32
-	}{{"embedded", "", original}, {"external", weightsPath, alternate}} {
+		policy     string
+	}{
+		{"embedded", "", original, "embedded FR (0xa464c2c5), whole-path v4.4 (0x08ab5d77)"},
+		{"renamed", renamed, original, "external FR (0xa464c2c5), whole-path v4.4 (0x08ab5d77)"},
+		{"external", weightsPath, alternate, "external single model"},
+	} {
 		out := filepath.Join(dir, tc.name)
 		args := []string{"-capture-dir", dir, "-config", "data/config", "-out-dir", out}
 		if tc.path != "" {
@@ -89,6 +98,9 @@ func TestScorecardCLIProvenance(t *testing.T) {
 		if err := json.Unmarshal(j, &sc); err != nil {
 			t.Fatal(err)
 		}
+		if !strings.Contains(sc.Manifest.PropPriorPolicy, tc.policy) {
+			t.Fatalf("%s: policy %q", tc.name, sc.Manifest.PropPriorPolicy)
+		}
 		want := fmt.Sprintf("0x%08x", tc.crc)
 		if sc.Manifest.PropPriorCRC32 != want || sc.Manifest.Invariants.Valid {
 			t.Fatalf("%s: checksum=%q invariant=%t", tc.name, sc.Manifest.PropPriorCRC32, sc.Manifest.Invariants.Valid)
@@ -97,7 +109,7 @@ func TestScorecardCLIProvenance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, text := range []string{"`" + want + "`", "Production Parity & `propprior`", "**`propprior`:**", "| `propprior` |", "not physical false-open rates"} {
+		for _, text := range []string{tc.policy, "`" + want + "`", "Production Parity & `propprior`", "**`propprior`:**", "| `propprior` |", "not physical false-open rates"} {
 			if !strings.Contains(string(md), text) {
 				t.Fatalf("%s: missing %q", tc.name, text)
 			}

@@ -51,9 +51,14 @@ type goldenRow struct {
 }
 
 func TestGoldenParity1000Vectors(t *testing.T) {
-	model, err := LoadEmbedded()
+	// The historical 1,000-vector oracle belongs to the v4.4 fallback.
+	pair, err := LoadEmbedded()
 	if err != nil {
-		t.Fatalf("LoadEmbedded failed: %v", err)
+		t.Fatal(err)
+	}
+	model := pair.fallback
+	if model == nil {
+		t.Fatal("missing v4.4 model")
 	}
 
 	rawBytes, err := os.ReadFile(filepath.Join("testdata", "golden_test.json"))

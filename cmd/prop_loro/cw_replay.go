@@ -15,7 +15,7 @@ func runCW(o cliOptions, start int64, cfg pr.Config, model *propprior.Model) err
 		return fmt.Errorf("CW requires -start at a UTC hour, default model, receiver folds, warmup and no other experiments or -end")
 	}
 	hour := time.Unix(start, 0).UTC()
-	rep := &cwReport{HourUTC: hour, Fold: o.fold, Labels: shownClassNames, Groups: make(map[string]*cwPair)}
+	rep := &cwReport{ModelPolicy: model.Policy(), HourUTC: hour, Fold: o.fold, Labels: shownClassNames, Groups: make(map[string]*cwPair)}
 	var err error
 	rep.ConfigSHA256, err = hashConfigDir(o.configDir)
 	if err != nil {

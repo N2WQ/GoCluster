@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -61,6 +62,12 @@ func TestCW160ReplayMatchesProduction(t *testing.T) {
 	fc, sigma, ok := eng.evalPropPrior(rx, tx, cw160ReplayBand, "CW", false, at, eng.timeline.snaps[0])
 	if !ok || check.Status != pr.VOACAPForecastCheckReady || fc.EffectiveDB() != check.Forecast.EffectiveDB() || sigma != check.Forecast.PriorSigmaDB {
 		t.Fatalf("forecast replay=%v/%v live=%+v", fc.EffectiveDB(), sigma, check)
+	}
+	// Independent NumPy FR at the FN42/JN58 centers and quiet defaults,
+	// 1.836 MHz, plus the shipped 8 dB CW offset. The shared live/replay
+	// code could otherwise select the same wrong model on both sides.
+	if !(math.Abs(fc.EffectiveDB()-(-19.61624920+8)) < 1e-4 && math.Abs(sigma-9.71673931) < 1e-4) {
+		t.Fatalf("expected FR CW estimate, got %v +/- %v", fc.EffectiveDB(), sigma)
 	}
 	want, used := pr.CW160BlendResult(base, eng.ppCfg, req, check.Forecast)
 	got := finalCW160Decision(base, req, fc, true, eng.ppCfg, at)

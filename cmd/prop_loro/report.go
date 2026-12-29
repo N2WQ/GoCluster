@@ -65,6 +65,7 @@ func renderScorecardMarkdown(sc loroScorecard) string {
 		m.NoForecast160m, m.NoForecast6m, m.NoForecastNoSW, m.NoForecastPriorErr)
 	fmt.Fprintf(&b, "- **Model & runtime:** `internal/propprior` CRC32 `%s`, prior_cache hits=`%d` misses=`%d`, peak_sys=`%.1f MiB`, elapsed=`%.1fs`\n",
 		m.PropPriorCRC32, m.PriorCacheHits, m.PriorCacheMisses, float64(m.PeakSysBytes)/(1024*1024), m.ElapsedSeconds)
+	fmt.Fprintf(&b, "- **Model selection** %s\n", m.PropPriorPolicy)
 	inv := m.Invariants
 	fmt.Fprintf(&b, "- **Run invariants (`valid=%t`):** dropped_late<=0.1%%=`%t`, res2_buckets>0=`%t`, res1_valid_fine_queries==0=`%t` (`%d`), arms_differ>0=`%t` (`%d`), today_fused>0=`%t` (`%d`), res1_fused>0=`%t` (`%d`)\n\n",
 		inv.Valid, inv.DroppedLateWithinLimit, inv.TodayRes2BucketsPositive,

@@ -173,6 +173,9 @@ func TestCWComparisonCLI(t *testing.T) {
 	if err := json.Unmarshal(data, &rep); err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(rep.ModelPolicy, "embedded FR (0xa464c2c5), whole-path v4.4 (0x08ab5d77)") {
+		t.Errorf("CW replay policy %q", rep.ModelPolicy)
+	}
 	if rep.Targets != 3 || rep.Cold != 1 || rep.Aliases != 40 || rep.Trained != 6 || rep.CWTrained != 6 || rep.Total.Count != 2 || rep.Groups["No observations"] == nil || rep.Groups["No observations"].Count != 1 || rep.Groups["CW history"] == nil {
 		t.Fatalf("leakage or selection %s", data)
 	}

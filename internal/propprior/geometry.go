@@ -115,7 +115,9 @@ func computeGreatCircleSPLP(lat1Deg, lon1Deg, lat2Deg, lon2Deg float64) pathGeom
 }
 
 // buildArcFeatures populates the exact 31-feature v4 vector for a single SP or LP
-// arc in float64 before casting to float32. Performs zero heap allocations.
+// arc in float64 before casting to float32. It also reports whether any of
+// the 21 samples (including endpoints) falls inside FR's polar exclusion.
+// Reuse the extrema before rounding rather than taking a second geometry pass.
 func buildArcFeatures(
 	out *[NumFeatures]float32,
 	mask *[OceanMaskBytes]byte,
@@ -123,7 +125,7 @@ func buildArcFeatures(
 	logFreq float64,
 	solar solarContext,
 	sw SpaceWeatherFeatures,
-) {
+) bool {
 	sinP1 := math.Sin(p1)
 	cosP1 := math.Cos(p1)
 	sinAz := math.Sin(az)
@@ -135,15 +137,15 @@ func buildArcFeatures(
 	}
 
 	var (
-		latMin, latMax         float64
-		midLatDeg, midLonRad   float64
-		maxAbsGM, sumAbsGM     float64
-		auroralCount, seaCount int
-		cosZ0, cosZ20, cosZMid float64
-		cosZIntMin, cosZIntMax float64
-		daylightCosIntSum      float64
-		sinHAMid               float64
-		sinHAIntSum            float64
+		latMin, latMax           float64
+		midLatDeg, midLonRad     float64
+		maxAbsGM, sumAbsGM       float64
+		auroralCount, seaCount   int
+		cosZ0, cosZ20, cosZMid   float64
+		cosZIntMin, cosZIntMax   float64
+		daylightCosIntSum        float64
+		sinHAMid                 float64
+		sinHAIntSum              float64
 		sinHAIntMin, sinHAIntMax float64
 	)
 
@@ -270,6 +272,7 @@ func buildArcFeatures(
 	out[28] = float32(sw.Vsw3h)
 	out[29] = float32(sw.Dst24hMin)
 	out[30] = float32(dstRecovery)
+	return excludedByFRMargin((90 - math.Max(-latMin, latMax)) * degToRad * earthRadiusKM)
 }
 
 func lookupOceanMaskBit(mask *[OceanMaskBytes]byte, latDeg, lonDeg float64) bool {

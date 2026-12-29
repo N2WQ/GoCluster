@@ -37,13 +37,13 @@ const (
 var cw160Sigmas = [...]float64{6, 8, 10, 20}
 
 type cw160Summary struct {
-	CaptureDir, ConfigSHA256, ModelCRC32          string
-	Files                                         int
-	Rows, BadRows, Scored, Silent                 int64
-	WarmupSkipped, InvalidGrid, ColdWeather       int64
-	NoForecast, Restarts, Aliases                 int64
-	InfluenceSparse, InfluenceChanged             int64
-	InfluenceRaised, InfluenceEmpty, InfluenceNew int64
+	CaptureDir, ConfigSHA256, ModelCRC32, ModelPolicy string
+	Files                                             int
+	Rows, BadRows, Scored, Silent                     int64
+	WarmupSkipped, InvalidGrid, ColdWeather           int64
+	NoForecast, Restarts, Aliases                     int64
+	InfluenceSparse, InfluenceChanged                 int64
+	InfluenceRaised, InfluenceEmpty, InfluenceNew     int64
 }
 
 // finalCW160Decision mirrors the live order: sufficient evidence, then the
@@ -72,7 +72,7 @@ func runCW160(o cliOptions, start, end int64, cfg pr.Config, model *propprior.Mo
 	if err != nil {
 		return err
 	}
-	sum := cw160Summary{CaptureDir: o.captureDir, Files: len(files), ModelCRC32: fmt.Sprintf("0x%08x", propprior.EmbeddedWeightsCRC32)}
+	sum := cw160Summary{CaptureDir: o.captureDir, Files: len(files), ModelCRC32: fmt.Sprintf("0x%08x", model.PayloadCRC32()), ModelPolicy: model.Policy()}
 	if sum.ConfigSHA256, err = hashConfigDir(o.configDir); err != nil {
 		return err
 	}

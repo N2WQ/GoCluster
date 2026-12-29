@@ -334,6 +334,12 @@ sparse live p50 can be fused with that prior, while well-observed live paths
 remain live. `SET DIAG PATH` identifies fusion with `ppbay` or `ppbayc` (and
 `b`-prefixed beacon receive-only variants). A blank is not proof of closure.
 
+The embedded SondaML model is FR. Each prediction uses one set of
+weights for the whole path, with v4.4 retained for requests outside the
+[FR domain](../docs/decisions/ADR-0464-sondaml-fr.md). This includes the model
+used by the eligible sparse 160 m CW blend. Existing live evidence and
+mode rules still determine whether the model contributes.
+
 Runtime VOACAP has been removed. An enabled legacy `voacap_fallback` mapping
 fails configuration; a disabled mapping is ignored with a warning. Historical
 VOACAP decisions and measurements remain in the decision records.

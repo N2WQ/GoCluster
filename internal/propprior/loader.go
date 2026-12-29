@@ -10,6 +10,8 @@
 package propprior
 
 import (
+	"bytes"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/binary"
 	"errors"
@@ -40,8 +42,9 @@ const (
 	// ActivationGELU selects exact erf-based GELU hidden activations in HFPR v4 binaries.
 	ActivationGELU uint32 = 2
 
-	// EmbeddedWeightsCRC32 is the pinned payload IEEE CRC-32 of the shipped v4.4 weights.
-	EmbeddedWeightsCRC32 uint32 = 0x08ab5d77
+	// EmbeddedWeightsCRC32 is the pinned payload IEEE CRC-32 of the shipped FR weights.
+	EmbeddedWeightsCRC32 uint32 = 0xa464c2c5
+	fallbackWeightsCRC32 uint32 = 0x08ab5d77
 	// EmbeddedOceanMaskCRC32 is the pinned IEEE CRC-32 of the shipped 0.5-degree ocean mask.
 	EmbeddedOceanMaskCRC32 uint32 = 0xc380b37e
 
@@ -59,6 +62,9 @@ var (
 	//go:embed assets/prior_weights.bin
 	embeddedWeights []byte
 
+	//go:embed assets/prior_v44.bin
+	embeddedV44 []byte
+
 	//go:embed assets/ocean_mask_0p5deg.bin
 	embeddedOceanMask []byte
 )
@@ -75,6 +81,11 @@ type denseLayer struct {
 // vectors, and the 0.5-degree ocean bitmask. A loaded Model is read-only and
 // safe for lock-free concurrent Predict calls.
 type Model struct {
+	// Only reviewed FR has a fallback. Both models are constructed once,
+	// own their parameters, and share no mutable state with callers.
+	fallback             *Model
+	payloadCRC           uint32
+	embedded             bool
 	formatVersion        uint32
 	featureSchemaVersion uint32
 	activation           uint32
@@ -88,26 +99,72 @@ type Model struct {
 	oceanMask            [OceanMaskBytes]byte
 }
 
-// LoadEmbedded validates the pinned production asset checksums and constructs
-// a read-only Model from the embedded v4.4 binary assets.
+// LoadEmbedded validates the complete production pair before publishing it.
+// A broken asset is a startup error, never a silent switch of the default.
 func LoadEmbedded() (*Model, error) {
-	if len(embeddedWeights) < minBinaryBytes {
-		return nil, fmt.Errorf("propprior: embedded weights truncated (%d bytes)", len(embeddedWeights))
-	}
-	payloadCRC := crc32.ChecksumIEEE(embeddedWeights[:len(embeddedWeights)-crcSizeBytes])
-	if payloadCRC != EmbeddedWeightsCRC32 {
-		return nil, fmt.Errorf("propprior: embedded weights CRC-32 mismatch: got 0x%08x, want 0x%08x", payloadCRC, EmbeddedWeightsCRC32)
-	}
-	maskCRC := crc32.ChecksumIEEE(embeddedOceanMask)
-	if maskCRC != EmbeddedOceanMaskCRC32 {
-		return nil, fmt.Errorf("propprior: embedded ocean mask CRC-32 mismatch: got 0x%08x, want 0x%08x", maskCRC, EmbeddedOceanMaskCRC32)
-	}
-	return LoadFromBytes(embeddedWeights, embeddedOceanMask)
+	return loadPair(embeddedWeights, embeddedV44, embeddedOceanMask, true)
 }
 
-// LoadFromBytes parses and validates an HFPR v4 weights binary and a 32,400-byte
-// ocean bitmask into an owned immutable Model. Caller slices are never retained.
+func loadPair(fr, v44, mask []byte, embedded bool) (*Model, error) {
+	// Pin complete files independently of the HFPR payload checksums.
+	for _, asset := range []struct {
+		name string
+		data []byte
+		sha  string
+	}{
+		{"FR", fr, "6c1b67c5fe880ebc726c5226c27421dad5cb2302b47704823e05931b64f628d4"},
+		{"v4.4", v44, "026c3fb4141aa9f6ce8156e8fe2ec41cbe0f8bf131b18a14429d4464a21c6a9c"},
+		{"ocean mask", mask, "4efbb226a216bc8799b6201a954faf6da7f42107814981d9f1dc77aa877cd84b"},
+	} {
+		if fmt.Sprintf("%x", sha256.Sum256(asset.data)) != asset.sha {
+			return nil, fmt.Errorf("propprior: %s does not match the reviewed FR pair", asset.name)
+		}
+	}
+	if crc32.ChecksumIEEE(mask) != EmbeddedOceanMaskCRC32 {
+		return nil, errors.New("propprior: ocean mask CRC-32 mismatch")
+	}
+	m, err := parseModel(fr, mask)
+	if err != nil {
+		return nil, err
+	}
+	m.fallback, err = parseModel(v44, mask)
+	if err != nil {
+		return nil, err
+	}
+	if m.payloadCRC != EmbeddedWeightsCRC32 || m.fallback.payloadCRC != fallbackWeightsCRC32 {
+		return nil, errors.New("propprior: FR pair CRC-32 mismatch")
+	}
+	m.embedded = embedded
+	return m, nil
+}
+
+// PayloadCRC32 identifies the primary weights. Policy also identifies routing.
+func (m *Model) PayloadCRC32() uint32 { return m.payloadCRC }
+
+// Policy distinguishes the reviewed pair from single-model replay overrides.
+// The source describes the primary file. Fallback weights are always embedded.
+func (m *Model) Policy() string {
+	if m.fallback == nil {
+		return "external single model"
+	}
+	source := "external"
+	if m.embedded {
+		source = "embedded"
+	}
+	return fmt.Sprintf("%s FR (0x%08x), whole-path v4.4 (0x%08x) outside ADR-0464 domain", source, m.payloadCRC, m.fallback.payloadCRC)
+}
+
+// LoadFromBytes parses custom HFPR v4 weights and copies the mask.
+// Caller slices are never retained.
+// An explicit copy of FR must follow the same domain rules even if renamed.
 func LoadFromBytes(weights, oceanMask []byte) (*Model, error) {
+	if len(oceanMask) == OceanMaskBytes && bytes.Equal(weights, embeddedWeights) {
+		return loadPair(weights, embeddedV44, oceanMask, false)
+	}
+	return parseModel(weights, oceanMask)
+}
+
+func parseModel(weights, oceanMask []byte) (*Model, error) {
 	if len(oceanMask) != OceanMaskBytes {
 		return nil, fmt.Errorf("propprior: ocean mask must be %d bytes, got %d", OceanMaskBytes, len(oceanMask))
 	}
@@ -157,6 +214,7 @@ func LoadFromBytes(weights, oceanMask []byte) (*Model, error) {
 		return nil, err
 	}
 	m.layers = layers
+	m.payloadCRC = expectedCRC
 	copy(m.oceanMask[:], oceanMask)
 	return m, nil
 }

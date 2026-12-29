@@ -89,6 +89,9 @@ func (p Prediction) Rel(thresholdDB float64) float64 {
 	return 0.5 * math.Erfc((thresholdDB-p.SnrTotal)/(p.SigmaTotal*math.Sqrt2))
 }
 
+// excludedByFRMargin includes the boundary in the exclusion (ADR-0464).
+func excludedByFRMargin(clearanceKM float64) bool { return clearanceKM <= 1 }
+
 // Predict validates req and runs the zero-allocation v4 SP (and optional LP)
 // propagation prior inference. TX and RX endpoints are canonically ordered so
 // Predict(A->B) == Predict(B->A) identically.
@@ -100,13 +103,39 @@ func (m *Model) Predict(req PathRequest) (Prediction, error) {
 		return Prediction{}, err
 	}
 
-	geom := computeGreatCircleSPLP(req.TXLat, req.TXLon, req.RXLat, req.RXLon)
+	// Keep the original request for legacy predictions. Only FR identifies
+	// +180 with -180 before canonical ordering. Never truncate live time.
+	txLon, rxLon := req.TXLon, req.RXLon
+	if m.fallback != nil {
+		if req.FreqMHz < 1.8 || req.FreqMHz > 30 || req.Time.Before(time.Unix(0, 0)) || req.Time.After(time.Unix(4102444800, 0)) {
+			m = m.fallback
+		} else {
+			if txLon == 180 {
+				txLon = -180
+			}
+			if rxLon == 180 {
+				rxLon = -180
+			}
+		}
+	}
+	geom := computeGreatCircleSPLP(req.TXLat, txLon, req.RXLat, rxLon)
 	solar := computeSolarContext(req.Time)
 	logFreq := math.Log(req.FreqMHz)
 
-	var xSP [NumFeatures]float32
-	buildArcFeatures(&xSP, &m.oceanMask, geom.p1, geom.l1, geom.deltaSP, geom.azSP, logFreq, solar, req.SpaceWeatherFeatures)
+	// Both models have the same feature schema, mask and float32 LP gate.
+	// Decide once for the whole path, even when only an LP sample is polar.
+	var xSP, xLP [NumFeatures]float32
 	dSPKM := float32(earthRadiusKM * geom.deltaSP)
+	polarSP := buildArcFeatures(&xSP, &m.oceanMask, geom.p1, geom.l1, geom.deltaSP, geom.azSP, logFreq, solar, req.SpaceWeatherFeatures)
+	polarLP := dSPKM >= m.lpMinDistKM && buildArcFeatures(&xLP, &m.oceanMask, geom.p1, geom.l1, geom.deltaLP, geom.azLP, logFreq, solar, req.SpaceWeatherFeatures)
+	if m.fallback != nil && (polarSP || polarLP || excludedByFRMargin((math.Pi-geom.deltaSP)*earthRadiusKM)) {
+		m = m.fallback
+		if txLon != req.TXLon || rxLon != req.RXLon {
+			// Rebuild with the original meridian. The single v4.4 model
+			// has no fallback, so this can happen at most once.
+			return m.Predict(req)
+		}
+	}
 	snrSP, sigmaSP := m.forwardArc(&xSP, dSPKM)
 
 	if dSPKM < m.lpMinDistKM {
@@ -122,8 +151,6 @@ func (m *Model) Predict(req PathRequest) (Prediction, error) {
 		}, nil
 	}
 
-	var xLP [NumFeatures]float32
-	buildArcFeatures(&xLP, &m.oceanMask, geom.p1, geom.l1, geom.deltaLP, geom.azLP, logFreq, solar, req.SpaceWeatherFeatures)
 	dLPKM := float32(earthRadiusKM * geom.deltaLP)
 	snrLP, sigmaLP := m.forwardArc(&xLP, dLPKM)
 

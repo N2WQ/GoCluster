@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `29b4de68512d0273`
+- Source fingerprint: `1d05607859f1e5a0`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -11,7 +11,7 @@
 
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
-| `dxcluster/internal/propprior` | `internal/propprior` | 4 | 6 |
+| `dxcluster/internal/propprior` | `internal/propprior` | 4 | 7 |
 | `dxcluster/internal/propprior/feed` | `internal/propprior/feed` | 5 | 4 |
 | `dxcluster/internal/solarpath` | `internal/solarpath` | 3 | 1 |
 | `dxcluster/pathreliability` | `pathreliability` | 33 | 64 |
@@ -51,6 +51,7 @@ Source files:
 - `internal/propprior/spaceweather.go`
 
 Test files:
+- `internal/propprior/fr_test.go`
 - `internal/propprior/golden_test.go`
 - `internal/propprior/loader_test.go`
 - `internal/propprior/race_disabled_test.go`
@@ -213,6 +214,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0464](../decisions/ADR-0464-sondaml-fr.md) | Accepted | 2026-12-29 | SondaML, path ratings, replay | `path:internal/propprior` |
 | [ADR-0453](../decisions/ADR-0453-160m-cw-sparse-blend.md) | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | `area:pathreliability, path:pathreliability` |
 | [ADR-0443](../decisions/ADR-0443-path-colours-follow-voacap.md) | Accepted | 2026-12-20 | console, ui | `path:pathreliability` |
 | [ADR-0426](../decisions/ADR-0426-show-prop-projected-space-weather.md) | Accepted | 2026-12-17 | path reliability, SHOW PROP, SondaML | `path:internal/propprior, path:pathreliability` |

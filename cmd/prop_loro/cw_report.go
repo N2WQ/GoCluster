@@ -14,6 +14,7 @@ import (
 )
 
 type cwReport struct {
+	ModelPolicy                                                      string
 	MaxWeatherAgeSeconds                                             int64
 	HourUTC                                                          time.Time
 	Fold                                                             int
@@ -119,6 +120,7 @@ func (r *cwReport) write(dir string) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# CW replay for %s UTC, fold %d of 0–4\n\nDecoded non-beacon CW only. No inference about unheard signals. The two methods use the same held-out receivers.\n\nTargets %d, invalid grids %d, cold weather %d, training aliases removed %d, missing receiver identities %d.\n", r.HourUTC.Add(40*time.Minute).Format("2006-01-02 15:04")+"–"+r.HourUTC.Add(50*time.Minute).Format("15:04"), r.Fold, r.Targets, r.InvalidTargets, r.Cold, r.Aliases, r.MissingIdentity)
 	fmt.Fprintf(&b, "\nOldest weather used was %d seconds old.\n", r.MaxWeatherAgeSeconds)
+	fmt.Fprintf(&b, "\nModel selection — %s\n", r.ModelPolicy)
 	r.Total.table("All scored CW", &b)
 	keys := make([]string, 0, len(r.Groups))
 	for k := range r.Groups {

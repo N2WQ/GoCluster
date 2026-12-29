@@ -702,6 +702,14 @@ when a signal report or the beacon prefix also uses comment space.
 For example, an FT8 report of -10 dB can leave only `n21/u10.5|lo`, or
 `brx|n11/u5.5` for a beacon; the complete reason remains in the prediction.
 
+With SondaML enabled, the startup line `SondaML model policy` identifies
+the built-in FR model and its v4.4 fallback. A route with an enabled
+sample too close to a geographic pole, or with nearly antipodal endpoints,
+uses v4.4 for both arcs. FR can overrate weak signals, changing which
+spots pass PATH filters. Restoring the previous executable and restarting
+returns the whole node to the previous model. See
+[ADR-0464](decisions/ADR-0464-sondaml-fr.md).
+
 SondaML diagnostics use `ppcap`, `ppaln`, `ppup`, and `ppop` (or `bpp` for
 beacon receive-only variants). They indicate closed, aligned, upgraded, and
 open fallback results respectively. In the JSON `prop` record,

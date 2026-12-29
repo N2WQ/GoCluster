@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/hex"
 	"flag"
 	"fmt"
@@ -110,10 +109,7 @@ func runCLI(opts cliOptions) error {
 	if err := pathreliability.InitRequiredH3Mappings(cfg.H3TablePath); err != nil {
 		return fmt.Errorf("init H3 mappings (%q): %w", cfg.H3TablePath, err)
 	}
-	var (
-		model          *propprior.Model
-		propPriorCRC32 string
-	)
+	var model *propprior.Model
 	if wPath := strings.TrimSpace(opts.weightsPath); wPath != "" {
 		wBytes, err := os.ReadFile(wPath)
 		if err != nil {
@@ -126,9 +122,6 @@ func runCLI(opts cliOptions) error {
 		model, err = propprior.LoadFromBytes(wBytes, mBytes)
 		if err != nil {
 			return fmt.Errorf("load external propprior %q: %w", wPath, err)
-		}
-		if len(wBytes) >= 4 {
-			propPriorCRC32 = fmt.Sprintf("0x%08x", binary.LittleEndian.Uint32(wBytes[len(wBytes)-4:]))
 		}
 	} else {
 		model, err = propprior.LoadEmbedded()
@@ -172,7 +165,6 @@ func runCLI(opts cliOptions) error {
 		Fold:           opts.fold,
 		WarmupSeconds:  int64(opts.warmup / time.Second),
 		ExcludeColdSW:  opts.excludeColdSW,
-		PropPriorCRC32: propPriorCRC32,
 		MaxNegBandHour: opts.maxNegBandHour,
 		ProgressEvery:  30 * time.Second,
 		CommitSHA:      commitSHA,

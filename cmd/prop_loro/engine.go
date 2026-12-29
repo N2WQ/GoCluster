@@ -84,7 +84,6 @@ type loroConfig struct {
 	ExcludeColdSW  bool
 	MaxNegBandHour int
 	ProgressEvery  time.Duration
-	PropPriorCRC32 string
 	CommitSHA      string
 	ConfigDirHash  string
 	AdjRes2        bool
@@ -160,6 +159,7 @@ type loroManifest struct {
 	PriorCacheHits     uint64                 `json:"prior_cache_hits"`
 	PriorCacheMisses   uint64                 `json:"prior_cache_misses"`
 	PropPriorCRC32     string                 `json:"propprior_weights_crc32"`
+	PropPriorPolicy    string                 `json:"propprior_policy"`
 	PeakSysBytes       uint64                 `json:"peak_sys_bytes"`
 	ElapsedSeconds     float64                `json:"elapsed_seconds"`
 	Invariants         runInvariants          `json:"invariants"`
@@ -465,12 +465,8 @@ func newLOROEngine(
 				Res1Only:         "Shared trained Predictor queried with InvalidCell for both res-2 IDs (res-1 only)",
 				SondaMLReference: "Production final-class decision with empty live result on SondaML-supported bands (80m-10m)",
 			},
-			PropPriorCRC32: func() string {
-				if cfg.PropPriorCRC32 != "" {
-					return cfg.PropPriorCRC32
-				}
-				return fmt.Sprintf("0x%08x", propprior.EmbeddedWeightsCRC32)
-			}(),
+			PropPriorCRC32:  fmt.Sprintf("0x%08x", model.PayloadCRC32()),
+			PropPriorPolicy: model.Policy(),
 		},
 	}
 	if cfg.AdjRes2 {
