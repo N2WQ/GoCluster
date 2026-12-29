@@ -5,10 +5,15 @@ package uls
 import (
 	"context"
 	"database/sql"
-	"fmt"
+	"database/sql/driver"
 	"os"
+	"runtime"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"modernc.org/sqlite"
 )
 
 type boundedSource struct {
@@ -179,30 +184,99 @@ func waitDetached(t *testing.T, source *licenseSnapshot) {
 	}
 }
 
-// Time can run out at any point of a lookup, including together with its answer.
-// Windows refuses to remove a file that is still open, so this shows whether
-// every such lookup released the database. Other systems allow the removal.
+// duringLookup, when set, runs once inside the next statement that reads a table
+// wrapped by hookTable.
+var duringLookup atomic.Pointer[func()]
+
+var registerLookupHook = sync.OnceValue(func() error {
+	return sqlite.RegisterScalarFunction("test_during_lookup", 0, func(*sqlite.FunctionContext, []driver.Value) (driver.Value, error) {
+		if hook := duringLookup.Swap(nil); hook != nil {
+			(*hook)()
+		}
+		return int64(1), nil
+	})
+})
+
+// hookTable puts a view that calls the hook in front of a license table.
+func hookTable(t *testing.T, path, table string) {
+	t.Helper()
+	if err := registerLookupHook(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, statement := range []string{
+		"ALTER TABLE " + table + " RENAME TO " + table + "_rows",
+		"CREATE VIEW " + table + " AS SELECT * FROM " + table + "_rows WHERE test_during_lookup()",
+	} {
+		if _, err := db.ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// requireFileReleased fails while this process still has path open. Windows
+// refuses to remove such a file; Linux allows it but lists the open file.
+func requireFileReleased(t *testing.T, path string) {
+	t.Helper()
+	if runtime.GOOS == "linux" {
+		want, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		open, err := os.ReadDir("/proc/self/fd")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range open {
+			if got, err := os.Stat("/proc/self/fd/" + entry.Name()); err == nil && os.SameFile(want, got) {
+				t.Fatal("license file is still open")
+			}
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("license file is still open: %v", err)
+	}
+}
+
+// The caller stops waiting while its statement is running. The statement must
+// still finish, keep its answer for the next spot and release the file.
 func TestBoundedLookupTimeoutReleasesDatabase(t *testing.T) {
+	tables := map[string]string{"fcc": "AM", "ised": "CA"}
 	for _, tc := range boundedSources() {
 		t.Run(tc.name, func(t *testing.T) {
 			path := boundedFixture(t, tc)
+			hookTable(t, path, tables[tc.name])
 			boundedOpen(t, tc)
-			stopped := 0
-			for i := range 400 {
-				ctx, cancel := context.WithTimeout(t.Context(), time.Duration(i)*time.Microsecond)
-				if _, status := QueryForADIF(ctx, tc.adif, fmt.Sprintf("%s%d", tc.licensed[:3], i)); status == BoundedStopped {
-					stopped++
-				}
+			licenseCache.Load().removeSource(tc.source.id) // Only the late answer may refill it.
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			returned := make(chan struct{})
+			stop := func() {
 				cancel()
-				waitDetached(t, tc.source)
+				select {
+				case <-returned:
+				case <-time.After(5 * time.Second):
+					t.Error("the caller waited for a lookup it had stopped")
+				}
+				time.Sleep(20 * time.Millisecond) // A driver that can see the stop must see it before its answer.
 			}
-			if stopped < 10 {
-				t.Fatalf("only %d lookups ran out of time", stopped)
+			duringLookup.Store(&stop)
+			defer duringLookup.Store(nil)
+			_, status := QueryForADIF(ctx, tc.adif, tc.licensed)
+			close(returned)
+			if status != BoundedStopped || duringLookup.Load() != nil {
+				t.Fatalf("lookup was not stopped while running: status=%d", status)
+			}
+			waitDetached(t, tc.source)
+			if result, cached := LookupCachedForADIF(tc.adif, tc.licensed); cached != BoundedAnswer || !result.Found {
+				t.Errorf("the late answer was not kept: status=%d result=%+v", cached, result)
 			}
 			tc.source.setPath("")
-			if err := os.Remove(path); err != nil {
-				t.Fatalf("license file still open after %d timeouts: %v", stopped, err)
-			}
+			requireFileReleased(t, path)
 		})
 	}
 }
