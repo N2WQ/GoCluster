@@ -23,6 +23,7 @@ type arrival struct {
 	actors                                   [ruleCount][actorBytes]byte
 	lengths                                  [ruleCount]uint8
 	source, active, overflow, breach, winner uint8
+	free                                     uint8 // Same bit as the spotter rail.
 }
 
 func (a *arrival) capture(i int, actor string, breach, overflow bool) {
@@ -41,7 +42,7 @@ func (a *arrival) capture(i int, actor string, breach, overflow bool) {
 	}
 }
 
-type totals struct{ observed, breaches, wins, overflow uint64 }
+type totals struct{ observed, breaches, wins, overflow, free uint64 }
 
 func (t *totals) add(a *arrival, bit uint8) {
 	if a.overflow&bit != 0 {
@@ -54,6 +55,9 @@ func (t *totals) add(a *arrival, bit uint8) {
 	}
 	if a.winner&bit != 0 {
 		t.wins++
+	}
+	if a.free&bit != 0 {
+		t.free++
 	}
 }
 

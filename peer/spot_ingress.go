@@ -10,6 +10,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/zeebo/xxh3"
+
 	"dxcluster/internal/peerdiag"
 	"dxcluster/spot"
 )
@@ -59,6 +61,8 @@ type SpotAdmission struct {
 	fields          [8]string
 	stamp, received time.Time
 	key             string
+	content         xxh3.Uint128
+	peerSlot        uint8
 }
 
 // NewSpotIngress reserves fixed metadata independently of runtime YAML limits.
@@ -185,6 +189,12 @@ func (j *SpotAdmission) Original() (dxCall, comment string) {
 	return j.original.Fields[1], j.original.Fields[4]
 }
 
+// CopyIdentity returns the fingerprint of this spot's content and the fixed slot
+// of the peer that delivered it. Slot zero means the peer is not identified.
+func (j *SpotAdmission) CopyIdentity() (content xxh3.Uint128, peerSlot uint8) {
+	return j.content, j.peerSlot
+}
+
 // Relayable reports whether Relay could send this record, so callers can avoid
 // policy work for one that will not leave. Skimmer reports reach peers from
 // their own feeds; relaying our copy would only add load and duplicates.
@@ -292,8 +302,9 @@ func (m *Manager) queuePeerSpot(q *SpotIngress, frame *Frame, source *session, s
 	local.Time = stamp
 	j.local, j.stamp, j.received = local, stamp, received
 	if source != nil {
-		j.identity = source.identity
+		j.identity, j.peerSlot = source.identity, source.peer.slot
 	}
+	j.content = peerSpotContent(&j.original, local, stamp)
 	j.key = dxKey(&j.original, local)
 	j.publish()
 }

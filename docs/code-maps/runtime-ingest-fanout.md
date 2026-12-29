@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `e28a3d245e7527b9`
+- Source fingerprint: `46d8fade54a62087`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,8 +12,8 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 251 |
-| `dxcluster/peer` | `peer` | 68 | 148 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 253 |
+| `dxcluster/peer` | `peer` | 69 | 149 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 212 |
 
@@ -387,6 +387,7 @@ Test files:
 - `internal/cluster/pc92_q4_pressure_oracle_test.go`
 - `internal/cluster/pc92_q4_pressure_test.go`
 - `internal/cluster/pc92_q4_runtime_qualification_test.go`
+- `internal/cluster/pc92_runtime_copies_test.go`
 - `internal/cluster/pc92_runtime_counter_test.go`
 - `internal/cluster/pc92_runtime_driver_test.go`
 - `internal/cluster/pc92_runtime_framing_test.go`
@@ -412,6 +413,7 @@ Test files:
 - `internal/cluster/pc92_runtime_stage_service_test.go`
 - `internal/cluster/pc92_runtime_warm_oracle_test.go`
 - `internal/cluster/pc92_runtime_warm_test.go`
+- `internal/cluster/peer_copies_delivery_test.go`
 - `internal/cluster/peer_flood_delivery_test.go`
 - `internal/cluster/peer_ingress_driver_test.go`
 - `internal/cluster/peer_license_delivery_test.go`
@@ -541,6 +543,7 @@ Source files:
 - `peer/session.go`
 - `peer/session_ownership.go`
 - `peer/session_transport.go`
+- `peer/spot_content.go`
 - `peer/spot_ingress.go`
 - `peer/spot_relay.go`
 - `peer/timestamp.go`
@@ -678,6 +681,7 @@ Test files:
 - `peer/session_ownership_test.go`
 - `peer/session_ping_test.go`
 - `peer/session_test.go`
+- `peer/spot_content_test.go`
 - `peer/spot_forwarding_loss_test.go`
 - `peer/spot_ingress_driver_test.go`
 - `peer/spot_ingress_test.go`
@@ -1172,6 +1176,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0462](../decisions/ADR-0462-peer-copies-share-one-flood-charge.md) | Accepted | 2026-12-28 | Shared ingest, peer spots, diagnostics | `area:peer, path:internal/cluster, path:peer` |
 | [ADR-0460](../decisions/ADR-0460-faithful-peer-spot-forwarding.md) | Accepted | 2026-12-28 | Peer relay, local publication, license checks | `area:peer, path:internal/cluster, path:peer` |
 | [ADR-0459](../decisions/ADR-0459-inbound-peer-address-checks.md) | Accepted | 2026-12-28 | Peer admission, DNS refresh, peer log | `area:peer, path:peer` |
 | [ADR-0453](../decisions/ADR-0453-160m-cw-sparse-blend.md) | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | `area:telnet, path:telnet` |

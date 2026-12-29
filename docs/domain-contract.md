@@ -193,8 +193,14 @@ The [native output guide](../telnet/README.md#ve7cc-native-spot-output) and
 - MANUAL, PEER and human UPSTREAM reporting-station allowances are separate.
   Local reputation admission remains independent and is not charged again by
   the shared flood controller.
-- Rolling-window history includes the exact cutoff and retains current
-  per-arrival charging, including copies. As recent activity expires or falls,
+- Rolling-window history includes the exact cutoff and charges each arrival,
+  including refused ones. Exact copies of one PEER spot from several connected
+  peers share a charge on the reporting-station rule only: a spot is charged as
+  often as its busiest single peer delivered it. Copies must match in spotter as
+  sent, DX call, time, 10 Hz frequency and comment without outer spaces. A copy
+  that cannot be tracked is charged. Never evict a live copy record to make room.
+  See [ADR-0462](decisions/ADR-0462-peer-copies-share-one-flood-charge.md).
+  As recent activity expires or falls,
   normal posting resumes without operator action. The [shipped policy](../data/config/README.md#flood-configuration)
   suppresses excess arrivals across all four rules. Suppressed arrivals still
   count against each applicable allowance. The limits have not been calibrated
@@ -624,7 +630,7 @@ These rules must be explicit, deterministic, and testable.
   dropped it.
 - A node that is shedding inbound peer spots locally must not continue acting as
   a transit hop for those same frames.
-- Locally valid peer spots receive one flood charge/verdict and primary-input
+- Each locally valid peer arrival receives one flood verdict and primary-input
   admission attempt. Suppress/drop and queue pressure stop both paths. A spot
   rejected for its callsigns, country or spotter license is not relayed and takes
   no flood charge. Cancellation/closure forbids relay. Retire peer FIFO work before

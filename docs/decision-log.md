@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0462 | Let copies of one peer spot share a flood charge | Accepted | 2026-12-28 | Shared ingest, peer spots, diagnostics | Refines ADR-0062, ADR-0354, ADR-0410 and ADR-0460 per-arrival charging; ADR-0425 record fields | none | [ADR-0462](decisions/ADR-0462-peer-copies-share-one-flood-charge.md) |
 | ADR-0461 | Review tests for false failures and missed defects | Accepted | 2026-12-28 | Agent workflow, test reliability | Refines ADR-0392 evidence challenge | none | [ADR-0461](decisions/ADR-0461-test-reliability-review.md) |
 | ADR-0460 | Forward peer spots unchanged and only when accepted | Accepted | 2026-12-28 | Peer relay, local publication, license checks | ADR-0239 skimmer and rejected-spot relay; ADR-0284 comment boundary; ADR-0354 rejected-spot relay | none | [ADR-0460](decisions/ADR-0460-faithful-peer-spot-forwarding.md) |
 | ADR-0459 | Check inbound peers by address instead of a secret | Accepted | 2026-12-28 | Peer admission, DNS refresh, peer log | none | none | [ADR-0459](decisions/ADR-0459-inbound-peer-address-checks.md) |

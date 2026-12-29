@@ -36,6 +36,8 @@ type Tracker struct {
 	floodSuppressed      atomic.Uint64
 	floodDropped         atomic.Uint64
 	floodOverflow        atomic.Uint64
+	floodFreeCopies      atomic.Uint64
+	floodCopyFallback    atomic.Uint64
 	peerLicense          peerLicenseCounters
 	floodReasonActions   sync.Map // "action|reason" -> *atomic.Uint64
 	floodOverflowReason  sync.Map // string -> *atomic.Uint64
@@ -974,6 +976,37 @@ func (t *Tracker) FloodDropped() uint64 {
 		return 0
 	}
 	return t.floodDropped.Load()
+}
+
+// ObserveFloodFreeCopy counts a peer copy that used none of the spotter allowance.
+func (t *Tracker) ObserveFloodFreeCopy() {
+	if t != nil {
+		t.floodFreeCopies.Add(1)
+	}
+}
+
+// FloodFreeCopies returns free peer copies since start, refused ones included.
+func (t *Tracker) FloodFreeCopies() uint64 {
+	if t == nil {
+		return 0
+	}
+	return t.floodFreeCopies.Load()
+}
+
+// ObserveFloodCopyFallback counts a peer spot charged per arrival because its
+// copies could not be tracked.
+func (t *Tracker) ObserveFloodCopyFallback() {
+	if t != nil {
+		t.floodCopyFallback.Add(1)
+	}
+}
+
+// FloodCopyFallback returns untracked peer spots since start.
+func (t *Tracker) FloodCopyFallback() uint64 {
+	if t == nil {
+		return 0
+	}
+	return t.floodCopyFallback.Load()
 }
 
 // FloodOverflow returns total fail-open actor-state overflows.

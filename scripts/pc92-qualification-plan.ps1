@@ -7,11 +7,11 @@ function Get-PC92QualificationPlan([string]$Family, [string]$Profile) {
         timeout = '65m'; tests = @(); diagnostic = $false; minimum_seconds = 0; minimum_case_seconds = @{}; observation = ''; environment = @{} }
     switch ($Family) {
         'runtime' {
-            if ($Profile -notin @('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license', 'q1', 'q2', 'q3', 'shipped-q1')) { throw 'invalid_profile: runtime' }
+            if ($Profile -notin @('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license', 'peer-copies', 'q1', 'q2', 'q3', 'shipped-q1')) { throw 'invalid_profile: runtime' }
             $plan.package = './internal/cluster'; $plan.timeout = '70m'
             $plan.tests = @('TestPC92RuntimeQualification'); $plan.observation = 'runtime'
             $plan.environment.GOCLUSTER_PC92_RUNTIME_PROFILE = $Profile
-            $plan.diagnostic = $Profile -in @('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license')
+            $plan.diagnostic = $Profile -in @('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license', 'peer-copies')
             $plan.minimum_seconds = if ($Profile -in @('q1', 'shipped-q1')) { 3360 } elseif ($Profile -eq 'warm-diagnostic') { 1560 } elseif ($plan.diagnostic) { 0 } else { 2460 }
         }
         'q4' {

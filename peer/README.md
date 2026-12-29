@@ -199,10 +199,14 @@ refusal does not reset a key or create an automatic retry.
 Original peer spots use one bounded FIFO: 64 outstanding jobs including builders
 and active validation, and an 8 MiB conservative backing budget. Full or closed
 admission refuses local processing and transit, even with observe-only actions.
-Locally valid spots receive one flood evaluation and primary-admission attempt.
+Each locally valid arrival receives one flood evaluation and primary-admission attempt.
 Suppress/drop or primary-input pressure stops both paths. A spot rejected for
 its callsigns, country or spotter license is not relayed and takes no flood
-charge. Cancellation also forbids relay. Copies retain their current charges.
+charge. Cancellation also forbids relay. Exact copies from several peers share one
+charge against the spotter's limit; the other limits count each copy. Every enabled
+peer has a fixed number for this, kept across reconnects and shared by both
+directions, so a repeat from the same peer is charged again. See
+[ADR-0462](../docs/decisions/ADR-0462-peer-copies-share-one-flood-charge.md).
 Admitted work survives source disconnect; replacement has distinct exclusion
 identity. Maintenance remains independent. `SpotIngress.Usage()` and `Refusals()`
 expose count/backing and refusal evidence; bounded `peer_ingress_refused`
@@ -222,6 +226,8 @@ A frame that passes original validation is still kept from other peers when:
 The DX license check uses the ordinary policy. Beacons, allowlisted calls and
 disabled checks pass. The country, call and beacon status come from the frame as
 received. The check runs after flood admission, so the local copy is unaffected.
+It runs before the relay drops repeats, so `checked` counts admitted copies too.
+Repeats are normally answered from the cache.
 
 The same check covers a local `DX` spot whose call was corrected. Peers receive
 the call as typed, so an unlicensed one stays local. This applies with

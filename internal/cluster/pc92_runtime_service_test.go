@@ -183,6 +183,9 @@ func (s *qualificationChild) handle(ctx context.Context, request qualificationRe
 		if s.profile.mixed {
 			logMixedQualification(s.t, s.runtime)
 		}
+		if s.profile.copies {
+			checkCopiesQualification(s.t, s.runtime)
+		}
 		reply.Stages = s.finishStages(request.Used)
 		rows, err := s.oracle.enqueueResults(request.Used)
 		if err != nil {

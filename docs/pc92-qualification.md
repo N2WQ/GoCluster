@@ -280,6 +280,14 @@ Flood control counts without suppressing, because one generated spotter exceeds
 the shipped limits. The older profiles still use those limits and currently
 deliver no spots, so they cannot qualify a source until their fixture changes.
 
+The `peer-copies` profile is a 20-second comparison workload for spots that
+arrive from many partners. Each of 2,500 spots comes once from each of eleven
+peers. Spotters, nodes and addresses are spread so that no flood limit or table
+is reached with or without shared charges. The run fails if one is, or if any of
+the ten extra copies of a spot is charged. The five
+peers that never send must receive every spot. A sending peer may also receive
+one, because separate connections race.
+
 ## Available cache evidence
 
 Run from the repository root with the qualified runtime settings

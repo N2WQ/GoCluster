@@ -25,6 +25,7 @@ type qualificationProfile struct {
 	peers                            int
 	full, shipped, burst, diagnostic bool
 	mixed                            bool // License lookups plus the other feeds.
+	copies                           bool // Each spot arrives from eleven peers.
 }
 
 func runtimeQualificationProfile(name string) (qualificationProfile, error) {
@@ -41,6 +42,8 @@ func runtimeQualificationProfile(name string) (qualificationProfile, error) {
 		p.load, p.drain, p.diagnostic = 20*time.Second, 5*time.Second, true
 	case "peer-license":
 		p.load, p.drain, p.diagnostic, p.mixed = 20*time.Second, 5*time.Second, true, true
+	case "peer-copies":
+		p.load, p.drain, p.diagnostic, p.copies = 20*time.Second, 5*time.Second, true, true
 	case "warm-diagnostic":
 		p.load, p.diagnostic = 15*time.Minute, true
 	case "diagnostic-full":

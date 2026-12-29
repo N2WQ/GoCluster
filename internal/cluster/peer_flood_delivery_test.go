@@ -103,7 +103,9 @@ func consumerPeerRuntime(t *testing.T, rejectLicense, refusePrimary bool) (*clus
 	r.floodController = floodcontrol.New(cfg.FloodControl, r.deduplicator.GetInputChannel(), nil, nil)
 	r.ingestValidator = newIngestValidator(r.ctyLookup, nil, nil, nil, r.floodController.Input(), nil, nil, true)
 	r.ingestValidator.peerIngress = r.peerIngress
-	r.ingestValidator.peerAdmit = func(s *spot.Spot) bool { return r.floodController.Admit(time.Now(), s) }
+	r.ingestValidator.peerAdmit = func(s *spot.Spot, copied floodcontrol.PeerCopy) bool {
+		return r.floodController.AdmitPeer(time.Now(), s, copied)
+	}
 	r.ingestValidator.licenseChecksEnabled = func() bool { return rejectLicense }
 	r.ingestValidator.lookupUS = func(call string) uls.LookupResult { return uls.LookupResult{Available: true, Found: call != "K1AAA"} }
 	if refusePrimary {
@@ -265,7 +267,7 @@ func TestPeerIngressCancelableValidatorRetirement(t *testing.T) {
 				return nil
 			}, nil, nil, nil, input, nil, nil, true)
 			v.peerIngress = peer.NewSpotIngress()
-			v.peerAdmit = func(*spot.Spot) bool { t.Error("canceled validation admitted"); return false }
+			v.peerAdmit = func(*spot.Spot, floodcontrol.PeerCopy) bool { t.Error("canceled validation admitted"); return false }
 			v.Start()
 			if generic {
 				v.input <- spot.NewSpot("K1ABC", "W1ABC", 14020, "CW")

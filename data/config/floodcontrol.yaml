@@ -41,6 +41,8 @@ flood_control:
       # A value of 0 disables this rail for that SourceType.
       # Native automated sources below are required but exempt from DECALL
       # accounting regardless of value. Their other rails remain effective.
+      # Exact copies of one PEER spot from several peers share one charge here.
+      # The other rails still count every copy. See README.md#flood-configuration.
       thresholds_per_source_type:
         MANUAL: 12      # Local/manual source type.
         UPSTREAM: 12    # Human upstream telnet source type.
