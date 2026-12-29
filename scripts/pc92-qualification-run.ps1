@@ -117,6 +117,8 @@ function Invoke-PC92QualificationRun {
         $watch = [Diagnostics.Stopwatch]::StartNew()
         & $binary @testArguments 2>&1 | Tee-Object -FilePath (Join-Path $output 'test.log')
         $run.exit_code = $LASTEXITCODE
+        # Tee-Object creates no file for a test that printed nothing.
+        if (-not (Test-Path -LiteralPath (Join-Path $output 'test.log'))) { $null = New-Item -ItemType File -Path (Join-Path $output 'test.log') }
         $watch.Stop(); $run.elapsed_seconds = $watch.Elapsed.TotalSeconds
         Set-Location -LiteralPath $root
         $after = Get-PC92InputManifest $root $Family $external
@@ -126,8 +128,11 @@ function Invoke-PC92QualificationRun {
         if ($Family -eq 'q6') { Assert-PC92PinnedReference $env:DXSPIDER_ROOT }
         $run.provenance_passed = $true
         $run['test_log_sha256'] = (Get-FileHash -LiteralPath (Join-Path $output 'test.log') -Algorithm SHA256).Hash
-        if ($plan.observation) { $run['observations_sha256'] = (Get-FileHash -LiteralPath $observationPath -Algorithm SHA256).Hash }
-        if ($run.exit_code -ne 0) { throw "test_failed: exit $($run.exit_code)" }
+        if ($plan.observation -and (Test-Path -LiteralPath $observationPath -PathType Leaf)) { $run['observations_sha256'] = (Get-FileHash -LiteralPath $observationPath -Algorithm SHA256).Hash }
+        if ($run.exit_code -ne 0) {
+            $summary = Get-PC92DeliverySummary $plan $run.run_id $observationPath
+            throw ("test_failed: exit $($run.exit_code)" + $(if ($summary) { "; $summary" }))
+        }
         Test-PC92QualificationEvidence $plan $run.run_id (Get-Content -LiteralPath (Join-Path $output 'test.log') -Raw) $observationPath $run.elapsed_seconds
         if ($Profile -eq 'warm-diagnostic') {
             $warm = (Get-Content -LiteralPath $observationPath -Raw | ConvertFrom-Json).LoadProfile.Warm

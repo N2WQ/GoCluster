@@ -109,6 +109,10 @@ type q4Runtime struct {
 	started         time.Time
 }
 
+func q4QualificationProfile() qualificationProfile {
+	return qualificationProfile{name: "q4", peers: 64, shipped: true}
+}
+
 // Q4 retains real runtime/admission/deadline ownership. The short named
 // profiles are diagnostics; they cannot substitute for either30-minute phase.
 func TestPC92Q4RuntimeQualification(t *testing.T) {
@@ -134,7 +138,7 @@ func TestPC92Q4RuntimeQualification(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(t.TempDir())
-	configureRuntimeQualification(t, cfg, repo, qualificationProfile{name: "q4", peers: 64, shipped: true})
+	configureRuntimeQualification(t, cfg, repo, q4QualificationProfile())
 	cfg.Telnet.MaxConnections = 1000
 	cfg.Peering.Peers[63].Password = "q4-fixture-password"
 	// Q4 must exercise the enabled owners inside the protocol allocation

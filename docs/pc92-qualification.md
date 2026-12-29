@@ -8,6 +8,12 @@ do not qualify the current source. Finish docs/maps before capture and retain
 raw-byte source identity with outside-checkout evidence; acceptance remains open
 until the complete fresh bundle passes.
 
+**Void results:** delivery and latency results from `preflight`, `diagnostic-full`,
+`warm-diagnostic`, `q1`, `q2`, `q3`, `shipped-q1` and Q4 made after commit
+`7e88be2c` do not count until rerun. Flood control was blocking almost every
+generated spot. See [delivery and flood control](#delivery-and-flood-control) and
+[ADR-0463](decisions/ADR-0463-qualification-runs-prove-delivery.md).
+
 Fresh qualification run receipts use schema 2 and attest the single retained
 test executable. The finalizer still verifies the sibling companion and its hash
 for historical schema 1 receipts; changing a receipt version cannot remove that
@@ -163,6 +169,9 @@ Q1-Q3 disable batching, stabilization holds and temporal decoding only in the
 isolated test configuration. Shipped behavior remains effective in a separate
 45-minute Q1 repeat plus 11-minute drain; its timings are reported without the
 5/25 ms thresholds. Observer seams exist only in `qualification` builds.
+That repeat, `shipped-q1`, now stops after its first minute: shipped flood limits
+cannot dependably pass 10,000 new spots a minute. The owner has yet to choose
+between a lower rate that fits them and counting without blocking.
 
 Diagnostic short profiles are never Q1-Q6 acceptance. The earlier smoke lacked
 stable correlation and an enqueue observer; its surviving-output measurements
@@ -276,9 +285,7 @@ qualification; a passing short test still records `Qualified: false`.
 The `peer-license` profile is a 20-second comparison workload for peer license
 checks. Half of its peer spots need a lookup in a populated license database,
 and about 360 RBN, FT8, PSKReporter and local spots a second share the input.
-Flood control counts without suppressing, because one generated spotter exceeds
-the shipped limits. The older profiles still use those limits and currently
-deliver no spots, so they cannot qualify a source until their fixture changes.
+Its flood totals include those feeds.
 
 The `peer-copies` profile is a 20-second comparison workload for spots that
 arrive from many partners. Each of 2,500 spots comes once from each of eleven
@@ -287,6 +294,78 @@ is reached with or without shared charges. The run fails if one is, or if any of
 the ten extra copies of a spot is charged. The five
 peers that never send must receive every spot. A sending peer may also receive
 one, because separate connections race.
+
+### Delivery and flood control
+
+The generated load comes from one spotter through one peer. Shipped flood control
+refuses more than twelve arrivals a minute from one PEER spotter, so since
+`7e88be2c` it had blocked nearly the whole load. `preflight` delivered two of its
+3,334 spots and the verdict said only that the test failed.
+
+| Profiles | Flood control |
+| --- | --- |
+| `preflight`, `peer-license`, `diagnostic-full`, `warm-diagnostic`, `q1`, `q2`, `q3`, Q4 | Counts every arrival and blocks none |
+| `peer-copies` | As shipped; the load stays inside every limit |
+| `shipped-q1` | As shipped; blocks its own load and stops after a minute |
+
+A pass in the first group says nothing about flood blocking. Limits, windows and
+table sizes there are still the shipped ones.
+
+A runtime profile passes only when every planned spot reached every user and every
+required peer. The planned counts are in `scripts/pc92-qualification-plan.ps1`, not
+taken from the run. When a runtime test fails, `failure_reasons` in `verdict.json`
+starts with `test_failed` and then gives one of the reasons below. If the test itself
+passed but its counts are absent or differ from the plan, the reason is
+`delivery_missing` or `delivery_mismatch`.
+
+- `DELIVERY FAILED:` with the received and planned counts, anything flood control
+  blocked, and the number refused at the 64-place partner queue. The same line comes
+  first in `FailureExamples` in `observations.json`.
+- `delivery complete; another check failed`, usually a speed limit. `FailureExamples`
+  names the user and minute. That user's `Enqueue` and `FirstByte` figures under
+  `Recipients` show which limit was missed.
+- Nothing more, when the run ended before writing a report. Read `test.log`.
+
+`Delivery` in `observations.json` holds all the totals. A copy refused at the partner
+queue is not a failure by itself, because repeats normally cover it. A spot that no
+copy delivered is.
+
+Runs longer than a minute stop at the next minute mark once flood control has
+blocked anything. `LoadSeconds` then shows the real load time.
+
+The full-size map is confirmed after every node because the server holds only 192
+waiting records and disconnects a peer that would exceed that. A refused setup names
+the server's state.
+
+Short runs on 2026-12-29 at `0a795b81` with this change, on a PC that was also
+running other programs. The last column is the time within which 99 of 100 spots
+reached the slowest user's output queue, then that user's connection. The limits are
+5 ms and 25 ms.
+
+| Run | Users | Required peers | Flood control | Slowest user, queue / connection |
+| --- | --- | --- | --- | --- |
+| `preflight` | 333,400 of 333,400 | 50,010 of 50,010 | 0 blocked | 4.5 / 14.2 ms, passed |
+| `preflight`, repeated | 333,400 of 333,400 | 50,010 of 50,010 | 0 blocked | 6.4 / 17.2 ms, failed |
+| `peer-copies` | 250,000 of 250,000 | 12,500 of 12,500 | 0 over a limit, 25,000 free copies | 5.2 / 14.6 ms, failed |
+| `peer-copies`, repeated | 250,000 of 250,000 | 12,500 of 12,500 | 0 over a limit, 25,000 free copies | 5.5 / 15.7 ms, failed |
+| `peer-license` | 333,400 of 333,400 | 50,010 of 50,010 | 0 blocked | 13.9 / 29 ms, failed |
+| `diagnostic-full` | 166,700 of 166,700 | 105,021 of 105,021 | 0 blocked | 26 / 41 ms, failed |
+| `shipped-q1` | stopped after 60 seconds | | 109,999 of 110,011 blocked | not measured |
+| Q4 `preflight-a` | setup finished, then the log-memory gate stopped it | | | not measured |
+
+Before each run 11 to 13 of the PC's 20 threads were busy, mostly with another
+project's work, and some runs overlapped. These are delivery results. The times
+cannot be compared with other runs. The Q4 gate is the unavailable memory charge
+described at the top of this page.
+
+**Open question:** speed. Of the six runs measured above, one met both limits. While
+this change was being planned, three `preflight` trials took 6.2 to 7.1 ms to the
+queue, `peer-license` 21.6 ms and `diagnostic-full` 63 ms. A slowdown since October
+2026 is neither shown nor ruled out. The limits are unchanged and a run that misses
+them still fails.
+
+A new worktree needs `git lfs checkout` first, or the service cannot read its data
+files and does not start.
 
 ## Available cache evidence
 

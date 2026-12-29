@@ -175,7 +175,7 @@ func runTest() {
 		mutate("data/cty/cty.plist")
 	case "reference_changed":
 		must(os.WriteFile(filepath.Join(os.Getenv("PC92_FIXTURE_REFERENCE"), "perl/Fixture.pm"), []byte("changed"), 0600))
-	case "test_failed":
+	case "test_failed", "test_failed_delivery", "test_failed_no_report":
 		os.Exit(3)
 	case "binary_changed":
 		// Rename only this hardlink, then replace its old path. Other cases'
@@ -187,7 +187,7 @@ func runTest() {
 
 func observations(family, profile string) {
 	path := os.Getenv("GOCLUSTER_PC92_RUNTIME_OUTPUT")
-	if scenario() == "missing_observations" {
+	if scenario() == "missing_observations" || scenario() == "test_failed_no_report" {
 		return
 	}
 	if scenario() == "malformed_observations" {
@@ -199,6 +199,18 @@ func observations(family, profile string) {
 		return
 	}
 	r := map[string]any{"RunID": os.Getenv("GOCLUSTER_PC92_RUN_ID"), "Profile": profile, "Diagnostic": strings.HasPrefix(profile, "preflight") || profile == "diagnostic-full", "MeasurementPassed": true, "Failures": 0, "LoadSeconds": 2700, "DrainSeconds": 660}
+	if family == "runtime" {
+		counts := map[string][4]int{"preflight": {3334, 33340, 333400, 50010}, "q1": {450000, 4500000, 45000000, 6750000}}[profile]
+		delivery := map[string]any{"OfferedNewSpots": counts[0], "OfferedRepeats": counts[1], "UserRequired": counts[2], "UserReceived": counts[2],
+			"PartnerRequired": counts[3], "PartnerReceived": counts[3], "Flood": map[string]any{"Blocked": 0}, "Failure": ""}
+		switch scenario() {
+		case "test_failed_delivery":
+			delivery["UserReceived"], delivery["Failure"] = 200, "DELIVERY FAILED: users received 200 of 333400 required spots"
+		case "delivery_short":
+			delivery["UserReceived"] = 200
+		}
+		r["Delivery"] = delivery
+	}
 	if family == "q4" {
 		r["Phase"] = strings.TrimPrefix(profile, "preflight-")
 		r["DurationSeconds"] = 1800

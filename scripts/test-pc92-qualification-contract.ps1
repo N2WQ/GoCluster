@@ -55,7 +55,9 @@ function Invoke-WrapperFixture([string]$Family, [string]$Case, [string]$Reason =
     if ($verdict.qualified -or $verdict.overall_accepted) { throw "$label falsely claims complete qualification" }
     if ($Reason) {
         if ($exit -eq 0 -or $verdict.status -ne 'failed' -or $verdict.measurement_passed -or $verdict.profile_accepted) { throw "$label falsely passed`n$text" }
-        if (-not (($verdict.failure_reasons -join ' ').Contains($Reason))) { throw "$label wrong failure reason: $($verdict.failure_reasons)`n$text" }
+        # Fixture paths contain the case name, so only the start of the reason counts.
+        $given = $verdict.failure_reasons -join ' '
+        if (-not $given.StartsWith($Reason) -or ($Case -eq 'test_failed_no_report' -and $given -cne $Reason)) { throw "$label wrong failure reason: $($verdict.failure_reasons)`n$text" }
     } else {
         if ($exit -ne 0 -or $verdict.status -ne 'measured' -or -not $verdict.measurement_passed -or -not $verdict.provenance_passed) { throw "$label positive failed`n$text" }
         $processes = @(Get-Content -LiteralPath $env:PC92_FIXTURE_LOG)
@@ -158,7 +160,10 @@ try {
         if ($family -eq 'runtime') {
             foreach ($case in @('source_changed', 'source_added', 'source_deleted')) { Invoke-WrapperFixture $family $case 'source_changed_during_run' }
             Invoke-WrapperFixture $family 'build_source_changed' 'source_changed_during_build'
-            Invoke-WrapperFixture $family 'test_failed' 'test_failed'
+            Invoke-WrapperFixture $family 'test_failed' 'test_failed: exit 3; delivery complete; another check failed'
+            Invoke-WrapperFixture $family 'test_failed_delivery' 'test_failed: exit 3; DELIVERY FAILED: users received 200 of 333400 required spots'
+            Invoke-WrapperFixture $family 'test_failed_no_report' 'test_failed: exit 3'
+            Invoke-WrapperFixture $family 'delivery_short' "delivery_mismatch: UserReceived is '200', the plan has 333400"
             Invoke-WrapperFixture $family 'binary_changed' 'binary_changed_during_run'
             Invoke-WrapperFixture $family 'legacy_helper_source' 'legacy_helper_source_present'
         }
@@ -187,7 +192,8 @@ try {
     . (Join-Path $PSScriptRoot 'pc92-qualification-plan.ps1')
     $plan = Get-PC92QualificationPlan runtime q1
     $observation = Join-Path $base 'full-finalizer-observations.json'
-    @{ RunID = 'fixture'; Profile = 'q1'; Diagnostic = $false; MeasurementPassed = $true; Failures = 0; LoadSeconds = 2700; DrainSeconds = 660 } | ConvertTo-Json | Set-Content -LiteralPath $observation
+    @{ RunID = 'fixture'; Profile = 'q1'; Diagnostic = $false; MeasurementPassed = $true; Failures = 0; LoadSeconds = 2700; DrainSeconds = 660
+        Delivery = $plan.delivery + @{ Flood = @{ Blocked = 0 }; Failure = '' } } | ConvertTo-Json | Set-Content -LiteralPath $observation
     Test-PC92QualificationEvidence $plan fixture '--- PASS: TestPC92RuntimeQualification (3360.00s)' $observation 3360
     $passed++
     Write-Host "PASS full interval finalizer positive control"

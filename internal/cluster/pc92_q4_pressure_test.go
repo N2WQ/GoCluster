@@ -13,7 +13,6 @@ import (
 // Cache fill is ordinary socket traffic and cache expiration remains real.
 // Small batches wait for admission, avoiding a synthetic mailbox overflow.
 func (d *q4Runtime) fillCaches(full bool) error {
-	classes := [...]string{"spot", "pc92", "pc93", "bulletin"}
 	targets := [4]int{131072, 65536, 65536, 8192}
 	if !full {
 		targets[0] -= 512
@@ -21,43 +20,54 @@ func (d *q4Runtime) fillCaches(full bool) error {
 	}
 	deadline := time.Now().Add(8 * time.Minute)
 	for class, target := range targets {
-		for {
-			before := d.r.peerManager.QualificationCacheCounts()[class]
-			if before >= target {
-				break
-			}
-			if time.Now().After(deadline) {
-				return fmt.Errorf("Q4 %s cache fill deadline: got%d want%d", classes[class], before, target)
-			}
-			count := min(32, target-before)
-			for range count {
-				size, hop := 0, 1
-				switch class {
-				case 0:
-					hop = 2
-				case 2:
-					size = 128
-				case 3:
-					size = 256
-				}
-				wire, err := d.generator.Wire(classes[class], d.sequence[class], size, hop)
-				if err != nil {
-					return err
-				}
-				d.sequence[class]++
-				if err := d.peers[0].write(wire); err != nil {
-					return err
-				}
-			}
-			until := time.Now().Add(3 * time.Second)
-			for d.r.peerManager.QualificationCacheCounts()[class] < before+count && time.Now().Before(until) {
-				if err := qualificationWaitContext(d.ctx, time.Millisecond); err != nil {
-					return err
-				}
-			}
+		if err := d.fillCache(class, target, 32, deadline); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func (d *q4Runtime) fillCache(class, target, batch int, deadline time.Time) error {
+	name := [...]string{"spot", "pc92", "pc93", "bulletin"}[class]
+	for {
+		before := d.r.peerManager.QualificationCacheCounts()[class]
+		if before >= target {
+			return nil
+		}
+		// A spot refused by flood control is never stored, so waiting cannot help.
+		if flood := qualificationFloodCounts(d.r); flood.Blocked != 0 {
+			return fmt.Errorf("Q4 %s cache stopped at %d of %d: flood control blocked %d arrivals", name, before, target, flood.Blocked)
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("Q4 %s cache fill deadline: got%d want%d", name, before, target)
+		}
+		count := min(batch, target-before)
+		for range count {
+			size, hop := 0, 1
+			switch class {
+			case 0:
+				hop = 2
+			case 2:
+				size = 128
+			case 3:
+				size = 256
+			}
+			wire, err := d.generator.Wire(name, d.sequence[class], size, hop)
+			if err != nil {
+				return err
+			}
+			d.sequence[class]++
+			if err := d.peers[0].write(wire); err != nil {
+				return err
+			}
+		}
+		until := time.Now().Add(3 * time.Second)
+		for d.r.peerManager.QualificationCacheCounts()[class] < before+count && time.Now().Before(until) {
+			if err := qualificationWaitContext(d.ctx, time.Millisecond); err != nil {
+				return err
+			}
+		}
+	}
 }
 
 // Missing population may still be in flight across ingress sockets; lost

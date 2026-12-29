@@ -178,6 +178,20 @@ func qualificationAwait(ctx context.Context, m QualificationAuthority, check fun
 // a fixture environment with unexpected initial peer authority rather than
 // deleting it to create headroom.
 func (f *QualificationTopology) Prepare(ctx context.Context, m QualificationAuthority, send func(int, string) error) error {
+	err := f.prepare(ctx, m, send)
+	if err == nil {
+		return nil
+	}
+	// A refused partner sees only a closed connection. The server knows why.
+	s, stateErr := m.QualificationSnapshot(ctx)
+	if stateErr != nil {
+		return fmt.Errorf("%w; server state unavailable: %w", err, stateErr)
+	}
+	return fmt.Errorf("%w; server state: blocked partners=%d recovering=%d connected=%d of %d, map records waiting=%d refused=%d, nodes=%d", err,
+		s.BlockedPeers, s.Recovering, s.Established, len(f.peers), s.InputPC92, s.PC92Refused, s.Nodes)
+}
+
+func (f *QualificationTopology) prepare(ctx context.Context, m QualificationAuthority, send func(int, string) error) error {
 	initial, err := m.QualificationSnapshot(ctx)
 	if err != nil {
 		return err
@@ -249,14 +263,16 @@ func (f *QualificationTopology) populate(ctx context.Context, m QualificationAut
 				}
 			}
 		}
-		if (i+1)%16 == 0 || i+1 == f.nodes {
+		// The authority mailbox holds 192 records and drops the partner that
+		// would exceed it. One node sent by every partner is already 64.
+		if members || (i+1)%16 == 0 || i+1 == f.nodes {
 			want := baseline.Nodes + i + 1
 			if _, err := qualificationAwait(ctx, m, func(s QualificationState) bool { return s.Nodes == want && s.Ingress == baseline.Ingress+(i+1)*copies }); err != nil {
 				return err
 			}
 		}
-		// Setup is paced, with at most16 graph updates in flight. Large C frames
-		// and duplicate ingress observations still exercise the real read path.
+		// Large C frames and duplicate ingress observations still exercise the
+		// real read path.
 		if err := qualificationWait(ctx, 10*time.Millisecond); err != nil {
 			return err
 		}

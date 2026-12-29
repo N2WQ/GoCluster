@@ -173,14 +173,8 @@ func (d *qualificationDriver) load() error {
 			wwvAt += 3 * time.Second
 		}
 		if sampleAt == next {
-			state, err := d.service.QualificationSnapshot(d.ctx)
-			if err != nil {
+			if err := d.sampleMinute(int(sampleAt / time.Minute)); err != nil {
 				return err
-			}
-			d.samples = append(d.samples, state)
-			d.t.Logf("%s minute%d new=%d dup=%d PC92=%d checker_failures=%d", d.profile.name, int(sampleAt/time.Minute), d.newSpots, d.duplicates, d.pc92Count, d.oracle.failures.Load())
-			if state.SpotRefused+state.PC92Refused+state.PC93Refused+state.PC93InputRefused+state.BulletinRefused != 0 || state.ClockGated || state.PublicationGated {
-				return fmt.Errorf("unexpected capacity/clock gate: %+v", state)
 			}
 			sampleAt += time.Minute
 		}

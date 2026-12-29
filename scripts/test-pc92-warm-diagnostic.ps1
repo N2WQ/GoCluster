@@ -26,6 +26,7 @@ function New-WarmFixture {
         [ordered]@{ Path = $path; StartSecond = $pair[0]; EndSecond = $pair[1]; StartedNS = [long]$pair[0] * 1000000000; StoppedNS = [long]$pair[1] * 1000000000; Bytes = 3 }
     })
     return [ordered]@{ RunID = 'fixture'; Profile = 'warm-diagnostic'; Diagnostic = $true; MeasurementPassed = $true; Failures = 0; LoadSeconds = 900; DrainSeconds = 660
+        Delivery = $plan.delivery + @{ Flood = @{ Blocked = 0 }; Failure = '' }
         LoadProfile = [ordered]@{ Enabled = $true; Warm = [ordered]@{ EpochCounterNS = 1; EpochUTCNS = 1; Count = 900; Complete = $true; Failure = ''; Windows = $windows
             Samples = @(foreach ($second in 1..900) { [ordered]@{ Second = $second; AtNS = [long]$second * 1000000000 } }) } }
     }
@@ -46,6 +47,7 @@ function Invoke-WarmFixture([string]$Name, [scriptblock]$Change, [string]$Reason
 Invoke-WarmFixture positive { param($r) }
 Invoke-WarmFixture shortened-load { param($r) $r.LoadSeconds = 899 } 'warm_duration_changed'
 Invoke-WarmFixture missing-tail { param($r) $r.DrainSeconds = 659 } 'warm_duration_changed'
+Invoke-WarmFixture lost-spots { param($r) $r.Delivery.UserReceived = 200 } 'delivery_mismatch: UserReceived'
 Invoke-WarmFixture elapsed { param($r) } 'short_duration:' 1559.9
 Invoke-WarmFixture promoted { param($r) $r.Diagnostic = $false } 'observation_profile_mismatch'
 Invoke-WarmFixture qualified { param($r) $r.Qualified = $true } 'authoritative_provisional_flag'

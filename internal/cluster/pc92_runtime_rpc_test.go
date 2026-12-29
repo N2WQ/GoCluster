@@ -45,6 +45,7 @@ type qualificationReply struct {
 	OracleBytes                      uint64
 	GOMAXPROCS                       int
 	Profile                          qualificationLoadProfile
+	Flood                            *qualificationFloodTotals `json:",omitempty"`
 }
 
 // Control traffic is serialized and length-bounded. It never carries hot-path

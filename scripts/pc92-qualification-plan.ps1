@@ -4,7 +4,7 @@ function Get-PC92QualificationGoVersion { 'go version go1.27.1 windows/amd64' }
 # approved workload, not caller-adjustable duration or rate overrides.
 function Get-PC92QualificationPlan([string]$Family, [string]$Profile) {
     $plan = [ordered]@{ family = $Family; profile = $Profile; package = './peer'; tags = 'qualification';
-        timeout = '65m'; tests = @(); diagnostic = $false; minimum_seconds = 0; minimum_case_seconds = @{}; observation = ''; environment = @{} }
+        timeout = '65m'; tests = @(); diagnostic = $false; minimum_seconds = 0; minimum_case_seconds = @{}; observation = ''; environment = @{}; delivery = $null }
     switch ($Family) {
         'runtime' {
             if ($Profile -notin @('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license', 'peer-copies', 'q1', 'q2', 'q3', 'shipped-q1')) { throw 'invalid_profile: runtime' }
@@ -12,6 +12,19 @@ function Get-PC92QualificationPlan([string]$Family, [string]$Profile) {
             $plan.tests = @('TestPC92RuntimeQualification'); $plan.observation = 'runtime'
             $plan.environment.GOCLUSTER_PC92_RUNTIME_PROFILE = $Profile
             $plan.diagnostic = $Profile -in @('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license', 'peer-copies')
+            # New spots, repeats, user deliveries and required partner deliveries
+            # of the approved load. A report cannot set its own expected totals.
+            $counts = switch ($Profile) {
+                { $_ -in @('preflight', 'peer-license') } { 3334, 33340, 333400, 50010 }
+                'peer-copies' { 2500, 25000, 250000, 12500 }
+                'diagnostic-full' { 1667, 16670, 166700, 105021 }
+                'warm-diagnostic' { 150000, 1500000, 15000000, 2250000 }
+                { $_ -in @('q1', 'shipped-q1') } { 450000, 4500000, 45000000, 6750000 }
+                'q2' { 300000, 3000000, 30000000, 18900000 }
+                'q3' { 300000, 3000000, 30000000, 18420000 }
+            }
+            $plan.delivery = [ordered]@{ OfferedNewSpots = $counts[0]; OfferedRepeats = $counts[1]; UserRequired = $counts[2]; UserReceived = $counts[2]
+                PartnerRequired = $counts[3]; PartnerReceived = $counts[3] }
             $plan.minimum_seconds = if ($Profile -in @('q1', 'shipped-q1')) { 3360 } elseif ($Profile -eq 'warm-diagnostic') { 1560 } elseif ($plan.diagnostic) { 0 } else { 2460 }
         }
         'q4' {
@@ -130,12 +143,47 @@ function Test-PC92QualificationEvidence($Plan, [string]$RunID, [string]$Log, [st
             throw 'workload_duration_mismatch: load and drain must each match the approved profile'
         }
         if (($observation.LoadSeconds + $observation.DrainSeconds) -lt $Plan.minimum_seconds) { throw 'short_duration: observation' }
+        Test-PC92DeliveryEvidence $Plan $observation
     } else {
         if ($observation.Phase -cne $Plan.profile.Replace('preflight-', '')) { throw 'observation_profile_mismatch' }
         if ($null -ne $observation.Failures -and $observation.Failures.Count -gt 0) { throw 'measurement_failed' }
         if ($observation.DurationSeconds -lt $Plan.minimum_seconds) { throw 'short_duration: observation' }
         if (-not $Plan.diagnostic -and $null -ne $observation.OpenEvidence -and $observation.OpenEvidence.Count -gt 0) { throw 'open_allocation_proof' }
     }
+}
+
+# Arrays are returned whole, so a one-element array cannot pass as its element.
+function Get-PC92Field($Object, [string]$Name) {
+    if ($Object -isnot [Management.Automation.PSCustomObject]) { return $null }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    if ($property.Value -is [array]) { return , $property.Value }
+    return $property.Value
+}
+
+function Test-PC92DeliveryEvidence($Plan, $Observation) {
+    $delivery = Get-PC92Field $Observation Delivery
+    if ($delivery -isnot [Management.Automation.PSCustomObject]) { throw 'delivery_missing' }
+    foreach ($field in $Plan.delivery.Keys) {
+        $value = Get-PC92Field $delivery $field
+        if (($value -isnot [long] -and $value -isnot [int]) -or $value -ne $Plan.delivery[$field]) { throw "delivery_mismatch: $field is '$value', the plan has $($Plan.delivery[$field])" }
+    }
+    $blocked = Get-PC92Field (Get-PC92Field $delivery Flood) Blocked
+    if (($blocked -isnot [long] -and $blocked -isnot [int]) -or $blocked -ne 0) { throw "delivery_mismatch: Flood.Blocked is '$blocked'" }
+    $failure = Get-PC92Field $delivery Failure
+    if ($failure -isnot [string] -or $failure -cne '') { throw "delivery_mismatch: Failure is '$failure'" }
+}
+
+# Says whether a failed runtime test delivered its spots. The report is trusted
+# only for this explanation; it cannot turn a failed run into a pass.
+function Get-PC92DeliverySummary($Plan, [string]$RunID, [string]$ObservationPath) {
+    if ($Plan.observation -ne 'runtime' -or -not (Test-Path -LiteralPath $ObservationPath -PathType Leaf)) { return '' }
+    try { $observation = Get-Content -LiteralPath $ObservationPath -Raw | ConvertFrom-Json -ErrorAction Stop } catch { return '' }
+    if ((Get-PC92Field $observation RunID) -cne $RunID) { return '' }
+    $failure = Get-PC92Field (Get-PC92Field $observation Delivery) Failure
+    if ($failure -is [string] -and $failure) { return $failure }
+    try { Test-PC92DeliveryEvidence $Plan $observation } catch { return $_.Exception.Message }
+    return 'delivery complete; another check failed'
 }
 
 # Warm diagnostics are never accepted profiles, but their timing/profiling

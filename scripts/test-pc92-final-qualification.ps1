@@ -103,7 +103,8 @@ function Restore-FinalFixture {
         if ($plan.observation) {
             $observation = if ($parts[0] -eq 'runtime') {
                 @{ RunID = $runID; Profile = $parts[1]; Diagnostic = $false; MeasurementPassed = $true;
-                    Failures = 0; LoadSeconds = ($plan.minimum_seconds - 660); DrainSeconds = 660 }
+                    Failures = 0; LoadSeconds = ($plan.minimum_seconds - 660); DrainSeconds = 660
+                    Delivery = $plan.delivery + @{ Flood = @{ Blocked = 0 }; Failure = '' } }
             } else {
                 @{ RunID = $runID; Phase = $parts[1]; Diagnostic = $false; MeasurementPassed = $true;
                     Failures = @(); OpenEvidence = @(); DurationSeconds = $plan.minimum_seconds }
@@ -189,6 +190,13 @@ Invoke-FinalFixture load-replaced-by-drain {
         $r.observations_sha256 = (Get-FileHash -LiteralPath $path).Hash
     }
 } 'workload_duration_mismatch'
+Invoke-FinalFixture lost-spots {
+    Edit-FinalFixtureRun runtime/q1 { param($r, $d)
+        $path = Join-Path $d 'observations.json'; $o = Read-PC92FinalObject $path
+        $o.Delivery.UserReceived = 200; Write-FinalFixtureJSON $o $path
+        $r.observations_sha256 = (Get-FileHash -LiteralPath $path).Hash
+    }
+} 'delivery_mismatch'
 Invoke-FinalFixture wrong-reference { Edit-FinalFixtureRun q6/qualification { param($r) $r.reference_pin = ('0' * 40) } } 'reference_pin_mismatch'
 Invoke-FinalFixture missing-reference-root { Edit-FinalFixtureRun q6/qualification { param($r) $r.reference_root = '' } } 'q6_identity_missing'
 Invoke-FinalFixture missing-perl { Edit-FinalFixtureRun q6/qualification { param($r) $r.perl_executable = (Join-Path $base 'missing.exe') } } 'q6_identity_missing'

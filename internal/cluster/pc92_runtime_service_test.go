@@ -141,6 +141,8 @@ func (s *qualificationChild) handle(ctx context.Context, request qualificationRe
 		state, err := s.runtime.peerManager.QualificationSnapshot(ctx)
 		reply.State = state
 		return reply, err
+	case "flood":
+		reply.Flood = qualificationFloodCounts(s.runtime)
 	case "clock":
 		return reply, s.runtime.peerManager.QualificationSetClockOffset(ctx, time.Duration(request.Offset))
 	case "membership":
@@ -183,9 +185,8 @@ func (s *qualificationChild) handle(ctx context.Context, request qualificationRe
 		if s.profile.mixed {
 			logMixedQualification(s.t, s.runtime)
 		}
-		if s.profile.copies {
-			checkCopiesQualification(s.t, s.runtime)
-		}
+		reply.Flood = qualificationFloodCounts(s.runtime)
+		s.t.Log(formatFloodSummary(s.runtime.statsTracker))
 		reply.Stages = s.finishStages(request.Used)
 		rows, err := s.oracle.enqueueResults(request.Used)
 		if err != nil {

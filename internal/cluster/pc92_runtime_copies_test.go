@@ -62,21 +62,6 @@ func (d *qualificationDriver) sendCopies() error {
 	return nil
 }
 
-// checkCopiesQualification rejects a run in which flood control refused anything
-// or any repeated delivery was charged.
-func checkCopiesQualification(t *testing.T, r *clusterRuntime) {
-	t.Helper()
-	processed, observed, suppressed, dropped, overflow, _ := r.floodController.GetStats()
-	t.Logf("%s; arrivals=%d", formatFloodSummary(r.statsTracker), processed)
-	if observed+suppressed+dropped+overflow != 0 {
-		t.Errorf("the load exceeded a flood limit or table: observed=%d suppressed=%d dropped=%d overflow=%d", observed, suppressed, dropped, overflow)
-	}
-	want := processed / qualificationCopySenders * (qualificationCopySenders - 1)
-	if free, untracked := r.statsTracker.FloodFreeCopies(), r.statsTracker.FloodCopyFallback(); free != want || untracked != 0 {
-		t.Errorf("free copies=%d untracked=%d want %d/0", free, untracked, want)
-	}
-}
-
 func TestQualificationCopyLoadFitsShippedLimits(t *testing.T) {
 	cfg, err := config.Load(filepath.Join("..", "..", "data", "config"))
 	if err != nil {

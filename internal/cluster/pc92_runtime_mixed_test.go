@@ -34,12 +34,6 @@ func qualificationNeedsLicense(id int) bool { return qualificationMixed && id%4 
 func configureMixedQualification(t *testing.T, cfg *config.Config) {
 	t.Helper()
 	cfg.FCCULS.Enabled = true
-	// One generated spotter exceeds the shipped limits. Counting still runs for
-	// every copy; only the suppression that would empty the measurement is off.
-	rails := &cfg.FloodControl.Rails
-	for _, rail := range []*config.FloodRailConfig{&rails.DECall, &rails.SourceNode, &rails.SpotterIP, &rails.DXCall} {
-		rail.Action = config.FloodActionObserve
-	}
 	db, err := sql.Open("sqlite", cfg.FCCULS.DBPath)
 	if err != nil {
 		t.Fatal(err)

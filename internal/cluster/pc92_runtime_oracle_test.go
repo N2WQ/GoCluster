@@ -342,6 +342,7 @@ type qualificationCohort struct {
 type qualificationRecipientResult struct {
 	Name                                            string
 	Required, Received, MissingEnqueue, MissingRead int
+	RequiredSpots, ReceivedSpots                    int
 	Renamed                                         uint32
 	DisplayTruncated                                uint32
 	Cohorts                                         []qualificationCohort         `json:",omitempty"`
@@ -404,8 +405,14 @@ func (o *qualificationOracle) results(enforceLatency bool) []qualificationRecipi
 				continue
 			}
 			result.Required++
+			if in.spot {
+				result.RequiredSpots++
+			}
 			if qualificationHas(r.read, id) {
 				result.Received++
+				if in.spot {
+					result.ReceivedSpots++
+				}
 			} else {
 				result.MissingRead++
 				result.MissingReadExamples = qualificationAppendMissing(result.MissingReadExamples, id, in)

@@ -26,6 +26,7 @@ type qualificationProfile struct {
 	full, shipped, burst, diagnostic bool
 	mixed                            bool // License lookups plus the other feeds.
 	copies                           bool // Each spot arrives from eleven peers.
+	shippedFlood                     bool // Flood control may refuse spots, as shipped.
 }
 
 func runtimeQualificationProfile(name string) (qualificationProfile, error) {
@@ -37,13 +38,13 @@ func runtimeQualificationProfile(name string) (qualificationProfile, error) {
 	case "q3":
 		p.peers, p.full, p.load, p.burst = 64, true, 30*time.Minute, true
 	case "shipped-q1":
-		p.shipped = true
+		p.shipped, p.shippedFlood = true, true
 	case "preflight":
 		p.load, p.drain, p.diagnostic = 20*time.Second, 5*time.Second, true
 	case "peer-license":
 		p.load, p.drain, p.diagnostic, p.mixed = 20*time.Second, 5*time.Second, true, true
 	case "peer-copies":
-		p.load, p.drain, p.diagnostic, p.copies = 20*time.Second, 5*time.Second, true, true
+		p.load, p.drain, p.diagnostic, p.copies, p.shippedFlood = 20*time.Second, 5*time.Second, true, true, true
 	case "warm-diagnostic":
 		p.load, p.diagnostic = 15*time.Minute, true
 	case "diagnostic-full":
@@ -131,6 +132,7 @@ func TestPC92RuntimeQualification(t *testing.T) {
 	}
 	t.Logf("%s: prepared actual graph, starting exact load=%s drain=%s", name, profile.load, profile.drain)
 	loadErr := driver.load()
+	loadTime, drainTime := qualificationDurations(profile, time.Since(oracle.epoch), loadErr)
 	profileReply, err := service.call(driver.ctx, qualificationRequest{Kind: "profile-stop"})
 	if err != nil {
 		oracle.fail("profile-stop: %v", err)
@@ -138,7 +140,7 @@ func TestPC92RuntimeQualification(t *testing.T) {
 	if loadErr != nil {
 		oracle.fail("load: %v", loadErr)
 	}
-	if err := qualificationWaitContext(driver.ctx, profile.drain); err != nil {
+	if err := qualificationWaitContext(driver.ctx, drainTime); err != nil {
 		oracle.fail("drain: %v", err)
 	}
 	finalState, stateErr := service.QualificationSnapshot(driver.ctx)
@@ -173,10 +175,14 @@ func TestPC92RuntimeQualification(t *testing.T) {
 	if finalState.ClockGated || finalState.PublicationGated || finalState.BlockedPeers != 0 {
 		oracle.fail("unexpected final peer gate")
 	}
+	delivery := newQualificationDeliveryReport(profile, driver.newSpots, driver.duplicates, results, len(oracle.clients), childResults.Flood)
+	if delivery.Failure != "" {
+		oracle.lead(delivery.Failure)
+	}
 	runtime.ReadMemStats(&after)
 	report := qualificationRuntimeReport{
 		Profile: name, RunID: os.Getenv("GOCLUSTER_PC92_RUN_ID"), Diagnostic: profile.diagnostic, MeasurementPassed: oracle.failures.Load() == 0,
-		LoadSeconds: profile.load.Seconds(), DrainSeconds: profile.drain.Seconds(),
+		Delivery: delivery, LoadSeconds: loadTime.Seconds(), DrainSeconds: drainTime.Seconds(),
 		Failures: oracle.failures.Load(), FailureExamples: oracle.examples, Recipients: results,
 		NewSpotKeys: driver.newSpots, DuplicateArrivals: driver.duplicates, PC92Records: driver.pc92Count, PC93Records: driver.pc93Count, WWVRecords: driver.wwvCount,
 		MaximumProducerLagMS: float64(driver.maxLag) / float64(time.Millisecond),
@@ -241,6 +247,9 @@ func configureRuntimeQualification(t *testing.T, cfg *config.Config, repo string
 		cfg.Telnet.BroadcastBatchIntervalMS = 0
 		cfg.CallCorrection.StabilizerEnabled = false
 		cfg.CallCorrection.TemporalDecoder.Enabled = false
+	}
+	if !p.shippedFlood {
+		observeQualificationFlood(cfg)
 	}
 	if cfg.GoRuntime.MaxProcs != 2 || cfg.GoRuntime.GCPercent != 50 || cfg.GoRuntime.MemoryLimitMiB != 1536 || cfg.Peering.MaxLineLength != 65536 {
 		t.Fatal("shipped runtime/peer frame settings changed")
@@ -363,6 +372,7 @@ type qualificationRuntimeReport struct {
 	LoadSeconds, DrainSeconds                                            float64
 	Failures                                                             uint64
 	FailureExamples                                                      []string
+	Delivery                                                             qualificationDeliveryReport
 	Recipients                                                           []qualificationRecipientResult
 	NewSpotKeys, DuplicateArrivals, PC92Records, PC93Records, WWVRecords int
 	MaximumProducerLagMS                                                 float64

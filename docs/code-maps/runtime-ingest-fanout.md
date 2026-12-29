@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `46d8fade54a62087`
+- Source fingerprint: `13e63c3511fd0b49`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,8 +12,8 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 253 |
-| `dxcluster/peer` | `peer` | 69 | 149 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 256 |
+| `dxcluster/peer` | `peer` | 69 | 150 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 212 |
 
@@ -384,11 +384,14 @@ Test files:
 - `internal/cluster/path_timestamp_ingest_test.go`
 - `internal/cluster/pc92_q4_cycles_test.go`
 - `internal/cluster/pc92_q4_enabled_ownership_test.go`
+- `internal/cluster/pc92_q4_flood_test.go`
 - `internal/cluster/pc92_q4_pressure_oracle_test.go`
 - `internal/cluster/pc92_q4_pressure_test.go`
 - `internal/cluster/pc92_q4_runtime_qualification_test.go`
 - `internal/cluster/pc92_runtime_copies_test.go`
 - `internal/cluster/pc92_runtime_counter_test.go`
+- `internal/cluster/pc92_runtime_delivery_checks_test.go`
+- `internal/cluster/pc92_runtime_delivery_test.go`
 - `internal/cluster/pc92_runtime_driver_test.go`
 - `internal/cluster/pc92_runtime_framing_test.go`
 - `internal/cluster/pc92_runtime_heartbeat_test.go`
@@ -667,6 +670,7 @@ Test files:
 - `peer/qualification_clock_test.go`
 - `peer/qualification_deadline_test.go`
 - `peer/qualification_test.go`
+- `peer/qualification_topology_pacing_test.go`
 - `peer/qualification_writer_test.go`
 - `peer/reader_allocation_qualification_test.go`
 - `peer/reader_pending_test.go`
