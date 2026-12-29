@@ -54,7 +54,7 @@ func TestFloodEventsQuietBurstThroughRuntime(t *testing.T) {
 		want[actor] = true
 		for j := range 13 {
 			s := activityWiringSpot(fmt.Sprintf("K%dABC", 13*i+j), actor, "CW")
-			if got := r.ingestValidator.peerAdmit(s); got != (j < 12) {
+			if got := r.ingestValidator.peerAdmit(s, floodcontrol.PeerCopy{}); got != (j < 12) {
 				t.Fatalf("%s arrival %d admission=%t", actor, j+1, got)
 			}
 		}

@@ -84,7 +84,12 @@ func (d *qualificationDriver) load() error {
 			}
 			priorMask = mask
 		}
-		if spotAt == next {
+		if spotAt == next && d.profile.copies {
+			if err := d.sendCopies(); err != nil {
+				return err
+			}
+			spotAt += qualificationCopyInterval
+		} else if spotAt == next {
 			for i := 0; i < qualificationNewPerTick(d.profile, spotAt); i++ {
 				all := ^uint64(0)
 				if d.profile.peers < 64 {

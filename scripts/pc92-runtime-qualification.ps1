@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license', 'q1', 'q2', 'q3', 'shipped-q1')][string]$Profile = 'preflight',
+    [ValidateSet('preflight', 'diagnostic-full', 'warm-diagnostic', 'peer-license', 'peer-copies', 'q1', 'q2', 'q3', 'shipped-q1')][string]$Profile = 'preflight',
     [switch]$CPUProfile,
     [string]$OutputDirectory = ''
 )

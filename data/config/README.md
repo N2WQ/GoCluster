@@ -268,13 +268,35 @@ limits one key within one source type. A dash means no limit from that row.
 | Spotted station | 50 | 50 | 50 | 500 | 1,500 | 1,500 | 4,000 | 10,000 |
 
 The first report above a limit is suppressed. Every matching rule counts
-each arrival, including copies and reports already over another limit.
-An arrival exactly 60 seconds old still counts. For example, 50 peer copies
-from one reporter can use the entire peer allowance for that DX even though
-only 12 pass the reporter limit. Reports resume automatically once all
-applicable counts allow them. Sustained traffic can delay recovery indefinitely.
+each arrival, including reports already over another limit. Copies count too,
+except in the reporting-station rule for PEER, described below.
+An arrival exactly 60 seconds old still counts. For example, 50 peer arrivals
+for one DX, copies included, use its entire peer allowance. Reports resume
+automatically once all applicable counts allow them. Sustained traffic can delay
+recovery indefinitely.
 Suppression also stops onward relay of locally valid peer spots. The separate
 local posting reputation gate can refuse a report earlier.
+
+**Copies from several peers.** The same spot often arrives from every connected
+peer. For the PEER reporting-station limit these copies share one charge. Two
+arrivals are copies when the spotter as sent (with SSID and `-#`), DX call, time,
+frequency to 10 Hz and comment all match. Spaces around the comment, the frame
+type, hop count, origin node and spotter IP do not matter. If one peer delivers
+the same spot twice, that is a repeat and uses a second charge.
+
+- Free copies still count toward the source-node, spotter-IP and spotted-station
+  limits. With ten copies each, those rules allow about 25 spots a minute from one
+  node, 10 with one reported IP and 5 reports of one DX.
+- Once a reporter is over the limit, free copies are refused as well.
+- Copies are tracked for one window from a spot's first arrival, in a fixed table
+  of 8,192 spots. When it is full, new spots are charged for every copy, as before.
+- The console flood line and the system log show `free copies` and `copies
+  untracked` since startup. A growing untracked count usually means the table is
+  full.
+- The size and matching rule have no setting. See
+  [ADR-0462](../../docs/decisions/ADR-0462-peer-copies-share-one-flood-charge.md).
+
+Further details of the rules:
 
 - Only the source-node rule groups UPSTREAM by normalized feed name
   (including DXSUMMIT) and PEER by reported origin. PC61 reports can share
@@ -358,7 +380,7 @@ because records can contain callsigns and reported IP addresses.
 One example, with timestamps omitted for readability, is
 
 ```text
-event=flood source=PEER rule=decall actor=W1ABC threshold=12 window=1m0s observed=107 peak=87 breaches=83 suppressed=83 incomplete=false
+event=flood source=PEER rule=decall actor=W1ABC threshold=12 window=1m0s observed=107 peak=87 breaches=83 suppressed=83 free_copies=0 incomplete=false
 ```
 
 - The controller closes intervals every `flood_control.log_interval_seconds`
@@ -373,6 +395,9 @@ event=flood source=PEER rule=decall actor=W1ABC threshold=12 window=1m0s observe
   Diagnostics use elapsed time in processing order. Enforcement keeps the
   original arrival clock. Concurrent arrivals can therefore produce a real
   breach even when the diagnostic peak is at or below the threshold.
+- `free_copies` appears for `rule=decall` only. It counts peer copies that used
+  no allowance, including refused ones. `observed` and `peak` still count every
+  arrival, so a peak above the threshold alone does not mean spots were blocked.
 - `breaches` counts each rule exceeded. Only the winning rule increments
   `suppressed`, `dropped` or `observe_only`. Sum that field across completed
   records including summaries, never sum breaches to infer blocked spots.

@@ -17,8 +17,11 @@ type PeerEndpoint struct {
 	remoteCall string
 	password   string
 	preferPC9x bool
-	family     string
-	allowIPs   []*net.IPNet
+	// slot numbers enabled peers from 1. Both directions and every reconnect of
+	// one peer share it. Zero means no configured peer.
+	slot     uint8
+	family   string
+	allowIPs []*net.IPNet
 }
 
 // Purpose: Build a peer endpoint from configuration.

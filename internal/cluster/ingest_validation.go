@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"dxcluster/cty"
+	"dxcluster/floodcontrol"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/internal/ratelimit"
 	"dxcluster/peer"
@@ -33,9 +34,9 @@ type ingestValidator struct {
 	done                 chan struct{}
 	lifecycle            sync.Mutex
 	started              bool
-	peerIngress          *peer.SpotIngress     // Installed before Start, same single CTY owner.
-	peerAdmit            func(*spot.Spot) bool // Direct policy + primary admission, never flood input.
-	relayLicense         *peerLicenseGuard     // Transit policy, owned by the same single worker.
+	peerIngress          *peer.SpotIngress                            // Installed before Start, same single CTY owner.
+	peerAdmit            func(*spot.Spot, floodcontrol.PeerCopy) bool // Direct policy + primary admission, never flood input.
+	relayLicense         *peerLicenseGuard                            // Transit policy, owned by the same single worker.
 	input                chan *spot.Spot
 	cwBursts             *correctionflow.CWBurstHistory
 	dedupInput           chan<- *spot.Spot
@@ -210,7 +211,8 @@ func (v *ingestValidator) processPeer(j *peer.SpotAdmission) {
 	}
 	// peerAdmit captures identity before send. No Spot access follows success:
 	// the license check reads only the frame as it arrived.
-	if v.peerAdmit == nil || !v.peerAdmit(s) || !j.Relayable() || v.relayLicenseRejected(j) {
+	content, slot := j.CopyIdentity()
+	if v.peerAdmit == nil || !v.peerAdmit(s, floodcontrol.PeerCopy{Content: content, Peer: slot}) || !j.Relayable() || v.relayLicenseRejected(j) {
 		return
 	}
 	j.Relay()

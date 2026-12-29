@@ -31,7 +31,10 @@ rails and downstream pressure are excluded from this experiment. The rolling
 window includes its exact cutoff and charges refused attempts. The candidate
 starts full, permits burst T, replenishes at T/W, and debits successful
 allowances only. Both retain separate source partitions, native exemptions,
-per-source actor caps and fail-open capacity overflow. Neither runs periodic
+per-source actor caps and fail-open capacity overflow. Captures do not identify
+the connected peer, so every copy is charged. The live server lets exact copies
+from several peers share one charge, so a comparison overstates blocking there
+([ADR-0462](../decisions/ADR-0462-peer-copies-share-one-flood-charge.md)). Neither runs periodic
 actor cleanup; this is a finite workload comparison, not a live cardinality or
 whole-process resource qualification.
 

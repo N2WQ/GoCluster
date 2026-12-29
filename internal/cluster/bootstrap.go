@@ -574,11 +574,13 @@ func formatFloodSummary(tracker *stats.Tracker) string {
 		return "Flood: n/a"
 	}
 	return fmt.Sprintf(
-		"Flood: %s (O) / %s (S) / %s (D) / %s (X)",
+		"Flood: %s (O) / %s (S) / %s (D) / %s (X) / %s free copies / %s copies untracked",
 		humanize.Comma(int64(tracker.FloodObserved())),
 		humanize.Comma(int64(tracker.FloodSuppressed())),
 		humanize.Comma(int64(tracker.FloodDropped())),
 		humanize.Comma(int64(tracker.FloodOverflow())),
+		humanize.Comma(int64(tracker.FloodFreeCopies())),
+		humanize.Comma(int64(tracker.FloodCopyFallback())),
 	)
 }
 
@@ -1026,6 +1028,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		shadowReporter.report(now, secondaryPolicyEngines{secondaryFast, secondaryMed, secondarySlow}, func(line string) { log.Print(line) })
 		// Use the shared system logger in both headless and console UI modes.
 		log.Printf("Telnet CW retention recovered offers: %d cumulative", tracker.CWRetentionRecoveredOffers())
+		log.Print(formatFloodSummary(tracker))
 		log.Print(formatPeerLicenseSummary(tracker, stats.PeerLicenseRelayed))
 		log.Print(formatPeerLicenseSummary(tracker, stats.PeerLicenseCorrectedLocal))
 		if bm := tracker.BandmapCleanupSnapshot(); bm.SlabCapacity > 0 {

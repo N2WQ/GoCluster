@@ -108,6 +108,7 @@ const (
 func buildPeerRegistry(peers []config.PeeringPeer) ([]PeerEndpoint, map[string]PeerEndpoint, error) {
 	outbound := make([]PeerEndpoint, 0, len(peers))
 	inbound := make(map[string]PeerEndpoint)
+	enabled := 0 // At most config.MaxPeeringPeers; validated with the configuration.
 	for i := range peers {
 		peerCfg := &peers[i]
 		if !peerCfg.Enabled {
@@ -116,6 +117,10 @@ func buildPeerRegistry(peers []config.PeeringPeer) ([]PeerEndpoint, map[string]P
 		endpoint, err := newPeerEndpoint(*peerCfg)
 		if err != nil {
 			return nil, nil, err
+		}
+		enabled++
+		if enabled <= config.MaxPeeringPeers {
+			endpoint.slot = uint8(enabled)
 		}
 		if peerCfg.AllowsOutbound() {
 			outbound = append(outbound, endpoint)

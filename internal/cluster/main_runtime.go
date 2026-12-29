@@ -1035,9 +1035,11 @@ func (r *clusterRuntime) initializePipelineCore() bool {
 	}
 	r.ingestValidator.peerIngress = r.peerIngress
 	r.ingestValidator.relayLicense = newPeerLicenseGuard(stats.PeerLicenseRelayed, r.statsTracker)
-	r.ingestValidator.peerAdmit = admitPrimary
+	r.ingestValidator.peerAdmit = func(s *spot.Spot, _ floodcontrol.PeerCopy) bool { return admitPrimary(s) }
 	if r.floodController != nil {
-		r.ingestValidator.peerAdmit = func(s *spot.Spot) bool { return r.floodController.Admit(time.Now().UTC(), s) }
+		r.ingestValidator.peerAdmit = func(s *spot.Spot, copied floodcontrol.PeerCopy) bool {
+			return r.floodController.AdmitPeer(time.Now().UTC(), s, copied)
+		}
 	}
 	r.ingestValidator.SetBadCallReporter(r.reportBadCallDrop)
 	r.ingestValidator.Start()

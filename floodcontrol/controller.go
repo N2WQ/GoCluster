@@ -57,6 +57,7 @@ type Controller struct {
 	downstreamDrop  ratelimit.Counter
 	logCounters     map[string]*ratelimit.Counter
 	rails           []*railState
+	copies          *peerCopies // Spotter rail only; nil when it has no PEER limit.
 
 	processed  atomic.Uint64
 	observed   atomic.Uint64
@@ -74,6 +75,11 @@ func New(cfg config.FloodControlConfig, downstream chan<- *spot.Spot, tracker *s
 		inputBuffer = 1
 	}
 	logInterval := time.Duration(cfg.LogIntervalSeconds) * time.Second
+	rails := buildRails(cfg)
+	var copies *peerCopies
+	if cfg.Enabled {
+		copies = newPeerCopies(rails[0])
+	}
 	return &Controller{
 		enabled:         cfg.Enabled,
 		input:           make(chan *spot.Spot, inputBuffer),
@@ -85,7 +91,8 @@ func New(cfg config.FloodControlConfig, downstream chan<- *spot.Spot, tracker *s
 		dropReporter:    dropReporter,
 		downstreamDrop:  ratelimit.NewCounterWithRetry(logInterval),
 		logCounters:     make(map[string]*ratelimit.Counter),
-		rails:           buildRails(cfg),
+		rails:           rails,
+		copies:          copies,
 	}
 }
 
@@ -185,7 +192,12 @@ func (c *Controller) Admit(now time.Time, s *spot.Spot) bool {
 	return c.process(now, s)
 }
 
+// process charges an arrival without a known connected peer on every rail.
 func (c *Controller) process(now time.Time, s *spot.Spot) bool {
+	return c.evaluate(now, s, PeerCopy{})
+}
+
+func (c *Controller) evaluate(now time.Time, s *spot.Spot, copied PeerCopy) bool {
 	c.processed.Add(1)
 	if !c.enabled {
 		return c.forward(s)
@@ -201,6 +213,8 @@ func (c *Controller) process(now time.Time, s *spot.Spot) bool {
 	bestReason := ""
 	overflowReasons := make([]string, 0, 1)
 
+	var freeCopy, copyFallback bool
+
 	c.mu.Lock()
 	var sample arrival
 	for i, rail := range c.rails {
@@ -211,9 +225,18 @@ func (c *Controller) process(now time.Time, s *spot.Spot) bool {
 			continue
 		}
 		actor := actorKey(rail.name, s)
-		action, reason, overflow := rail.observe(sourceType, actor, now)
+		var action, reason string
+		var overflow bool
+		if i == 0 {
+			action, reason, overflow, freeCopy, copyFallback = c.observeReporter(rail, sourceType, actor, now, copied)
+		} else {
+			action, reason, overflow = rail.observe(sourceType, actor, now)
+		}
 		if c.events != nil && rail.window > 0 && actor != "" && rail.threshold(sourceType) > 0 {
 			sample.capture(i, actor, action != "", overflow)
+			if i == 0 && freeCopy {
+				sample.free = 1
+			}
 		}
 		if overflow {
 			overflowReasons = append(overflowReasons, reason)
@@ -230,6 +253,7 @@ func (c *Controller) process(now time.Time, s *spot.Spot) bool {
 		c.events.record(sourceType, &sample)
 	}
 	c.mu.Unlock()
+	c.recordCopy(freeCopy, copyFallback)
 
 	for _, reason := range overflowReasons {
 		c.recordOverflow(reason)
@@ -394,6 +418,7 @@ func pruneWindow(window *actorWindow, now time.Time, horizon time.Duration, maxR
 	window.times = keep
 }
 
+// buildRails keeps the spotter rail first: peer copies apply to that one only.
 func buildRails(cfg config.FloodControlConfig) []*railState {
 	return []*railState{
 		newSimpleRail("decall", "flood_decall", cfg.Rails.DECall),

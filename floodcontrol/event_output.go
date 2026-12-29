@@ -47,9 +47,17 @@ func (r *report) detail(q *reportRule, key eventKey, row *actorReport, end time.
 	if row.incomplete || q.partial[key.source] {
 		peak = "peak>="
 	}
-	r.write(fmt.Sprintf("event=flood source=%s rule=%s actor=%s threshold=%d window=%s observed=%d %s%d breaches=%d %s=%d incomplete=%t",
+	r.write(fmt.Sprintf("event=flood source=%s rule=%s actor=%s threshold=%d window=%s observed=%d %s%d breaches=%d %s=%d%s incomplete=%t",
 		source, q.rail.name, url.QueryEscape(key.actor), q.rail.threshold(source), q.rail.window,
-		row.observed, peak, row.peak, row.breaches, actionField(q.rail.action), row.wins, q.partial[key.source] || row.incomplete), r.from, end)
+		row.observed, peak, row.peak, row.breaches, actionField(q.rail.action), row.wins, copyField(q.rail, row.free), q.partial[key.source] || row.incomplete), r.from, end)
+}
+
+// copyField reports free copies, refused ones included, on the only rail with them.
+func copyField(rail *railState, free uint64) string {
+	if rail.name != "decall" {
+		return ""
+	}
+	return fmt.Sprintf(" free_copies=%d", free)
 }
 
 func actionField(action string) string {
@@ -66,8 +74,8 @@ func actionField(action string) string {
 // Aggregates preserve action totals when actor attribution is unavailable.
 // Tracking overflow is fail-open, not a suppression or a diagnostic loss.
 func (r *report) aggregate(q *reportRule, src int, t totals, reason string, from, end time.Duration) {
-	r.write(fmt.Sprintf("event=flood_summary source=%s rule=%s reason=%s unattributed_arrivals=%d breaches=%d %s=%d tracking_overflow=%d",
-		eventSources[src], q.rail.name, reason, t.observed, t.breaches, actionField(q.rail.action), t.wins, t.overflow), from, end)
+	r.write(fmt.Sprintf("event=flood_summary source=%s rule=%s reason=%s unattributed_arrivals=%d breaches=%d %s=%d%s tracking_overflow=%d",
+		eventSources[src], q.rail.name, reason, t.observed, t.breaches, actionField(q.rail.action), t.wins, copyField(q.rail, t.free), t.overflow), from, end)
 }
 
 // Only the reporting worker yields to a full queue. One deadline covers all
