@@ -2,6 +2,7 @@ package floodcontrol
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/config"
@@ -31,23 +32,30 @@ func TestControllerObserveStillForwards(t *testing.T) {
 }
 
 func TestControllerPartitionsBySourceType(t *testing.T) {
-	downstream := make(chan *spot.Spot, 8)
-	controller := New(testFloodConfig(config.FloodActionSuppress, 4), downstream, nil, nil)
-	controller.Start()
-	defer controller.Stop()
+	synctest.Test(t, func(t *testing.T) {
+		downstream := make(chan *spot.Spot, 8)
+		controller := New(testFloodConfig(config.FloodActionSuppress, 4), downstream, nil, nil)
+		controller.Start()
+		defer controller.Stop()
 
-	controller.Input() <- testSpot("W1AAA", spot.SourceManual)
-	controller.Input() <- testSpot("W1AAA", spot.SourcePeer)
-	controller.Input() <- testSpot("W1AAA", spot.SourceManual)
+		controller.Input() <- testSpot("W1AAA", spot.SourceManual)
+		controller.Input() <- testSpot("W1AAA", spot.SourcePeer)
+		controller.Input() <- testSpot("W1AAA", spot.SourceManual)
 
-	mustReceiveSpot(t, downstream)
-	mustReceiveSpot(t, downstream)
-	mustNotReceiveSpot(t, downstream)
+		// Wait for the input worker to finish all three decisions before using
+		// an empty output queue as evidence of suppression.
+		synctest.Wait()
+		requireSuppression(t, controller, 3)
+		if len(downstream) != 2 {
+			t.Fatalf("forwarded %d spots, want two", len(downstream))
+		}
+		for _, want := range []spot.SourceType{spot.SourceManual, spot.SourcePeer} {
+			if got := mustReceiveSpot(t, downstream).SourceType; got != want {
+				t.Fatalf("forwarded source=%s want %s", got, want)
+			}
+		}
 
-	_, _, suppressed, _, _, _ := controller.GetStats()
-	if suppressed != 1 {
-		t.Fatalf("expected suppressed=1, got %d", suppressed)
-	}
+	})
 }
 
 func TestControllerOverflowFailsOpenForUnseenActors(t *testing.T) {
@@ -74,27 +82,33 @@ func TestControllerOverflowFailsOpenForUnseenActors(t *testing.T) {
 }
 
 func TestControllerSuppressesBeforePrimaryDedupe(t *testing.T) {
-	d := dedup.NewDeduplicator(time.Minute, false, 8)
-	d.Start()
-	defer d.Stop()
+	synctest.Test(t, func(t *testing.T) {
+		d := dedup.NewDeduplicator(time.Minute, false, 8)
+		d.Start()
+		defer d.Stop()
 
-	controller := New(testFloodConfig(config.FloodActionSuppress, 4), d.GetInputChannel(), nil, nil)
-	controller.Start()
-	defer controller.Stop()
+		controller := New(testFloodConfig(config.FloodActionSuppress, 4), d.GetInputChannel(), nil, nil)
+		controller.Start()
+		defer controller.Stop()
 
-	controller.Input() <- testSpot("W1AAA", spot.SourceManual)
-	mustReceiveSpot(t, d.GetOutputChannel())
+		controller.Input() <- testSpot("W1AAA", spot.SourceManual)
+		mustReceiveSpot(t, d.GetOutputChannel())
 
-	controller.Input() <- testSpot("W1AAA", spot.SourceManual)
-	mustNotReceiveSpot(t, d.GetOutputChannel())
+		controller.Input() <- testSpot("W1AAA", spot.SourceManual)
+		synctest.Wait()
+		requireSuppression(t, controller, 2)
+		if len(d.GetOutputChannel()) != 0 {
+			t.Fatal("unexpected second dedupe output")
+		}
 
-	processed, duplicates, _ := d.GetStats()
-	if processed != 1 {
-		t.Fatalf("expected primary dedupe to process only the forwarded spot, got %d", processed)
-	}
-	if duplicates != 0 {
-		t.Fatalf("expected primary dedupe duplicates=0, got %d", duplicates)
-	}
+		processed, duplicates, _ := d.GetStats()
+		if processed != 1 {
+			t.Fatalf("expected primary dedupe to process only the forwarded spot, got %d", processed)
+		}
+		if duplicates != 0 {
+			t.Fatalf("expected primary dedupe duplicates=0, got %d", duplicates)
+		}
+	})
 }
 
 func TestControllerCleanupPreservesLiveThreshold(t *testing.T) {
@@ -291,11 +305,10 @@ func mustReceiveSpot(t *testing.T, ch <-chan *spot.Spot) *spot.Spot {
 	}
 }
 
-func mustNotReceiveSpot(t *testing.T, ch <-chan *spot.Spot) {
+func requireSuppression(t *testing.T, c *Controller, want uint64) {
 	t.Helper()
-	select {
-	case s := <-ch:
-		t.Fatalf("unexpected spot received: %+v", s)
-	case <-time.After(150 * time.Millisecond):
+	processed, observed, suppressed, dropped, overflow, _ := c.GetStats()
+	if processed != want || observed != 0 || suppressed != 1 || dropped != 0 || overflow != 0 {
+		t.Fatalf("processed=%d want %d observed=%d suppressed=%d want 1 dropped=%d overflow=%d", processed, want, observed, suppressed, dropped, overflow)
 	}
 }

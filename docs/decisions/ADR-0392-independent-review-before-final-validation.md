@@ -61,4 +61,6 @@ existing final-lane commands and runtime contracts continue to apply.
 - [Independent Code And Test Review](../review-checklist.md#independent-code-and-test-review).
 - Refines the evidence challenge in [ADR-0391](ADR-0391-independent-scope-ledger-review.md)
   and the review sequence in [ADR-0335](ADR-0335-complete-proportionate-codex-delivery.md).
+- [ADR-0461](ADR-0461-test-reliability-review.md) extends the evidence
+  challenge to false failures in correct implementations.
 - Applies [ADR-0316](ADR-0316-proportionate-permanent-testing.md) to regression evidence.

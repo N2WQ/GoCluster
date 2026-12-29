@@ -6,10 +6,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"dxcluster/cty"
@@ -105,27 +107,31 @@ func licenseAnswer(took time.Duration, found bool) func() (time.Duration, uls.Lo
 }
 
 func TestPeerLicensePeriodAllowanceAndPause(t *testing.T) {
-	f := newLicenseGuardFixture(t)
-	f.answer = licenseAnswer(40*time.Millisecond, false)
-	for i := range 6 { // 240 ms of slow but in-time answers are all used.
-		f.check(true, stats.PeerLicenseCounts{Completed: uint64(i + 1), Rejected: uint64(i + 1)}, i+1, 0)
-	}
-	// Ten milliseconds remain. Overrunning them publishes and starts the pause.
-	f.answer = func() (time.Duration, uls.LookupResult, uls.BoundedStatus) {
-		return 10 * time.Millisecond, uls.LookupResult{}, uls.BoundedStopped
-	}
-	f.check(false, stats.PeerLicenseCounts{Completed: 6, Rejected: 6, SkippedTime: 1}, 7, 1)
-	if first, last := f.limits[0], f.limits[6]; first > 50*time.Millisecond || first < 40*time.Millisecond || last > 10*time.Millisecond {
-		t.Fatalf("allowances: first=%s last=%s", first, last)
-	}
-	f.answer = licenseAnswer(time.Millisecond, false)
-	f.clock = f.clock.Add(30*time.Second - time.Nanosecond)
-	f.check(false, stats.PeerLicenseCounts{Completed: 6, Rejected: 6, SkippedTime: 2}, 7, 1)
-	f.clock = f.clock.Add(time.Nanosecond)
-	f.check(true, stats.PeerLicenseCounts{Completed: 7, Rejected: 7, SkippedTime: 2}, 8, 1)
-	if f.limits[7] < 40*time.Millisecond {
-		t.Fatalf("the check after a pause must start a new period: %s", f.limits[7])
-	}
+	synctest.Test(t, func(t *testing.T) {
+		f := newLicenseGuardFixture(t)
+		f.answer = licenseAnswer(40*time.Millisecond, false)
+		for i := range 6 { // 240 ms of slow but in-time answers are all used.
+			f.check(true, stats.PeerLicenseCounts{Completed: uint64(i + 1), Rejected: uint64(i + 1)}, i+1, 0)
+		}
+		// Ten milliseconds remain. Overrunning them publishes and starts the pause.
+		f.answer = func() (time.Duration, uls.LookupResult, uls.BoundedStatus) {
+			return 10 * time.Millisecond, uls.LookupResult{}, uls.BoundedStopped
+		}
+		f.check(false, stats.PeerLicenseCounts{Completed: 6, Rejected: 6, SkippedTime: 1}, 7, 1)
+		f.answer = licenseAnswer(time.Millisecond, false)
+		f.clock = f.clock.Add(30*time.Second - time.Nanosecond)
+		f.check(false, stats.PeerLicenseCounts{Completed: 6, Rejected: 6, SkippedTime: 2}, 7, 1)
+		f.clock = f.clock.Add(time.Nanosecond)
+		f.check(true, stats.PeerLicenseCounts{Completed: 7, Rejected: 7, SkippedTime: 2}, 8, 1)
+		// Context deadlines use the bubble clock, so a preemption between
+		// granting and reading the allowance cannot change the observation.
+		const full = 50 * time.Millisecond
+		want := []time.Duration{full, full, full, full, full, full, 10 * time.Millisecond, full}
+		if !slices.Equal(f.limits, want) {
+			t.Fatalf("allowances=%v want %v", f.limits, want)
+		}
+
+	})
 }
 
 func TestPeerLicenseNewPeriodStartsAtNextCheck(t *testing.T) {
@@ -186,33 +192,66 @@ func TestPeerLicenseUnavailableBusyAndCanceledNeverPause(t *testing.T) {
 // concurrency each call is counted once and lookups never overlap.
 func TestCorrectedLocalLicenseSharedByOutputAndRelease(t *testing.T) {
 	f := newLicenseGuardFixture(t)
-	f.path, f.now = stats.PeerLicenseCorrectedLocal, time.Now
-	var active, queries atomic.Int32
+	// Keep the fixture clock fixed. A delayed test worker cannot spend the
+	// guard's budget or trigger an unrelated pause.
+	f.path = stats.PeerLicenseCorrectedLocal
+	started, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	var active, queries, rejected atomic.Int32
 	f.query = func(context.Context, int, string) (uls.LookupResult, uls.BoundedStatus) {
 		if active.Add(1) != 1 {
 			t.Error("two database checks ran at once")
 		}
-		queries.Add(1)
-		time.Sleep(time.Millisecond)
-		active.Add(-1)
+		defer active.Add(-1)
+		if queries.Add(1) == 1 {
+			close(started)
+			<-release
+		}
 		return uls.LookupResult{Available: true}, uls.BoundedAnswer
 	}
 	p := &outputPipeline{localLicense: f.peerLicenseGuard, ctyLookup: func() *cty.CTYDatabase { return f.db }}
 	final := spot.NewSpot("K1ABC", "DL1AAA", 14020, "CW")
-	var rejected atomic.Int32
+	check := func() {
+		if p.correctedOriginalRejected(&originalPeerPublication{dxCall: "K1ZZZ", comment: "CQ"}, final) {
+			rejected.Add(1)
+		}
+	}
+	// Force the first pair to overlap. The busy call must finish before the
+	// first is released. Then prove recovery before the remaining burst.
 	var workers sync.WaitGroup
-	for range 2 {
+	defer func() { unblock(); workers.Wait() }()
+	workers.Go(check)
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first lookup never started")
+	}
+	second := make(chan struct{})
+	workers.Go(func() { defer close(second); check() })
+	select {
+	case <-second:
+	case <-time.After(5 * time.Second):
+		t.Fatal("busy caller blocked")
+	}
+	if got := f.tracker.PeerLicense(f.path); got != (stats.PeerLicenseCounts{SkippedUnavailable: 1}) || queries.Load() != 1 || rejected.Load() != 0 {
+		t.Fatalf("busy call: counts=%+v queries=%d rejected=%d", got, queries.Load(), rejected.Load())
+	}
+	unblock()
+	workers.Wait()
+	check()
+	if got := f.tracker.PeerLicense(f.path); got != (stats.PeerLicenseCounts{Completed: 2, Rejected: 2, SkippedUnavailable: 1}) || rejected.Load() != 2 {
+		t.Fatalf("guard did not recover: %+v", got)
+	}
+	for _, n := range []int{18, 19} {
 		workers.Go(func() {
-			for range 20 {
-				if p.correctedOriginalRejected(&originalPeerPublication{dxCall: "K1ZZZ", comment: "CQ"}, final) {
-					rejected.Add(1)
-				}
+			for range n {
+				check()
 			}
 		})
 	}
 	workers.Wait()
-	got := f.tracker.PeerLicense(stats.PeerLicenseCorrectedLocal)
-	if got.Completed+got.SkippedUnavailable+got.SkippedTime != 40 || got.Completed != uint64(queries.Load()) || got.Rejected != uint64(rejected.Load()) || got.Rejected != got.Completed {
+	got := f.tracker.PeerLicense(f.path)
+	if got.Completed+got.SkippedUnavailable != 40 || got.SkippedTime != 0 || got.Completed != uint64(queries.Load()) || got.Rejected != uint64(rejected.Load()) || got.Rejected != got.Completed {
 		t.Fatalf("counts=%+v queries=%d rejected=%d", got, queries.Load(), rejected.Load())
 	}
 }

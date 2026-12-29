@@ -6,9 +6,40 @@ Date Resolved: n/a
 Owner: Repository maintainer / Codex
 Technical Area: geography and synchronization fixtures, Windows CTY permissions, Linux identity widths, command integration, package and fixture timing
 Trigger Source: Chat request
-Led To ADR(s): ADR-0419, ADR-0421
+Led To ADR(s): ADR-0419, ADR-0421, ADR-0461
 
 ## RCA Summary
+
+### 2026-12-28 License database timeout count
+
+[Ubuntu CI](https://github.com/N2WQ/GoCluster/actions/runs/52410424600/job/162120830180)
+reported eight stopped FCC callers in 400 attempts at `56f16f2a`. Requiring
+ten failed before file removal. Both [Windows cases](https://github.com/N2WQ/GoCluster/actions/runs/52410424600/job/162120830125)
+passed. The caller can stop before SQLite starts or receive an answer at
+the deadline. No minimum count follows from the lookup contract.
+
+Commit `40846c8a` forced a cancellation inside SQLite and added Linux file
+descriptor checks. The additional driver test below exercises the handoff
+after SQLite returns rows. It cannot control every internal driver instruction.
+The unwrapped 400-deadline sweep still checks answers and file release.
+
+Under Go 1.27.1 on Ubuntu, disposable overlays made each named test fail
+for the following reasons. The unchanged production paths passed the focused
+checks. Use the [timing inventory](../runbooks/test-timing-inventory.md)
+for the allocation controls, limits and dispositions.
+
+| Test | Injected fault and observed failure |
+|---|---|
+| `TestBoundedLookupInFlightCancellation` | Propagating caller cancellation exposed a cancellable SQL context. |
+| `TestBoundedLookupStallCancellationAndLaterError` | A third outstanding slot let a third caller queue. |
+| `TestBoundedLookupRejectsPreviousCanadianDay`, `TestCanadianMidnightRejectsWarmAndInFlightFacts` | Removing the cache day or in-flight date check exposed earlier evidence. |
+| `TestPeerLicensePeriodAllowanceAndPause`, `TestCorrectedLocalLicenseSharedByOutputAndRelease` | A 49 ms grant failed the 50 ms check. Ignoring the busy guard started overlapping queries. |
+| `TestControllerPartitionsBySourceType`, `TestControllerSuppressesBeforePrimaryDedupe` | Forwarding the suppressed spot produced a third output or a second primary admission. |
+| `TestRetryDelayIsBoundedDeterministicAndDoesNotSpin` | Removing the delay violated real retry spacing. Retrying on cancellation advanced the stopped client. |
+
+The additional cases are preventive. The Ubuntu incident established only
+the timeout-count failure. [ADR-0461](../decisions/ADR-0461-test-reliability-review.md)
+records how to review both directions of test failure.
 
 ### 2026-12-16 Login mismatch control closed its own pipe
 

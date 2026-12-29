@@ -10,6 +10,65 @@ a new wait enters a fixture, or a test could pass before the work it observes.
 Start with the elapsed operation, its owner and all callers of the helper. The name
 of the test running when a package alarm fires can be misleading.
 
+## 2026-12-28 review at `56f16f2a`
+
+Running the [source screen](#reproduce-the-source-screen) below with this
+revision found 1,377 Go test files, 588 with timing references (3,506 lines),
+330 with direct waits and 650 including possible callers. Another 92 files
+matched `testing.AllocsPerRun(` or `runtime.ReadMemStats(` (literal search,
+count each file once). Categories overlap and include benchmarks and optional
+builds. These are search hits. The review followed selected callers and
+fixtures, including Python command deadlines and Windows runner progress
+checks. It did not establish the behavior of every match.
+
+Of 40 main CI runs from December 18 through 28 ending with
+[52410424600](https://github.com/N2WQ/GoCluster/actions/runs/52410424600),
+two failed unit tests. Three others failed release coverage, whitespace or
+tool installation. Four of 12 Nightly Race runs failed assertions without a
+race warning. See [TSR-0162](../troubleshooting/TSR-0162-benchmark-panic-exit.md),
+[TSR-0165](../troubleshooting/TSR-0165-peer-allocation-test.md) and
+[TSR-0170](../troubleshooting/TSR-0170-cw-retention-allocation-sampling.md).
+Count repeated failures separately from distinct causes.
+
+| Selected case | Disposition and distinguishing check |
+|---|---|
+| FCC and ISED lookup | Keep the SQL callback and file checks added in `40846c8a`. Separately hold real rows on their way to the caller, observe slot and connection release, and sweep actual deadlines without requiring any particular timeout count. |
+| License guard | Check the granted deadline on a virtual clock. Force a busy call before releasing the first query, verify recovery, and count all 40 calls. Keep real feed and socket tests. |
+| Flood control | Close the suppression item in the earlier register. Wait for the workers, count all inputs and check source order and dedupe counters. The other open items remain open. |
+| RBN retry | Keep real dial spacing. Compare a stopped supervisor to a running one at the virtual retry boundary. |
+
+### Allocation measurements
+
+Ubuntu 24.04, Go 1.27.1, isolated `go test -count=1` and `-race` runs.
+Both unchanged tests passed in both builds. Separate temporary overlays
+synchronized an unrelated goroutine allocating 8,192 bytes between the two
+heap samples, or introduced a real defect in the measured operation.
+These experiments show susceptibility. Neither case has been attributed
+to a hosted failure in the reviewed runs.
+
+| Test | Unrelated allocation (ordinary / race) | Deliberate defect (ordinary / race) |
+|---|---|---|
+| [Archive](../../archive/encoding_scratch_test.go) `TestEncodingScratchNoAllocations` | Failed with 1 / 2 allocations | One escaping byte in the 1,025th measured encoding failed with 1 / 1 |
+| [PC92](../../peer/pc92_scratch_regression_test.go) `TestPC92ColonFloodRejectsBeforeTokenAllocation` | Failed with 8,320 / 8,320 bytes | Splitting the colon flood before rejecting it failed with 1,040,400 / 1,040,400 bytes |
+
+Keep both checks pending a way to attribute allocations while still
+detecting a single sparse allocation across 2,048 encodings and enforcing
+the 4,096-byte scratch limit. Averaging can hide a sparse defect. A final
+capacity measurement misses discarded allocations.
+
+The following peer tests also sample process-wide counters. Retain them
+and investigate any failure against the corresponding independent evidence.
+No equivalently strict replacement was established here.
+
+- `pc92_scratch_regression_test.go` compares PC18 parsing with the frame
+  charge and verifies the version and build.
+- `reader_scratch_test.go` includes superseded slice generations in its
+  128 KiB parser bound and checks the reply count and complete lease.
+- `bounded_index_test.go` checks both growth and compaction against an
+  envelope that includes overlapping pointer arrays.
+- `dedupe_allocation_test.go` separately checks occupancy, key bytes,
+  backing reuse and the size calculation for the complete cache.
+
 ## Stage 0 baseline at `6743cbd0`
 
 The table counts tracked Go test **files**. A timing hit includes clock reads,

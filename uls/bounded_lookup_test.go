@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"fmt"
 	"os"
 	"runtime"
 	"sync"
@@ -42,8 +43,16 @@ func boundedFixture(t *testing.T, tc boundedSource) string {
 
 func boundedOpen(t *testing.T, tc boundedSource) {
 	t.Helper()
-	if got := LookupForADIF(tc.adif, tc.licensed); !got.Available || !got.Found {
-		t.Fatalf("ordinary lookup did not open the fixture: %+v", got)
+	for attempt := 0; ; attempt++ {
+		day := tc.source.lookupDay(time.Now())
+		got := LookupForADIF(tc.adif, tc.licensed)
+		if attempt == 0 && day != tc.source.lookupDay(time.Now()) && !tc.source.loggedError.Load() {
+			continue
+		}
+		if !got.Available || !got.Found {
+			t.Fatalf("ordinary lookup did not open the fixture: %+v", got)
+		}
+		return
 	}
 }
 
@@ -138,6 +147,29 @@ func TestBoundedLookupAnswersAndSharesCache(t *testing.T) {
 	}
 }
 
+// The caller under test may block until its own test releases a resource.
+// Break that cycle independently, and always fail if the watchdog intervened.
+func guardLookupRelease(t *testing.T, release func()) func() {
+	t.Helper()
+	released := make(chan struct{})
+	fallback := time.AfterFunc(5*time.Second, func() { release(); close(released) })
+	return sync.OnceFunc(func() {
+		if fallback.Stop() {
+			release()
+			return
+		}
+		<-released
+		t.Error("lookup blocked until watchdog released the test resource")
+	})
+}
+
+func withHeldLookupLock(t *testing.T, mu *sync.Mutex, check func()) {
+	t.Helper()
+	mu.Lock()
+	defer guardLookupRelease(t, mu.Unlock)()
+	check()
+}
+
 // Another owner holds each in-process lock for the whole call. Only a design
 // that never waits for them can return before the holder lets go.
 func TestBoundedLookupNeverWaitsForLocks(t *testing.T) {
@@ -146,17 +178,25 @@ func TestBoundedLookupNeverWaitsForLocks(t *testing.T) {
 			boundedFixture(t, tc)
 			boundedOpen(t, tc)
 			cache := licenseCache.Load()
-			cache.mu.Lock()
-			_, cached := LookupCachedForADIF(tc.adif, tc.licensed)
-			result, status := boundedQuery(t, tc, time.Second, tc.absent)
-			cache.mu.Unlock()
-			if cached != BoundedMiss || status != BoundedAnswer || result.Found {
+			var cached, status BoundedStatus
+			var result LookupResult
+			withHeldLookupLock(t, &cache.mu, func() {
+				_, cached = LookupCachedForADIF(tc.adif, tc.licensed)
+				// Canadian evidence can become unavailable between the query
+				// and the freshness check at UTC midnight. Keep the lock held.
+				day := tc.source.lookupDay(time.Now())
+				result, status = boundedQuery(t, tc, time.Second, tc.absent)
+				if status == BoundedUnavailable && day != tc.source.lookupDay(time.Now()) && !tc.source.loggedError.Load() {
+					result, status = boundedQuery(t, tc, time.Second, tc.absent)
+				}
+			})
+			if cached != BoundedMiss || status != BoundedAnswer || !result.Available || result.Found {
 				t.Fatalf("busy cache: cached=%d status=%d result=%+v", cached, status, result)
 			}
-			tc.source.mu.Lock()
-			_, status = boundedQuery(t, tc, time.Second, tc.absent)
-			tc.source.tryLogGenerationError(context.Canceled, tc.source.generation.Load())
-			tc.source.mu.Unlock()
+			withHeldLookupLock(t, &tc.source.mu, func() {
+				_, status = boundedQuery(t, tc, time.Second, tc.absent)
+				tc.source.tryLogGenerationError(context.Canceled, tc.source.generation.Load())
+			})
 			if status != BoundedUnavailable || tc.source.loggedError.Load() {
 				t.Fatalf("busy snapshot: status=%d logged=%t", status, tc.source.loggedError.Load())
 			}
@@ -168,11 +208,19 @@ func TestBoundedLookupNeverWaitsForLocks(t *testing.T) {
 func holdPool(t *testing.T, source *licenseSnapshot) (release func()) {
 	t.Helper()
 	source.db.SetMaxOpenConns(1)
-	conn, err := source.db.Conn(t.Context())
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	conn, err := source.db.Conn(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func() { _ = conn.Close() }
+	release = guardLookupRelease(t, func() {
+		if err := conn.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Cleanup(func() { release(); waitDetached(t, source) })
+	return release
 }
 
 func waitDetached(t *testing.T, source *licenseSnapshot) {
@@ -251,34 +299,128 @@ func TestBoundedLookupTimeoutReleasesDatabase(t *testing.T) {
 			path := boundedFixture(t, tc)
 			hookTable(t, path, tables[tc.name])
 			boundedOpen(t, tc)
-			licenseCache.Load().removeSource(tc.source.id) // Only the late answer may refill it.
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			returned := make(chan struct{})
-			stop := func() {
-				cancel()
-				select {
-				case <-returned:
-				case <-time.After(5 * time.Second):
-					t.Error("the caller waited for a lookup it had stopped")
+			for attempt := 0; ; attempt++ {
+				day := tc.source.lookupDay(time.Now())
+				licenseCache.Load().removeSource(tc.source.id) // Only the late answer may refill it.
+				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+				returned := make(chan struct{})
+				stop := func() {
+					cancel()
+					select {
+					case <-returned:
+					case <-time.After(5 * time.Second):
+						t.Error("the caller waited for a lookup it had stopped")
+					}
+					time.Sleep(20 * time.Millisecond) // A driver that can see the stop must see it before its answer.
 				}
-				time.Sleep(20 * time.Millisecond) // A driver that can see the stop must see it before its answer.
-			}
-			duringLookup.Store(&stop)
-			defer duringLookup.Store(nil)
-			_, status := QueryForADIF(ctx, tc.adif, tc.licensed)
-			close(returned)
-			if status != BoundedStopped || duringLookup.Load() != nil {
-				t.Fatalf("lookup was not stopped while running: status=%d", status)
-			}
-			waitDetached(t, tc.source)
-			if result, cached := LookupCachedForADIF(tc.adif, tc.licensed); cached != BoundedAnswer || !result.Found {
-				t.Errorf("the late answer was not kept: status=%d result=%+v", cached, result)
+				duringLookup.Store(&stop)
+				defer duringLookup.Store(nil)
+				_, status := QueryForADIF(ctx, tc.adif, tc.licensed)
+				close(returned)
+				canceled := ctx.Err() == context.Canceled
+				cancel()
+				waitDetached(t, tc.source)
+				if !canceled || status != BoundedStopped || duringLookup.Load() != nil {
+					t.Fatalf("lookup was not stopped while running: status=%d", status)
+				}
+				result, cached := LookupCachedForADIF(tc.adif, tc.licensed)
+				if attempt == 0 && day != tc.source.lookupDay(time.Now()) && !tc.source.loggedError.Load() {
+					continue
+				}
+				if cached != BoundedAnswer || !result.Found {
+					t.Errorf("the late answer was not kept: status=%d result=%+v", cached, result)
+				}
+				break
 			}
 			tc.source.setPath("")
 			requireFileReleased(t, path)
 		})
 	}
+}
+
+// Keep the unwrapped driver stress case. Scheduler speed determines which
+// calls finish in time. TestBoundedLookupInFlightCancellation forces the
+// cancellation path independently of this distribution.
+func TestBoundedLookupDeadlineSweep(t *testing.T) {
+	for _, tc := range boundedSources() {
+		t.Run(tc.name, func(t *testing.T) {
+			path := boundedFixture(t, tc)
+			boundedOpen(t, tc)
+			stopped := 0
+			for i := range 400 {
+				day := tc.source.lookupDay(time.Now())
+				ctx, cancel := context.WithTimeout(t.Context(), time.Duration(i)*time.Microsecond)
+				result, status := QueryForADIF(ctx, tc.adif, fmt.Sprintf("%s%d", tc.licensed[:3], i))
+				cancel()
+				waitDetached(t, tc.source)
+				switch status {
+				case BoundedStopped:
+					stopped++
+				case BoundedAnswer:
+					if !result.Available || result.Found {
+						t.Fatalf("unexpected answer %d: %+v", i, result)
+					}
+				case BoundedUnavailable:
+					if day == tc.source.lookupDay(time.Now()) || tc.source.loggedError.Load() {
+						t.Fatalf("unexpected unavailable lookup %d", i)
+					}
+				default:
+					t.Fatalf("unexpected lookup %d status %d", i, status)
+				}
+			}
+			t.Logf("%d of 400 callers stopped", stopped)
+			if tc.source.loggedError.Load() || tc.source.db.Stats().InUse != 0 {
+				t.Fatal("failed or outstanding statement after deadline sweep")
+			}
+			tc.source.setPath("")
+			requireFileReleased(t, path)
+		})
+	}
+}
+
+// The buffered result of QueryForADIF is internal. This signal joins our
+// caller, while waitDetached separately observes the database work retiring.
+type lookupCall struct {
+	done   chan struct{}
+	status BoundedStatus
+}
+
+func startLookup(ctx context.Context, tc boundedSource, call string) *lookupCall {
+	c := &lookupCall{done: make(chan struct{})}
+	go func() { defer close(c.done); _, c.status = QueryForADIF(ctx, tc.adif, call) }()
+	return c
+}
+func (c *lookupCall) wait(t *testing.T) BoundedStatus {
+	t.Helper()
+	select {
+	case <-c.done:
+		return c.status
+	case <-time.After(5 * time.Second):
+		t.Fatal("lookup caller never returned")
+	}
+	return BoundedUnavailable
+}
+
+// The pool remains held until the caller has joined the queue. A scheduled
+// cancellation by itself could happen before the worker even starts.
+func waitingLookup(t *testing.T, tc boundedSource) (*lookupCall, context.CancelFunc) {
+	t.Helper()
+	db := tc.source.db
+	before := db.Stats().WaitCount
+	ctx, cancel := context.WithCancel(t.Context())
+	c := startLookup(ctx, tc, tc.absent)
+	t.Cleanup(func() { cancel(); c.wait(t) })
+	for deadline := time.Now().Add(5 * time.Second); db.Stats().WaitCount == before; time.Sleep(time.Millisecond) {
+		select {
+		case <-c.done:
+			t.Fatalf("caller exited before joining pool: %d", c.status)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no pool wait: %+v", db.Stats())
+		}
+	}
+	return c, cancel
 }
 
 func TestBoundedLookupStallCancellationAndLaterError(t *testing.T) {
@@ -290,38 +432,54 @@ func TestBoundedLookupStallCancellationAndLaterError(t *testing.T) {
 			if _, status := boundedQuery(t, tc, 30*time.Millisecond, tc.absent); status != BoundedStopped {
 				t.Fatalf("stalled database: status=%d", status)
 			}
-			ctx, cancel := context.WithCancel(t.Context())
-			time.AfterFunc(20*time.Millisecond, cancel)
-			if _, status := QueryForADIF(ctx, tc.adif, tc.absent); status != BoundedStopped {
-				t.Fatalf("canceled lookup: status=%d", status)
-			}
-			if tc.source.loggedError.Load() {
-				t.Fatal("running out of time used the shared license-error message")
-			}
-			// Both late lookups still hold their places; a third must not join them.
-			if _, status := boundedQuery(t, tc, time.Second, tc.absent); status != BoundedUnavailable || tc.source.db.Stats().WaitCount != 2 {
-				t.Fatalf("lookups piled up behind a stalled database: status=%d waiting=%d", status, tc.source.db.Stats().WaitCount)
-			}
 			release()
 			waitDetached(t, tc.source)
-			if _, status := LookupCachedForADIF(tc.adif, tc.absent); status != BoundedAnswer {
-				t.Fatalf("a late answer was not kept for the next spot: %d", status)
+			// Exercise the slot limit independently of when the real deadline expired.
+			for attempt := 0; attempt < 2; attempt++ {
+				licenseCache.Load().removeSource(tc.source.id)
+				day := tc.source.lookupDay(time.Now())
+				release = holdPool(t, tc.source)
+				before := tc.source.db.Stats().WaitCount
+				for range 2 {
+					c, cancel := waitingLookup(t, tc)
+					cancel()
+					if status := c.wait(t); status != BoundedStopped {
+						t.Fatalf("canceled lookup: status=%d", status)
+					}
+				}
+				if tc.source.loggedError.Load() {
+					t.Fatal("running out of time used the shared license-error message")
+				}
+				if _, status := boundedQuery(t, tc, time.Second, tc.absent); status != BoundedUnavailable || tc.source.db.Stats().WaitCount != before+2 || tc.source.detached.Load() != 2 {
+					t.Fatalf("lookups piled up behind a stalled database: status=%d waiting=%d", status, tc.source.db.Stats().WaitCount-before)
+				}
+				release()
+				waitDetached(t, tc.source)
+				if tc.source.loggedError.Load() {
+					t.Fatal("late answer consumed the license error message")
+				}
+				result, status := LookupCachedForADIF(tc.adif, tc.absent)
+				if day != tc.source.lookupDay(time.Now()) {
+					if attempt != 0 {
+						t.Fatal("no stable day for pool control")
+					}
+					continue
+				}
+				if status != BoundedAnswer || !result.Available || result.Found {
+					t.Fatalf("late absence not cached: %+v status=%d", result, status)
+				}
+				break
 			}
 			release = holdPool(t, tc.source)
-			waited := tc.source.db.Stats().WaitCount
+			c, _ := waitingLookup(t, tc)
 			// A snapshot replaced while the query waits must not supply evidence.
-			done := make(chan BoundedStatus, 1)
-			go func() {
-				_, status := QueryForADIF(t.Context(), tc.adif, tc.absent)
-				done <- status
-			}()
-			for tc.source.db.Stats().WaitCount == waited {
-				time.Sleep(time.Millisecond)
-			}
 			tc.source.generation.Add(1)
 			release()
-			if status := <-done; status != BoundedUnavailable {
+			if status := c.wait(t); status != BoundedUnavailable {
 				t.Fatalf("answer from a replaced snapshot: status=%d", status)
+			}
+			if tc.source.loggedError.Load() {
+				t.Fatal("stale generation consumed the license error message")
 			}
 			if err := tc.source.db.Close(); err != nil {
 				t.Fatal(err)

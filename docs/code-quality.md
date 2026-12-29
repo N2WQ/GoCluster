@@ -53,6 +53,23 @@ the universal kernel and only the risk sections matching the touched surface.
   to improve those numbers. Review expected behavior as well as coverage;
   passing tests can enforce an incorrect expectation.
 
+For every new or materially changed test, including Small changes, ask both
+questions. Scale the evidence to the risk.
+
+- **Can correct code fail this test?** Check for dependence on scheduling,
+  machine speed, clock changes, shared counters, race instrumentation and
+  platform differences. Control the event under test and isolate unrelated
+  activity. Measure real time when elapsed time is part of the contract.
+- **Can broken code pass this test?** Show how the test reaches the disputed
+  operation and what would distinguish a plausible defect. A queue write
+  cannot prove processing finished. Silence alone cannot prove suppression.
+
+For timing or resource repairs, show a passing control under legitimate
+variation and a deliberate fault that fails for the intended reason. Bound
+waits and verify cleanup on failure as well as success. Treat a watchdog
+expiry as failure. A successful rerun cannot clear an unexplained failure.
+Use temporary probes when they suffice.
+
 Keep risk-driven race, performance, scientific and lifecycle evidence required
 by the affected contract. These rules govern how evidence is obtained, not
 whether necessary evidence may be waived. Existing execution and qualification

@@ -21,6 +21,13 @@ Treat all results as findings-only evidence. Leave product policy, scope,
 approval, implementation, test ownership, final execution, validation claims,
 and disposition with the lead and user.
 
+In both phases apply the [testing standard](../../../docs/code-quality.md#proportionate-permanent-testing).
+For each material test risk, consider a correct implementation exposed to
+legitimate variation alongside the broken implementation. Check what controls
+the event, what other work the observation can include, and who releases
+resources when the assertion fails. In the detailed review include these
+false-failure cases in the existing matrix.
+
 ## Phase Selection
 
 ### Pre-approval Falsifiability Probe

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -343,12 +344,31 @@ func TestRetryDelayIsBoundedDeterministicAndDoesNotSpin(t *testing.T) {
 	}
 	other.Stop()
 
-	attempted := make(chan time.Time, 8)
-	c.dial = func(context.Context, string, string) (net.Conn, error) {
-		attempted <- time.Now()
+	// Preserve real retry spacing. Park the third dial until Stop so that
+	// a descheduled reader cannot mistake a buffered fourth attempt for a
+	// post-shutdown dial.
+	// The parent deadline also frees the held dial if Stop fails to cancel.
+	parent, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	attempted := make(chan time.Time, 3)
+	retired := make(chan struct{})
+	var attempts atomic.Int32
+	c.dial = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		n := attempts.Add(1)
+		if n <= 3 {
+			attempted <- time.Now()
+		}
+		if n >= 3 {
+			<-ctx.Done()
+			if n == 3 {
+				close(retired)
+			}
+			return nil, ctx.Err()
+		}
 		return nil, errors.New("offline")
 	}
-	if err := c.Start(context.Background()); err != nil {
+	defer c.Stop()
+	if err := c.Start(parent); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	times := []time.Time{
@@ -357,12 +377,71 @@ func TestRetryDelayIsBoundedDeterministicAndDoesNotSpin(t *testing.T) {
 		awaitValue(t, attempted, "dial attempt 3"),
 	}
 	c.Stop()
+	if parent.Err() != nil {
+		t.Fatal("Stop failed to cancel the held dial before its watchdog")
+	}
 	for i := 1; i < len(times); i++ {
 		if gap := times[i].Sub(times[i-1]); gap < 12*time.Millisecond {
 			t.Fatalf("retry gap %d = %s, indicates spin", i, gap)
 		}
 	}
-	assertNoSignal(t, attempted, 30*time.Millisecond, "dial attempt after Stop")
+	select {
+	case <-retired:
+	default:
+		t.Fatal("Stop returned before the third dial retired")
+	}
+	if attempts.Load() != 3 {
+		t.Fatalf("dial attempts=%d want 3", attempts.Load())
+	}
+
+	// Compare identical supervisors on either side of a pending retry.
+	// The running twin must actually retry, even if the stopped one is quiet.
+	synctest.Test(t, func(t *testing.T) {
+		const delay = 80 * time.Millisecond
+		start := func() (*Client, *atomic.Int32) {
+			client := newLifecycleTestClient()
+			client.reconnectInitial, client.reconnectMax = delay, delay
+			var calls atomic.Int32
+			client.dial = func(ctx context.Context, _, _ string) (net.Conn, error) {
+				if calls.Add(1) > 2 {
+					// Bound a broken no-delay loop even when virtual time cannot advance.
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+				return nil, errors.New("offline")
+			}
+			if err := client.Start(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(client.Stop)
+			return client, &calls
+		}
+		stopped, first := start()
+		live, second := start()
+		synctest.Wait()
+		time.Sleep(delay - time.Nanosecond)
+		synctest.Wait()
+		if first.Load() != 1 || second.Load() != 1 {
+			t.Fatalf("early retry: stopped=%d live=%d", first.Load(), second.Load())
+		}
+		before := time.Now()
+		stopped.Stop()
+		if elapsed := time.Since(before); elapsed != 0 {
+			t.Fatalf("Stop waited %s for pending retry", elapsed)
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		if first.Load() != 1 || second.Load() != 2 {
+			t.Fatalf("retry boundary: stopped=%d live=%d", first.Load(), second.Load())
+		}
+		live.Stop()
+		time.Sleep(delay)
+		synctest.Wait()
+		if first.Load() != 1 || second.Load() != 2 {
+			t.Fatal("dial after Stop")
+		}
+	})
+
 }
 
 func TestConcurrentStopJoinsBeforeClosingSpotChannel(t *testing.T) {

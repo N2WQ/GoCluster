@@ -27,6 +27,10 @@ Review the actual final diff and touched files for:
   classified, and reflected in relevant `customgpt/` updates;
 - placeholders, ignored errors, misleading comments, and unsupported claims.
 
+For changed tests, including Small changes, check both outcomes under the
+[testing standard](code-quality.md#proportionate-permanent-testing).
+Follow the stimulus through the assertion and cleanup.
+
 Use only the applicable sections of `docs/code-quality.md` and triggered skills
 for deeper domain review.
 
@@ -59,6 +63,10 @@ when independent implementation review applies. Use a separate reviewer who
 did not author the code or tests under review. Supply the approved behavior,
 relevant diff, evidence inputs, and targeted results. Give the reviewer room
 to draw conclusions before sharing the lead's review judgments.
+
+For changed tests, independently challenge both outcomes under the
+[testing standard](code-quality.md#proportionate-permanent-testing).
+Verify that the actual controls distinguish the failure mechanisms.
 
 Check the production path against the approved behavior, including relevant
 failure paths. Inspect the tests and fixtures for plausible wrong outcomes

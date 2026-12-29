@@ -139,6 +139,10 @@ expectation. Existing evidence counts when it can distinguish the outcomes.
 Resolve material gaps through the scope challenge and use the Test-strategy
 adversary trigger below for deeper analysis when needed.
 
+For proposed test changes, challenge both outcomes under the
+[testing standard](code-quality.md#proportionate-permanent-testing).
+Identify the relevant variation and the evidence that would expose a defect.
+
 Scale depth to the risk. Use the deeper prompts below when scope is High-risk,
 uncertain, disputed, difficult to reverse, or leaves material residual
 uncertainty. The same reviewer may challenge a material revision, focusing on

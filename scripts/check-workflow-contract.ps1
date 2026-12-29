@@ -314,7 +314,30 @@ $finalVerification = Normalize-RelationshipText (Get-MarkdownSection $text["docs
 $decisionMethod = Normalize-RelationshipText (Get-MarkdownSection $decisionMemory "## Codex Discovery And Record Handling")
 $goWrapperPath = '.agents/skills/go-code-quality-review/SKILL.md'
 $goWrapper = Normalize-RelationshipText (Get-RepoText $goWrapperPath)
+$testingRule = Normalize-RelationshipText (Get-MarkdownSection $codeQuality '## Proportionate Permanent Testing')
+$finalDiff = Normalize-RelationshipText (Get-MarkdownSection $text['docs/review-checklist.md'] '## Final-diff Review')
+$strategyPath = '.agents/skills/test-strategy-adversary/SKILL.md'
+$strategyPurpose = Normalize-RelationshipText (Get-MarkdownSection (Get-RepoText $strategyPath) '## Purpose')
+$testingLink = '\[testing standard\]\(code-quality\.md#proportionate-permanent-testing\)'
 $movedGuards = @(
+  @{ Path='docs/code-quality.md#Testing'; Text=$testingRule; Label='false failure challenge';
+     Required='For every new or materially changed test, including Small changes, ask both questions\..*Can correct code fail this test\?';
+     Forbidden='(?i)(?:reviewers (?:may|can) ignore false failures|a successful rerun (?:may|can) clear an unexplained failure)' },
+  @{ Path='docs/code-quality.md#Testing'; Text=$testingRule; Label='missed defect challenge';
+     Required='Can broken code pass this test\?.*a deliberate fault that fails for the intended reason';
+     Forbidden='(?i)(?:reviewers (?:may|can) ignore missed defects|a watchdog expiry (?:may|can) count as success)' },
+  @{ Path='docs/change-workflow.md#Scope Challenge'; Text=$scopeMethod; Label='scope testing route';
+     Required=('For proposed test changes, challenge both outcomes under the ' + $testingLink);
+     Forbidden='(?i)scope review (?:may|can) omit the testing standard' },
+  @{ Path='docs/review-checklist.md#Final-diff Review'; Text=$finalDiff; Label='final testing route';
+     Required=('For changed tests, including Small changes, check both outcomes under the ' + $testingLink);
+     Forbidden='(?i)Small changes (?:may|can) omit the testing standard' },
+  @{ Path='docs/review-checklist.md#Independent Code And Test Review'; Text=$independentMethod; Label='independent testing route';
+     Required=('For changed tests, independently challenge both outcomes under the ' + $testingLink);
+     Forbidden='(?i)independent review (?:may|can) omit the testing standard' },
+  @{ Path=$strategyPath; Text=$strategyPurpose; Label='adversary testing route';
+     Required='In both phases apply the \[testing standard\]\(\.\./\.\./\.\./docs/code-quality\.md#proportionate-permanent-testing\)';
+     Forbidden='(?i)the adversary (?:may|can) omit the testing standard' },
   @{ Path='docs/change-workflow.md#Discovery'; Text=$discovery; Label='decision discovery route';
      Required='(?s)When a durable decision may change or the task originates in troubleshooting, follow \[Codex discovery and record handling\]\(decision-memory\.md#codex-discovery-and-record-handling\) before selecting scope\.';
      Forbidden='(?i)Decision discovery (?:may|can) wait until closeout' },
