@@ -51,10 +51,13 @@ to a hosted failure in the reviewed runs.
 | [Archive](../../archive/encoding_scratch_test.go) `TestEncodingScratchNoAllocations` | Failed with 1 / 2 allocations | One escaping byte in the 1,025th measured encoding failed with 1 / 1 |
 | [PC92](../../peer/pc92_scratch_regression_test.go) `TestPC92ColonFloodRejectsBeforeTokenAllocation` | Failed with 8,320 / 8,320 bytes | Splitting the colon flood before rejecting it failed with 1,040,400 / 1,040,400 bytes |
 
-Keep both checks pending a way to attribute allocations while still
-detecting a single sparse allocation across 2,048 encodings and enforcing
-the 4,096-byte scratch limit. Averaging can hide a sparse defect. A final
-capacity measurement misses discarded allocations.
+On December 29 the [archive check](https://github.com/N2WQ/GoCluster/actions/runs/52556517234)
+counted two allocations in Nightly Race. Their origin remains unknown.
+Both tests now measure in a fresh copy of the saved test binary, preserving
+the single sparse allocation check across 2,048 encodings and the 4,096-byte
+scratch limit. This excludes activity from other tests. The runtime inside
+the child can still allocate. See [TSR-0176](../troubleshooting/TSR-0176-isolated-allocation-tests.md)
+for overlapping noise, injected defect and child lifetime checks.
 
 The following peer tests also sample process-wide counters. Retain them
 and investigate any failure against the corresponding independent evidence.

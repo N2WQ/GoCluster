@@ -1,4 +1,4 @@
-"""One title policy for candidate messages, installed Git hooks and full-history CI."""
+"""Validate commit titles and check outgoing main updates before Git LFS."""
 import argparse
 import hashlib
 import os
@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
+import threading
 
 BASE = Path(__file__).with_name("commit-history.txt")
 BASE_HASH = "efb1657d87237104c9e69793da9ef764f02583af4398ccf7fa1d484e25d51c8c"
@@ -14,11 +16,13 @@ TITLE = re.compile(r"[a-z][a-z0-9-]*(?:\([^\s():!]+\))?!?: \S[^\r\n\x00]*")
 PICK = re.compile(rb"\(cherry picked from commit ([0-9a-f]{40})\)")
 HINT = "expected 'fix: restore presets' or 'fix(filter): restore presets'"
 ZERO = b"0" * 40
+CHECK_TIMEOUT = 30
+DIAGNOSTIC_LIMIT = 8192
 
 
-def git(*args, data=b""):
+def git(*args, data=b"", timeout=None):
     return subprocess.run(["git", "--no-replace-objects", *args], input=data,
-                          stdout=subprocess.PIPE, check=True).stdout
+                          stdout=subprocess.PIPE, check=True, timeout=timeout).stdout
 
 
 def require_history():
@@ -94,9 +98,52 @@ def verify(tips):
     return len(pending)
 
 
+def check_whitespace(before, tip):
+    # A two-commit diff still consults checkout attributes and local settings.
+    # Use only the original object store, with the outgoing tree's attributes.
+    objects = git("rev-parse", "--path-format=absolute", "--git-path", "objects",
+                  timeout=CHECK_TIMEOUT).removesuffix(b"\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_ATTR_NOSYSTEM="1", GIT_NO_LAZY_FETCH="1", LC_ALL="C")
+    with tempfile.TemporaryDirectory(prefix="gcr-") as root:
+        subprocess.run(["git", "init", "--bare", "--quiet", "--template="],
+                       cwd=root, env=env, check=True, timeout=CHECK_TIMEOUT)
+        env["GIT_OBJECT_DIRECTORY"] = os.fsdecode(objects)
+        command = ["git", "--no-replace-objects", "-c", "core.attributesFile=" + os.devnull,
+                   "--attr-source=" + tip,
+                   "diff", "--check", "--no-ext-diff", "--no-textconv",
+                   before + "^{commit}", tip + "^{commit}", "--"]
+        # A single bad line can be arbitrarily long. Bound the pipe read and
+        # stop Git on overflow or timeout, even if it hasn't emitted a line.
+        with subprocess.Popen(command, cwd=root, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL) as proc:
+            watchdog = threading.Timer(CHECK_TIMEOUT, proc.kill)
+            watchdog.start()
+            try:
+                output = proc.stdout.read(DIAGNOSTIC_LIMIT + 1)
+                truncated = len(output) > DIAGNOSTIC_LIMIT
+                if truncated:
+                    proc.kill()
+                status = proc.wait()
+            finally:
+                watchdog.cancel()
+                watchdog.join()
+        if status or truncated:
+            # Omit Git's copies of the offending source lines.
+            lines = output[:DIAGNOSTIC_LIMIT].split(b"\n")
+            details = b"\n".join(line for line in lines if not line.startswith(b"+"))
+            if details:
+                print(details.decode("utf-8", "replace"), file=sys.stderr)
+            reason = "output truncated" if truncated else f"Git exit {status}"
+            raise ValueError(f"main whitespace check failed ({reason}). Verify local history and run "
+                             f"git diff --check {before} {tip} --")
+
+
 def push(payload):
     tips = set()
     main = set()
+    ranges = set()
     for line in payload.splitlines():
         local, oid, remote, before = line.split()
         if not OID.fullmatch(oid) or not OID.fullmatch(before):
@@ -110,12 +157,16 @@ def push(payload):
             tips.add(tip)
             if remote == b"refs/heads/main":
                 main.add(tip)
+                if before != ZERO:
+                    ranges.add((before, tip))
         elif remote == b"refs/heads/main":
             raise ValueError("main requires a commit")
         elif kind not in (b"tree", b"blob"):
             raise ValueError("unknown pushed object type")
     if tips:
         verify(sorted(tips))
+    for before, tip in sorted(ranges):
+        check_whitespace(before.decode(), tip.decode())
     # The destination controls publication, including SHA refspecs and force pushes.
     # Run the installed checker before handing the unchanged payload to Git LFS.
     for tip in sorted(main):
@@ -156,6 +207,7 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
-        print(f"Commit titles: {exc}", file=sys.stderr)
+    except (ValueError, OSError, subprocess.SubprocessError) as exc:
+        label = "Pre-push" if len(sys.argv) > 1 and sys.argv[1] in ("push", "push-lfs") else "Commit titles"
+        print(f"{label}: {exc}", file=sys.stderr)
         sys.exit(1)

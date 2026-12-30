@@ -14,6 +14,8 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0176 | Unrelated allocations can fail archive and PC92 checks | Monitoring | 2026-12-30 | Archive and peer tests | none | `docs/troubleshooting/TSR-0176-isolated-allocation-tests.md` |
+| TSR-0175 | New files reached main with whitespace errors | Monitoring | 2026-12-30 | Git hooks and CI | ADR-0467 | `docs/troubleshooting/TSR-0175-main-whitespace.md` |
 | TSR-0174 | License file left open after a slow lookup | Monitoring | 2026-12-28 | License lookups | none | `docs/troubleshooting/TSR-0174-license-file-left-open.md` |
 | TSR-0173 | Website copy check rejected llms.txt | Monitoring | 2026-12-28 | Release coverage | none | `docs/troubleshooting/TSR-0173-site-copy-llms.md` |
 | TSR-0172 | Custom SCP same-batch eviction | Monitoring | 2026-12-27 | Custom SCP observation persistence | none | `docs/troubleshooting/TSR-0172-custom-scp-same-batch-eviction.md` |

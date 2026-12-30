@@ -1,15 +1,31 @@
 package peer
 
 import (
+	"flag"
+	"fmt"
 	"runtime"
 	"runtime/debug"
 	"strings"
 	"testing"
 
 	"dxcluster/config"
+	"dxcluster/internal/testsupport"
 )
 
+// Heap counters cover the entire process. Use the saved test binary so work
+// from other tests cannot enter the measurement. A clean exit alone can also
+// mean that the selected child did not run.
 func TestPC92ColonFloodRejectsBeforeTokenAllocation(t *testing.T) {
+	code, output, stderr := testsupport.RunMain(t, "TestPC92ColonFloodAllocationChild", t.TempDir(), []string{"GOMAXPROCS=1"}, "measure")
+	if code != 0 || !strings.HasPrefix(output, "PC92 rejected colon flood within scratch bound\nPASS\n") {
+		t.Fatalf("allocation check failed (exit %d): %s%s", code, output, stderr)
+	}
+}
+
+func TestPC92ColonFloodAllocationChild(t *testing.T) {
+	if flag.Arg(0) != "measure" {
+		return
+	}
 	raw := "5W1AAA" + strings.Repeat(":", 65000)
 	previous := debug.SetGCPercent(-1)
 	defer debug.SetGCPercent(previous)
@@ -22,8 +38,9 @@ func TestPC92ColonFloodRejectsBeforeTokenAllocation(t *testing.T) {
 		t.Fatal("invalid entry shape accepted")
 	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 4096 {
-		t.Fatalf("colon flood allocated%d bytes before rejection", allocated)
+		t.Fatalf("colon flood allocated %d bytes before rejection", allocated)
 	}
+	fmt.Println("PC92 rejected colon flood within scratch bound")
 }
 
 func TestPC18WordFloodWithinFrameScratchCharge(t *testing.T) {

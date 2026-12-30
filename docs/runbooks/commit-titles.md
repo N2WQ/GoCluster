@@ -21,7 +21,8 @@ before pushing. Some Git operations skip commit-msg entirely.
 
 ## Check and enable
 
-Run from the repository root using Python 3.10+ and Git. On Linux use
+Run from the repository root using Python 3.10+ and Git. Main updates need
+Git with `--attr-source` support (tested with Git 2.43 and 2.56). On Linux use
 `python3` if needed. Windows fixtures use Git with `git hook run --to-stdin`.
 The checker has no external Python dependencies.
 
@@ -57,6 +58,30 @@ preserve both bundles, compare their contents to their manifests and restore
 the verified previous directory as `gocluster-titles` before retrying. Preserve
 independent hook edits and restore the original
 LFS hook before removing incomplete files.
+
+## Main whitespace check
+
+When updating an existing `refs/heads/main` on any remote, the hook checks
+the exact change from the remote's advertised commit to the proposed commit
+before checking maps or calling LFS. This covers newly added files, merges,
+multi-commit pushes, explicit commit IDs and force updates. Fixing an error
+in a later local commit is enough if the combined change is clean.
+
+For a pending commit, inspect `git diff --cached --check` after staging all
+intended files. For a rejected push, run the printed `git diff --check`
+command with both commit IDs. The hook uses Git defaults and attributes
+from the outgoing commit, so a local whitespace setting, edited attributes
+file or staged repair can give a different answer in the working directory.
+Include any repair in the commit you plan to send.
+
+If the old commit is unavailable, fetch the destination branch and review
+the new range before trying again. The whitespace check never fetches.
+Missing evidence, a failed check or a timeout blocks the entire push.
+Each Git command in this check has a 30-second limit. Diagnostics are
+limited to 8 KiB of Git output. Other branches, tags, deletions and the
+first creation of main have no such range requirement in the hook.
+Hosted push CI still requires a nonzero starting commit.
+See [ADR-0467](../decisions/ADR-0467-main-whitespace.md).
 
 ## Main code map check
 

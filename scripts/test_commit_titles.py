@@ -64,6 +64,43 @@ class Repository(unittest.TestCase):
 
 
 class Titles(Repository):
+    def test_main_range_rejected_before_maps(self):
+        # Start with an existing remote branch, as in a normal push to main.
+        self.git("push", "origin", "main")
+        base = self.git("rev-parse", "HEAD")
+        self.manage("install")
+        script = self.repo / "new.py"
+        script.write_bytes(b"if True: \n    pass\n\n")
+        self.git("add", "new.py")
+        self.git("commit", "-m", "test: add script")
+        self.git("commit", "--allow-empty", "-m", "test: clean last commit")
+        tip = self.git("rev-parse", "HEAD")
+        script.write_bytes(b"pass\n")
+        self.git("add", "new.py")
+        args = ["push", "origin", "main", "HEAD:refs/heads/other"]
+        self.git(*args, fail="new.py:1: trailing whitespace")
+        # The default user attributes file is independent of global gitconfig.
+        user = self.root / "xdg"
+        (user / "git").mkdir(parents=True)
+        (user / "git/attributes").write_bytes(b"*.py -whitespace\n")
+        self.env["XDG_CONFIG_HOME"] = str(user)
+        self.assertEqual(self.git("check-attr", "whitespace", "new.py"), b"new.py: whitespace: unset")
+        self.git("diff", "--check", base.decode(), tip.decode(), "--")
+        self.git(*args, fail="new.py:1: trailing whitespace")
+        # Local overrides and even a replacement object cannot hide the addition.
+        (self.repo / ".git/info").mkdir(exist_ok=True)
+        (self.repo / ".git/info/attributes").write_bytes(b"*.py -whitespace\n")
+        self.git("replace", "HEAD", base.decode())
+        self.git("-c", "core.whitespace=-trailing-space", *args, "--force",
+                 fail="new.py:3: new blank line at EOF")
+        self.assertEqual(self.git("ls-remote", "origin"), base + b"\trefs/heads/main")
+        self.assertEqual(self.git("rev-parse", "HEAD"), tip)
+        self.assertEqual(self.git("show", ":new.py"), b"pass")
+        self.git("replace", "-d", "HEAD")
+        self.git("commit", "-m", "fix: repair before publication")
+        # This minimal repo has no map inputs. A repaired range must reach maps.
+        self.git(*args, fail="Code maps:")
+
     def test_syntax(self):
         for title in ("fix: restore", "feat(prop_loro)!: adapt", "data(ised): refresh"):
             self.assertTrue(policy.valid(title.encode()))

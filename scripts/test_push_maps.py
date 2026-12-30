@@ -38,11 +38,41 @@ class MapPush(Repository):
         self.git("commit", "-m", message)
         return self.git("rev-parse", "HEAD").decode()
 
+    def test_force_update_uses_remote_base_and_outgoing_attributes(self):
+        sample = self.repo / "example/input.txt"
+        sample.write_bytes(b"old value \n")
+        common = self.save("test: historic sample")
+        sample.write_bytes(b"clean\n")
+        remote = self.save("fix: clean sample")
+        self.git("push", "origin", "main")
+        self.manage("install")
+        linked = self.root / "old checkout"
+        self.git("worktree", "add", "--detach", linked, common)
+        self.git("commit", "--allow-empty", "-m", "test: diverge", cwd=linked)
+        bad = self.git("rev-parse", "HEAD", cwd=linked).decode()
+        # The merge base already has the space. Only the advertised tip lacks it.
+        (linked / ".gitattributes").write_bytes(b"*.txt -whitespace\n")
+        self.git("add", ".gitattributes", cwd=linked)
+        self.git("push", "--force", "origin", bad + ":refs/heads/main",
+                 cwd=linked, fail="input.txt:1: trailing whitespace")
+        self.assertEqual(self.git("ls-remote", "origin", "main").split()[0], remote.encode())
+        # Conversely, the outgoing tree may have a real nested exception.
+        (linked / "example/.gitattributes").write_bytes(b"*.txt -whitespace\n")
+        self.git("add", "example/.gitattributes", cwd=linked)
+        self.git("commit", "-m", "test: allow spaces in samples", "--only",
+                 "example/.gitattributes", cwd=linked)
+        good = self.git("rev-parse", "HEAD", cwd=linked).decode()
+        (self.repo / ".git/info").mkdir(exist_ok=True)
+        (self.repo / ".git/info/attributes").write_bytes(b"*.txt whitespace\n")
+        self.git("push", "--force", "origin", good + ":refs/heads/main")
+        self.assertEqual(self.git("ls-remote", "origin", "main").split()[0], good.encode())
+
     def test_tip_is_independent_of_checkout_and_index(self):
         self.manage("install")
         linked = self.root / "linked"
         self.git("worktree", "add", "--detach", linked, self.good)
-        (self.repo / "example/new_test.go").write_text("package example\n")
+        # Commit LF on Windows too so the range reaches the stale-map check.
+        (self.repo / "example/new_test.go").write_bytes(b"package example\n")
         stale = self.save("test: omitted map")
         self.call("go", "run", "./cmd/codemap", "generate", "-all")
         self.git("add", "docs")
@@ -111,20 +141,28 @@ class MapPush(Repository):
         fake = self.root / "git-lfs"
         fake.write_bytes(b'#!/bin/sh\nprintf "%s\\n" "$@" >> record\ncat >> record\nexit 17\n')
         fake.chmod(0o755)
+        (self.repo / "bad.txt").write_bytes(b"first\r" + b"a" * 65536 + b" \n")
+        bad = self.save("test: incorrect whitespace")
+        (self.repo / "bad.txt").unlink()
         self.output.unlink()
         stale = self.save("test: remove output")
         self.env["GIT_EXEC_PATH"] = str(self.root)
         record = self.repo / "record"
-        for tip in (stale, self.good):
-            payload = (f"main {tip} refs/heads/main {'0'*40}\n"
+        for tip, before, reason in ((bad, self.good, b"bad.txt:1: trailing whitespace"),
+                                    (self.good, "f" * 40, b"main whitespace check failed"),
+                                    (stale, self.good, b"sample.md"),
+                                    (self.good, bad, None)):
+            payload = (f"main {tip} refs/heads/main {before}\n"
                        f"(delete) {'0'*40} refs/heads/old {stale}\n").encode()
             (self.repo / "refs.txt").write_bytes(payload)
             args = ["git", "hook", "run", "pre-push", "--to-stdin=refs.txt", "--", "origin", "url path"]
             if os.name != "nt":
                 args = [hook, "origin", "url path"]
             result = subprocess.run(args, cwd=self.repo, env=self.env, input=payload, capture_output=True)
-            if tip == stale:
-                self.assertIn(b"sample.md", result.stderr)
+            if reason:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(reason, result.stderr)
+                self.assertNotIn(b"a" * 256, result.stderr)
                 self.assertFalse(record.exists())
             else:
                 self.assertEqual(result.returncode, 17, result.stderr)

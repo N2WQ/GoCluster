@@ -2,12 +2,14 @@ package archive
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
 	"reflect"
 	"runtime"
 	"strings"
 	"testing"
 
+	"dxcluster/internal/testsupport"
 	"dxcluster/spot"
 )
 
@@ -73,7 +75,20 @@ func TestEncodingScratchOwnedResults(t *testing.T) {
 var encodingScratchAllocationWitness []byte
 var encodingScratchByteWitness byte
 
+// Heap counters cover the entire process. Use the saved test binary so work
+// from other tests cannot enter the measurement. A clean exit alone can also
+// mean that the selected child did not run.
 func TestEncodingScratchNoAllocations(t *testing.T) {
+	code, output, stderr := testsupport.RunMain(t, "TestEncodingScratchAllocationChild", t.TempDir(), []string{"GOMAXPROCS=1"}, "measure")
+	if code != 0 || !strings.HasPrefix(output, "archive measured zero allocations and sparse witness\nPASS\n") {
+		t.Fatalf("allocation check failed (exit %d): %s%s", code, output, stderr)
+	}
+}
+
+func TestEncodingScratchAllocationChild(t *testing.T) {
+	if flag.Arg(0) != "measure" {
+		return
+	}
 	// Keep unrelated event/category/string-normalization allocations out of
 	// this exact buffer contract. Whole-flush benchmarks include realistic work.
 	s := &spot.Spot{DXCallNorm: "K1ABC", DECallNorm: "N0XYZ", ModeNorm: "CW", BandNorm: "20m", ToxicityStatus: spot.ToxicitySafe}
@@ -106,6 +121,7 @@ func TestEncodingScratchNoAllocations(t *testing.T) {
 	}
 	encodingScratchAllocationWitness = nil
 	runtime.KeepAlive(buf)
+	fmt.Println("archive measured zero allocations and sparse witness")
 }
 
 func TestEncodingScratchMixedFlushes(t *testing.T) {
