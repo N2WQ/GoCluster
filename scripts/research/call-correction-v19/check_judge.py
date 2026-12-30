@@ -36,7 +36,7 @@ def m(a, tier, outcome, field, v):
 def o(field, v, side=None):
     def go(w): q = w['C']['ordinary']['ga']; (q[side] if side else q)[field] = v
     return go
-def t(a, k, y, v, x): 
+def t(a, k, y, v, x):
     def go(w): w['C']['contests']['x'][a][k][y][v] = x
     return go
 def ratio(f, v):

@@ -133,7 +133,7 @@ for raw,b,x,t,o,tm,n in rows:
         elif d<=2: lab='both confirmed, within 2'
         elif not any(lev(raw,q[2])<=2 for q in wrk(rn,b,t-180,t+180)): lab='L4'
         else: lab='confirmed, like a logged caller'
-    if n: 
+    if n:
         extra[lab or ('no active runner' if not N else 'several runners')]+=1
         if lab and lab.startswith('both conf'): extra['  of which renamed to the runner']+= no==truth
     if not lab: continue
