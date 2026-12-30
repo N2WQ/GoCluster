@@ -824,14 +824,29 @@ Example readings:
 
 ### Reading `SHOW PROP`
 
-`SHOW PROP <call|prefix|grid> [band] [mode]` uses the enabled SondaML prior.
-The shipped configuration enables it; older private YAML does not switch
-automatically. Disabled prior reports an unavailable outlook. Omitted mode
-defaults to CW. Forecasts compute on demand.
+`SHOW PROP <call|prefix|grid> [band] [mode]` uses SondaML on demand.
+It requires path reliability and an enabled `prop_prior_fallback`. Nodes
+without that section keep forecasts disabled. On upgrade, every enabled
+outlook includes 160m even if the live CW blend is off or absent.
+Try `SHOW PROP JO22 160m FT8`. A dot means the model predicts a closed
+hour. Distant 160m signals can be substantially stronger than predicted.
+
+The extra row can trigger the existing Telnet reading pause. For example,
+a node with five configured bands now sends ten lines for an all-band
+request. With the default threshold this pauses live spots for 30 seconds.
+Type `RESUME` to continue sooner. Missed spots are not replayed. The shipped
+grid already exceeded this threshold. JSON sessions skip automatic pauses.
+
+In **Path Predictions**, `160m outlook` counts windows since startup.
+Each 160m row counts once, including in the all-band grid. A ready window
+can contain only closed hours. For unavailable windows check the endpoint
+grids and cells. A failed window means the model returned an error. Check
+the clock and model inputs. These totals measure availability only.
+See [ADR-0465](decisions/ADR-0465-sondaml-160m-outlook.md).
 
 The target can be an explicit Maidenhead grid, a callsign found in the grid
 store, or a CTY-derived prefix/callsign center. With no band, the command
-queries all bands configured for the active provider. With no mode, it uses `CW`.
+shows 160m first, then the configured 80m–10m bands. The default mode is `CW`.
 CTY estimates describe representative coordinates, not verified station locations.
 New estimates remain persisted with derived provenance; reported locators take
 precedence. See the [CTY/grid rebuild procedure](runbooks/cty-grid-rebuild.md)

@@ -167,7 +167,13 @@ inspect user-visible diagnostics:
   effective SNR, closed forecast versus p50 class, and SNR-delta buckets.
   A miss only records the counter.
 
-- `SHOW PROP` defaults omitted mode to CW. It prints a band x hour grid: each
+- With SondaML enabled, `SHOW PROP JO22` starts with 160m and continues
+  through the configured 80m–10m bands. Try `SHOW PROP JO22 160m FT8`.
+  All modes use 1.836 MHz on 160m regardless of the live CW settings.
+  Long 160m paths can be stronger than forecast, even in a closed hour.
+  The Path Predictions panel counts 160m windows by outcome since startup.
+  See [ADR-0465](../../docs/decisions/ADR-0465-sondaml-160m-outlook.md).
+- `SHOW PROP` defaults omitted mode to CW. It prints a band by hour grid. Each
   cell is the merged path class glyph and `.` is a closed hour. With one band,
   `Both` is the merged path, `Hear` the target-to-user leg after `SET NOISE`,
   and `Heard` the user-to-target leg. Every hour is shown; p50 is not. The web

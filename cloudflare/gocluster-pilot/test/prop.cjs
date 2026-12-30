@@ -74,18 +74,20 @@ async function feedSpots(page) {
     const feed = record => cluster.session.feed(JSON.stringify(record) + "\n");
     records.filter(record => record[0] === "schema").forEach(feed);
     const sample = records.find(record => record[0] === "s");
-    for (const [index, [call, band, freq]] of [["JA1AAA", "20m", 14025], ["VK2BBB", "40m", 7025], ["ZS6CCC", "15m", 21025]].entries()) {
+    for (const [index, [call, band, freq, mode = "CW"]] of [
+      ["JA1AAA", "20m", 14025], ["VK2BBB", "40m", 7025], ["ZS6CCC", "15m", 21025], ["DL1DDD", "160m", 1840, "FT8"],
+    ].entries()) {
       const record = [...sample];
       record[1] = index + 1;
       record[2] = String(BigInt(Date.now() - 1000 * index) * 1_000_000n);
       record[3] = freq;
       record[5] = band;
-      record[6] = "CW";
+      record[6] = mode;
       record[18] = [call, ...sample[18].slice(1)];
       feed(record);
     }
   }, capture);
-  await page.waitForFunction(() => !cluster.spotTimer && cluster.sample.length >= 3);
+  await page.waitForFunction(() => !cluster.spotTimer && cluster.sample.length >= 4);
 }
 
 const closeDrawer = async page => {
@@ -110,6 +112,15 @@ test("an advertised node fills the 24-hour strip with classes, labels and toolti
   assert.deepEqual(labels.filter(Boolean), ["13", "16", "19", "22", "01", "04", "07", "10"]);
   assert.equal(await cells(page).nth(1).getAttribute("title"), "14Z Workable · you hear them Weak · they hear you Poor");
   assert.match(await strip(page).innerText(), /Next 24 hours on 20m CW/);
+});
+
+test("a 160m FT8 card requests its own band and shows the hourly outlook", async t => {
+  const page = await livePage(t);
+  await select(page, "DL1DDD");
+  await strip(page).and(page.locator(":not([aria-busy])")).waitFor();
+  assert.match(await page.evaluate(() => peer.sent[0]), /^SHOW PROP \S+ 160M FT8 ID P-[0-9A-Z-]+$/);
+  assert.match(await strip(page).innerText(), /Next 24 hours on 160m FT8/);
+  assert.equal(await cells(page).count(), 24);
 });
 
 test("strip cells follow the path ramp: 3:1 shapes, dashed hollow Closed, dotted Not rated and no red, in all four themes", async t => {
@@ -161,6 +172,8 @@ test("strip cells follow the path ramp: 3:1 shapes, dashed hollow Closed, dotted
 
 test("reopening uses the cache and a reconnect clears it", async t => {
   const page = await livePage(t);
+  // Keep both selections in the same half-hour weather window.
+  await page.clock.setFixedTime(new Date());
   await select(page, "JA1AAA");
   await strip(page).and(page.locator(":not([aria-busy])")).waitFor();
   await closeDrawer(page);
@@ -179,6 +192,8 @@ test("reopening uses the cache and a reconnect clears it", async t => {
 
 test("a grid change empties the cache, even for a reply already in flight", async t => {
   const page = await livePage(t);
+  // Expiry at :00 or :30 would also invalidate the unchanged-grid hit.
+  await page.clock.setFixedTime(new Date());
   await page.evaluate(() => cluster.refreshConfig());
   await select(page, "JA1AAA");
   await strip(page).and(page.locator(":not([aria-busy])")).waitFor();

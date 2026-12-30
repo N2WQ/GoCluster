@@ -63,6 +63,11 @@ func TestCW160BlendLiveRouting(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := cw160Server(t, tc.enabled)
+			s.nowFn = func() time.Time { return at }
+			resp, _, handled := s.handleShowPropCommand(testShowPropClient("FN42", "QUIET"), "SHOW PROP JN58 160M CW")
+			if !handled || !strings.Contains(resp, "\nBoth ") {
+				t.Fatalf("missing 160m outlook before live rating: %s", resp)
+			}
 			got := cw160Rate(s, tc.reports, tc.minimum, at)
 			class := pathClassFromPrediction(got)
 			if got.result.Source != tc.source || (tc.source == pathreliability.SourceNative160) != (class == filter.PathClassClosed) {

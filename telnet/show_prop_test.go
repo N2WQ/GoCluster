@@ -65,6 +65,7 @@ func FuzzParseShowPropCommand(f *testing.F) {
 		"SHOW PROP",
 		"SHOW PROP IT9 20m 40m FT8",
 		"SHOW PROP IT9 20m FT8 ID X1",
+		"SHOW PROP JO22 160m FT8 ID T2",
 		"SHOW PROP ID ID ID ID",
 	} {
 		f.Add(seed)
@@ -138,6 +139,9 @@ func TestShowPropGridMultiBandGolden(t *testing.T) {
 			"15m": pathreliability.VOACAPForecastWindowBusy,
 		},
 		windows: map[string]pathreliability.VOACAPCachedForecastWindow{
+			"160m": {Records: []pathreliability.VOACAPCachedForecast{
+				exactShowPropForecast(22, -31, 0, 0), exactShowPropForecast(23, -5, 0, 0),
+			}},
 			// 40m starts an hour later and wraps past midnight: cells stay under their hours.
 			"40m": {Records: []pathreliability.VOACAPCachedForecast{
 				exactShowPropForecast(23, 5, 0, 0), exactShowPropForecast(0, -5, 0, 0),
@@ -159,6 +163,7 @@ func TestShowPropGridMultiBandGolden(t *testing.T) {
 	want := "PROP FN31 -> FN32  FN32 (grid)\n" +
 		"CW  noise suburban\n" +
 		"UTC   22 23 00 01 02 03\n" +
+		"160m   .  M\n" +
 		"40m       H  M  L  U  .\n" +
 		"20m    .  H\n" +
 		"20m   Refresh failed; showing cached rows.\n" +
@@ -292,15 +297,16 @@ func TestShowPropGridStoreAndCTYTargets(t *testing.T) {
 
 func TestShowPropSSBNormalizesPerBand(t *testing.T) {
 	requireH3Mappings(t)
-	cfg := showPropTestConfig(24, 7.15, 14.1)
+	cfg := showPropTestConfig(24, 14.1, 7.15)
 	fallback := &fakeShowPropFallback{cfg: cfg}
 	server := newShowPropTestServer(cfg, fallback, time.Date(2026, time.June, 8, 18, 0, 0, 0, time.UTC))
 	resp, _, _ := server.handleShowPropCommand(testShowPropClient("FN31", "QUIET"), "SHOW PROP FN32 SSB")
 	if !strings.Contains(resp, "\nSSB  noise quiet\n") {
 		t.Fatalf("expected generic SSB mode in header:\n%s", resp)
 	}
-	if len(fallback.requests) != 2 || fallback.requests[0].Band != "40m" || fallback.requests[0].Mode != "LSB" ||
-		fallback.requests[1].Band != "20m" || fallback.requests[1].Mode != "USB" {
+	if len(fallback.requests) != 3 || fallback.requests[0].Band != "160m" || fallback.requests[0].Mode != "LSB" ||
+		fallback.requests[1].Band != "20m" || fallback.requests[1].Mode != "USB" ||
+		fallback.requests[2].Band != "40m" || fallback.requests[2].Mode != "LSB" {
 		t.Fatalf("unexpected SSB band modes: %+v", fallback.requests)
 	}
 }
@@ -361,7 +367,7 @@ func TestShowPropMachineStatusesAndErrors(t *testing.T) {
 	for _, tc := range []struct{ line, want string }{
 		{"SHOW PROP FN32 20M ID X_1", `["prop",null,null,{"code":"bad_id","message":"ID must be 1-32 letters, digits or hyphens."}]`},
 		{"SHOW PROP FN32 CW ID X1", `["prop","X1",null,{"code":"bad_band","message":"Unsupported SHOW PROP band: CW"}]`},
-		{"SHOW PROP FN32 40M ID X1", `["prop","X1",null,{"code":"bad_band","message":"Unsupported SHOW PROP band: 40m\nSupported: 20m"}]`},
+		{"SHOW PROP FN32 40M ID X1", `["prop","X1",null,{"code":"bad_band","message":"Unsupported SHOW PROP band: 40m\nSupported: 160m, 20m"}]`},
 		{"SHOW PROP FN32 20M ZZZ ID X1", `["prop","X1",null,{"code":"bad_mode","message":"Unsupported mode for SHOW PROP: ZZZ\nSupported: `},
 		{"SHOW PROP ?? 20M ID X1", `["prop","X1",null,{"code":"bad_target","message":"Could not resolve target grid for ??."}]`},
 		{"SHOW PROP ID 20M ID X1", `["prop","X1",null,{"code":"bad_target","message":"Could not resolve target grid for ID."}]`},
@@ -524,7 +530,7 @@ func TestShowPropMachineRecordOverJSONSession(t *testing.T) {
 	cfg := showPropTestConfig(24, 14.1)
 	now := time.Now().UTC()
 	fallback := &fakeShowPropFallback{cfg: cfg, windows: map[string]pathreliability.VOACAPCachedForecastWindow{
-		"20m": {WindowStartUTC: now.Truncate(time.Hour), Records: []pathreliability.VOACAPCachedForecast{exactShowPropForecast(now.Hour(), 1, 1, 1)}},
+		"160m": {WindowStartUTC: now.Truncate(time.Hour), Records: []pathreliability.VOACAPCachedForecast{exactShowPropForecast(now.Hour(), 1, 1, 1)}},
 	}}
 	s := newHandshakeTranscriptServerWithOptions(t, func(o *ServerOptions) {
 		o.Transport, o.EchoMode, o.LoginGreeting = "native", "server", "READY\n"
@@ -579,13 +585,14 @@ func TestShowPropMachineRecordOverJSONSession(t *testing.T) {
 		t.Fatalf("bad_id record %s", f)
 	}
 	send("SET GRID FN31")
-	send("SHOW PROP FN32 20M ID R2")
+	send("SHOW PROP FN32 160M FT8 ID R2")
 	for {
 		f := jsonWireRecord(t, r, peekKind(t, r))
 		if string(f[0]) != `"prop"` {
 			continue
 		}
-		if string(f[1]) != `"R2"` || !strings.Contains(string(f[2]), `"status":"ready"`) || !strings.Contains(string(f[2]), `"eff":"HIGH"`) {
+		if string(f[1]) != `"R2"` || !strings.Contains(string(f[2]), `"band":"160m","mode":"FT8"`) ||
+			!strings.Contains(string(f[2]), `"status":"ready"`) || !strings.Contains(string(f[2]), `"eff":"HIGH"`) {
 			t.Fatalf("ready record %s", f)
 		}
 		break

@@ -337,12 +337,12 @@ func showPropTargetFromGrid(input string, grid string, source string) (showPropT
 func showPropBands(raw string, cfg pathreliability.Config) ([]string, string) {
 	if strings.TrimSpace(raw) != "" {
 		band := spot.NormalizeBand(raw)
-		if _, ok := cfg.FallbackCenterFrequencyMHz(band); !ok {
-			return nil, fmt.Sprintf("Unsupported SHOW PROP band: %s\nSupported: %s\n", band, strings.Join(cfg.FallbackBands(), ", "))
+		if _, ok := cfg.OutlookCenterFrequencyMHz(band); !ok {
+			return nil, fmt.Sprintf("Unsupported SHOW PROP band: %s\nSupported: %s\n", band, strings.Join(cfg.OutlookBands(), ", "))
 		}
 		return []string{band}, ""
 	}
-	bands := cfg.FallbackBands()
+	bands := cfg.OutlookBands()
 	if len(bands) == 0 {
 		return nil, "No propagation fallback bands are configured.\n"
 	}
@@ -352,7 +352,7 @@ func showPropBands(raw string, cfg pathreliability.Config) ([]string, string) {
 func normalizeShowPropModeForBand(mode string, band string, cfg pathreliability.Config) (string, bool) {
 	mode = spot.CanonicalMode(mode)
 	if mode == "SSB" {
-		if freq, ok := cfg.FallbackCenterFrequencyMHz(band); ok {
+		if freq, ok := cfg.OutlookCenterFrequencyMHz(band); ok {
 			mode = spot.NormalizeVoiceMode(mode, freq*1000)
 		}
 	}

@@ -631,9 +631,11 @@ The web console shows the same summary as a "Heard in" chip, an ear on DX
 calls whose country heard you on that band, and a Heard me block in the
 single-band Openings rail.
 
-Ask for a point-to-point propagation outlook. The shipped configuration uses
-the built-in SondaML model. A node can also disable forecasts. Omitted mode
-defaults to CW. The reply is a band x hour grid; every hour is shown:
+Ask for a point-to-point propagation outlook. With SondaML enabled, try
+`SHOW PROP JO22 160m FT8` or `SHOW PROP JO22` for all bands in CW.
+The shipped grid covers ten bands from 160m through 10m. A dot marks a
+predicted closed hour. Distant 160m signals can be stronger than predicted.
+Here is a single-band outlook.
 
 ```text
 > SHOW PROP IT9 20m

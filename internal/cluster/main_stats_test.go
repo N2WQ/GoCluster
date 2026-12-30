@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"dxcluster/dxsummit"
+	"dxcluster/pathreliability"
 	"dxcluster/pskreporter"
 	"dxcluster/spot"
 	"dxcluster/stats"
@@ -169,6 +170,15 @@ func buildDashboardSnapshotWithTracker(tracker *stats.Tracker) ui.Snapshot {
 		nil,
 		"n/a",
 	)
+}
+
+func TestFormatPropPriorOutlook160(t *testing.T) {
+	lines := formatPropPriorLines(pathreliability.PropPriorFallbackSnapshot{
+		Outlook160Ready: 123, Outlook160Unavailable: 4, Outlook160Failed: 5,
+	})
+	if !strings.Contains(strings.Join(lines, "\n"), "160m outlook[-]: ready=123 unavailable=4 failed=5") {
+		t.Fatalf("160m outlook counters missing or mislabeled: %v", lines)
+	}
 }
 
 func TestFormatPathLinesWithoutPropPriorRendersNA(t *testing.T) {

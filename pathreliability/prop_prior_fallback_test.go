@@ -334,17 +334,25 @@ func TestPropPriorFallbackBoundedCacheChurnAndConcurrency(t *testing.T) {
 					return
 				}
 				if i%25 == 0 {
+					if i%50 == 0 {
+						req.Band = "160m"
+					}
 					w, st := fb.CheckForecastWindowWait(req, now, 50*time.Millisecond)
 					if st != VOACAPForecastWindowReady || len(w.Records) != 24 {
 						t.Errorf("concurrent CheckForecastWindowWait failed: st=%v len=%d", st, len(w.Records))
 						return
 					}
+					fb.Snapshot(now)
+					fb.StatsSnapshot()
 				}
 			}
 		}(g)
 	}
 	wg.Wait()
 	close(stop)
+	if got := fb.Snapshot(now).Outlook160Ready; got != 8 {
+		t.Fatalf("ready 160m windows=%d, want two per reader", got)
+	}
 }
 
 func TestPropPriorEndpointIdentity(t *testing.T) {

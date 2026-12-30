@@ -230,27 +230,49 @@ separate solar-darkness fallback, and 6m remains live-evidence only.
 
 Current releases have removed runtime VOACAP. A legacy enabled
 `voacap_fallback` configuration fails startup; a disabled legacy mapping is
-ignored with a warning. `SHOW PROP <call|prefix|grid> [band] [mode]` uses
-SondaML when enabled, starts at the current UTC hour, and defaults to CW.
-Forecasts and path glyphs are estimates, not QSO guarantees.
-The outlook uses the configured horizon (24 hours in the shipped config)
-and prints a band x hour grid of merged classes, with `.` for closed hours.
-With one band, `Hear` is the DX-to-user receive leg after the noise penalty,
-`Heard` the user-to-DX leg, and `Both` their configured merge. Every hour is
-shown; live p50 is not shown. See
-[ADR-0427](../../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md). The on-demand outlook is independent of the live spot-rating cache and
-does not populate it. Later rows assume current space weather relaxes toward typical levels at
-historically measured rates; the outlook does not forecast new storms or
-solar-wind arrivals, and its uncertainty grows with hours ahead. When weather
-feeds are late, the current-hour row can differ from live spot ratings:
-slightly when a feed is minutes to an hour late, by several dB during storms
-or when a feed is hours stale. See
+ignored with a warning.
+
+### Reading the hourly outlook
+
+`SHOW PROP <call|prefix|grid> [band] [mode]` uses SondaML without live spot
+reports. With path reliability and SondaML enabled, `SHOW PROP JO22` shows
+160m first, followed by the configured 80m–10m bands. The mode defaults to
+CW. To see just 160m, try `SHOW PROP JO22 160m CW` or `SHOW PROP JO22 160m FT8`.
+The web console uses the same single-band outlook on a spot's card.
+
+Columns start at the current UTC hour and cover the configured horizon
+(24 hours by default). With one band, `Hear` shows how well you might hear
+the DX after applying `SET NOISE`, `Heard` shows how well the DX might hear
+you, and `Both` combines the two. With all bands, each row shows the combined
+rating. A dot (`.`) means the model predicts a closed path. **On 160m the
+model can substantially underestimate signals from distant stations.**
+It can still be worth listening during an hour marked closed.
+
+The 160m outlook uses a fixed 1.836 MHz for every supported mode. It works
+independently of the live CW blend and the sunlight fallback. Requests leave
+the live spot-rating cache untouched. See
+[ADR-0465](../../docs/decisions/ADR-0465-sondaml-160m-outlook.md) and
+[ADR-0427](../../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md).
+
+Later hours assume current space weather relaxes toward typical levels at
+historically measured rates. Uncertainty grows with time because the outlook
+cannot predict new storms or solar-wind arrivals. When weather feeds are
+late, the current-hour estimate can differ from live spot ratings. The
+difference can reach several dB during storms or when a feed is hours stale. See
 [ADR-0426](../../docs/decisions/ADR-0426-show-prop-projected-space-weather.md).
 
-160m CW paths with recent reports, but too few for a live rating, blend those
-reports with SondaML (`prop_prior_fallback.cw_160m`). At least one report must
-be recent CW. The rating runs from UNLIKELY to HIGH and is never CLOSED, because
-somebody just heard CW on that path. A Workable or Favorable 160m CW rating can reflect recent reception between your
+The **Path Predictions** panel shows `160m outlook` totals since startup.
+Each 160m forecast window counts once as `ready`, `unavailable` or `failed`,
+even when an all-band request covers 24 hours. These totals track whether
+the model returned a window. They say nothing about forecast accuracy.
+
+### Live 160m ratings
+
+With the shipped settings, GoCluster blends recent reports with SondaML
+when there are too few reports for a live 160m CW rating
+(`prop_prior_fallback.cw_160m`). At least one recent report must be CW.
+This blend can rate the path from UNLIKELY to HIGH. It never returns CLOSED.
+A Workable or Favorable rating can reflect recent reception between your
 surrounding area and the DX region. It may incorporate reports from other modes
 and the reverse direction. Actual reception depends on your station, local
 noise, antennas and the individual DX station.
@@ -262,6 +284,8 @@ sufficiently dark path can produce LOW. Unknown geometry remains insufficient.
 It is not a signal-strength prediction and cannot produce HIGH or MEDIUM.
 `PATH=CLOSED` and `PATH=UNLIKELY` are distinct; select both with
 `PATH=UNLIKELY,CLOSED`. Beacon predictions use the receive leg only.
+
+### Reading live path diagnostics
 
 `SET DIAG PATH` may show `ppcap`, `ppaln`, `ppup` or `ppop` for prior-only
 closed, sparse-aligned, gated sparse-upgrade or no-p50 open results, alongside
@@ -365,7 +389,7 @@ The system is highly configurable (see [path_reliability.yaml](path_reliability.
 - **Receiver contribution caps**: Whether capped receiver evidence is off, shadowed, or enforced, how many receiver slots are tracked in fine/coarse buckets, and how many decayed effective observations one receiver can contribute per bucket
 - **Sparse-path Bayesian fusion** (`prop_prior_fallback.bayesian_fusion`): When live evidence is fresh but below the live sample floor (including below a user's `SET PATHSAMPLES` override and on sparse beacon RX-only paths), fuses the SondaML prior `(SNR, sigma)` with the sparse live median (`p50`) weighted by receiver diversity (using admitted support in enforce mode, raw usable support in off/shadow). Well-observed live paths remain 100% pure live; empty or stale paths remain on the prior-only rules. `SET DIAG PATH` tags fused paths as `ppbay|post|p50/prior` (or `ppbayc|...` when posterior is closed; prefixed with `b` for beacon RX). Setting `bayesian_fusion.enabled: false` restores the discrete fallback after restart; configuration is loaded at startup.
 
-- **160m CW blend** (`prop_prior_fallback.cw_160m`): `sparse_blend_enabled` turns it on, `obs_sigma_db` sets how much live reports count against the model (smaller trusts reports more), and `center_frequency_mhz` is the 160m model frequency. It uses the receiver correlation and prior limits from `bayesian_fusion`. Turning off `bayesian_fusion` or `prop_prior_fallback` also turns it off. `SET DIAG PATH` shows `cw160|blend|p50/model`. Omit the block or set `sparse_blend_enabled: false`, then restart, to return to the sunlight rule.
+- **160m CW blend** (`prop_prior_fallback.cw_160m`): `sparse_blend_enabled` turns it on, `obs_sigma_db` sets how much live reports count against the model (smaller trusts reports more), and `center_frequency_mhz` sets the model frequency for the live CW blend only. It uses the receiver correlation and prior limits from `bayesian_fusion`. Turning off `bayesian_fusion` or `prop_prior_fallback` also turns it off. `SET DIAG PATH` shows `cw160|blend|p50/model`. Omit the block or set `sparse_blend_enabled: false`, then restart, to return to the sunlight rule.
 
 ## The Bottom Line
 

@@ -4481,6 +4481,8 @@ func formatPropPriorLines(snap pathreliability.PropPriorFallbackSnapshot) []stri
 			sw.Features.Vsw3h,
 			sourceLabel,
 		),
+		fmt.Sprintf("[yellow]160m outlook[-]: ready=%d unavailable=%d failed=%d",
+			snap.Outlook160Ready, snap.Outlook160Unavailable, snap.Outlook160Failed),
 	}
 }
 

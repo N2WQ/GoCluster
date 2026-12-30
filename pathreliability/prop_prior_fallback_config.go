@@ -548,6 +548,28 @@ func (c Config) FallbackForecastHours() int {
 	return 0
 }
 
+// OutlookBands puts 160m ahead of the configured bands for SHOW PROP only.
+// The live fallback has no general 160m slot (ADR-0465).
+func (c Config) OutlookBands() []string {
+	if !c.Enabled || !c.PropPriorFallbackActive() {
+		return nil
+	}
+	return append([]string{"160m"}, c.FallbackBands()...)
+}
+
+// OutlookCenterFrequencyMHz resolves the same band for command admission,
+// sideband selection and hourly inference. FR was trained at 1.836 MHz on
+// 160m. The optional live CW blend has a separate frequency and eligibility.
+func (c Config) OutlookCenterFrequencyMHz(band string) (float64, bool) {
+	if !c.Enabled || !c.PropPriorFallbackActive() {
+		return 0, false
+	}
+	if normalizeBand(band) == "160m" {
+		return 1.836, true
+	}
+	return c.FallbackCenterFrequencyMHz(band)
+}
+
 // FallbackBands returns the ordered band list for the active fallback engine.
 func (c Config) FallbackBands() []string {
 	if c.PropPriorFallbackActive() {

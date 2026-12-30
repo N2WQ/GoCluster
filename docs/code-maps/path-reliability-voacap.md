@@ -2,7 +2,7 @@
 # Code Map: Path Reliability And VOACAP
 
 - Map ID: `path-reliability-voacap`
-- Source fingerprint: `1d05607859f1e5a0`
+- Source fingerprint: `55c67cc93f4adc00`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map path-reliability-voacap`
 - Check: `go run ./cmd/codemap check -map path-reliability-voacap`
@@ -14,7 +14,7 @@
 | `dxcluster/internal/propprior` | `internal/propprior` | 4 | 7 |
 | `dxcluster/internal/propprior/feed` | `internal/propprior/feed` | 5 | 4 |
 | `dxcluster/internal/solarpath` | `internal/solarpath` | 3 | 1 |
-| `dxcluster/pathreliability` | `pathreliability` | 33 | 64 |
+| `dxcluster/pathreliability` | `pathreliability` | 33 | 65 |
 | `dxcluster/solarweather` | `solarweather` | 9 | 8 |
 
 ## In-Scope Package Edges
@@ -156,6 +156,7 @@ Test files:
 - `pathreliability/population_selection_test.go`
 - `pathreliability/prop_prior_fallback_test.go`
 - `pathreliability/prop_prior_feeds_config_test.go`
+- `pathreliability/prop_prior_outlook_test.go`
 - `pathreliability/receiver_test.go`
 - `pathreliability/recent_receiver_units_test.go`
 - `pathreliability/recent_support_accounting_test.go`
@@ -214,6 +215,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0465](../decisions/ADR-0465-sondaml-160m-outlook.md) | Accepted | 2026-12-30 | pathreliability, SHOW PROP, Path Predictions | `area:pathreliability, path:pathreliability` |
 | [ADR-0464](../decisions/ADR-0464-sondaml-fr.md) | Accepted | 2026-12-29 | SondaML, path ratings, replay | `path:internal/propprior` |
 | [ADR-0453](../decisions/ADR-0453-160m-cw-sparse-blend.md) | Accepted | 2026-12-22 | pathreliability, telnet, config, prop_loro | `area:pathreliability, path:pathreliability` |
 | [ADR-0443](../decisions/ADR-0443-path-colours-follow-voacap.md) | Accepted | 2026-12-20 | console, ui | `path:pathreliability` |

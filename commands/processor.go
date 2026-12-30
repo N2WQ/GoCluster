@@ -424,11 +424,11 @@ func buildHelpCatalog(dialect string, dedupeHelp DedupeHelpConfig, whoSpotsMeHel
 		[]string{"SHOW PROP <call|prefix|grid> [band] [mode]"},
 		[]string{"SH PROP", "SHOW/PROP", "SH/PROP"},
 		[]string{
-			"Set your station grid with SET GRID before running this command.",
-			"The server needs path reliability and a propagation forecast enabled.",
-			"Outlooks are computed on demand by SondaML.",
-			"The outlook uses your SET NOISE setting. The default mode is CW.",
-			"Rows are bands and columns are UTC hours; . marks a closed hour.",
+			"Use SET GRID first. Path reliability and SondaML must be enabled.",
+			"On-demand forecasts use SET NOISE and no live spots. The default mode is CW.",
+			"160m comes first if you omit the band. Try SHOW PROP JO22 160m FT8.",
+			"Rows are bands. Columns are UTC hours. A dot (.) means predicted closed.",
+			"Signals on long 160m paths can be much stronger than predicted.",
 			"With a band, Hear is you hearing them and Heard is them hearing you.",
 		},
 	)

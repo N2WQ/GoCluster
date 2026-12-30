@@ -346,7 +346,11 @@ VOACAP decisions and measurements remain in the decision records.
 
 `SHOW PROP <call|prefix|grid> [band] [mode]` uses the enabled SondaML prior
 for the configured HF outlook horizon (24 hours in the shipped config),
-with CW as the default mode. It computes on demand
+with CW as the default mode. `OutlookBands` prepends 160m to the configured
+bands. `OutlookCenterFrequencyMHz` uses 1.836 MHz for every mode on 160m,
+independent of the live CW blend. Keep the nine slots for ordinary live
+fallback separate. See [ADR-0465](../docs/decisions/ADR-0465-sondaml-160m-outlook.md).
+The outlook computes on demand
 (the JSON record reports `"engine":"propprior"`); its reciprocal live-spot
 cache is separate.
 See [ADR-0393](../docs/decisions/ADR-0393-sondaml-live-cache-isolation.md).

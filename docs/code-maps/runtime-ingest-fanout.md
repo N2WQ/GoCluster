@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `13e63c3511fd0b49`
+- Source fingerprint: `ac5670b6072e551d`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -1180,6 +1180,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0465](../decisions/ADR-0465-sondaml-160m-outlook.md) | Accepted | 2026-12-30 | pathreliability, SHOW PROP, Path Predictions | `path:telnet` |
 | [ADR-0462](../decisions/ADR-0462-peer-copies-share-one-flood-charge.md) | Accepted | 2026-12-28 | Shared ingest, peer spots, diagnostics | `area:peer, path:internal/cluster, path:peer` |
 | [ADR-0460](../decisions/ADR-0460-faithful-peer-spot-forwarding.md) | Accepted | 2026-12-28 | Peer relay, local publication, license checks | `area:peer, path:internal/cluster, path:peer` |
 | [ADR-0459](../decisions/ADR-0459-inbound-peer-address-checks.md) | Accepted | 2026-12-28 | Peer admission, DNS refresh, peer log | `area:peer, path:peer` |

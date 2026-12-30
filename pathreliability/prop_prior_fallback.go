@@ -29,15 +29,18 @@ const (
 // PropPriorFallbackSnapshot captures bounded runtime telemetry for the Overview
 // panel and operator diagnostics.
 type PropPriorFallbackSnapshot struct {
-	CacheEntries    int
-	CacheCapacity   int
-	CacheHits       uint64
-	CacheMisses     uint64
-	CacheEvictions  uint64
-	InvalidRequests uint64
-	NonFiniteErrors uint64
-	SpaceWeatherGen uint64
-	SpaceWeather    propprior.SpaceWeatherSnapshot
+	CacheEntries          int
+	CacheCapacity         int
+	CacheHits             uint64
+	CacheMisses           uint64
+	CacheEvictions        uint64
+	InvalidRequests       uint64
+	NonFiniteErrors       uint64
+	Outlook160Ready       uint64
+	Outlook160Unavailable uint64
+	Outlook160Failed      uint64
+	SpaceWeatherGen       uint64
+	SpaceWeather          propprior.SpaceWeatherSnapshot
 }
 
 type propPriorCacheKey struct {
@@ -248,10 +251,13 @@ type PropPriorFallback struct {
 	statsInvalidReasons [VOACAPInvalidRequestReasonCount]atomic.Int64
 
 	// Cumulative runtime counters (Overview / Snapshot).
-	totalHits      atomic.Uint64
-	totalMisses    atomic.Uint64
-	totalInvalid   atomic.Uint64
-	totalNonFinite atomic.Uint64
+	totalHits             atomic.Uint64
+	totalMisses           atomic.Uint64
+	totalInvalid          atomic.Uint64
+	totalNonFinite        atomic.Uint64
+	outlook160Ready       atomic.Uint64
+	outlook160Unavailable atomic.Uint64
+	outlook160Failed      atomic.Uint64
 }
 
 // NewPropPriorFallback builds a pure-Go PropPriorFallback engine. Callers pass
@@ -407,7 +413,28 @@ func (f *PropPriorFallback) CheckForecastWindowWait(req VOACAPClosedRequest, now
 	if f == nil || f.model == nil {
 		return VOACAPCachedForecastWindow{}, VOACAPForecastWindowUnavailable
 	}
-	_, freqMHz, tx, rx, reason := f.validateRequest(req)
+	freqMHz, ok := f.cfg.OutlookCenterFrequencyMHz(req.Band)
+	if !ok {
+		return VOACAPCachedForecastWindow{}, VOACAPForecastWindowUnavailable
+	}
+	window, status := f.forecastWindow(req, freqMHz, now)
+	// Both entry points reach here once per accepted band, independent of
+	// horizon length. These totals measure provider health, not accuracy.
+	if normalizeBand(req.Band) == "160m" {
+		switch status {
+		case VOACAPForecastWindowReady:
+			f.outlook160Ready.Add(1)
+		case VOACAPForecastWindowUnavailable:
+			f.outlook160Unavailable.Add(1)
+		case VOACAPForecastWindowFailed:
+			f.outlook160Failed.Add(1)
+		}
+	}
+	return window, status
+}
+
+func (f *PropPriorFallback) forecastWindow(req VOACAPClosedRequest, freqMHz float64, now time.Time) (VOACAPCachedForecastWindow, VOACAPForecastWindowStatus) {
+	tx, rx, reason := parsePropPriorEndpoints(req)
 	if reason != VOACAPInvalidRequestReasonNone {
 		return VOACAPCachedForecastWindow{}, VOACAPForecastWindowUnavailable
 	}
@@ -491,15 +518,18 @@ func (f *PropPriorFallback) Snapshot(now time.Time) PropPriorFallbackSnapshot {
 		evictions += f.cw160Cache.evictions.Load()
 	}
 	return PropPriorFallbackSnapshot{
-		CacheEntries:    int(entries),
-		CacheCapacity:   capacity,
-		CacheHits:       f.totalHits.Load(),
-		CacheMisses:     f.totalMisses.Load(),
-		CacheEvictions:  evictions,
-		InvalidRequests: f.totalInvalid.Load(),
-		NonFiniteErrors: f.totalNonFinite.Load(),
-		SpaceWeatherGen: sw.Generation,
-		SpaceWeather:    sw,
+		CacheEntries:          int(entries),
+		CacheCapacity:         capacity,
+		CacheHits:             f.totalHits.Load(),
+		CacheMisses:           f.totalMisses.Load(),
+		CacheEvictions:        evictions,
+		InvalidRequests:       f.totalInvalid.Load(),
+		NonFiniteErrors:       f.totalNonFinite.Load(),
+		Outlook160Ready:       f.outlook160Ready.Load(),
+		Outlook160Unavailable: f.outlook160Unavailable.Load(),
+		Outlook160Failed:      f.outlook160Failed.Load(),
+		SpaceWeatherGen:       sw.Generation,
+		SpaceWeather:          sw,
 	}
 }
 

@@ -694,8 +694,20 @@ func TestHelpPathGlyphLegendUsesConfiguredSymbols(t *testing.T) {
 			}
 		}
 		prop := p.ProcessCommandForClient("HELP SHOW PROP", "N2WQ", "", nil, dialect)
-		if !strings.Contains(prop, "Outlooks are computed on demand by SondaML.") {
-			t.Fatalf("dialect %s: missing forecast guidance in %q", dialect, prop)
+		for _, want := range []string{
+			"Path reliability and SondaML must be enabled.",
+			"On-demand forecasts use SET NOISE and no live spots.",
+			"160m comes first if you omit the band.",
+			"SHOW PROP JO22 160m FT8",
+			"Signals on long 160m paths can be much stronger than predicted.",
+		} {
+			if !strings.Contains(prop, want) {
+				t.Fatalf("dialect %s: missing forecast guidance %q in %q", dialect, want, prop)
+			}
+		}
+		// The row count affects automatic read pauses on human connections.
+		if rows := strings.Count(strings.TrimSuffix(prop, "\n"), "\n") + 1; rows != 10 {
+			t.Fatalf("dialect %s: HELP SHOW PROP has %d rows, want 10", dialect, rows)
 		}
 	}
 }
@@ -957,7 +969,7 @@ func TestHelpEntriesGoDialect(t *testing.T) {
 		{"SHOW DX", []string{"SHOW DX - Alias of SHOW MYDX (stored history)", "Usage: SHOW DX [count]"}},
 		{"SHOW MYDX", []string{"SHOW MYDX - Show filtered spot history", "stored spots"}},
 		{"SHOW DXCC", []string{"SHOW DXCC - Look up DXCC/ADIF and zones", "other prefixes"}},
-		{"SHOW PROP", []string{"SHOW PROP - Show point-to-point propagation outlook", "Usage: SHOW PROP <call|prefix|grid> [band] [mode]", "The default mode is CW", "Outlooks are computed on demand by SondaML.", "Rows are bands and columns are UTC hours; . marks a closed hour.", "With a band, Hear is you hearing them and Heard is them hearing you."}},
+		{"SHOW PROP", []string{"SHOW PROP - Show point-to-point propagation outlook", "Usage: SHOW PROP <call|prefix|grid> [band] [mode]", "The default mode is CW", "160m comes first if you omit the band.", "Rows are bands. Columns are UTC hours. A dot (.) means predicted closed.", "With a band, Hear is you hearing them and Heard is them hearing you."}},
 		{"SHOW BUILD", []string{"SHOW BUILD - Show binary build metadata", "Usage: SHOW BUILD"}},
 		{"SHOW OWN", []string{"SHOW OWN - Show your login and baseline own call", "Usage: SHOW OWN"}},
 		{"WHOSPOTSME", []string{"WHOSPOTSME - Show recent spotter countries", "Usage: WHOSPOTSME [band]"}},

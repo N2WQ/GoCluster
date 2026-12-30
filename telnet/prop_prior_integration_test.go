@@ -137,7 +137,7 @@ func TestShowPropWithPropPriorFallbackInstant24hAndHeader(t *testing.T) {
 		t.Fatalf("NewPropPriorFallback: %v", err)
 	}
 
-	now := time.Date(2026, 3, 21, 16, 15, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 31, 23, 42, 15, 0, time.UTC)
 	server := &Server{
 		pathPredictor:      pathreliability.NewPredictor(cfg, []string{"80m", "40m", "20m", "15m", "10m"}),
 		pathClosedFallback: fb,
@@ -172,13 +172,33 @@ func TestShowPropWithPropPriorFallbackInstant24hAndHeader(t *testing.T) {
 	if !handled {
 		t.Fatalf("SHOW PROP all-band not handled")
 	}
-	if !strings.Contains(respAll, "\n10m  ") || strings.Contains(respAll, "Still computing") {
+	checkShowPropLines(t, respAll)
+	allLines := strings.Split(respAll, "\n")
+	if len(allLines) < 14 || !strings.HasPrefix(allLines[3], "160m ") || !strings.HasPrefix(allLines[12], "10m ") {
 		t.Fatalf("unexpected all-band propprior SHOW PROP response:\n%s", respAll)
 	}
-	// Unsupported 160m band reports SHOW PROP supported HF bands cleanly.
+	for _, row := range allLines[3:13] {
+		if len(row) != 77 || len(strings.Fields(row)) != 25 {
+			t.Fatalf("incomplete 24-hour outlook: %q", row)
+		}
+	}
 	resp160, _, handled := server.handleShowPropCommand(client, "SHOW PROP JO22 160m CW")
-	if !handled || !strings.Contains(resp160, "Unsupported SHOW PROP band: 160m") {
+	if !handled || !strings.Contains(resp160, "\nBoth "+allLines[3][5:]+"\nHear ") || !strings.Contains(resp160, "\nHeard ") {
 		t.Fatalf("unexpected 160m SHOW PROP response:\n%s", resp160)
+	}
+	// NumPy FR gives -22.23 and -21.13 dB either side of midnight
+	// (TestOutlookBandReference). Suburban noise costs 12 dB on RX and
+	// 7.2 dB on the merge, with no mode offset for FT8.
+	_, record, _ = server.handleShowPropCommand(jsonShowPropClient("FN20", "SUBURBAN"), "SHOW PROP JO22 160M FT8 ID T2")
+	const firstHours = `"hours":[{"h":23,"eff":"CLOSED","rx":"CLOSED","tx":"UNLIKELY"},{"h":0,"eff":"UNLIKELY","rx":"CLOSED","tx":"LOW"}`
+	if !strings.HasPrefix(string(record), `["prop","T2",`) ||
+		!strings.Contains(string(record), `"band":"160m","mode":"FT8","engine":"propprior"`) ||
+		!strings.Contains(string(record), firstHours) || !strings.Contains(string(record), `"status":"ready"`) ||
+		strings.Count(string(record), `{"h":`) != 24 {
+		t.Fatalf("160m FT8 console outlook: %s", record)
+	}
+	if snap := fb.Snapshot(now); snap.Outlook160Ready != 3 || snap.Outlook160Unavailable != 0 || snap.Outlook160Failed != 0 {
+		t.Fatalf("expected one 160m window per request: %+v", snap)
 	}
 }
 

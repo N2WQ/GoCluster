@@ -171,6 +171,23 @@ func TestCW160ForecastIsIsolated(t *testing.T) {
 	if first.Status != VOACAPForecastCheckReady || !first.CacheMiss || !first.Forecast.HasPriorSigmaDB {
 		t.Fatalf("first check=%+v", first)
 	}
+	hf := req
+	hf.Band = "80m"
+	live := f.CheckForecastDetailed(hf, cw160TestTime)
+	before := f.Snapshot(cw160TestTime)
+	if live.Status != VOACAPForecastCheckReady || before.CacheEntries != 2 {
+		t.Fatalf("expected both live caches to be populated: %+v", before)
+	}
+	if _, ok := f.CheckForecastWindow(req, cw160TestTime); !ok {
+		t.Fatal("160m outlook unavailable")
+	}
+	after := f.Snapshot(cw160TestTime)
+	if after.CacheEntries != before.CacheEntries || after.CacheHits != before.CacheHits || after.CacheMisses != before.CacheMisses {
+		t.Fatalf("outlook touched a live cache: before=%+v after=%+v", before, after)
+	}
+	if again := f.CheckForecastDetailed(hf, cw160TestTime); again.CacheMiss || again.Forecast != live.Forecast {
+		t.Fatalf("80m live forecast changed: %+v", again)
+	}
 	if again := f.CheckCW160Forecast(req, cw160TestTime); again.CacheMiss || again.Forecast.EffectiveDB() != first.Forecast.EffectiveDB() {
 		t.Fatalf("second check=%+v", again)
 	}
@@ -180,12 +197,10 @@ func TestCW160ForecastIsIsolated(t *testing.T) {
 	if !f.CheckCW160Forecast(req, cw160TestTime).CacheMiss {
 		t.Fatal("new space weather reused an old result")
 	}
-	// SHOW PROP and the ordinary forecast path still refuse 160m.
+	// Only the dedicated blend may request a live 160m prior.
 	if got := f.CheckForecastDetailed(req, cw160TestTime); got.Status != VOACAPForecastCheckInvalidRequest {
 		t.Fatalf("ordinary forecast accepted 160m: %+v", got)
 	}
-	hf := req
-	hf.Band = "80m"
 	if got := f.CheckCW160Forecast(hf, cw160TestTime); got.Status != VOACAPForecastCheckInvalidRequest {
 		t.Fatalf("160m forecast accepted 80m: %+v", got)
 	}

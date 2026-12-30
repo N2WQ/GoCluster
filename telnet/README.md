@@ -1729,12 +1729,11 @@ The telnet layer asks the path predictor for a class and glyph when path display
 - optional `R` and `G` solar-weather overrides are applied afterward
 - the insufficient state is preserved and is not replaced by solar overrides
 
-`SHOW PROP` is a command path rather than a spot-display glyph path. It resolves
-an explicit grid, gridstore callsign, or CTY-derived prefix/callsign to a target
-grid and asks the configured forecast provider for the current UTC hour through
-its forecast horizon. The shipped SondaML configuration computes outlooks on
-Windows and Linux. With Windows VOACAP, empty or partial single-band lookups
-may wait for a refresh; all-band lookups refresh missing bands in the background.
+`SHOW PROP` resolves a grid, gridstore callsign, or CTY-derived prefix/callsign
+and asks SondaML for hourly forecasts starting at the current UTC hour.
+On Windows and Linux, `SHOW PROP JO22` shows 160m first, followed by the
+configured bands. `SHOW PROP JO22 160m FT8` uses the same model-only
+outlook as the console. Live CW settings do not affect these forecasts.
 If forecasting is disabled, the command reports that it is unavailable.
 The reply is a band x hour grid: a `UTC` row from the current hour, then one
 row per band whose cells are the merged class glyph from `glyph_symbols`, with

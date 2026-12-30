@@ -118,6 +118,7 @@ func TestFRSelection(t *testing.T) {
 	check(frRequest(15, 180, 0, -111, 30), false)
 	check(frRequest(15, -180, 0, -111, 30), false)
 	check(frRequest(0, 0, 0, 180, 14), true)
+	check(frRequest(40.5, -75, -40.5, 105, 1.836), true) // FN20 and OE29, 160m antipodes
 	for _, km := range []float64{.999, 1, 1.001} {
 		if excludedByFRMargin(km) != (km <= 1) {
 			t.Errorf("clearance %g km", km)
