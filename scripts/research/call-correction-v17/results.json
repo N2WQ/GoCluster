@@ -1,0 +1,6143 @@
+[
+ {
+  "name": "wpx26",
+  "cabrillo_dirs": [
+   "cabrillo/cqwpx_cw_2026"
+  ],
+  "base_files": [
+   "arms/ship/rbn_replay/2026-05-30/per_spot.jsonl",
+   "arms/ship/rbn_replay/2026-05-31/per_spot.jsonl"
+  ],
+  "trial_files": [
+   "arms/trial/rbn_replay/2026-05-30/per_spot.jsonl",
+   "arms/trial/rbn_replay/2026-05-31/per_spot.jsonl"
+  ],
+  "rows": 9547552,
+  "cw_spots": 9522389,
+  "trial_marks": {
+   "kept:contested": 7459,
+   "kept:cw_burst_wpm_decay_retained": 1,
+   "kept:cw_frequency_separation_retained": 82,
+   "kept:cw_own_support_gap_retained": 166,
+   "kept:cw_own_support_retained": 228,
+   "kept:gate_advantage": 8,
+   "kept:gate_confidence": 2,
+   "kept:gate_min_reports": 6302,
+   "kept:gate_truncation_delta2_candidate_unvalidated": 265,
+   "kept:no_similar_call": 1989754,
+   "kept:replacement_rejected": 31,
+   "kept:reported_call_leads": 165552,
+   "kept:split_neighbor": 1208,
+   "kept:unsettled": 93,
+   "renamed": 17097
+  },
+  "metrics": [
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "10m",
+    "spots": 241,
+    "base": 136,
+    "trial": 137,
+    "gained": 1,
+    "lost": 0,
+    "runners": 73,
+    "rate_change": 0.004149377593360996
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "15m",
+    "spots": 3293,
+    "base": 2113,
+    "trial": 2369,
+    "gained": 256,
+    "lost": 0,
+    "runners": 231,
+    "rate_change": 0.07774066201032494
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "160m",
+    "spots": 65,
+    "base": 58,
+    "trial": 59,
+    "gained": 1,
+    "lost": 0,
+    "runners": 27,
+    "rate_change": 0.015384615384615385
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "20m",
+    "spots": 8604,
+    "base": 5935,
+    "trial": 7023,
+    "gained": 1088,
+    "lost": 0,
+    "runners": 356,
+    "rate_change": 0.12645281264528127
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "40m",
+    "spots": 5360,
+    "base": 3994,
+    "trial": 4566,
+    "gained": 572,
+    "lost": 0,
+    "runners": 303,
+    "rate_change": 0.10671641791044777
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "80m",
+    "spots": 1111,
+    "base": 960,
+    "trial": 989,
+    "gained": 29,
+    "lost": 0,
+    "runners": 164,
+    "rate_change": 0.026102610261026102
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "all",
+    "spots": 18674,
+    "base": 13196,
+    "trial": 15143,
+    "gained": 1947,
+    "lost": 0,
+    "runners": 532,
+    "rate_change": 0.10426261111706116,
+    "rate_change_lo": 0.09437911102252342,
+    "rate_change_hi": 0.113464970352887
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "10m",
+    "spots": 241,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 73,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "15m",
+    "spots": 3293,
+    "base": 16,
+    "trial": 16,
+    "gained": 0,
+    "lost": 0,
+    "runners": 231,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "160m",
+    "spots": 65,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 27,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "20m",
+    "spots": 8604,
+    "base": 41,
+    "trial": 42,
+    "gained": 1,
+    "lost": 0,
+    "runners": 356,
+    "rate_change": 0.00011622501162250116
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "40m",
+    "spots": 5360,
+    "base": 26,
+    "trial": 26,
+    "gained": 0,
+    "lost": 0,
+    "runners": 303,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "80m",
+    "spots": 1111,
+    "base": 6,
+    "trial": 6,
+    "gained": 0,
+    "lost": 0,
+    "runners": 164,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "all",
+    "spots": 18674,
+    "base": 90,
+    "trial": 91,
+    "gained": 1,
+    "lost": 0,
+    "runners": 532,
+    "rate_change": 5.35503909178537e-05,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0.00017227518088893992
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "10m",
+    "spots": 241,
+    "base": 98,
+    "trial": 97,
+    "gained": 0,
+    "lost": 1,
+    "runners": 73,
+    "rate_change": -0.004149377593360996
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "15m",
+    "spots": 3293,
+    "base": 1130,
+    "trial": 879,
+    "gained": 0,
+    "lost": 251,
+    "runners": 231,
+    "rate_change": -0.07622228970543578
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "160m",
+    "spots": 65,
+    "base": 7,
+    "trial": 6,
+    "gained": 0,
+    "lost": 1,
+    "runners": 27,
+    "rate_change": -0.015384615384615385
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "20m",
+    "spots": 8604,
+    "base": 2520,
+    "trial": 1471,
+    "gained": 0,
+    "lost": 1049,
+    "runners": 356,
+    "rate_change": -0.12192003719200371
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "40m",
+    "spots": 5360,
+    "base": 1278,
+    "trial": 742,
+    "gained": 0,
+    "lost": 536,
+    "runners": 303,
+    "rate_change": -0.1
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "80m",
+    "spots": 1111,
+    "base": 141,
+    "trial": 112,
+    "gained": 0,
+    "lost": 29,
+    "runners": 164,
+    "rate_change": -0.026102610261026102
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "all",
+    "spots": 18674,
+    "base": 5174,
+    "trial": 3307,
+    "gained": 0,
+    "lost": 1867,
+    "runners": 532,
+    "rate_change": -0.09997857984363286,
+    "rate_change_lo": -0.10873682964366047,
+    "rate_change_hi": -0.09034078335915026
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 241,
+    "base": 6,
+    "trial": 6,
+    "gained": 0,
+    "lost": 0,
+    "runners": 73,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 3293,
+    "base": 34,
+    "trial": 29,
+    "gained": 0,
+    "lost": 5,
+    "runners": 231,
+    "rate_change": -0.0015183723048891589
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 65,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 27,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 8604,
+    "base": 108,
+    "trial": 68,
+    "gained": 0,
+    "lost": 40,
+    "runners": 356,
+    "rate_change": -0.004649000464900047
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 5360,
+    "base": 62,
+    "trial": 26,
+    "gained": 0,
+    "lost": 36,
+    "runners": 303,
+    "rate_change": -0.006716417910447761
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 1111,
+    "base": 4,
+    "trial": 4,
+    "gained": 0,
+    "lost": 0,
+    "runners": 164,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 18674,
+    "base": 214,
+    "trial": 133,
+    "gained": 0,
+    "lost": 81,
+    "runners": 532,
+    "rate_change": -0.004337581664346149,
+    "rate_change_lo": -0.006609385327164574,
+    "rate_change_hi": -0.0024418877670814745
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "10m",
+    "spots": 80,
+    "base": 22,
+    "trial": 22,
+    "gained": 0,
+    "lost": 0,
+    "runners": 34,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "15m",
+    "spots": 865,
+    "base": 513,
+    "trial": 513,
+    "gained": 0,
+    "lost": 0,
+    "runners": 146,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "160m",
+    "spots": 36,
+    "base": 33,
+    "trial": 33,
+    "gained": 0,
+    "lost": 0,
+    "runners": 14,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "20m",
+    "spots": 3133,
+    "base": 2142,
+    "trial": 2142,
+    "gained": 0,
+    "lost": 0,
+    "runners": 279,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "40m",
+    "spots": 2288,
+    "base": 1690,
+    "trial": 1690,
+    "gained": 0,
+    "lost": 0,
+    "runners": 239,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "80m",
+    "spots": 559,
+    "base": 491,
+    "trial": 491,
+    "gained": 0,
+    "lost": 0,
+    "runners": 118,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "all",
+    "spots": 6961,
+    "base": 4891,
+    "trial": 4891,
+    "gained": 0,
+    "lost": 0,
+    "runners": 436,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "10m",
+    "spots": 80,
+    "base": 2,
+    "trial": 2,
+    "gained": 0,
+    "lost": 0,
+    "runners": 34,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "15m",
+    "spots": 865,
+    "base": 8,
+    "trial": 9,
+    "gained": 1,
+    "lost": 0,
+    "runners": 146,
+    "rate_change": 0.0011560693641618498
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "160m",
+    "spots": 36,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 14,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "20m",
+    "spots": 3133,
+    "base": 18,
+    "trial": 27,
+    "gained": 9,
+    "lost": 0,
+    "runners": 279,
+    "rate_change": 0.0028726460261729973
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "40m",
+    "spots": 2288,
+    "base": 12,
+    "trial": 13,
+    "gained": 1,
+    "lost": 0,
+    "runners": 239,
+    "rate_change": 0.00043706293706293706
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "80m",
+    "spots": 559,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 118,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "all",
+    "spots": 6961,
+    "base": 41,
+    "trial": 52,
+    "gained": 11,
+    "lost": 0,
+    "runners": 436,
+    "rate_change": 0.0015802327251831633,
+    "rate_change_lo": 0.00016663889351774705,
+    "rate_change_hi": 0.0037629350893697085
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "10m",
+    "spots": 80,
+    "base": 53,
+    "trial": 53,
+    "gained": 0,
+    "lost": 0,
+    "runners": 34,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "15m",
+    "spots": 865,
+    "base": 328,
+    "trial": 327,
+    "gained": 0,
+    "lost": 1,
+    "runners": 146,
+    "rate_change": -0.0011560693641618498
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "160m",
+    "spots": 36,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 14,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "20m",
+    "spots": 3133,
+    "base": 885,
+    "trial": 876,
+    "gained": 0,
+    "lost": 9,
+    "runners": 279,
+    "rate_change": -0.0028726460261729973
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "40m",
+    "spots": 2288,
+    "base": 523,
+    "trial": 522,
+    "gained": 0,
+    "lost": 1,
+    "runners": 239,
+    "rate_change": -0.00043706293706293706
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "80m",
+    "spots": 559,
+    "base": 64,
+    "trial": 64,
+    "gained": 0,
+    "lost": 0,
+    "runners": 118,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "all",
+    "spots": 6961,
+    "base": 1856,
+    "trial": 1845,
+    "gained": 0,
+    "lost": 11,
+    "runners": 436,
+    "rate_change": -0.0015802327251831633,
+    "rate_change_lo": -0.0037629350893697085,
+    "rate_change_hi": -0.00016663889351774705
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 80,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 34,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 865,
+    "base": 16,
+    "trial": 16,
+    "gained": 0,
+    "lost": 0,
+    "runners": 146,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 36,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 14,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 3133,
+    "base": 88,
+    "trial": 88,
+    "gained": 0,
+    "lost": 0,
+    "runners": 279,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 2288,
+    "base": 63,
+    "trial": 63,
+    "gained": 0,
+    "lost": 0,
+    "runners": 239,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 559,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 118,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 6961,
+    "base": 173,
+    "trial": 173,
+    "gained": 0,
+    "lost": 0,
+    "runners": 436,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 40844,
+    "base": 38,
+    "trial": 38,
+    "gained": 0,
+    "lost": 0,
+    "runners": 197,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 286592,
+    "base": 217,
+    "trial": 224,
+    "gained": 7,
+    "lost": 0,
+    "runners": 366,
+    "rate_change": 2.4424966502903083e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 10377,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 63,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 777474,
+    "base": 643,
+    "trial": 667,
+    "gained": 24,
+    "lost": 0,
+    "runners": 446,
+    "rate_change": 3.086919948448437e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 436532,
+    "base": 268,
+    "trial": 279,
+    "gained": 11,
+    "lost": 0,
+    "runners": 389,
+    "rate_change": 2.5198610869306258e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 76830,
+    "base": 37,
+    "trial": 37,
+    "gained": 0,
+    "lost": 0,
+    "runners": 228,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 1628649,
+    "base": 1203,
+    "trial": 1245,
+    "gained": 42,
+    "lost": 0,
+    "runners": 641,
+    "rate_change": 2.5788245349366255e-05,
+    "rate_change_lo": 8.030545274024107e-06,
+    "rate_change_hi": 5.0373333566170074e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 40844,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 197,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 286592,
+    "base": 112,
+    "trial": 112,
+    "gained": 0,
+    "lost": 0,
+    "runners": 366,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 10377,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 63,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 777474,
+    "base": 1495,
+    "trial": 1495,
+    "gained": 0,
+    "lost": 0,
+    "runners": 446,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 436532,
+    "base": 2042,
+    "trial": 2042,
+    "gained": 0,
+    "lost": 0,
+    "runners": 389,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 76830,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 228,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 1628649,
+    "base": 3650,
+    "trial": 3650,
+    "gained": 0,
+    "lost": 0,
+    "runners": 641,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 121,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 42,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 2548,
+    "base": 19,
+    "trial": 20,
+    "gained": 1,
+    "lost": 0,
+    "runners": 231,
+    "rate_change": 0.0003924646781789639
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 133,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 30,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 12247,
+    "base": 112,
+    "trial": 116,
+    "gained": 4,
+    "lost": 0,
+    "runners": 345,
+    "rate_change": 0.00032661059851392176
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 9190,
+    "base": 137,
+    "trial": 140,
+    "gained": 3,
+    "lost": 0,
+    "runners": 322,
+    "rate_change": 0.0003264417845484222
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 1630,
+    "base": 29,
+    "trial": 29,
+    "gained": 0,
+    "lost": 0,
+    "runners": 168,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 25869,
+    "base": 300,
+    "trial": 308,
+    "gained": 8,
+    "lost": 0,
+    "runners": 526,
+    "rate_change": 0.00030925045421160464,
+    "rate_change_lo": 8.080808080808081e-05,
+    "rate_change_hi": 0.000617258549030904
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 121,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 42,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 2548,
+    "base": 2,
+    "trial": 2,
+    "gained": 0,
+    "lost": 0,
+    "runners": 231,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 133,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 30,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 12247,
+    "base": 8,
+    "trial": 8,
+    "gained": 0,
+    "lost": 0,
+    "runners": 345,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 9190,
+    "base": 9,
+    "trial": 9,
+    "gained": 0,
+    "lost": 0,
+    "runners": 322,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 1630,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 168,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 25869,
+    "base": 19,
+    "trial": 19,
+    "gained": 0,
+    "lost": 0,
+    "runners": 526,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 9331,
+    "base": 19,
+    "trial": 19,
+    "gained": 0,
+    "lost": 0,
+    "runners": 265,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 56236,
+    "base": 189,
+    "trial": 189,
+    "gained": 0,
+    "lost": 0,
+    "runners": 536,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 5437,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 76,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 137464,
+    "base": 490,
+    "trial": 501,
+    "gained": 11,
+    "lost": 0,
+    "runners": 775,
+    "rate_change": 8.002095093988244e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 99135,
+    "base": 187,
+    "trial": 198,
+    "gained": 11,
+    "lost": 0,
+    "runners": 595,
+    "rate_change": 0.00011095980228980683
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 23437,
+    "base": 34,
+    "trial": 34,
+    "gained": 0,
+    "lost": 0,
+    "runners": 262,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 331040,
+    "base": 919,
+    "trial": 941,
+    "gained": 22,
+    "lost": 0,
+    "runners": 1000,
+    "rate_change": 6.645722571290478e-05,
+    "rate_change_lo": 1.3728795874771416e-05,
+    "rate_change_hi": 0.00013813556455159504
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 9331,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 265,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 56236,
+    "base": 34,
+    "trial": 34,
+    "gained": 0,
+    "lost": 0,
+    "runners": 536,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 5437,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 76,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 137464,
+    "base": 112,
+    "trial": 112,
+    "gained": 0,
+    "lost": 0,
+    "runners": 775,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 99135,
+    "base": 535,
+    "trial": 535,
+    "gained": 0,
+    "lost": 0,
+    "runners": 595,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 23437,
+    "base": 9,
+    "trial": 9,
+    "gained": 0,
+    "lost": 0,
+    "runners": 262,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 331040,
+    "base": 693,
+    "trial": 693,
+    "gained": 0,
+    "lost": 0,
+    "runners": 1000,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 3815,
+    "base": 17,
+    "trial": 18,
+    "gained": 1,
+    "lost": 0,
+    "runners": 143,
+    "rate_change": 0.0002621231979030144
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 83243,
+    "base": 196,
+    "trial": 227,
+    "gained": 31,
+    "lost": 0,
+    "runners": 347,
+    "rate_change": 0.00037240368559518516
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 255,
+    "base": 2,
+    "trial": 2,
+    "gained": 0,
+    "lost": 0,
+    "runners": 18,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 303515,
+    "base": 1236,
+    "trial": 1409,
+    "gained": 173,
+    "lost": 0,
+    "runners": 426,
+    "rate_change": 0.0005699883037082187
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 103401,
+    "base": 342,
+    "trial": 409,
+    "gained": 67,
+    "lost": 0,
+    "runners": 358,
+    "rate_change": 0.0006479627856597132
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 3799,
+    "base": 25,
+    "trial": 29,
+    "gained": 4,
+    "lost": 0,
+    "runners": 137,
+    "rate_change": 0.0010529086601737299
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 498028,
+    "base": 1818,
+    "trial": 2094,
+    "gained": 276,
+    "lost": 0,
+    "runners": 611,
+    "rate_change": 0.0005541857084340639,
+    "rate_change_lo": 0.0004424941170713007,
+    "rate_change_hi": 0.0006790786038462534
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 3815,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 143,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 83243,
+    "base": 2,
+    "trial": 2,
+    "gained": 0,
+    "lost": 0,
+    "runners": 347,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 255,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 18,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 303515,
+    "base": 48,
+    "trial": 48,
+    "gained": 0,
+    "lost": 0,
+    "runners": 426,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 103401,
+    "base": 16,
+    "trial": 16,
+    "gained": 0,
+    "lost": 0,
+    "runners": 358,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 3799,
+    "base": 1,
+    "trial": 0,
+    "gained": 0,
+    "lost": 1,
+    "runners": 137,
+    "rate_change": -0.00026322716504343247
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 498028,
+    "base": 67,
+    "trial": 66,
+    "gained": 0,
+    "lost": 1,
+    "runners": 611,
+    "rate_change": -2.0079192334567533e-06,
+    "rate_change_lo": -6.429297020663761e-06,
+    "rate_change_hi": 0
+   }
+  ],
+  "extra_renames_shown_by_tier": {
+   "L1": 42,
+   "L2": 8,
+   "L2own": 22,
+   "L3": 1948,
+   "L3b": 11,
+   "L4": 276,
+   "garbage": 1633,
+   "unlabeled": 13157
+  },
+  "extra_renames_newly_shown": 764,
+  "extra_renames_newly_hidden": 0,
+  "busts_still_unchanged": {
+   "L3": {
+    "decoder chose the reported call": 628,
+    "gate confidence": 54,
+    "gate max_edit_distance": 18,
+    "gate min_reports": 679,
+    "gate truncation_delta2_candidate_unvalidated": 65,
+    "no evidence": 193,
+    "replacement call unlicensed or invalid": 47,
+    "reported call leads": 30,
+    "safeguard cw_own_support_gap_retained": 2,
+    "slot split": 32,
+    "slot uncertain": 2,
+    "trial kept:contested": 36,
+    "trial kept:gate_min_reports": 317,
+    "trial kept:gate_truncation_delta2_candidate_unvalidated": 12,
+    "trial kept:replacement_rejected": 15,
+    "trial kept:reported_call_leads": 1,
+    "trial kept:split_neighbor": 4,
+    "trial kept:unsettled": 4,
+    "trial: no reports of the runner or another similar call": 111,
+    "trial: runner too different for the similarity rule": 1057
+   },
+   "L3b": {
+    "decoder chose the reported call": 184,
+    "gate confidence": 18,
+    "gate max_edit_distance": 2,
+    "gate min_reports": 261,
+    "no evidence": 102,
+    "reported call leads": 12,
+    "slot split": 4,
+    "slot uncertain": 1,
+    "trial kept:contested": 6,
+    "trial kept:gate_min_reports": 39,
+    "trial kept:split_neighbor": 1,
+    "trial: runner too different for the similarity rule": 1215
+   }
+  },
+  "renames": {
+   "extra": {
+    "spots": 17097,
+    "classes": {
+     "both_real": 2999,
+     "neither_real": 110,
+     "only_original_real": 65,
+     "only_replacement_real": 13923
+    },
+    "both_real_pairs": 400,
+    "top_both_real": [
+     {
+      "from": "IO4M",
+      "to": "SO4M",
+      "spots": 216
+     },
+     {
+      "from": "T71WW",
+      "to": "A71WW",
+      "spots": 211
+     },
+     {
+      "from": "LZ2VW",
+      "to": "LZ25W",
+      "spots": 94
+     },
+     {
+      "from": "NH7S",
+      "to": "NH8S",
+      "spots": 79
+     },
+     {
+      "from": "C4C",
+      "to": "EC4C",
+      "spots": 66
+     },
+     {
+      "from": "LZ2BW",
+      "to": "LZ25W",
+      "spots": 63
+     },
+     {
+      "from": "YT7KM",
+      "to": "YT7K",
+      "spots": 63
+     },
+     {
+      "from": "MU2X",
+      "to": "WU2X",
+      "spots": 59
+     },
+     {
+      "from": "G8IC",
+      "to": "EG8IC",
+      "spots": 58
+     },
+     {
+      "from": "LZ2HW",
+      "to": "LZ25W",
+      "spots": 58
+     },
+     {
+      "from": "LZ2FW",
+      "to": "LZ25W",
+      "spots": 46
+     },
+     {
+      "from": "G0DLA",
+      "to": "BG0DLA",
+      "spots": 39
+     },
+     {
+      "from": "LZ2LW",
+      "to": "LZ25W",
+      "spots": 35
+     },
+     {
+      "from": "NS8S",
+      "to": "NH8S",
+      "spots": 34
+     },
+     {
+      "from": "DW5DT",
+      "to": "LW5DT",
+      "spots": 33
+     },
+     {
+      "from": "BY7KW",
+      "to": "BY7KP",
+      "spots": 32
+     },
+     {
+      "from": "OL9A",
+      "to": "OL9R",
+      "spots": 32
+     },
+     {
+      "from": "SG8R",
+      "to": "HG8R",
+      "spots": 31
+     },
+     {
+      "from": "WG9X",
+      "to": "OG9X",
+      "spots": 31
+     },
+     {
+      "from": "II2I",
+      "to": "II2S",
+      "spots": 29
+     }
+    ],
+    "license": {
+     "spots": 2274,
+     "skipped": 47,
+     "replacement_calls": 508,
+     "unlicensed_share": 0.3017512348450831,
+     "chance_unlicensed_share": 0.3400293351956131,
+     "genuine_unlicensed_share": 0.0021675035417591535,
+     "bust_share": 0.8867048693746895,
+     "bust_share_lo": 0.7883694573034478,
+     "bust_share_hi": 0.9753872007957048,
+     "ok": true
+    }
+   },
+   "shipped_similar": {
+    "spots": 73031,
+    "classes": {
+     "both_real": 14771,
+     "neither_real": 1083,
+     "only_original_real": 282,
+     "only_replacement_real": 56895
+    },
+    "both_real_pairs": 618,
+    "top_both_real": [
+     {
+      "from": "LZ2VW",
+      "to": "LZ25W",
+      "spots": 931
+     },
+     {
+      "from": "LZ2BW",
+      "to": "LZ25W",
+      "spots": 798
+     },
+     {
+      "from": "LZ2HW",
+      "to": "LZ25W",
+      "spots": 672
+     },
+     {
+      "from": "IO4M",
+      "to": "SO4M",
+      "spots": 618
+     },
+     {
+      "from": "T71WW",
+      "to": "A71WW",
+      "spots": 542
+     },
+     {
+      "from": "LZ2FW",
+      "to": "LZ25W",
+      "spots": 462
+     },
+     {
+      "from": "LZ2LW",
+      "to": "LZ25W",
+      "spots": 458
+     },
+     {
+      "from": "G8IC",
+      "to": "EG8IC",
+      "spots": 426
+     },
+     {
+      "from": "MU2X",
+      "to": "WU2X",
+      "spots": 371
+     },
+     {
+      "from": "C4C",
+      "to": "EC4C",
+      "spots": 350
+     },
+     {
+      "from": "NH7S",
+      "to": "NH8S",
+      "spots": 274
+     },
+     {
+      "from": "ES9K",
+      "to": "ES9C",
+      "spots": 241
+     },
+     {
+      "from": "LP1S",
+      "to": "LP1H",
+      "spots": 219
+     },
+     {
+      "from": "NS8S",
+      "to": "NH8S",
+      "spots": 185
+     },
+     {
+      "from": "LZ2SW",
+      "to": "LZ25W",
+      "spots": 177
+     },
+     {
+      "from": "EG8IC",
+      "to": "G8IC",
+      "spots": 174
+     },
+     {
+      "from": "II2I",
+      "to": "II2S",
+      "spots": 160
+     },
+     {
+      "from": "G0DLA",
+      "to": "BG0DLA",
+      "spots": 141
+     },
+     {
+      "from": "LZ35W",
+      "to": "LZ25W",
+      "spots": 137
+     },
+     {
+      "from": "VA3RA",
+      "to": "TI5/VA3RA",
+      "spots": 135
+     }
+    ],
+    "license": {
+     "spots": 8872,
+     "skipped": 186,
+     "replacement_calls": 842,
+     "unlicensed_share": 0.2900069076675109,
+     "chance_unlicensed_share": 0.32213227510541553,
+     "genuine_unlicensed_share": 0.0021675035417591535,
+     "bust_share": 0.8995971735234817,
+     "bust_share_lo": 0.8363651651752108,
+     "bust_share_hi": 0.9560505014429507,
+     "ok": true
+    }
+   }
+  },
+  "set": "development",
+  "burst_wpm_check_asked": {
+   "not_verified/neighbor_yes": 5,
+   "identity_changed/neighbor_yes": 1,
+   "retained/neighbor_yes": 1,
+   "temporal_hold/neighbor_yes": 1
+  }
+ },
+ {
+  "name": "ww26",
+  "cabrillo_dirs": [
+   "cabrillo/cqww_cw_2026"
+  ],
+  "base_files": [
+   "arms/ship/rbn_replay/2026-11-28/per_spot.jsonl",
+   "arms/ship/rbn_replay/2026-11-29/per_spot.jsonl"
+  ],
+  "trial_files": [
+   "arms/trial/rbn_replay/2026-11-28/per_spot.jsonl",
+   "arms/trial/rbn_replay/2026-11-29/per_spot.jsonl"
+  ],
+  "rows": 15942162,
+  "cw_spots": 15883942,
+  "trial_marks": {
+   "kept:contested": 9426,
+   "kept:cw_frequency_separation_retained": 62,
+   "kept:cw_own_support_gap_retained": 274,
+   "kept:cw_own_support_retained": 443,
+   "kept:gate_advantage": 14,
+   "kept:gate_min_reports": 10663,
+   "kept:gate_truncation_delta2_candidate_unvalidated": 757,
+   "kept:no_similar_call": 3311703,
+   "kept:replacement_rejected": 21,
+   "kept:reported_call_leads": 450320,
+   "kept:split_neighbor": 303,
+   "kept:unsettled": 5502,
+   "renamed": 31630
+  },
+  "metrics": [
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "10m",
+    "spots": 623,
+    "base": 440,
+    "trial": 474,
+    "gained": 34,
+    "lost": 0,
+    "runners": 115,
+    "rate_change": 0.05457463884430177
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "15m",
+    "spots": 3906,
+    "base": 2905,
+    "trial": 3473,
+    "gained": 568,
+    "lost": 0,
+    "runners": 239,
+    "rate_change": 0.14541730670762928
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "160m",
+    "spots": 457,
+    "base": 342,
+    "trial": 381,
+    "gained": 39,
+    "lost": 0,
+    "runners": 82,
+    "rate_change": 0.08533916849015317
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "20m",
+    "spots": 7107,
+    "base": 5482,
+    "trial": 6308,
+    "gained": 826,
+    "lost": 0,
+    "runners": 250,
+    "rate_change": 0.11622344167721964
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "40m",
+    "spots": 6266,
+    "base": 4419,
+    "trial": 5415,
+    "gained": 996,
+    "lost": 0,
+    "runners": 255,
+    "rate_change": 0.15895308011490583
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "80m",
+    "spots": 3349,
+    "base": 2556,
+    "trial": 2934,
+    "gained": 378,
+    "lost": 0,
+    "runners": 198,
+    "rate_change": 0.11286951328754852
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "all",
+    "spots": 21708,
+    "base": 16144,
+    "trial": 18985,
+    "gained": 2841,
+    "lost": 0,
+    "runners": 448,
+    "rate_change": 0.13087341072415698,
+    "rate_change_lo": 0.11700416546376871,
+    "rate_change_hi": 0.14526939932972416
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "10m",
+    "spots": 623,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 115,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "15m",
+    "spots": 3906,
+    "base": 14,
+    "trial": 14,
+    "gained": 0,
+    "lost": 0,
+    "runners": 239,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "160m",
+    "spots": 457,
+    "base": 2,
+    "trial": 2,
+    "gained": 0,
+    "lost": 0,
+    "runners": 82,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "20m",
+    "spots": 7107,
+    "base": 14,
+    "trial": 19,
+    "gained": 5,
+    "lost": 0,
+    "runners": 250,
+    "rate_change": 0.0007035317292809906
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "40m",
+    "spots": 6266,
+    "base": 39,
+    "trial": 41,
+    "gained": 2,
+    "lost": 0,
+    "runners": 255,
+    "rate_change": 0.0003191828917969997
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "80m",
+    "spots": 3349,
+    "base": 13,
+    "trial": 13,
+    "gained": 0,
+    "lost": 0,
+    "runners": 198,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "all",
+    "spots": 21708,
+    "base": 82,
+    "trial": 89,
+    "gained": 7,
+    "lost": 0,
+    "runners": 448,
+    "rate_change": 0.0003224617652478349,
+    "rate_change_lo": 3.9945673883518416e-05,
+    "rate_change_hi": 0.0007608034083992696
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "10m",
+    "spots": 623,
+    "base": 174,
+    "trial": 141,
+    "gained": 0,
+    "lost": 33,
+    "runners": 115,
+    "rate_change": -0.052969502407704656
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "15m",
+    "spots": 3906,
+    "base": 960,
+    "trial": 406,
+    "gained": 0,
+    "lost": 554,
+    "runners": 239,
+    "rate_change": -0.14183307731694828
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "160m",
+    "spots": 457,
+    "base": 111,
+    "trial": 74,
+    "gained": 0,
+    "lost": 37,
+    "runners": 82,
+    "rate_change": -0.08096280087527352
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "20m",
+    "spots": 7107,
+    "base": 1539,
+    "trial": 743,
+    "gained": 0,
+    "lost": 796,
+    "runners": 250,
+    "rate_change": -0.1120022513015337
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "40m",
+    "spots": 6266,
+    "base": 1744,
+    "trial": 791,
+    "gained": 0,
+    "lost": 953,
+    "runners": 255,
+    "rate_change": -0.15209064794127033
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "80m",
+    "spots": 3349,
+    "base": 742,
+    "trial": 389,
+    "gained": 0,
+    "lost": 353,
+    "runners": 198,
+    "rate_change": -0.10540459838757839
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "all",
+    "spots": 21708,
+    "base": 5270,
+    "trial": 2544,
+    "gained": 0,
+    "lost": 2726,
+    "runners": 448,
+    "rate_change": -0.12557582458079972,
+    "rate_change_lo": -0.1402364451691806,
+    "rate_change_hi": -0.1118508655126498
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 623,
+    "base": 9,
+    "trial": 8,
+    "gained": 0,
+    "lost": 1,
+    "runners": 115,
+    "rate_change": -0.0016051364365971107
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 3906,
+    "base": 27,
+    "trial": 13,
+    "gained": 0,
+    "lost": 14,
+    "runners": 239,
+    "rate_change": -0.0035842293906810036
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 457,
+    "base": 2,
+    "trial": 0,
+    "gained": 0,
+    "lost": 2,
+    "runners": 82,
+    "rate_change": -0.00437636761487965
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 7107,
+    "base": 72,
+    "trial": 37,
+    "gained": 0,
+    "lost": 35,
+    "runners": 250,
+    "rate_change": -0.004924722104966934
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 6266,
+    "base": 64,
+    "trial": 19,
+    "gained": 0,
+    "lost": 45,
+    "runners": 255,
+    "rate_change": -0.0071816150654324925
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 3349,
+    "base": 38,
+    "trial": 13,
+    "gained": 0,
+    "lost": 25,
+    "runners": 198,
+    "rate_change": -0.0074649148999701405
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 21708,
+    "base": 212,
+    "trial": 90,
+    "gained": 0,
+    "lost": 122,
+    "runners": 448,
+    "rate_change": -0.005620047908605122,
+    "rate_change_lo": -0.008572455212771418,
+    "rate_change_hi": -0.0033058599764514084
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "10m",
+    "spots": 222,
+    "base": 171,
+    "trial": 171,
+    "gained": 0,
+    "lost": 0,
+    "runners": 69,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "15m",
+    "spots": 1194,
+    "base": 865,
+    "trial": 865,
+    "gained": 0,
+    "lost": 0,
+    "runners": 163,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "160m",
+    "spots": 249,
+    "base": 186,
+    "trial": 186,
+    "gained": 0,
+    "lost": 0,
+    "runners": 48,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "20m",
+    "spots": 2198,
+    "base": 1665,
+    "trial": 1665,
+    "gained": 0,
+    "lost": 0,
+    "runners": 194,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "40m",
+    "spots": 3109,
+    "base": 2158,
+    "trial": 2158,
+    "gained": 0,
+    "lost": 0,
+    "runners": 184,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "80m",
+    "spots": 1557,
+    "base": 1227,
+    "trial": 1227,
+    "gained": 0,
+    "lost": 0,
+    "runners": 148,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "all",
+    "spots": 8529,
+    "base": 6272,
+    "trial": 6272,
+    "gained": 0,
+    "lost": 0,
+    "runners": 344,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "10m",
+    "spots": 222,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 69,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "15m",
+    "spots": 1194,
+    "base": 13,
+    "trial": 13,
+    "gained": 0,
+    "lost": 0,
+    "runners": 163,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "160m",
+    "spots": 249,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 48,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "20m",
+    "spots": 2198,
+    "base": 16,
+    "trial": 19,
+    "gained": 3,
+    "lost": 0,
+    "runners": 194,
+    "rate_change": 0.001364877161055505
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "40m",
+    "spots": 3109,
+    "base": 37,
+    "trial": 44,
+    "gained": 7,
+    "lost": 0,
+    "runners": 184,
+    "rate_change": 0.002251527822450949
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "80m",
+    "spots": 1557,
+    "base": 16,
+    "trial": 17,
+    "gained": 1,
+    "lost": 0,
+    "runners": 148,
+    "rate_change": 0.0006422607578676942
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "all",
+    "spots": 8529,
+    "base": 83,
+    "trial": 94,
+    "gained": 11,
+    "lost": 0,
+    "runners": 344,
+    "rate_change": 0.0012897174346347756,
+    "rate_change_lo": 0.0003948407475651487,
+    "rate_change_hi": 0.002362302623399229
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "10m",
+    "spots": 222,
+    "base": 46,
+    "trial": 46,
+    "gained": 0,
+    "lost": 0,
+    "runners": 69,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "15m",
+    "spots": 1194,
+    "base": 298,
+    "trial": 298,
+    "gained": 0,
+    "lost": 0,
+    "runners": 163,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "160m",
+    "spots": 249,
+    "base": 61,
+    "trial": 61,
+    "gained": 0,
+    "lost": 0,
+    "runners": 48,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "20m",
+    "spots": 2198,
+    "base": 473,
+    "trial": 470,
+    "gained": 0,
+    "lost": 3,
+    "runners": 194,
+    "rate_change": -0.001364877161055505
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "40m",
+    "spots": 3109,
+    "base": 857,
+    "trial": 850,
+    "gained": 0,
+    "lost": 7,
+    "runners": 184,
+    "rate_change": -0.002251527822450949
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "80m",
+    "spots": 1557,
+    "base": 306,
+    "trial": 305,
+    "gained": 0,
+    "lost": 1,
+    "runners": 148,
+    "rate_change": -0.0006422607578676942
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "all",
+    "spots": 8529,
+    "base": 2041,
+    "trial": 2030,
+    "gained": 0,
+    "lost": 11,
+    "runners": 344,
+    "rate_change": -0.0012897174346347756,
+    "rate_change_lo": -0.002362302623399229,
+    "rate_change_hi": -0.0003948407475651487
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 222,
+    "base": 5,
+    "trial": 5,
+    "gained": 0,
+    "lost": 0,
+    "runners": 69,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 1194,
+    "base": 18,
+    "trial": 18,
+    "gained": 0,
+    "lost": 0,
+    "runners": 163,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 249,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 48,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 2198,
+    "base": 44,
+    "trial": 44,
+    "gained": 0,
+    "lost": 0,
+    "runners": 194,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 3109,
+    "base": 57,
+    "trial": 57,
+    "gained": 0,
+    "lost": 0,
+    "runners": 184,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 1557,
+    "base": 8,
+    "trial": 8,
+    "gained": 0,
+    "lost": 0,
+    "runners": 148,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 8529,
+    "base": 133,
+    "trial": 133,
+    "gained": 0,
+    "lost": 0,
+    "runners": 344,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 77159,
+    "base": 50,
+    "trial": 60,
+    "gained": 10,
+    "lost": 0,
+    "runners": 200,
+    "rate_change": 0.00012960250910457627
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 321729,
+    "base": 149,
+    "trial": 149,
+    "gained": 0,
+    "lost": 0,
+    "runners": 325,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 97720,
+    "base": 88,
+    "trial": 88,
+    "gained": 0,
+    "lost": 0,
+    "runners": 132,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 433171,
+    "base": 122,
+    "trial": 128,
+    "gained": 6,
+    "lost": 0,
+    "runners": 328,
+    "rate_change": 1.3851342772253913e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 599216,
+    "base": 286,
+    "trial": 336,
+    "gained": 50,
+    "lost": 0,
+    "runners": 341,
+    "rate_change": 8.344236468986142e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 360568,
+    "base": 93,
+    "trial": 93,
+    "gained": 0,
+    "lost": 0,
+    "runners": 246,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 1889563,
+    "base": 788,
+    "trial": 854,
+    "gained": 66,
+    "lost": 0,
+    "runners": 575,
+    "rate_change": 3.492871103001064e-05,
+    "rate_change_lo": 4.850222436590078e-06,
+    "rate_change_hi": 8.216412692453143e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 77159,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 200,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 321729,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 325,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 97720,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 132,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 433171,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 328,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 599216,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 341,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 360568,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 246,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 1889563,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 575,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 1490,
+    "base": 19,
+    "trial": 19,
+    "gained": 0,
+    "lost": 0,
+    "runners": 134,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 9838,
+    "base": 103,
+    "trial": 106,
+    "gained": 3,
+    "lost": 0,
+    "runners": 270,
+    "rate_change": 0.00030494002846106935
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 1939,
+    "base": 25,
+    "trial": 28,
+    "gained": 3,
+    "lost": 0,
+    "runners": 107,
+    "rate_change": 0.0015471892728210418
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 13216,
+    "base": 117,
+    "trial": 121,
+    "gained": 4,
+    "lost": 0,
+    "runners": 283,
+    "rate_change": 0.0003026634382566586
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 18316,
+    "base": 199,
+    "trial": 208,
+    "gained": 9,
+    "lost": 0,
+    "runners": 293,
+    "rate_change": 0.0004913736623716969
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 9564,
+    "base": 77,
+    "trial": 78,
+    "gained": 1,
+    "lost": 0,
+    "runners": 218,
+    "rate_change": 0.00010455876202425763
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 54363,
+    "base": 540,
+    "trial": 560,
+    "gained": 20,
+    "lost": 0,
+    "runners": 500,
+    "rate_change": 0.00036789728307856445,
+    "rate_change_lo": 0.00020639479885106894,
+    "rate_change_hi": 0.0005460303592879764
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 1490,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 134,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 9838,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 270,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 1939,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 107,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 13216,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 283,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 18316,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 293,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 9564,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 218,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 54363,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 500,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 14739,
+    "base": 30,
+    "trial": 30,
+    "gained": 0,
+    "lost": 0,
+    "runners": 426,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 58822,
+    "base": 194,
+    "trial": 195,
+    "gained": 1,
+    "lost": 0,
+    "runners": 714,
+    "rate_change": 1.7000442011492298e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 34014,
+    "base": 79,
+    "trial": 79,
+    "gained": 0,
+    "lost": 0,
+    "runners": 227,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 92558,
+    "base": 232,
+    "trial": 236,
+    "gained": 4,
+    "lost": 0,
+    "runners": 744,
+    "rate_change": 4.321614555197822e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 115918,
+    "base": 299,
+    "trial": 299,
+    "gained": 0,
+    "lost": 0,
+    "runners": 698,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 84117,
+    "base": 202,
+    "trial": 203,
+    "gained": 1,
+    "lost": 0,
+    "runners": 472,
+    "rate_change": 1.1888203335829857e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 400168,
+    "base": 1036,
+    "trial": 1042,
+    "gained": 6,
+    "lost": 0,
+    "runners": 1046,
+    "rate_change": 1.4993702644889147e-05,
+    "rate_change_lo": 4.793990253817814e-06,
+    "rate_change_hi": 2.5566685586014e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 14739,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 426,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 58822,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 714,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 34014,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 227,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 92558,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 744,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 115918,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 698,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 84117,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 472,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 400168,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 1046,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 11967,
+    "base": 48,
+    "trial": 52,
+    "gained": 4,
+    "lost": 0,
+    "runners": 171,
+    "rate_change": 0.00033425252778474136
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 91452,
+    "base": 334,
+    "trial": 408,
+    "gained": 74,
+    "lost": 0,
+    "runners": 296,
+    "rate_change": 0.0008091676507894852
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 18463,
+    "base": 134,
+    "trial": 152,
+    "gained": 18,
+    "lost": 0,
+    "runners": 122,
+    "rate_change": 0.0009749228186101933
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 124901,
+    "base": 471,
+    "trial": 609,
+    "gained": 138,
+    "lost": 0,
+    "runners": 297,
+    "rate_change": 0.0011048750610483504
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 220354,
+    "base": 962,
+    "trial": 1114,
+    "gained": 152,
+    "lost": 0,
+    "runners": 305,
+    "rate_change": 0.0006897991413815951
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 69305,
+    "base": 215,
+    "trial": 257,
+    "gained": 42,
+    "lost": 0,
+    "runners": 222,
+    "rate_change": 0.0006060168818988529
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 536442,
+    "base": 2164,
+    "trial": 2592,
+    "gained": 428,
+    "lost": 0,
+    "runners": 516,
+    "rate_change": 0.0007978495345256337,
+    "rate_change_lo": 0.0006489794026299118,
+    "rate_change_hi": 0.0009663804185364745
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 11967,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 171,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 91452,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 296,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 18463,
+    "base": 1,
+    "trial": 0,
+    "gained": 0,
+    "lost": 1,
+    "runners": 122,
+    "rate_change": -5.416237881167741e-05
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 124901,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 297,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 220354,
+    "base": 11,
+    "trial": 11,
+    "gained": 0,
+    "lost": 0,
+    "runners": 305,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 69305,
+    "base": 1,
+    "trial": 0,
+    "gained": 0,
+    "lost": 1,
+    "runners": 222,
+    "rate_change": -1.4428973378544116e-05
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 536442,
+    "base": 15,
+    "trial": 13,
+    "gained": 0,
+    "lost": 2,
+    "runners": 516,
+    "rate_change": -3.728268852923522e-06,
+    "rate_change_lo": -9.460666333651212e-06,
+    "rate_change_hi": 0
+   }
+  ],
+  "extra_renames_shown_by_tier": {
+   "L1": 66,
+   "L2": 20,
+   "L2own": 6,
+   "L3": 2848,
+   "L3b": 11,
+   "L4": 428,
+   "garbage": 1826,
+   "unlabeled": 26425
+  },
+  "extra_renames_newly_shown": 1143,
+  "extra_renames_newly_hidden": 0,
+  "busts_still_unchanged": {
+   "L3": {
+    "decoder chose the reported call": 222,
+    "gate confidence": 68,
+    "gate max_edit_distance": 12,
+    "gate min_reports": 550,
+    "gate truncation_delta2_candidate_unvalidated": 148,
+    "no evidence": 78,
+    "reported call leads": 16,
+    "safeguard cw_own_support_gap_retained": 1,
+    "safeguard cw_own_support_retained": 53,
+    "slot split": 17,
+    "slot uncertain": 28,
+    "trial kept:contested": 23,
+    "trial kept:cw_own_support_retained": 12,
+    "trial kept:gate_min_reports": 243,
+    "trial kept:gate_truncation_delta2_candidate_unvalidated": 51,
+    "trial kept:reported_call_leads": 8,
+    "trial kept:split_neighbor": 3,
+    "trial kept:unsettled": 60,
+    "trial: no reports of the runner or another similar call": 44,
+    "trial: runner too different for the similarity rule": 907
+   },
+   "L3b": {
+    "decoder chose the reported call": 66,
+    "gate confidence": 26,
+    "gate max_edit_distance": 6,
+    "gate min_reports": 245,
+    "no evidence": 75,
+    "reported call leads": 13,
+    "safeguard cw_own_support_retained": 5,
+    "slot split": 5,
+    "slot uncertain": 1,
+    "trial kept:contested": 18,
+    "trial kept:gate_min_reports": 95,
+    "trial kept:gate_truncation_delta2_candidate_unvalidated": 2,
+    "trial kept:reported_call_leads": 3,
+    "trial kept:unsettled": 2,
+    "trial: runner too different for the similarity rule": 1468
+   }
+  },
+  "renames": {
+   "extra": {
+    "spots": 31630,
+    "classes": {
+     "both_real": 6072,
+     "neither_real": 271,
+     "only_original_real": 60,
+     "only_replacement_real": 25227
+    },
+    "both_real_pairs": 801,
+    "top_both_real": [
+     {
+      "from": "TB3CX",
+      "to": "AB3CX",
+      "spots": 300
+     },
+     {
+      "from": "DX7I",
+      "to": "LX7I",
+      "spots": 226
+     },
+     {
+      "from": "K1TT",
+      "to": "K1TTT",
+      "spots": 156
+     },
+     {
+      "from": "XW3RJ",
+      "to": "W3RJ",
+      "spots": 118
+     },
+     {
+      "from": "RN3RD",
+      "to": "N3RD",
+      "spots": 89
+     },
+     {
+      "from": "K3LA",
+      "to": "K3LR",
+      "spots": 86
+     },
+     {
+      "from": "N5AJ",
+      "to": "R5AJ",
+      "spots": 85
+     },
+     {
+      "from": "T31W",
+      "to": "A31W",
+      "spots": 82
+     },
+     {
+      "from": "OS5Z",
+      "to": "OH5Z",
+      "spots": 75
+     },
+     {
+      "from": "LZ5A",
+      "to": "LZ5R",
+      "spots": 66
+     },
+     {
+      "from": "SN2D",
+      "to": "SN2B",
+      "spots": 64
+     },
+     {
+      "from": "G6N",
+      "to": "HG6N",
+      "spots": 62
+     },
+     {
+      "from": "DL3AT",
+      "to": "DL3A",
+      "spots": 59
+     },
+     {
+      "from": "DR1W",
+      "to": "DR1A",
+      "spots": 59
+     },
+     {
+      "from": "LZ5RE",
+      "to": "LZ5R",
+      "spots": 54
+     },
+     {
+      "from": "OE2I",
+      "to": "OE2S",
+      "spots": 52
+     },
+     {
+      "from": "OH5G",
+      "to": "OH5Z",
+      "spots": 51
+     },
+     {
+      "from": "F6T",
+      "to": "EF6T",
+      "spots": 48
+     },
+     {
+      "from": "9A4ME",
+      "to": "9A4M",
+      "spots": 45
+     },
+     {
+      "from": "NA4M",
+      "to": "NR4M",
+      "spots": 44
+     }
+    ],
+    "license": {
+     "spots": 4721,
+     "skipped": 108,
+     "replacement_calls": 633,
+     "unlicensed_share": 0.2141773249512248,
+     "chance_unlicensed_share": 0.22867722023599277,
+     "genuine_unlicensed_share": 0.0001923004336692631,
+     "bust_share": 0.9365389396494406,
+     "bust_share_lo": 0.8570278642947686,
+     "bust_share_hi": 1.010289450350075,
+     "ok": true
+    }
+   },
+   "shipped_similar": {
+    "spots": 124941,
+    "classes": {
+     "both_real": 22181,
+     "neither_real": 1431,
+     "only_original_real": 288,
+     "only_replacement_real": 101041
+    },
+    "both_real_pairs": 1090,
+    "top_both_real": [
+     {
+      "from": "K1TT",
+      "to": "K1TTT",
+      "spots": 820
+     },
+     {
+      "from": "K3LA",
+      "to": "K3LR",
+      "spots": 726
+     },
+     {
+      "from": "EI2S",
+      "to": "II2S",
+      "spots": 667
+     },
+     {
+      "from": "TB3CX",
+      "to": "AB3CX",
+      "spots": 558
+     },
+     {
+      "from": "DX7I",
+      "to": "LX7I",
+      "spots": 425
+     },
+     {
+      "from": "XW3RJ",
+      "to": "W3RJ",
+      "spots": 417
+     },
+     {
+      "from": "CR3AE",
+      "to": "CR3A",
+      "spots": 317
+     },
+     {
+      "from": "EO3A",
+      "to": "IO3A",
+      "spots": 313
+     },
+     {
+      "from": "T31W",
+      "to": "A31W",
+      "spots": 308
+     },
+     {
+      "from": "9A5DE",
+      "to": "9A5D",
+      "spots": 270
+     },
+     {
+      "from": "LZ5RE",
+      "to": "LZ5R",
+      "spots": 259
+     },
+     {
+      "from": "ED1A",
+      "to": "ED1R",
+      "spots": 243
+     },
+     {
+      "from": "N5AJ",
+      "to": "R5AJ",
+      "spots": 241
+     },
+     {
+      "from": "T5T",
+      "to": "RT5T",
+      "spots": 225
+     },
+     {
+      "from": "OS5Z",
+      "to": "OH5Z",
+      "spots": 218
+     },
+     {
+      "from": "9A4ME",
+      "to": "9A4M",
+      "spots": 211
+     },
+     {
+      "from": "N7CW",
+      "to": "NN7CW",
+      "spots": 210
+     },
+     {
+      "from": "G7T",
+      "to": "HG7T",
+      "spots": 208
+     },
+     {
+      "from": "DR1W",
+      "to": "DR1A",
+      "spots": 206
+     },
+     {
+      "from": "NA4M",
+      "to": "NR4M",
+      "spots": 204
+     }
+    ],
+    "license": {
+     "spots": 19064,
+     "skipped": 530,
+     "replacement_calls": 1071,
+     "unlicensed_share": 0.19510089565123556,
+     "chance_unlicensed_share": 0.22517719558087274,
+     "genuine_unlicensed_share": 0.0001923004336692631,
+     "bust_share": 0.8663185814765084,
+     "bust_share_lo": 0.7685498887955909,
+     "bust_share_hi": 0.9517527550144042,
+     "ok": true
+    }
+   }
+  },
+  "set": "development",
+  "burst_wpm_check_asked": {
+   "not_verified/neighbor_yes": 4,
+   "temporal_hold/neighbor_yes": 1
+  }
+ },
+ {
+  "name": "wpx25",
+  "cabrillo_dirs": [
+   "cabrillo/cqwpx_cw_2025"
+  ],
+  "base_files": [
+   "arms/ship/rbn_replay/2025-05-24/per_spot.jsonl",
+   "arms/ship/rbn_replay/2025-05-25/per_spot.jsonl"
+  ],
+  "trial_files": [
+   "arms/trial/rbn_replay/2025-05-24/per_spot.jsonl",
+   "arms/trial/rbn_replay/2025-05-25/per_spot.jsonl"
+  ],
+  "rows": 9803745,
+  "cw_spots": 9776447,
+  "trial_marks": {
+   "kept:contested": 6715,
+   "kept:cw_frequency_separation_retained": 43,
+   "kept:cw_own_support_gap_retained": 134,
+   "kept:cw_own_support_retained": 225,
+   "kept:gate_advantage": 6,
+   "kept:gate_confidence": 9,
+   "kept:gate_min_reports": 6044,
+   "kept:gate_truncation_delta2_candidate_unvalidated": 343,
+   "kept:no_similar_call": 1981736,
+   "kept:replacement_rejected": 56,
+   "kept:reported_call_leads": 166420,
+   "kept:split_neighbor": 244,
+   "kept:unsettled": 207,
+   "renamed": 15189
+  },
+  "metrics": [
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "10m",
+    "spots": 285,
+    "base": 198,
+    "trial": 203,
+    "gained": 5,
+    "lost": 0,
+    "runners": 60,
+    "rate_change": 0.017543859649122806
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "15m",
+    "spots": 3201,
+    "base": 2120,
+    "trial": 2431,
+    "gained": 311,
+    "lost": 0,
+    "runners": 235,
+    "rate_change": 0.0971571383942518
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "160m",
+    "spots": 33,
+    "base": 15,
+    "trial": 18,
+    "gained": 3,
+    "lost": 0,
+    "runners": 15,
+    "rate_change": 0.09090909090909091
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "20m",
+    "spots": 8310,
+    "base": 6086,
+    "trial": 6962,
+    "gained": 876,
+    "lost": 0,
+    "runners": 314,
+    "rate_change": 0.10541516245487365
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "40m",
+    "spots": 3989,
+    "base": 2552,
+    "trial": 2940,
+    "gained": 388,
+    "lost": 0,
+    "runners": 269,
+    "rate_change": 0.09726748558535973
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "80m",
+    "spots": 629,
+    "base": 470,
+    "trial": 494,
+    "gained": 24,
+    "lost": 0,
+    "runners": 129,
+    "rate_change": 0.03815580286168521
+   },
+   {
+    "tier": "L3",
+    "outcome": "fixed",
+    "band": "all",
+    "spots": 16447,
+    "base": 11441,
+    "trial": 13048,
+    "gained": 1607,
+    "lost": 0,
+    "runners": 476,
+    "rate_change": 0.09770778865446586,
+    "rate_change_lo": 0.08217423133235725,
+    "rate_change_hi": 0.11387877211238294
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "10m",
+    "spots": 285,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 60,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "15m",
+    "spots": 3201,
+    "base": 16,
+    "trial": 16,
+    "gained": 0,
+    "lost": 0,
+    "runners": 235,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "160m",
+    "spots": 33,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 15,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "20m",
+    "spots": 8310,
+    "base": 20,
+    "trial": 21,
+    "gained": 1,
+    "lost": 0,
+    "runners": 314,
+    "rate_change": 0.00012033694344163658
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "40m",
+    "spots": 3989,
+    "base": 11,
+    "trial": 12,
+    "gained": 1,
+    "lost": 0,
+    "runners": 269,
+    "rate_change": 0.000250689395838556
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "80m",
+    "spots": 629,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 129,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "wrong_call",
+    "band": "all",
+    "spots": 16447,
+    "base": 47,
+    "trial": 49,
+    "gained": 2,
+    "lost": 0,
+    "runners": 476,
+    "rate_change": 0.00012160272390101538,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0.00039785160135269546
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "10m",
+    "spots": 285,
+    "base": 85,
+    "trial": 80,
+    "gained": 0,
+    "lost": 5,
+    "runners": 60,
+    "rate_change": -0.017543859649122806
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "15m",
+    "spots": 3201,
+    "base": 971,
+    "trial": 684,
+    "gained": 0,
+    "lost": 287,
+    "runners": 235,
+    "rate_change": -0.08965948141205873
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "160m",
+    "spots": 33,
+    "base": 18,
+    "trial": 15,
+    "gained": 0,
+    "lost": 3,
+    "runners": 15,
+    "rate_change": -0.09090909090909091
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "20m",
+    "spots": 8310,
+    "base": 2006,
+    "trial": 1221,
+    "gained": 0,
+    "lost": 785,
+    "runners": 314,
+    "rate_change": -0.09446450060168472
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "40m",
+    "spots": 3989,
+    "base": 1298,
+    "trial": 968,
+    "gained": 0,
+    "lost": 330,
+    "runners": 269,
+    "rate_change": -0.08272750062672349
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "80m",
+    "spots": 629,
+    "base": 129,
+    "trial": 111,
+    "gained": 0,
+    "lost": 18,
+    "runners": 129,
+    "rate_change": -0.028616852146263912
+   },
+   {
+    "tier": "L3",
+    "outcome": "unchanged",
+    "band": "all",
+    "spots": 16447,
+    "base": 4507,
+    "trial": 3079,
+    "gained": 0,
+    "lost": 1428,
+    "runners": 476,
+    "rate_change": -0.08682434486532499,
+    "rate_change_lo": -0.10111011101110111,
+    "rate_change_hi": -0.07466348850252384
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 285,
+    "base": 2,
+    "trial": 2,
+    "gained": 0,
+    "lost": 0,
+    "runners": 60,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 3201,
+    "base": 94,
+    "trial": 70,
+    "gained": 0,
+    "lost": 24,
+    "runners": 235,
+    "rate_change": -0.007497656982193065
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 33,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 15,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 8310,
+    "base": 198,
+    "trial": 106,
+    "gained": 0,
+    "lost": 92,
+    "runners": 314,
+    "rate_change": -0.011070998796630566
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 3989,
+    "base": 128,
+    "trial": 69,
+    "gained": 0,
+    "lost": 59,
+    "runners": 269,
+    "rate_change": -0.014790674354474806
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 629,
+    "base": 30,
+    "trial": 24,
+    "gained": 0,
+    "lost": 6,
+    "runners": 129,
+    "rate_change": -0.009538950715421303
+   },
+   {
+    "tier": "L3",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 16447,
+    "base": 452,
+    "trial": 271,
+    "gained": 0,
+    "lost": 181,
+    "runners": 476,
+    "rate_change": -0.011005046513041893,
+    "rate_change_lo": -0.020028442758947617,
+    "rate_change_hi": -0.0035270880361173815
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "10m",
+    "spots": 47,
+    "base": 36,
+    "trial": 36,
+    "gained": 0,
+    "lost": 0,
+    "runners": 25,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "15m",
+    "spots": 674,
+    "base": 467,
+    "trial": 467,
+    "gained": 0,
+    "lost": 0,
+    "runners": 143,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "160m",
+    "spots": 6,
+    "base": 5,
+    "trial": 5,
+    "gained": 0,
+    "lost": 0,
+    "runners": 4,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "20m",
+    "spots": 2033,
+    "base": 1528,
+    "trial": 1528,
+    "gained": 0,
+    "lost": 0,
+    "runners": 231,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "40m",
+    "spots": 983,
+    "base": 698,
+    "trial": 698,
+    "gained": 0,
+    "lost": 0,
+    "runners": 178,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "80m",
+    "spots": 94,
+    "base": 75,
+    "trial": 75,
+    "gained": 0,
+    "lost": 0,
+    "runners": 58,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "fixed",
+    "band": "all",
+    "spots": 3837,
+    "base": 2809,
+    "trial": 2809,
+    "gained": 0,
+    "lost": 0,
+    "runners": 357,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "10m",
+    "spots": 47,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 25,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "15m",
+    "spots": 674,
+    "base": 7,
+    "trial": 7,
+    "gained": 0,
+    "lost": 0,
+    "runners": 143,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "160m",
+    "spots": 6,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 4,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "20m",
+    "spots": 2033,
+    "base": 14,
+    "trial": 19,
+    "gained": 5,
+    "lost": 0,
+    "runners": 231,
+    "rate_change": 0.002459419576979833
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "40m",
+    "spots": 983,
+    "base": 13,
+    "trial": 14,
+    "gained": 1,
+    "lost": 0,
+    "runners": 178,
+    "rate_change": 0.001017293997965412
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "80m",
+    "spots": 94,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 58,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "wrong_call",
+    "band": "all",
+    "spots": 3837,
+    "base": 34,
+    "trial": 40,
+    "gained": 6,
+    "lost": 0,
+    "runners": 357,
+    "rate_change": 0.001563721657544957,
+    "rate_change_lo": 0.0004950495049504951,
+    "rate_change_hi": 0.003136583974907328
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "10m",
+    "spots": 47,
+    "base": 9,
+    "trial": 9,
+    "gained": 0,
+    "lost": 0,
+    "runners": 25,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "15m",
+    "spots": 674,
+    "base": 172,
+    "trial": 172,
+    "gained": 0,
+    "lost": 0,
+    "runners": 143,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "160m",
+    "spots": 6,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 4,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "20m",
+    "spots": 2033,
+    "base": 426,
+    "trial": 421,
+    "gained": 0,
+    "lost": 5,
+    "runners": 231,
+    "rate_change": -0.002459419576979833
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "40m",
+    "spots": 983,
+    "base": 234,
+    "trial": 233,
+    "gained": 0,
+    "lost": 1,
+    "runners": 178,
+    "rate_change": -0.001017293997965412
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "80m",
+    "spots": 94,
+    "base": 18,
+    "trial": 18,
+    "gained": 0,
+    "lost": 0,
+    "runners": 58,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "unchanged",
+    "band": "all",
+    "spots": 3837,
+    "base": 859,
+    "trial": 853,
+    "gained": 0,
+    "lost": 6,
+    "runners": 357,
+    "rate_change": -0.001563721657544957,
+    "rate_change_lo": -0.003136583974907328,
+    "rate_change_hi": -0.0004950495049504951
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 47,
+    "base": 2,
+    "trial": 2,
+    "gained": 0,
+    "lost": 0,
+    "runners": 25,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 674,
+    "base": 28,
+    "trial": 28,
+    "gained": 0,
+    "lost": 0,
+    "runners": 143,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 6,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 4,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 2033,
+    "base": 65,
+    "trial": 65,
+    "gained": 0,
+    "lost": 0,
+    "runners": 231,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 983,
+    "base": 38,
+    "trial": 38,
+    "gained": 0,
+    "lost": 0,
+    "runners": 178,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 94,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 58,
+    "rate_change": 0
+   },
+   {
+    "tier": "L3b",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 3837,
+    "base": 135,
+    "trial": 135,
+    "gained": 0,
+    "lost": 0,
+    "runners": 357,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 48471,
+    "base": 16,
+    "trial": 16,
+    "gained": 0,
+    "lost": 0,
+    "runners": 171,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 335628,
+    "base": 166,
+    "trial": 172,
+    "gained": 6,
+    "lost": 0,
+    "runners": 367,
+    "rate_change": 1.7876935178233043e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 3562,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 61,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 614213,
+    "base": 194,
+    "trial": 196,
+    "gained": 2,
+    "lost": 0,
+    "runners": 404,
+    "rate_change": 3.256199396626252e-06
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 323017,
+    "base": 194,
+    "trial": 197,
+    "gained": 3,
+    "lost": 0,
+    "runners": 352,
+    "rate_change": 9.287436884126841e-06
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 62117,
+    "base": 10,
+    "trial": 10,
+    "gained": 0,
+    "lost": 0,
+    "runners": 201,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 1387008,
+    "base": 580,
+    "trial": 591,
+    "gained": 11,
+    "lost": 0,
+    "runners": 614,
+    "rate_change": 7.930740125507567e-06,
+    "rate_change_lo": 6.851389256199479e-07,
+    "rate_change_hi": 1.91706896587138e-05
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 48471,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 171,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 335628,
+    "base": 95,
+    "trial": 95,
+    "gained": 0,
+    "lost": 0,
+    "runners": 367,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 3562,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 61,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 614213,
+    "base": 1836,
+    "trial": 1836,
+    "gained": 0,
+    "lost": 0,
+    "runners": 404,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 323017,
+    "base": 803,
+    "trial": 803,
+    "gained": 0,
+    "lost": 0,
+    "runners": 352,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 62117,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 201,
+    "rate_change": 0
+   },
+   {
+    "tier": "L1",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 1387008,
+    "base": 2734,
+    "trial": 2734,
+    "gained": 0,
+    "lost": 0,
+    "runners": 614,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 196,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 36,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 3281,
+    "base": 24,
+    "trial": 24,
+    "gained": 0,
+    "lost": 0,
+    "runners": 234,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 66,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 13,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 7624,
+    "base": 56,
+    "trial": 58,
+    "gained": 2,
+    "lost": 0,
+    "runners": 328,
+    "rate_change": 0.00026232948583420777
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 4309,
+    "base": 36,
+    "trial": 37,
+    "gained": 1,
+    "lost": 0,
+    "runners": 263,
+    "rate_change": 0.00023207240659085636
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 789,
+    "base": 1,
+    "trial": 1,
+    "gained": 0,
+    "lost": 0,
+    "runners": 123,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 16265,
+    "base": 117,
+    "trial": 120,
+    "gained": 3,
+    "lost": 0,
+    "runners": 478,
+    "rate_change": 0.00018444512757454656,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0.00042388276613782245
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 196,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 36,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 3281,
+    "base": 9,
+    "trial": 9,
+    "gained": 0,
+    "lost": 0,
+    "runners": 234,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 66,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 13,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 7624,
+    "base": 34,
+    "trial": 34,
+    "gained": 0,
+    "lost": 0,
+    "runners": 328,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 4309,
+    "base": 7,
+    "trial": 7,
+    "gained": 0,
+    "lost": 0,
+    "runners": 263,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 789,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 123,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 16265,
+    "base": 50,
+    "trial": 50,
+    "gained": 0,
+    "lost": 0,
+    "runners": 478,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 10738,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 258,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 72536,
+    "base": 199,
+    "trial": 203,
+    "gained": 4,
+    "lost": 0,
+    "runners": 532,
+    "rate_change": 5.514503143266792e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 3212,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 69,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 134300,
+    "base": 338,
+    "trial": 338,
+    "gained": 0,
+    "lost": 0,
+    "runners": 648,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 86189,
+    "base": 116,
+    "trial": 119,
+    "gained": 3,
+    "lost": 0,
+    "runners": 461,
+    "rate_change": 3.4807225980113474e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 23305,
+    "base": 20,
+    "trial": 23,
+    "gained": 3,
+    "lost": 0,
+    "runners": 213,
+    "rate_change": 0.00012872774082814848
+   },
+   {
+    "tier": "L2own",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 330280,
+    "base": 676,
+    "trial": 686,
+    "gained": 10,
+    "lost": 0,
+    "runners": 889,
+    "rate_change": 3.027734043841589e-05,
+    "rate_change_lo": 0,
+    "rate_change_hi": 7.033974094878261e-05
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 10738,
+    "base": 5,
+    "trial": 5,
+    "gained": 0,
+    "lost": 0,
+    "runners": 258,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 72536,
+    "base": 30,
+    "trial": 30,
+    "gained": 0,
+    "lost": 0,
+    "runners": 532,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 3212,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 69,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 134300,
+    "base": 162,
+    "trial": 162,
+    "gained": 0,
+    "lost": 0,
+    "runners": 648,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 86189,
+    "base": 143,
+    "trial": 143,
+    "gained": 0,
+    "lost": 0,
+    "runners": 461,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 23305,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 213,
+    "rate_change": 0
+   },
+   {
+    "tier": "L2own",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 330280,
+    "base": 340,
+    "trial": 340,
+    "gained": 0,
+    "lost": 0,
+    "runners": 889,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "10m",
+    "spots": 3858,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 131,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "15m",
+    "spots": 108298,
+    "base": 320,
+    "trial": 374,
+    "gained": 54,
+    "lost": 0,
+    "runners": 349,
+    "rate_change": 0.000498624166651277
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "160m",
+    "spots": 116,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 25,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "20m",
+    "spots": 183115,
+    "base": 460,
+    "trial": 580,
+    "gained": 120,
+    "lost": 0,
+    "runners": 388,
+    "rate_change": 0.0006553258881031046
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "40m",
+    "spots": 74314,
+    "base": 586,
+    "trial": 648,
+    "gained": 62,
+    "lost": 0,
+    "runners": 319,
+    "rate_change": 0.0008342977097182227
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "80m",
+    "spots": 4733,
+    "base": 20,
+    "trial": 20,
+    "gained": 0,
+    "lost": 0,
+    "runners": 155,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "renamed",
+    "band": "all",
+    "spots": 374434,
+    "base": 1386,
+    "trial": 1622,
+    "gained": 236,
+    "lost": 0,
+    "runners": 569,
+    "rate_change": 0.0006302846429544326,
+    "rate_change_lo": 0.0004332766421558252,
+    "rate_change_hi": 0.0009262544877682225
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "10m",
+    "spots": 3858,
+    "base": 3,
+    "trial": 3,
+    "gained": 0,
+    "lost": 0,
+    "runners": 131,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "15m",
+    "spots": 108298,
+    "base": 178,
+    "trial": 178,
+    "gained": 0,
+    "lost": 0,
+    "runners": 349,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "160m",
+    "spots": 116,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 25,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "20m",
+    "spots": 183115,
+    "base": 1001,
+    "trial": 1001,
+    "gained": 0,
+    "lost": 0,
+    "runners": 388,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "40m",
+    "spots": 74314,
+    "base": 227,
+    "trial": 227,
+    "gained": 0,
+    "lost": 0,
+    "runners": 319,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "80m",
+    "spots": 4733,
+    "base": 0,
+    "trial": 0,
+    "gained": 0,
+    "lost": 0,
+    "runners": 155,
+    "rate_change": 0
+   },
+   {
+    "tier": "L4",
+    "outcome": "suppressed",
+    "band": "all",
+    "spots": 374434,
+    "base": 1409,
+    "trial": 1409,
+    "gained": 0,
+    "lost": 0,
+    "runners": 569,
+    "rate_change": 0,
+    "rate_change_lo": 0,
+    "rate_change_hi": 0
+   }
+  ],
+  "extra_renames_shown_by_tier": {
+   "L1": 11,
+   "L2": 3,
+   "L2own": 10,
+   "L3": 1609,
+   "L3b": 6,
+   "L4": 236,
+   "garbage": 1090,
+   "unlabeled": 12224
+  },
+  "extra_renames_newly_shown": 794,
+  "extra_renames_newly_hidden": 0,
+  "busts_still_unchanged": {
+   "L3": {
+    "decoder chose the reported call": 115,
+    "gate confidence": 87,
+    "gate max_edit_distance": 8,
+    "gate min_reports": 596,
+    "gate truncation_delta2_candidate_unvalidated": 64,
+    "no evidence": 78,
+    "replacement call unlicensed or invalid": 20,
+    "reported call leads": 56,
+    "safeguard cw_own_support_gap_retained": 5,
+    "safeguard cw_own_support_retained": 100,
+    "slot split": 13,
+    "slot uncertain": 5,
+    "trial kept:contested": 78,
+    "trial kept:cw_own_support_retained": 9,
+    "trial kept:gate_min_reports": 306,
+    "trial kept:gate_truncation_delta2_candidate_unvalidated": 13,
+    "trial kept:replacement_rejected": 1,
+    "trial kept:reported_call_leads": 18,
+    "trial kept:split_neighbor": 1,
+    "trial kept:unsettled": 2,
+    "trial: no reports of the runner or another similar call": 72,
+    "trial: runner too different for the similarity rule": 1432
+   },
+   "L3b": {
+    "decoder chose the reported call": 15,
+    "gate confidence": 15,
+    "gate max_edit_distance": 2,
+    "gate min_reports": 142,
+    "no evidence": 18,
+    "replacement call unlicensed or invalid": 2,
+    "reported call leads": 4,
+    "slot split": 1,
+    "trial kept:contested": 2,
+    "trial kept:gate_min_reports": 30,
+    "trial kept:gate_truncation_delta2_candidate_unvalidated": 1,
+    "trial kept:split_neighbor": 1,
+    "trial: runner too different for the similarity rule": 620
+   }
+  },
+  "renames": {
+   "extra": {
+    "spots": 15189,
+    "classes": {
+     "both_real": 2577,
+     "neither_real": 152,
+     "only_original_real": 85,
+     "only_replacement_real": 12375
+    },
+    "both_real_pairs": 328,
+    "top_both_real": [
+     {
+      "from": "MG3J",
+      "to": "WG3J",
+      "spots": 218
+     },
+     {
+      "from": "M4AA",
+      "to": "NM4AA",
+      "spots": 155
+     },
+     {
+      "from": "IO4R",
+      "to": "SO4R",
+      "spots": 108
+     },
+     {
+      "from": "K3LA",
+      "to": "K3LR",
+      "spots": 75
+     },
+     {
+      "from": "AC2A",
+      "to": "A62A",
+      "spots": 66
+     },
+     {
+      "from": "G3AA",
+      "to": "P3AA",
+      "spots": 65
+     },
+     {
+      "from": "NU1A",
+      "to": "RU1A",
+      "spots": 63
+     },
+     {
+      "from": "VE3DZ",
+      "to": "VP9/VE3DZ",
+      "spots": 61
+     },
+     {
+      "from": "N4DX",
+      "to": "D4DX",
+      "spots": 57
+     },
+     {
+      "from": "3W9MA",
+      "to": "3W9MAE",
+      "spots": 52
+     },
+     {
+      "from": "KQ7E",
+      "to": "KQ7I",
+      "spots": 49
+     },
+     {
+      "from": "RK3A",
+      "to": "CK3A",
+      "spots": 46
+     },
+     {
+      "from": "NA1M",
+      "to": "RA1M",
+      "spots": 41
+     },
+     {
+      "from": "NT4F",
+      "to": "RT4F",
+      "spots": 38
+     },
+     {
+      "from": "VA3RA",
+      "to": "TI5/VA3RA",
+      "spots": 36
+     },
+     {
+      "from": "9A3SM",
+      "to": "9A3SMS",
+      "spots": 35
+     },
+     {
+      "from": "TM6T",
+      "to": "M6T",
+      "spots": 35
+     },
+     {
+      "from": "IO4M",
+      "to": "SO4M",
+      "spots": 29
+     },
+     {
+      "from": "NS7T",
+      "to": "NH7T",
+      "spots": 26
+     },
+     {
+      "from": "IT9PPG",
+      "to": "IF9/IT9PPG",
+      "spots": 25
+     }
+    ],
+    "license": {
+     "spots": 2269,
+     "skipped": 206,
+     "replacement_calls": 462,
+     "unlicensed_share": 0.27096461463887545,
+     "chance_unlicensed_share": 0.3380326411664981,
+     "genuine_unlicensed_share": 0.029516219955926817,
+     "bust_share": 0.782611161297483,
+     "bust_share_lo": 0.6787942131281479,
+     "bust_share_hi": 0.900508411773025,
+     "ok": true
+    }
+   },
+   "shipped_similar": {
+    "spots": 66740,
+    "classes": {
+     "both_real": 10918,
+     "neither_real": 1386,
+     "only_original_real": 347,
+     "only_replacement_real": 54089
+    },
+    "both_real_pairs": 511,
+    "top_both_real": [
+     {
+      "from": "AC2A",
+      "to": "A62A",
+      "spots": 576
+     },
+     {
+      "from": "VE3DZ",
+      "to": "VP9/VE3DZ",
+      "spots": 576
+     },
+     {
+      "from": "NT4F",
+      "to": "RT4F",
+      "spots": 497
+     },
+     {
+      "from": "NU1A",
+      "to": "RU1A",
+      "spots": 479
+     },
+     {
+      "from": "K3LA",
+      "to": "K3LR",
+      "spots": 373
+     },
+     {
+      "from": "M4AA",
+      "to": "NM4AA",
+      "spots": 351
+     },
+     {
+      "from": "G3AA",
+      "to": "P3AA",
+      "spots": 299
+     },
+     {
+      "from": "VA3RA",
+      "to": "TI5/VA3RA",
+      "spots": 264
+     },
+     {
+      "from": "IO4R",
+      "to": "SO4R",
+      "spots": 246
+     },
+     {
+      "from": "MG3J",
+      "to": "WG3J",
+      "spots": 222
+     },
+     {
+      "from": "TM6T",
+      "to": "M6T",
+      "spots": 195
+     },
+     {
+      "from": "NA1M",
+      "to": "RA1M",
+      "spots": 184
+     },
+     {
+      "from": "N4DX",
+      "to": "D4DX",
+      "spots": 166
+     },
+     {
+      "from": "IT9PPG",
+      "to": "IF9/IT9PPG",
+      "spots": 163
+     },
+     {
+      "from": "A52A",
+      "to": "A62A",
+      "spots": 150
+     },
+     {
+      "from": "RK3A",
+      "to": "CK3A",
+      "spots": 149
+     },
+     {
+      "from": "9A3SM",
+      "to": "9A3SMS",
+      "spots": 141
+     },
+     {
+      "from": "LP1S",
+      "to": "LP1H",
+      "spots": 138
+     },
+     {
+      "from": "RT5F",
+      "to": "RT4F",
+      "spots": 129
+     },
+     {
+      "from": "LZ5A",
+      "to": "LZ5R",
+      "spots": 127
+     }
+    ],
+    "license": {
+     "spots": 9749,
+     "skipped": 1108,
+     "replacement_calls": 840,
+     "unlicensed_share": 0.24916097673880339,
+     "chance_unlicensed_share": 0.2929356280949134,
+     "genuine_unlicensed_share": 0.029516219955926817,
+     "bust_share": 0.8338214649202558,
+     "bust_share_lo": 0.7561922000026788,
+     "bust_share_hi": 0.9010782516763234,
+     "ok": true
+    }
+   }
+  },
+  "set": "unseen",
+  "burst_wpm_check_asked": {
+   "no_support/neighbor_yes": 2,
+   "not_verified/neighbor_yes": 2,
+   "temporal_hold/neighbor_yes": 6
+  }
+ },
+ {
+  "name": "quiet",
+  "quiet": true,
+  "cabrillo_dirs": [
+   "cabrillo/cqww_cw_2026",
+   "cabrillo/cqwpx_cw_2026"
+  ],
+  "base_files": [
+   "arms/ship/rbn_replay/2026-12-15/per_spot.jsonl",
+   "arms/ship/rbn_replay/2026-12-16/per_spot.jsonl"
+  ],
+  "trial_files": [
+   "arms/trial/rbn_replay/2026-12-15/per_spot.jsonl",
+   "arms/trial/rbn_replay/2026-12-16/per_spot.jsonl"
+  ],
+  "rows": 813921,
+  "cw_spots": 769763,
+  "trial_marks": {
+   "kept:contested": 479,
+   "kept:cw_own_support_gap_retained": 1,
+   "kept:cw_own_support_retained": 2,
+   "kept:gate_min_reports": 329,
+   "kept:gate_truncation_delta2_candidate_unvalidated": 39,
+   "kept:no_similar_call": 59174,
+   "kept:reported_call_leads": 2927,
+   "kept:unsettled": 20,
+   "renamed": 390
+  },
+  "extra_renames_newly_shown": 25,
+  "extra_renames_newly_hidden": 0,
+  "renames": {
+   "extra": {
+    "spots": 390,
+    "classes": {
+     "both_real": 11,
+     "neither_real": 197,
+     "only_original_real": 15,
+     "only_replacement_real": 167
+    },
+    "both_real_pairs": 10,
+    "top_both_real": [
+     {
+      "from": "S51D",
+      "to": "S51DX",
+      "spots": 2
+     },
+     {
+      "from": "EA7R",
+      "to": "RA7R",
+      "spots": 1
+     },
+     {
+      "from": "K1VU",
+      "to": "K1VUT",
+      "spots": 1
+     },
+     {
+      "from": "K3WA",
+      "to": "K3WW",
+      "spots": 1
+     },
+     {
+      "from": "K7SS",
+      "to": "K7SV",
+      "spots": 1
+     },
+     {
+      "from": "M2A",
+      "to": "NM2A",
+      "spots": 1
+     },
+     {
+      "from": "N3RN",
+      "to": "N3RD",
+      "spots": 1
+     },
+     {
+      "from": "N7VS",
+      "to": "N7US",
+      "spots": 1
+     },
+     {
+      "from": "PC6A",
+      "to": "PC6R",
+      "spots": 1
+     },
+     {
+      "from": "RA7A",
+      "to": "RA7R",
+      "spots": 1
+     }
+    ],
+    "license": {
+     "spots": 134,
+     "skipped": 3,
+     "replacement_calls": 64,
+     "unlicensed_share": 0.16030534351145037,
+     "chance_unlicensed_share": 0.174978943249185,
+     "genuine_unlicensed_share": 7.747219301643517e-05,
+     "bust_share": 0.9161036230906126,
+     "bust_share_lo": 0.6633981567038184,
+     "bust_share_hi": 1.149186807430276,
+     "ok": true
+    }
+   },
+   "shipped_similar": {
+    "spots": 6447,
+    "classes": {
+     "both_real": 163,
+     "neither_real": 3816,
+     "only_original_real": 247,
+     "only_replacement_real": 2221
+    },
+    "both_real_pairs": 66,
+    "top_both_real": [
+     {
+      "from": "S51D",
+      "to": "S51DX",
+      "spots": 27
+     },
+     {
+      "from": "RK6O",
+      "to": "RK6OU",
+      "spots": 10
+     },
+     {
+      "from": "K3WA",
+      "to": "K3WW",
+      "spots": 8
+     },
+     {
+      "from": "S53U",
+      "to": "S53F",
+      "spots": 8
+     },
+     {
+      "from": "F5IN",
+      "to": "F5IND",
+      "spots": 7
+     },
+     {
+      "from": "N3RN",
+      "to": "N3RD",
+      "spots": 7
+     },
+     {
+      "from": "OK1CU",
+      "to": "OK1CF",
+      "spots": 7
+     },
+     {
+      "from": "K1VU",
+      "to": "K1VUT",
+      "spots": 6
+     },
+     {
+      "from": "VA3RA",
+      "to": "TI5/VA3RA",
+      "spots": 6
+     },
+     {
+      "from": "DL2F",
+      "to": "ZL2F",
+      "spots": 4
+     },
+     {
+      "from": "KR4I",
+      "to": "KR4IS",
+      "spots": 3
+     },
+     {
+      "from": "M7T",
+      "to": "SM7T",
+      "spots": 3
+     },
+     {
+      "from": "RD4A",
+      "to": "RL4A",
+      "spots": 3
+     },
+     {
+      "from": "KA1FO",
+      "to": "KA1EFO",
+      "spots": 2
+     },
+     {
+      "from": "M6M",
+      "to": "SM6M",
+      "spots": 2
+     },
+     {
+      "from": "N0TT",
+      "to": "NN0TT",
+      "spots": 2
+     },
+     {
+      "from": "N3AD",
+      "to": "N3RD",
+      "spots": 2
+     },
+     {
+      "from": "OE1EMI",
+      "to": "OE1EMS",
+      "spots": 2
+     },
+     {
+      "from": "R3QX",
+      "to": "UR3QX",
+      "spots": 2
+     },
+     {
+      "from": "S51DX",
+      "to": "S51D",
+      "spots": 2
+     }
+    ],
+    "license": {
+     "spots": 1496,
+     "skipped": 187,
+     "replacement_calls": 473,
+     "unlicensed_share": 0.2612681436210848,
+     "chance_unlicensed_share": 0.3169709478565249,
+     "genuine_unlicensed_share": 7.747219301643517e-05,
+     "bust_share": 0.8242223065059635,
+     "bust_share_lo": 0.7352295929945464,
+     "bust_share_hi": 0.9086402548162285,
+     "ok": true
+    }
+   }
+  },
+  "set": "development",
+  "burst_wpm_check_asked": {
+   "identity_changed/neighbor_yes": 2
+  }
+ },
+ {
+  "name": "unseen_quiet",
+  "quiet": true,
+  "cabrillo_dirs": [
+   "cabrillo/cqww_cw_2026",
+   "cabrillo/cqwpx_cw_2026"
+  ],
+  "base_files": [
+   "arms/ship/rbn_replay/2026-12-17/per_spot.jsonl",
+   "arms/ship/rbn_replay/2026-12-19/per_spot.jsonl"
+  ],
+  "trial_files": [
+   "arms/trial/rbn_replay/2026-12-17/per_spot.jsonl",
+   "arms/trial/rbn_replay/2026-12-19/per_spot.jsonl"
+  ],
+  "rows": 2188583,
+  "cw_spots": 1969474,
+  "trial_marks": {
+   "kept:contested": 805,
+   "kept:cw_frequency_separation_retained": 2,
+   "kept:cw_own_support_gap_retained": 12,
+   "kept:cw_own_support_retained": 68,
+   "kept:gate_advantage": 16,
+   "kept:gate_min_reports": 673,
+   "kept:gate_truncation_delta2_candidate_unvalidated": 104,
+   "kept:no_similar_call": 253777,
+   "kept:replacement_rejected": 1,
+   "kept:reported_call_leads": 19260,
+   "kept:split_neighbor": 14,
+   "kept:unsettled": 59,
+   "renamed": 1603
+  },
+  "extra_renames_newly_shown": 113,
+  "extra_renames_newly_hidden": 0,
+  "renames": {
+   "extra": {
+    "spots": 1603,
+    "classes": {
+     "both_real": 182,
+     "neither_real": 443,
+     "only_original_real": 43,
+     "only_replacement_real": 935
+    },
+    "both_real_pairs": 83,
+    "top_both_real": [
+     {
+      "from": "XW3RJ",
+      "to": "W3RJ",
+      "spots": 20
+     },
+     {
+      "from": "OL9A",
+      "to": "OL9R",
+      "spots": 9
+     },
+     {
+      "from": "DF8A",
+      "to": "DF8AE",
+      "spots": 8
+     },
+     {
+      "from": "G0DLA",
+      "to": "BG0DLA",
+      "spots": 6
+     },
+     {
+      "from": "N2AA",
+      "to": "R2AA",
+      "spots": 6
+     },
+     {
+      "from": "RA9Y",
+      "to": "RA9P",
+      "spots": 6
+     },
+     {
+      "from": "9A3SM",
+      "to": "9A3SMS",
+      "spots": 5
+     },
+     {
+      "from": "LY2A",
+      "to": "LY2J",
+      "spots": 5
+     },
+     {
+      "from": "R7TW",
+      "to": "R7AW",
+      "spots": 5
+     },
+     {
+      "from": "K5NZ",
+      "to": "OK5NZ",
+      "spots": 4
+     },
+     {
+      "from": "N4AU",
+      "to": "N4AF",
+      "spots": 4
+     },
+     {
+      "from": "OM0R",
+      "to": "OM0WR",
+      "spots": 4
+     },
+     {
+      "from": "OM0W",
+      "to": "OM0WR",
+      "spots": 4
+     },
+     {
+      "from": "VE3CT",
+      "to": "VE3YT",
+      "spots": 4
+     },
+     {
+      "from": "HG5A",
+      "to": "HG5E",
+      "spots": 3
+     },
+     {
+      "from": "N4AO",
+      "to": "RN4AO",
+      "spots": 3
+     },
+     {
+      "from": "OL7T",
+      "to": "OL7D",
+      "spots": 3
+     },
+     {
+      "from": "S51D",
+      "to": "S51DI",
+      "spots": 3
+     },
+     {
+      "from": "S53K",
+      "to": "S53R",
+      "spots": 3
+     },
+     {
+      "from": "S57M",
+      "to": "S57MZ",
+      "spots": 3
+     }
+    ],
+    "license": {
+     "spots": 314,
+     "skipped": 10,
+     "replacement_calls": 150,
+     "unlicensed_share": 0.3519736842105263,
+     "chance_unlicensed_share": 0.34499217282778794,
+     "genuine_unlicensed_share": 1.2335120555244892e-05,
+     "bust_share": 1.0202374475828446,
+     "bust_share_lo": 0.9338424003367263,
+     "bust_share_hi": 1.1060321514376978,
+     "ok": true
+    }
+   },
+   "shipped_similar": {
+    "spots": 14676,
+    "classes": {
+     "both_real": 1150,
+     "neither_real": 5140,
+     "only_original_real": 317,
+     "only_replacement_real": 8069
+    },
+    "both_real_pairs": 257,
+    "top_both_real": [
+     {
+      "from": "XW3RJ",
+      "to": "W3RJ",
+      "spots": 99
+     },
+     {
+      "from": "9A3SM",
+      "to": "9A3SMS",
+      "spots": 62
+     },
+     {
+      "from": "G0DLA",
+      "to": "BG0DLA",
+      "spots": 42
+     },
+     {
+      "from": "HG6T",
+      "to": "HG6N",
+      "spots": 28
+     },
+     {
+      "from": "N4AU",
+      "to": "N4AF",
+      "spots": 26
+     },
+     {
+      "from": "DF8A",
+      "to": "DF8AE",
+      "spots": 22
+     },
+     {
+      "from": "W3RJ",
+      "to": "XW3RJ",
+      "spots": 20
+     },
+     {
+      "from": "LZ5A",
+      "to": "LZ5R",
+      "spots": 19
+     },
+     {
+      "from": "R7TW",
+      "to": "R7AW",
+      "spots": 18
+     },
+     {
+      "from": "NA9P",
+      "to": "RA9P",
+      "spots": 17
+     },
+     {
+      "from": "SK6M",
+      "to": "DK6M",
+      "spots": 17
+     },
+     {
+      "from": "N2AA",
+      "to": "R2AA",
+      "spots": 16
+     },
+     {
+      "from": "N6MW",
+      "to": "N6MJ",
+      "spots": 15
+     },
+     {
+      "from": "RA9Y",
+      "to": "RA9P",
+      "spots": 15
+     },
+     {
+      "from": "S51D",
+      "to": "S51DI",
+      "spots": 15
+     },
+     {
+      "from": "S51D",
+      "to": "S51DX",
+      "spots": 15
+     },
+     {
+      "from": "S57A",
+      "to": "S57AL",
+      "spots": 15
+     },
+     {
+      "from": "9A3VM",
+      "to": "9A3VMT",
+      "spots": 14
+     },
+     {
+      "from": "G7T",
+      "to": "HG7T",
+      "spots": 14
+     },
+     {
+      "from": "9A9A",
+      "to": "9A9R",
+      "spots": 12
+     }
+    ],
+    "license": {
+     "spots": 2910,
+     "skipped": 93,
+     "replacement_calls": 627,
+     "unlicensed_share": 0.29605963791267303,
+     "chance_unlicensed_share": 0.3178865744033276,
+     "genuine_unlicensed_share": 1.2335120555244892e-05,
+     "bust_share": 0.9313346795893142,
+     "bust_share_lo": 0.8318397589160147,
+     "bust_share_hi": 1.0258808352883007,
+     "ok": true
+    }
+   }
+  },
+  "set": "unseen",
+  "burst_wpm_check_asked": {
+   "not_verified/neighbor_yes": 1
+  }
+ },
+ {
+  "name": "d2026-12-17",
+  "quiet": true,
+  "cabrillo_dirs": [
+   "cabrillo/cqww_cw_2026",
+   "cabrillo/cqwpx_cw_2026"
+  ],
+  "base_files": [
+   "arms/ship/rbn_replay/2026-12-17/per_spot.jsonl"
+  ],
+  "trial_files": [
+   "arms/trial/rbn_replay/2026-12-17/per_spot.jsonl"
+  ],
+  "rows": 398068,
+  "cw_spots": 378582,
+  "trial_marks": {
+   "kept:contested": 119,
+   "kept:gate_min_reports": 117,
+   "kept:gate_truncation_delta2_candidate_unvalidated": 15,
+   "kept:no_similar_call": 25304,
+   "kept:reported_call_leads": 1023,
+   "kept:unsettled": 16,
+   "renamed": 127
+  },
+  "extra_renames_newly_shown": 2,
+  "extra_renames_newly_hidden": 0,
+  "renames": {
+   "extra": {
+    "spots": 127,
+    "classes": {
+     "neither_real": 85,
+     "only_original_real": 2,
+     "only_replacement_real": 40
+    },
+    "both_real_pairs": 0,
+    "license": {
+     "spots": 13,
+     "skipped": 0,
+     "replacement_calls": 11,
+     "unlicensed_share": 0.07692307692307693,
+     "chance_unlicensed_share": 0.18018884306303132,
+     "genuine_unlicensed_share": 0,
+     "bust_share": 0.4269025518753605,
+     "bust_share_lo": 0,
+     "bust_share_hi": 0.9699747155499369,
+     "ok": true
+    }
+   },
+   "shipped_similar": {
+    "spots": 3030,
+    "classes": {
+     "both_real": 55,
+     "neither_real": 1834,
+     "only_original_real": 59,
+     "only_replacement_real": 1082
+    },
+    "both_real_pairs": 26,
+    "top_both_real": [
+     {
+      "from": "S51D",
+      "to": "S51DX",
+      "spots": 7
+     },
+     {
+      "from": "G0DLA",
+      "to": "BG0DLA",
+      "spots": 6
+     },
+     {
+      "from": "S58M",
+      "to": "S58MU",
+      "spots": 6
+     },
+     {
+      "from": "F2JD",
+      "to": "HR5/F2JD",
+      "spots": 5
+     },
+     {
+      "from": "VA3RA",
+      "to": "TI5/VA3RA",
+      "spots": 5
+     },
+     {
+      "from": "K2ZR",
+      "to": "K2ZR/4",
+      "spots": 4
+     },
+     {
+      "from": "K3WA",
+      "to": "K3WW",
+      "spots": 2
+     },
+     {
+      "from": "N4CW",
+      "to": "N4CWZ",
+      "spots": 2
+     },
+     {
+      "from": "9A5M",
+      "to": "9A5O",
+      "spots": 1
+     },
+     {
+      "from": "CR6T",
+      "to": "CR6K",
+      "spots": 1
+     },
+     {
+      "from": "DL2TM",
+      "to": "DL2TG",
+      "spots": 1
+     },
+     {
+      "from": "JN1TSL",
+      "to": "JN1THL",
+      "spots": 1
+     },
+     {
+      "from": "K8LN",
+      "to": "K8LG",
+      "spots": 1
+     },
+     {
+      "from": "M5M",
+      "to": "NM5M",
+      "spots": 1
+     },
+     {
+      "from": "M6M",
+      "to": "SM6M",
+      "spots": 1
+     },
+     {
+      "from": "N6MW",
+      "to": "N6MJ",
+      "spots": 1
+     },
+     {
+      "from": "N8KS",
+      "to": "N8KH",
+      "spots": 1
+     },
+     {
+      "from": "OH8L",
+      "to": "OH8LA",
+      "spots": 1
+     },
+     {
+      "from": "OM5M",
+      "to": "OK5M",
+      "spots": 1
+     },
+     {
+      "from": "RK6O",
+      "to": "RK6OU",
+      "spots": 1
+     }
+    ],
+    "license": {
+     "spots": 594,
+     "skipped": 25,
+     "replacement_calls": 254,
+     "unlicensed_share": 0.2759226713532513,
+     "chance_unlicensed_share": 0.3194832059886773,
+     "genuine_unlicensed_share": 0,
+     "bust_share": 0.8636531316235452,
+     "bust_share_lo": 0.7568532382430667,
+     "bust_share_hi": 0.9606247295891122,
+     "ok": true
+    }
+   }
+  },
+  "set": "unseen",
+  "burst_wpm_check_asked": {}
+ },
+ {
+  "name": "d2026-12-19",
+  "quiet": true,
+  "cabrillo_dirs": [
+   "cabrillo/cqww_cw_2026",
+   "cabrillo/cqwpx_cw_2026"
+  ],
+  "base_files": [
+   "arms/ship/rbn_replay/2026-12-19/per_spot.jsonl"
+  ],
+  "trial_files": [
+   "arms/trial/rbn_replay/2026-12-19/per_spot.jsonl"
+  ],
+  "rows": 1790515,
+  "cw_spots": 1590892,
+  "trial_marks": {
+   "kept:contested": 686,
+   "kept:cw_frequency_separation_retained": 2,
+   "kept:cw_own_support_gap_retained": 12,
+   "kept:cw_own_support_retained": 68,
+   "kept:gate_advantage": 16,
+   "kept:gate_min_reports": 556,
+   "kept:gate_truncation_delta2_candidate_unvalidated": 89,
+   "kept:no_similar_call": 228473,
+   "kept:replacement_rejected": 1,
+   "kept:reported_call_leads": 18237,
+   "kept:split_neighbor": 14,
+   "kept:unsettled": 43,
+   "renamed": 1476
+  },
+  "extra_renames_newly_shown": 111,
+  "extra_renames_newly_hidden": 0,
+  "renames": {
+   "extra": {
+    "spots": 1476,
+    "classes": {
+     "both_real": 182,
+     "neither_real": 358,
+     "only_original_real": 41,
+     "only_replacement_real": 895
+    },
+    "both_real_pairs": 83,
+    "top_both_real": [
+     {
+      "from": "XW3RJ",
+      "to": "W3RJ",
+      "spots": 20
+     },
+     {
+      "from": "OL9A",
+      "to": "OL9R",
+      "spots": 9
+     },
+     {
+      "from": "DF8A",
+      "to": "DF8AE",
+      "spots": 8
+     },
+     {
+      "from": "G0DLA",
+      "to": "BG0DLA",
+      "spots": 6
+     },
+     {
+      "from": "N2AA",
+      "to": "R2AA",
+      "spots": 6
+     },
+     {
+      "from": "RA9Y",
+      "to": "RA9P",
+      "spots": 6
+     },
+     {
+      "from": "9A3SM",
+      "to": "9A3SMS",
+      "spots": 5
+     },
+     {
+      "from": "LY2A",
+      "to": "LY2J",
+      "spots": 5
+     },
+     {
+      "from": "R7TW",
+      "to": "R7AW",
+      "spots": 5
+     },
+     {
+      "from": "K5NZ",
+      "to": "OK5NZ",
+      "spots": 4
+     },
+     {
+      "from": "N4AU",
+      "to": "N4AF",
+      "spots": 4
+     },
+     {
+      "from": "OM0R",
+      "to": "OM0WR",
+      "spots": 4
+     },
+     {
+      "from": "OM0W",
+      "to": "OM0WR",
+      "spots": 4
+     },
+     {
+      "from": "VE3CT",
+      "to": "VE3YT",
+      "spots": 4
+     },
+     {
+      "from": "HG5A",
+      "to": "HG5E",
+      "spots": 3
+     },
+     {
+      "from": "N4AO",
+      "to": "RN4AO",
+      "spots": 3
+     },
+     {
+      "from": "OL7T",
+      "to": "OL7D",
+      "spots": 3
+     },
+     {
+      "from": "S51D",
+      "to": "S51DI",
+      "spots": 3
+     },
+     {
+      "from": "S53K",
+      "to": "S53R",
+      "spots": 3
+     },
+     {
+      "from": "S57M",
+      "to": "S57MZ",
+      "spots": 3
+     }
+    ],
+    "license": {
+     "spots": 301,
+     "skipped": 10,
+     "replacement_calls": 140,
+     "unlicensed_share": 0.3642611683848797,
+     "chance_unlicensed_share": 0.35235452089288016,
+     "genuine_unlicensed_share": 1.554436361375365e-05,
+     "bust_share": 1.0337931602381507,
+     "bust_share_lo": 0.944321274067798,
+     "bust_share_hi": 1.1263831829408568,
+     "ok": true
+    }
+   },
+   "shipped_similar": {
+    "spots": 11646,
+    "classes": {
+     "both_real": 1095,
+     "neither_real": 3306,
+     "only_original_real": 258,
+     "only_replacement_real": 6987
+    },
+    "both_real_pairs": 242,
+    "top_both_real": [
+     {
+      "from": "XW3RJ",
+      "to": "W3RJ",
+      "spots": 99
+     },
+     {
+      "from": "9A3SM",
+      "to": "9A3SMS",
+      "spots": 62
+     },
+     {
+      "from": "G0DLA",
+      "to": "BG0DLA",
+      "spots": 36
+     },
+     {
+      "from": "HG6T",
+      "to": "HG6N",
+      "spots": 28
+     },
+     {
+      "from": "N4AU",
+      "to": "N4AF",
+      "spots": 26
+     },
+     {
+      "from": "DF8A",
+      "to": "DF8AE",
+      "spots": 22
+     },
+     {
+      "from": "W3RJ",
+      "to": "XW3RJ",
+      "spots": 20
+     },
+     {
+      "from": "LZ5A",
+      "to": "LZ5R",
+      "spots": 19
+     },
+     {
+      "from": "R7TW",
+      "to": "R7AW",
+      "spots": 18
+     },
+     {
+      "from": "NA9P",
+      "to": "RA9P",
+      "spots": 17
+     },
+     {
+      "from": "SK6M",
+      "to": "DK6M",
+      "spots": 17
+     },
+     {
+      "from": "N2AA",
+      "to": "R2AA",
+      "spots": 16
+     },
+     {
+      "from": "RA9Y",
+      "to": "RA9P",
+      "spots": 15
+     },
+     {
+      "from": "S51D",
+      "to": "S51DI",
+      "spots": 15
+     },
+     {
+      "from": "S57A",
+      "to": "S57AL",
+      "spots": 15
+     },
+     {
+      "from": "9A3VM",
+      "to": "9A3VMT",
+      "spots": 14
+     },
+     {
+      "from": "G7T",
+      "to": "HG7T",
+      "spots": 14
+     },
+     {
+      "from": "N6MW",
+      "to": "N6MJ",
+      "spots": 14
+     },
+     {
+      "from": "9A9A",
+      "to": "9A9R",
+      "spots": 12
+     },
+     {
+      "from": "G6N",
+      "to": "HG6N",
+      "spots": 12
+     }
+    ],
+    "license": {
+     "spots": 2316,
+     "skipped": 68,
+     "replacement_calls": 431,
+     "unlicensed_share": 0.3011565836298932,
+     "chance_unlicensed_share": 0.3174824447894201,
+     "genuine_unlicensed_share": 1.554436361375365e-05,
+     "bust_share": 0.9485746037220585,
+     "bust_share_lo": 0.8410233901416287,
+     "bust_share_hi": 1.0489305172501289,
+     "ok": true
+    }
+   }
+  },
+  "set": "unseen",
+  "burst_wpm_check_asked": {
+   "not_verified/neighbor_yes": 1
+  }
+ }
+]

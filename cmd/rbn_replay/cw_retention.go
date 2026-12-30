@@ -2,7 +2,7 @@
 // safeguards (correctionflow.EvaluateCWRetention) and the replay-only
 // experiment flags that override them. Study modes never construct this state.
 // Related docs: docs/rbn_replay.md (CW retention in ordinary replay),
-// docs/decisions/ADR-0446-replay-live-cw-retention.md, ADR-0447.
+// docs/decisions/ADR-0446-replay-live-cw-retention.md, ADR-0447, ADR-0466.
 // Related tests: cmd/rbn_replay/cw_retention_test.go.
 package main
 
@@ -39,12 +39,21 @@ type replayCWExperiment struct {
 	OwnSupportK      int     `json:"own_support_k,omitempty"`
 	OwnSupportGapHz  float64 `json:"own_support_gap_hz,omitempty"`
 	OwnSupportGapK   int     `json:"own_support_gap_k,omitempty"`
+	// SimilarCallTrial is not a retention guard; it is recorded here so a
+	// seeded day must share it with its seed (see similar_call_trial.go).
+	SimilarCallTrial bool `json:"similar_call_trial,omitempty"`
+	// SimilarCallDistance is the Morse distance of the second look: 1 or 2
+	// with SimilarCallTrial, otherwise 0.
+	SimilarCallDistance int `json:"similar_call_distance,omitempty"`
+	// EstablishedCallGuard forces the established-call safeguard on
+	// (established_call_guard.go).
+	EstablishedCallGuard bool `json:"established_call_guard,omitempty"`
 }
 
 // active reports whether an experiment can change a decision. Own-support
 // flags that are all zero only turn the guard off, so they are not one.
 func (e replayCWExperiment) active() bool {
-	return e.BurstAllFamilies || e.OwnSupportK > 0 || e.OwnSupportGapHz > 0
+	return e.BurstAllFamilies || e.OwnSupportK > 0 || e.OwnSupportGapHz > 0 || e.SimilarCallTrial || e.EstablishedCallGuard
 }
 
 // ownSupportOverride reports whether the flags replace the shipped rules.
@@ -93,7 +102,11 @@ type replayCWRetentionManifest struct {
 	BurstWPM            bool               `json:"burst_wpm"`
 	Experiment          replayCWExperiment `json:"experiment"`
 	// OwnSupport is the own-support rule set that ran; omitted when off.
-	OwnSupport        *replayOwnSupportRecord `json:"own_support,omitempty"`
+	OwnSupport *replayOwnSupportRecord `json:"own_support,omitempty"`
+	// EstablishedCall is why the established-call safeguard ran, "config" or
+	// "flag"; omitted when off. Earlier trial manifests carry only the
+	// experiment flag.
+	EstablishedCall   string                  `json:"established_call,omitempty"`
 	ClockOffsetMillis int64                   `json:"decision_clock_offset_ms"`
 	Retained          map[string]int64        `json:"retained"`
 	DecayOutcomes     map[string]int64        `json:"decay_outcomes"`
@@ -106,6 +119,7 @@ type replayCWRetentionSignature struct {
 	FrequencySeparation, BurstWPM bool
 	Experiment                    replayCWExperiment
 	OwnSupport                    replayOwnSupportRecord
+	EstablishedCall               string
 }
 
 // signature of a nil manifest is the zero value: nothing ran.
@@ -113,7 +127,7 @@ func (m *replayCWRetentionManifest) signature() replayCWRetentionSignature {
 	if m == nil {
 		return replayCWRetentionSignature{}
 	}
-	sig := replayCWRetentionSignature{FrequencySeparation: m.FrequencySeparation, BurstWPM: m.BurstWPM, Experiment: m.Experiment}
+	sig := replayCWRetentionSignature{FrequencySeparation: m.FrequencySeparation, BurstWPM: m.BurstWPM, Experiment: m.Experiment, EstablishedCall: m.EstablishedCall}
 	if m.OwnSupport != nil {
 		sig.OwnSupport = *m.OwnSupport
 	}
@@ -151,7 +165,7 @@ func (r *replayRunner) cwRetentionSignature() replayCWRetentionSignature {
 		return replayCWRetentionSignature{}
 	}
 	sig := replayCWRetentionSignature{FrequencySeparation: cc.CWFrequencySeparationEnabled,
-		BurstWPM: correctionflow.CWBurstComparisonEnabled(cc), Experiment: r.request.cwExperiment}
+		BurstWPM: correctionflow.CWBurstComparisonEnabled(cc), Experiment: r.request.cwExperiment, EstablishedCall: r.establishedCallSource()}
 	if rec := r.ownSupportRecord(); rec != nil {
 		sig.OwnSupport = *rec
 	}
@@ -164,10 +178,13 @@ func (r *replayRunner) setupCWRetention() error {
 	cc := &r.cfg.CallCorrection
 	exp := r.request.cwExperiment
 	if exp.active() && (r.request.study || !cc.Enabled) {
-		return errors.New("CW retention experiment flags need ordinary replay with call_correction.enabled=true")
+		return errors.New("CW experiment flags need ordinary replay with call_correction.enabled=true")
 	}
 	if exp.BurstAllFamilies && !correctionflow.CWBurstComparisonEnabled(cc) {
 		return errors.New("-cw-burst-all-families needs call_correction.cw_burst_wpm_enabled=true")
+	}
+	if exp.EstablishedCallGuard && !cc.CustomSCP.Enabled {
+		return errEstablishedCallGuardSetup
 	}
 	if r.request.study || !cc.Enabled {
 		return nil
@@ -177,7 +194,7 @@ func (r *replayRunner) setupCWRetention() error {
 	if r.ownSupportOverride() {
 		r.cwRetention.ownOverride = &rules
 	}
-	r.cwRetention.enabled = cc.CWFrequencySeparationEnabled || cc.CWBurstWPMEnabled || rules.Active()
+	r.cwRetention.enabled = cc.CWFrequencySeparationEnabled || cc.CWBurstWPMEnabled || rules.Active() || r.establishedCallSource() != ""
 	if correctionflow.CWBurstComparisonEnabled(cc) {
 		if exp.BurstAllFamilies {
 			r.cwRetention.bursts = correctionflow.NewCWBurstHistoryAllFamilies()
@@ -187,6 +204,9 @@ func (r *replayRunner) setupCWRetention() error {
 	}
 	r.cwRetention.reasons = map[string]int64{}
 	r.cwRetention.decay = map[string]int64{}
+	if exp.SimilarCallTrial {
+		r.similarTrial = newReplaySimilarTrial()
+	}
 	return nil
 }
 
@@ -248,7 +268,9 @@ func (r *replayRunner) cwRetentionInput(s *spot.Spot, key spot.ResolverSignalKey
 		Bursts:          r.cwRetention.bursts,
 		SetConfidence:   setReplayResolverConfidence,
 		// Flags replace the shipped rule set; nil follows the config switch.
-		OwnSupportOverride: r.cwRetention.ownOverride,
+		OwnSupportOverride:    r.cwRetention.ownOverride,
+		History:               r.callHistory(),
+		EstablishedCallForced: r.cwRetention.experiment.EstablishedCallGuard,
 	}
 	if site == replayRetentionImmediate && r.cwRetention.priorSpot == s {
 		in.DecayPrior = r.cwRetention.prior
@@ -342,6 +364,7 @@ func (r *replayRunner) cwRetentionManifest() *replayCWRetentionManifest {
 		BurstWPM:            correctionflow.CWBurstComparisonEnabled(&cc),
 		Experiment:          r.cwRetention.experiment,
 		OwnSupport:          r.ownSupportRecord(),
+		EstablishedCall:     r.establishedCallSource(),
 		ClockOffsetMillis:   replayRetentionClockOffset.Milliseconds(),
 		Retained:            r.cwRetention.reasons,
 		DecayOutcomes:       r.cwRetention.decay,

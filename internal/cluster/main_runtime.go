@@ -824,6 +824,9 @@ func (r *clusterRuntime) initializeSignalResolverAndRecentStore() bool {
 	if !r.cfg.CallCorrection.Enabled {
 		return true
 	}
+	if notice := cwEstablishedCallInertNotice(&r.cfg.CallCorrection); notice != "" {
+		log.Print(notice)
+	}
 	if r.cfg.CallCorrection.CustomSCP.Enabled {
 		customOpts := spot.CustomSCPOptions{
 			Path:                   r.cfg.CallCorrection.CustomSCP.Path,

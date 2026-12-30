@@ -193,6 +193,35 @@ same. Watch memory use and output volume after switching. Counters alone
 cannot establish whether added spots are useful or lost spots matter.
 See [the shipped policy and its limits](decisions/ADR-0435-secondary-frequency-changes-on.md).
 
+### CW call protection and skimmer scores
+
+The supplied `pipeline.yaml` turns on a safeguard that stops real CW stations
+from being renamed to another call that is not nearly the same, and names a new CW skimmer score file.
+A private configuration keeps its old behavior until you edit it. To adopt both:
+
+1. Check that `data/rbn/priors/spotter_reliability_cw_near_miss.txt` from the new
+   release is in your node's folder. Do this first: startup stops if a named
+   file is missing.
+2. In your private `pipeline.yaml`, set these two lines under `call_correction`
+   and restart:
+
+   ```yaml
+   cw_established_call_enabled: true
+   spotter_reliability_file_cw: "data/rbn/priors/spotter_reliability_cw_near_miss.txt"
+   ```
+
+Change both lines together. The new scores without the safeguard looked slightly
+worse on ordinary days. The safeguard needs `custom_scp.enabled: true`.
+
+To go back, set the switch to `false`, set the file to
+`data/rbn/priors/spotter_reliability_cw.txt` (it still ships) and restart. Do the
+same before starting an older program from a folder without the new file. An
+older program ignores the switch with a warning.
+
+The system log line that starts with `CW call decisions:` shows how many calls
+the safeguard kept. See
+[what the safeguards do](cw-call-correction-branch.md#what-the-safeguards-do).
+
 ### RBN receiver directory
 
 Set `rbn_node_locations.enabled: true` in your private `data.yaml` and restart

@@ -1,9 +1,9 @@
 // File role: The shared RBN CW call-retention decision at the ordinary
-// mutation boundary. Live output and offline replay both call it, so the three
-// safeguards (frequency separation, burst/WPM with decay confirmation, and
-// own support) run one implementation. Callers own clocks, license lookups and confidence
+// mutation boundary. Live output and offline replay both call it, so the four
+// safeguards (frequency separation, burst/WPM with decay confirmation, own
+// support, and established call) run one implementation. Callers own clocks, license lookups and confidence
 // side effects through the input's facts and callbacks.
-// Related docs: docs/cw-call-correction-branch.md, ADR-0368, ADR-0369, ADR-0447.
+// Related docs: docs/cw-call-correction-branch.md, ADR-0368, ADR-0369, ADR-0447, ADR-0466.
 // Related tests: internal/correctionflow/cw_retention_test.go,
 // internal/cluster/cw_retention_differential_test.go.
 package correctionflow
@@ -78,6 +78,12 @@ type CWRetentionInput struct {
 	// OwnSupportOverride replaces the own-support rule set; nil follows
 	// Config.CWOwnSupportEnabled. Replay experiments only.
 	OwnSupportOverride *CWOwnSupportThresholds
+	// History is the call history the established-call safeguard reads; nil
+	// turns that safeguard off.
+	History *spot.CustomSCPStore
+	// EstablishedCallForced runs that safeguard with its switch off. Replay
+	// experiments only.
+	EstablishedCallForced bool
 }
 
 // CWBurstComparisonEnabled reports whether burst history and the decay
@@ -90,11 +96,11 @@ func CWBurstComparisonEnabled(cfg *config.CallCorrectionConfig) bool {
 // CWRetentionCandidate is the cheap entry filter: only an RBN CQ skimmer CW
 // decision with a safeguard enabled can be retained.
 func CWRetentionCandidate(cfg *config.CallCorrectionConfig, s *spot.Spot, key spot.ResolverSignalKey) bool {
-	return cwRetentionCandidate(cfg, s, key, cfg != nil && cfg.CWOwnSupportEnabled)
+	return cwRetentionCandidate(cfg, s, key, cfg != nil && (cfg.CWOwnSupportEnabled || cfg.CWEstablishedCallEnabled))
 }
 
-func cwRetentionCandidate(cfg *config.CallCorrectionConfig, s *spot.Spot, key spot.ResolverSignalKey, ownSupport bool) bool {
-	return cfg != nil && s != nil && key.Mode == "CW" && (cfg.CWFrequencySeparationEnabled || cfg.CWBurstWPMEnabled || ownSupport) &&
+func cwRetentionCandidate(cfg *config.CallCorrectionConfig, s *spot.Spot, key spot.ResolverSignalKey, laterSafeguards bool) bool {
+	return cfg != nil && s != nil && key.Mode == "CW" && (cfg.CWFrequencySeparationEnabled || cfg.CWBurstWPMEnabled || laterSafeguards) &&
 		s.SourceType == spot.SourceRBN && !s.RBNCQReceivedAt.IsZero() && !s.IsHuman && !s.IsBeacon
 }
 
@@ -111,11 +117,12 @@ func cwOwnSupportThresholds(in *CWRetentionInput) CWOwnSupportThresholds {
 
 // EvaluateCWRetention returns the retention reason, or "" to let the ordinary
 // rename proceed, and the decay outcome for observability. Frequency
-// separation is checked first, then burst/WPM, then own support.
+// separation is checked first, then burst/WPM, own support, and established call.
 func EvaluateCWRetention(in CWRetentionInput) (string, CWDecayOutcome) {
 	cfg, s := in.Config, in.Spot
 	own := cwOwnSupportThresholds(&in)
-	if !cwRetentionCandidate(cfg, s, in.Key, own.Active()) {
+	established := cwEstablishedCallActive(&in)
+	if !cwRetentionCandidate(cfg, s, in.Key, own.Active() || established) {
 		return "", CWDecayNotEvaluated
 	}
 	// One read at the decision time serves separation and own support.
@@ -156,7 +163,15 @@ func EvaluateCWRetention(in CWRetentionInput) (string, CWDecayOutcome) {
 	}
 	if own.Active() && current && cwSourcesIntact(&sources) &&
 		(in.OriginalLicenseRejected == nil || !in.OriginalLicenseRejected(in.LicenseDB, in.LicenseContext, s, in.Original)) {
-		return cwOwnSupportReason(&sources, cwFocalReceiver(s), in.Original, in.Winner, own), outcome
+		if reason := cwOwnSupportReason(&sources, cwFocalReceiver(s), in.Original, in.Winner, own); reason != "" {
+			return reason, outcome
+		}
+	}
+	// History needs no frequency evidence, so lost or newer publications do not
+	// stop this last safeguard.
+	if established && cwEstablishedCallKeeps(&in) &&
+		(in.OriginalLicenseRejected == nil || !in.OriginalLicenseRejected(in.LicenseDB, in.LicenseContext, s, in.Original)) {
+		return CWEstablishedCallRetained, outcome
 	}
 	return "", outcome
 }

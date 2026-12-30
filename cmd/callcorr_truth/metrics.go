@@ -152,8 +152,13 @@ func clusterBootstrap(a *rateAcc, iterations int, seed int64) (float64, float64)
 	if len(rates) == 0 {
 		return 0, 0
 	}
-	sort.Float64s(rates)
-	lo := rates[int(math.Floor(0.025*float64(len(rates)-1)))]
-	hi := rates[int(math.Ceil(0.975*float64(len(rates)-1)))]
-	return lo, hi
+	return percentile95(rates)
+}
+
+// percentile95 sorts draws and returns their 2.5% and 97.5% points. It needs at
+// least one draw.
+func percentile95(draws []float64) (float64, float64) {
+	sort.Float64s(draws)
+	last := float64(len(draws) - 1)
+	return draws[int(math.Floor(0.025*last))], draws[int(math.Ceil(0.975*last))]
 }

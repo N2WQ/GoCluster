@@ -101,7 +101,7 @@ not infer meanings from other cluster software.
   Only the exact rejected spelling loses its ability to hide that original,
   for the current Telnet offer. Each policy lane uses its own stored spelling,
   so another alias or rival can still hide it. A hold or retry needs a fresh
-  frequency-separation or own-support veto. Burst/WPM applies on immediate
+  frequency-separation, own-support or established-call veto. Burst/WPM applies on immediate
   evaluation only.
 - Own support keeps an RBN CW original that at least 8 other skimmers report,
   or 3 report 150 Hz or more from the proposed replacement. It does not change
@@ -118,7 +118,16 @@ not infer meanings from other cluster software.
   `cw_own_support_retained` or `cw_own_support_gap_retained`. Switch:
   `call_correction.cw_own_support_enabled` (shipped on; omitted means off;
   restart to apply). See [ADR-0447](../../docs/decisions/ADR-0447-cw-own-support-retention.md).
-  `Telnet CW retention recovered offers` in the system log counts one accepted
+- Established call keeps an RBN CW original that at least 3 receivers had
+  verified (`V`) on that band in the last 12 hours, unless the replacement is
+  nearly the same call. It runs last and needs `custom_scp.enabled: true`. Glyph
+  and delay work as for own support. Reason: `cw_established_call_retained`.
+  Switch: `call_correction.cw_established_call_enabled` (shipped on; omitted
+  means off; restart to apply). It is paired with the CW score file
+  `spotter_reliability_cw_near_miss.txt`; change both together. System log
+  totals start with `CW call decisions:`.
+  See [ADR-0466](../../docs/decisions/ADR-0466-cw-established-call.md).
+- `Telnet CW retention recovered offers` in the system log counts one accepted
   broadcast-queue offer per spot that gained at least one FAST, MED, or SLOW
   lane. It is cumulative for the process and logged at the stats cadence in
   both console modes. Subscriber receipt is downstream of that queue.

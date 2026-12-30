@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0466 | Protect established CW calls and score CW skimmers by near misses | Accepted | 2026-12-30 | call-correction, config, replay, release assets | extends ADR-0385 release rule | none | [ADR-0466](decisions/ADR-0466-cw-established-call.md) |
 | ADR-0465 | SondaML hourly outlook on 160m | Accepted | 2026-12-30 | pathreliability, SHOW PROP, Path Predictions | none | none | [ADR-0465](decisions/ADR-0465-sondaml-160m-outlook.md) |
 | ADR-0464 | SondaML FR as the default propagation model | Accepted | 2026-12-29 | SondaML, path ratings, replay | ADR-0403 default weights | none | [ADR-0464](decisions/ADR-0464-sondaml-fr.md) |
 | ADR-0463 | Qualification runs must prove their spots arrived | Accepted | 2026-12-29 | PC92 qualification, test evidence | Refines ADR-0299 qualification evidence | none | [ADR-0463](decisions/ADR-0463-qualification-runs-prove-delivery.md) |

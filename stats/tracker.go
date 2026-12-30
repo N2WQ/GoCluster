@@ -27,6 +27,7 @@ type Tracker struct {
 	start                atomic.Int64
 	callCorrections      atomic.Uint64
 	cwRetentionRecovered atomic.Uint64
+	cwDecisions          cwDecisionCounters
 	frequencyCorrections atomic.Uint64
 	harmonicSuppressions atomic.Uint64
 	unlicensedDrops      atomic.Uint64

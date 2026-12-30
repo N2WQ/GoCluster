@@ -943,6 +943,10 @@ type CallCorrectionConfig struct {
 	// CWOwnSupportEnabled keeps an RBN CW original that enough other
 	// receivers report (ADR-0447). Omitted means off.
 	CWOwnSupportEnabled bool `yaml:"cw_own_support_enabled" json:"CWOwnSupportEnabled,omitempty"`
+	// CWEstablishedCallEnabled keeps an RBN CW original that Custom SCP holds
+	// from three receivers on the band, unless the new call is similar
+	// (ADR-0466). Omitted means off; it needs custom_scp.enabled.
+	CWEstablishedCallEnabled bool `yaml:"cw_established_call_enabled" json:"CWEstablishedCallEnabled,omitempty"`
 	// BandStateOverrides allows per-band, per-activity-state tuning of frequency tolerance.
 	// Values fall back to the global defaults when omitted.
 	BandStateOverrides []BandStateOverride `yaml:"band_state_overrides"`

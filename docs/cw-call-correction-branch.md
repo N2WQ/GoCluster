@@ -1,6 +1,6 @@
 # CW call-retention safeguards
 
-GoCluster enables three safeguards in its supplied configuration. They can keep the incoming RBN CW callsign when ordinary correction would rename it. The archived experiments examine false overwrites. Live correction accuracy and capacity still need measurement.
+GoCluster enables four safeguards in its supplied configuration. They can keep the incoming RBN CW callsign when ordinary correction would rename it. The archived experiments examine false overwrites. Live correction accuracy and capacity still need measurement.
 
 ## Build and start from VS Code
 
@@ -21,8 +21,14 @@ call_correction:
   enabled: true
   cw_frequency_separation_enabled: true
   cw_burst_wpm_enabled: true
+  cw_own_support_enabled: true
+  cw_established_call_enabled: true
+  spotter_reliability_file_cw: "data/rbn/priors/spotter_reliability_cw_near_miss.txt"
   selective_rescue_enabled: false
 ```
+
+The last switch and the CW score file belong together. Copy the score file into
+place before naming it, because startup stops when a named file is missing.
 
 Start from the repository root so relative asset paths resolve. For a private directory at `data/config.local`, run
 
@@ -31,7 +37,7 @@ $env:DXC_CONFIG_PATH = (Resolve-Path .\data\config.local).Path
 .\gocluster-cw-trial.exe
 ```
 
-**Rollback.** Set both `cw_frequency_separation_enabled` and `cw_burst_wpm_enabled` to `false` in the active configuration and restart. Each switch also works separately.
+**Rollback.** Set the switches of the safeguards you want off to `false` in the active configuration and restart. Each works separately. With `cw_established_call_enabled`, also set `spotter_reliability_file_cw` back to `data/rbn/priors/spotter_reliability_cw.txt`.
 
 Keep `selective_rescue_enabled` false to use the burst safeguard. Method C can introduce a subsequent rename, so enabling it disables the burst comparison and its history. Frequency separation remains independently available.
 
@@ -53,7 +59,15 @@ All 658 historical WPM retentions had immediate decisions. In the decayed arm, 6
 
 Own support does not set the glyph. A kept call follows the normal rule for the call shown, checked in this order: `?` when the resolver snapshot is missing or lost evidence; `P` when the resolver is split or uncertain with two or more reporters; otherwise `?` when the kept call has no support share in the snapshot (common for gap retentions, whose receivers sit away from the replacement) or there is at most one reporter, `P` below 51% and `V` at 51% or more. The replacement usually has more support, so a kept call is often `P` or `?`. With the stabilizer on, such a call can wait 5–60 seconds before delivery instead of going out at once under the replacement, and the recheck at release can still rename it. With the supplied `stabilizer_timeout_action: release` it is then delivered; a private `suppress` setting drops a kept call that never gains recent support instead of delivering it renamed. In replay about 35% of kept calls would be delayed. To see what it keeps, look for `Call decision` lines with `outcome=retained` and an own-support reason, its reason can also appear among the two leading rejection reasons on the `CorrGate` stats line. To turn it off, set `call_correction.cw_own_support_enabled: false` in the active `pipeline.yaml` and restart; an omitted key also leaves it off.
 
-Offline replay runs the same safeguard code when its configuration enables them, with archive time standing in for arrival time ([replay notes](rbn_replay.md#cw-retention-safeguards), [ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md), [ADR-0447](decisions/ADR-0447-cw-own-support-retention.md)).
+**Established call.** This one runs last, only when the other three would let the rename through. It keeps the incoming call when the server's own call history (`custom_scp`) holds that call on that band from at least 3 receivers in the last 12 hours. Example from replay: `YO9CMC` and `YO9KWC` were both on the air. A report of `YO9CMC` arrived where more skimmers were reporting `YO9KWC`, and ordinary correction renamed it. Now it stays `YO9CMC`, because three skimmers had it verified that day. Calls that differ by more than `max_edit_distance` were never renamed, with or without this safeguard. It does not apply when the two calls are nearly the same (one Morse step apart, slash forms, or one inside the other), so a repeated miscopy such as `K1AB` can still be fixed. It covers the same RBN skimmer CQ CW reports, requires the incoming call to pass licensing, and is checked at every decision, including releases. It uses no frequency evidence, so it still works where own support abstains. The decision reason is `cw_established_call_retained` ([ADR-0466](decisions/ADR-0466-cw-established-call.md)).
+
+It needs `call_correction.custom_scp.enabled: true`; otherwise startup logs that it does nothing. History survives restarts, and each receiver's record is refreshed at most every 6 hours, so a record may be up to 6 hours older than its last report. Two limits follow. A repeated miscopy that is not similar to the right call is protected for as long as three receivers hold it, and one operator's `-1`, `-2` and `-3` count as three receivers. The glyph and the wait work as described for own support.
+
+The system log shows running totals at the stats interval, for example `CW call decisions: 401223 total, 0 skipped for lost evidence, established-call kept 260 first and 41 on recheck, cumulative`. The first two totals cover every CW spot that had evidence to check, including human and peer spots and decisions that changed nothing. A held spot counts again at each recheck. Offline replay counts first decisions only, so compare it with the `first` figure.
+
+**CW skimmer scores.** The supplied `spotter_reliability_file_cw` names a table that scores a skimmer as right copies / (right copies + one-letter misses). The earlier table charged a skimmer for unrelated calls too, so the 0.95 cutoff ignored 223 of 467 listed skimmers; now it ignores 9. The two changes were tested together. The new scores alone looked slightly worse on ordinary days, so do not use them without the switch.
+
+Offline replay runs the same safeguard code when its configuration enables them, with archive time standing in for arrival time ([replay notes](rbn_replay.md#cw-retention-safeguards), [ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md), [ADR-0447](decisions/ADR-0447-cw-own-support-retention.md), [ADR-0466](decisions/ADR-0466-cw-established-call.md)).
 
 ## Work since Thursday, November 19
 

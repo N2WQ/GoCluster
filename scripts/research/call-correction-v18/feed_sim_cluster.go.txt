@@ -1,0 +1,31 @@
+package cluster
+
+import (
+	"time"
+
+	"dxcluster/config"
+	"dxcluster/internal/correctionflow"
+	"dxcluster/spot"
+)
+
+// StudyFamilyFilter drives the unmodified live lookalike filter from the
+// offline feed simulation. It exists only in the simulator's build overlay.
+type StudyFamilyFilter struct {
+	filter *telnetFamilySuppressor
+	cfg    config.CallCorrectionConfig
+}
+
+func NewStudyFamilyFilter(c config.CallCorrectionConfig) *StudyFamilyFilter {
+	t, trunc := c.FamilyPolicy.TelnetSuppression, c.FamilyPolicy.Truncation
+	return &StudyFamilyFilter{newTelnetFamilySuppressor(time.Duration(t.WindowSeconds)*time.Second, t.MaxEntries, spot.CorrectionFamilyPolicy{
+		Configured: true, TruncationEnabled: trunc.Enabled, TruncationMaxLengthDelta: trunc.MaxLengthDelta,
+		TruncationMinShorterLength: trunc.MinShorterLength, TruncationAllowPrefix: trunc.AllowPrefixMatch, TruncationAllowSuffix: trunc.AllowSuffixMatch,
+	}, t.FrequencyToleranceFallbackHz), c}
+}
+
+func (f *StudyFamilyFilter) Passes(sp *spot.Spot, now time.Time, snapshot func() spot.ResolverSnapshot) bool {
+	got, _ := f.filter.handoff(sp, f.cfg, now, familyLanes{false, false, true}, "", func(time.Time) correctionflow.ResolverPrimarySelection {
+		return correctionflow.ResolverPrimarySelection{SnapshotOK: true, Snapshot: snapshot()}
+	}, func(familyLanes) bool { return true })
+	return got.slow
+}

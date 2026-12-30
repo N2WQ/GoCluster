@@ -90,10 +90,13 @@ func applyResolverCorrection(spotEntry *spot.Spot, resolver *spot.SignalResolver
 	decisionSuppressed := false
 	defer func() {
 		emitResolverDecision(dash, spotEntry, snapshot, preCorrectionCall, proposedCall, decisionReason, decisionSuppressed)
+		if evidence.Key.Mode == "CW" {
+			retention.observe(tracker, decisionReason)
+		}
 	}()
 	if snapshot.EvidenceLoss {
-		decisionReason = "resolver_evidence_loss"
-		observeResolverPrimaryDecision(tracker, "rejected", "resolver_evidence_loss", 0)
+		decisionReason = resolverDecisionEvidenceLoss
+		observeResolverPrimaryDecision(tracker, "rejected", resolverDecisionEvidenceLoss, 0)
 		return result
 	}
 	if selection.NeighborhoodSplit {

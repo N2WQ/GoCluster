@@ -106,6 +106,7 @@ type replayRunner struct {
 	method        *studyMethodRun // Explicit replay-only method; nil preserves ordinary execution.
 	ordinaryGuard bool            // Exposed study only; never consulted on temporal release.
 	cwRetention   replayCWRetention
+	similarTrial  *replaySimilarTrial // Non-nil only with -similar-call-trial.
 }
 
 // runReplay is the public orchestration entry point used by main and tests.
@@ -977,6 +978,7 @@ func (r *replayRunner) temporalReleaseOutcomeMethod(s *spot.Spot, evidence spot.
 		outcome = r.applyMethodRescue(s, evidence, hasEvidence, now, outcome, decision.Winner, saved)
 	} else if permitExtra && decision.Action == correctionflow.TemporalDecisionActionFallbackResolver {
 		outcome = r.applyMethodRescue(s, evidence, hasEvidence, now, outcome, "", nil)
+		outcome = r.applySimilarCallTrial(s, evidence, hasEvidence, now, now, replayRetentionTemporalRelease, outcome)
 	}
 	outcome.temporal, outcome.temporalKey = true, decision.Key
 	return outcome
@@ -1048,6 +1050,7 @@ func (r *replayRunner) finalize() error {
 		return err
 	}
 	r.manifest.CWRetention = r.cwRetentionManifest()
+	r.manifest.SimilarCallTrial = r.similarTrial
 
 	r.manifest.FinishedAtUTC = time.Now().UTC().Format(time.RFC3339Nano)
 	if err := r.writeReplayJSON(r.manifest.Outputs.ManifestJSON, r.manifest); err != nil {

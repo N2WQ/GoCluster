@@ -43,6 +43,8 @@ type replayManifest struct {
 	// CWRetention is present when ordinary replay ran the CW retention
 	// safeguards or an experiment guard. Absent means none ran.
 	CWRetention *replayCWRetentionManifest `json:"cw_retention,omitempty"`
+	// SimilarCallTrial is present only when -similar-call-trial ran.
+	SimilarCallTrial *replaySimilarTrial `json:"similar_call_trial,omitempty"`
 
 	Results struct {
 		Drops struct {

@@ -60,6 +60,11 @@ capture that OS error separately from YAML/config diagnostics. See
   load error. Nonfinite weights, negative counts, invalid edges and overflowing
   totals fail. An enabled model still loads at weight zero. Disabling the model
   is a separate explicit setting, not an automatic recovery action.
+- If the missing file is `spotter_reliability_cw_near_miss.txt`, the settings are
+  newer than the `data` folder. Copy the file from the same release's archive, or
+  name `data/rbn/priors/spotter_reliability_cw.txt` in
+  `call_correction.spotter_reliability_file_cw` and set
+  `call_correction.cw_established_call_enabled: false`. Change both lines together.
 - For `FATAL: startup aborted` with a missing correction asset or a Git LFS
   pointer, use the [Windows release recovery table](../../download/README.md#recover-an-older-windows-zip)
   for the binary's tag. A zero-weight warning identifies a table that parsed

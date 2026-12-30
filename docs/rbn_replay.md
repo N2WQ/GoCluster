@@ -24,6 +24,13 @@ Flags:
 - Replay-only CW retention experiments (see [CW retention safeguards](#cw-retention-safeguards)):
   `-cw-burst-all-families`, and the own-support overrides `-own-support-guard K`,
   `-own-support-gap-hz G` and `-own-support-gap-k K2`
+- `-similar-call-trial`: replay-only correction trial (see
+  [Similar-call trial](#similar-call-trial))
+- `-similar-call-distance`: Morse distance, 1 (default) or 2, that the trial's
+  second look accepts; refused without `-similar-call-trial`
+- `-established-call-guard`: forces on the live safeguard that keeps a CW call
+  several receivers reported recently (see
+  [Established-call guard](#established-call-guard))
 
 Study modes refuse all of these options.
 
@@ -113,15 +120,17 @@ mode, load instant, loaded keys and end-of-day statistics.
 
 Ordinary replay runs the live RBN CW call-retention safeguards when the
 configuration enables them (`call_correction.cw_frequency_separation_enabled`,
-`call_correction.cw_burst_wpm_enabled`, `call_correction.cw_own_support_enabled`),
+`call_correction.cw_burst_wpm_enabled`, `call_correction.cw_own_support_enabled`,
+`call_correction.cw_established_call_enabled`),
 through the same shared code as the live cluster
 ([ADR-0446](decisions/ADR-0446-replay-live-cw-retention.md),
-[ADR-0447](decisions/ADR-0447-cw-own-support-retention.md)). It
+[ADR-0447](decisions/ADR-0447-cw-own-support-retention.md),
+[ADR-0466](decisions/ADR-0466-cw-established-call.md)). It
 reads the archive `speed` column and treats each CQ-class CW row as a skimmer
 report that arrived at its archive time with its archive frequency and speed.
 The burst history keeps live's 50% receiver-family split. A retained call is
 emitted unchanged and is final: no later replay method may rename it. With all
-three keys false ordinary replay decides as before. Study modes never run them.
+four keys false ordinary replay decides as before. Study modes never run them.
 
 Every retention read happens 1 ms after the row's archive second, because
 replay steps its resolver at whole seconds and a read at the same instant would
@@ -155,6 +164,7 @@ off. Reasons are `cw_own_support_retained` and `cw_own_support_gap_retained`
 
 The manifest's `cw_retention` record holds the switches, experiment, the
 own-support rule set that ran and whether it came from configuration or flags,
+why the established-call safeguard ran (`established_call`: `config` or `flag`),
 retentions by reason, decay-confirmation outcomes split by whether a
 neighboring bucket held evidence, and burst-history size and evictions. It is
 absent when nothing ran. A `-custom-scp-seed` source must record the same, so
@@ -172,6 +182,84 @@ per exact bucket, and 256 maximum per raw callsign. Frozen study runs keep their
 64-receiver, 16-spelling owner and import limits so captured diagnostic evidence
 continues to match the study format. These resolver limits are separate from
 the historical support store.
+
+### Similar-call trial
+
+`-similar-call-trial` is an experiment. It is off by default, CW only, and
+exists only in ordinary replay: no server package calls it and no
+configuration key enables it.
+
+The shipped path drops a correction with `max_edit_distance` when the strongest
+station in the slot is too different from the reported call. Usually that
+station is unrelated, and it hides a similar call that several receivers
+reported. The trial gives those rows a second look:
+
+1. The shipped decision always runs first. Any other result, including split,
+   uncertain, missing or lost evidence, is final.
+2. The trial reads the same slots the shipped path read, current publications
+   for an immediate decision and rows eligible at release for a held spot. A
+   split neighboring slot is skipped, as it is there. It
+   keeps only the reported call and calls that pass the ordinary neighborhood
+   rule (Morse distance 1, slash and truncation families).
+3. The ordinary nominee, pending-change, tie and close-runner-up rules pick a
+   winner among those calls. A rival that resembles the winner but not the
+   reported call is therefore not seen. Slash precedence is still judged on the
+   full slot.
+   All later gates, call validation and retention safeguards then run on a copy
+   of the spot. Confidence is the winner's share among the reported and similar
+   calls, not of the whole slot.
+4. If that ends in a rename, the row takes the trial's result. Otherwise the
+   shipped result stands unchanged, including its confidence mark.
+
+Overflow releases, decoder abstentions and held spots whose winner the temporal
+decoder named are not reconsidered. The burst/WPM safeguard's final check reads
+the shipped winner, not the trial's; the manifest shows how often it was asked
+and what it answered.
+
+`-similar-call-distance 2` lets the second look also accept calls at Morse
+distance 2, with the same tie and runner-up rules. The ordinary selection, the
+gates and the guard below keep distance 1.
+
+The manifest's `similar_call_trial` record counts rows examined, renamed and
+kept by reason, with the second look's own retention counts, which stay out of
+`cw_retention`. The flag and its distance are part of the CW experiment record, so a
+`-custom-scp-seed` source must have the same settings.
+
+The [v17 study](../scripts/research/call-correction-v17/README.md) reports the
+measured results on development and unseen days.
+
+### Established-call guard
+
+Ordinary replay runs the live established-call safeguard when
+`cw_established_call_enabled` is true and CustomSCP is enabled
+([ADR-0466](decisions/ADR-0466-cw-established-call.md)).
+`-established-call-guard` forces it on when the switch is off. No flag forces it
+off; use a configuration with the switch `false`.
+
+The shipped path can rename a real station because one with more reports is close in
+frequency. The safeguard keeps the reported call when CustomSCP already holds it on
+that band from at least 3 receivers in the store's freshest age tier (12 hours).
+The store refreshes a receiver's entry at most every 6 hours, so the oldest
+accepted report was last heard 6 to 12 hours ago.
+
+- It runs last, only when the shipped retention safeguards would let the rename
+  through, and covers immediate, held and second-look renames.
+- Similar calls (Morse distance 1, slash and truncation families) are exempt, so
+  a bust that several receivers repeat can still be fixed.
+- A repeated bust that is not similar to the right call is kept for as long as
+  three receivers' reports stay fresh.
+- The flag needs CustomSCP and is refused in study modes. On the first day of an
+  unseeded run nothing is protected until enough reports have built up. A live
+  server keeps its history across restarts.
+
+Kept rows show `cw_established_call_retained` as their retention reason, or as the
+trial's when the second look was stopped, and `established_over` names the call
+it refused. The manifest's retention records count
+them. A `-custom-scp-seed` source must have run the safeguard for the same reason,
+so seeds written by the v18 and v19 trials do not qualify.
+
+The [v18 study](../scripts/research/call-correction-v18/README.md) reports the
+measured results.
 
 ## Inputs and dependency model
 
@@ -488,7 +576,14 @@ order): date, ordinal, time, spotter, raw call, frequency, SNR, mode, beacon
 flag, emitted call, glyph, whether a correction applied, resolver winner and
 support, gate decision, temporal and stabilizer outcomes, and the terminal path
 (`output`, `suppressed`, `license_rejected` or `beacon`), plus `retain`, the
-safeguard that kept the original call, when one did. The last line is a
+safeguard that kept the original call, when one did. With
+[`-similar-call-trial`](#similar-call-trial), a row the trial examined also has
+`trial`: `renamed`, or `kept:` and the reason. A renamed row's decision fields
+describe the trial's comparison, and `trial_over` names the winner the shipped
+path rejected. With the shipped configuration rows without `trial` are
+identical to a run without the flag. With the legacy support history (CustomSCP
+off) a trial rename also enters that history and can change a later row.
+The last line is a
 footer with the record count; the run fails if any accepted row has no record.
 A file without its footer is incomplete. `cmd/callcorr_truth` scores these
 records against contest logs.

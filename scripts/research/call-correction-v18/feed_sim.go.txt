@@ -1,0 +1,378 @@
+// Offline study tool: which corrected CW spots would a telnet user on the
+// default slow lane see? It drives the live duplicate filter and the live
+// lookalike filter over one arm's replay output. build_feed_sim.sh compiles it
+// through a Go overlay, so no server package changes.
+//
+// It writes four files, <out>_<family>_<lag>.txt, one "day ordinal call" line
+// per delivered spot: with and without lookalike hiding, and with a report
+// counting as evidence in the second it arrives (lag 0) or one second later.
+// Without hiding the timing changes nothing, so those two files are the same.
+// The last line, "end N", carries the count and is written only after every day
+// was read in full; a file without it is incomplete.
+//
+// The arm's own manifest must name the same configuration directory and score
+// tables, so a feed cannot be built with another arm's cutoff.
+//
+// Simplifications: one CW user; delayed spots wait a fixed 5 seconds and are
+// not checked again; evidence is what admitted skimmers reported in the
+// resolver window, not the live resolver's own publications. Left out: the
+// temporal hold of up to 15 seconds, the 120-second primary duplicate filter,
+// frequency averaging, and the live rule that a call a safeguard kept is not
+// hidden by the call it was kept from.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"container/heap"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"dxcluster/config"
+	"dxcluster/cty"
+	"dxcluster/dedup"
+	"dxcluster/internal/cluster"
+	"dxcluster/spot"
+)
+
+const (
+	holdSeconds = 5
+	// The replay writes a held spot when its hold ends, up to about 15 seconds
+	// late. Rows wait this long so arrival order can be restored.
+	reorderSeconds = 60
+)
+
+type row struct {
+	Footer bool    `json:"footer"`
+	Ord    int     `json:"ord"`
+	T      int64   `json:"t"`
+	DE     string  `json:"de"`
+	Raw    string  `json:"raw"`
+	F      float64 `json:"f"`
+	SNR    int     `json:"snr"`
+	Mode   string  `json:"mode"`
+	Beacon bool    `json:"beacon"`
+	Out    string  `json:"out"`
+	State  string  `json:"state"`
+	Stab   string  `json:"stab"`
+	Term   string  `json:"term"`
+
+	day        int
+	at         int64 // Release time after any hold.
+	seq        int
+	admitted   bool // The skimmer's score passes this arm's cutoff.
+	key        spot.ResolverSignalKey
+	adif, zone int
+}
+
+type queue []*row
+
+func (q queue) Len() int { return len(q) }
+func (q queue) Less(i, j int) bool {
+	return q[i].at < q[j].at || q[i].at == q[j].at && q[i].seq < q[j].seq
+}
+func (q queue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
+func (q *queue) Push(x any)   { *q = append(*q, x.(*row)) }
+func (q *queue) Pop() any     { o := *q; x := o[len(o)-1]; *q = o[:len(o)-1]; return x }
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+// arrivals restores the order in which the spots reached the replay.
+type arrivals []*row
+
+func (q arrivals) Len() int           { return len(q) }
+func (q arrivals) Less(i, j int) bool { return q[i].Ord < q[j].Ord }
+func (q arrivals) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
+func (q *arrivals) Push(x any)        { *q = append(*q, x.(*row)) }
+func (q *arrivals) Pop() any          { o := *q; x := o[len(o)-1]; *q = o[:len(o)-1]; return x }
+
+// checkArm refuses a replay day made with another configuration or other skimmer scores.
+func checkArm(day, cfgDir string, tables ...string) {
+	data, err := os.ReadFile(filepath.Join(day, "manifest.json"))
+	must(err)
+	var m struct {
+		Inputs struct {
+			ConfigDir string            `json:"config_dir"`
+			Assets    map[string]string `json:"assets_sha256"`
+		} `json:"input_hashes"`
+	}
+	must(json.Unmarshal(data, &m))
+	// Replays and the simulator run from the same folder, so a relative name means the same.
+	want, err := filepath.Abs(cfgDir)
+	must(err)
+	got, err := filepath.Abs(m.Inputs.ConfigDir)
+	must(err)
+	if m.Inputs.ConfigDir == "" || !strings.EqualFold(got, want) {
+		panic(day + " was replayed with configuration " + m.Inputs.ConfigDir + ", not " + want)
+	}
+	for _, table := range tables {
+		raw, err := os.ReadFile(table)
+		must(err)
+		if sum := sha256.Sum256(raw); m.Inputs.Assets[filepath.ToSlash(table)] != hex.EncodeToString(sum[:]) {
+			panic(day + " was replayed with another version of " + table)
+		}
+	}
+}
+
+// feed is one simulator setting. Rows are shared between settings and never changed.
+type feed struct {
+	name     string
+	family   bool
+	lag, win int64
+	dedupe   *dedup.SecondaryDeduper
+	filter   *cluster.StudyFamilyFilter
+	evidence map[spot.ResolverSignalKey]map[string]map[string]int64 // Slot, reported call, skimmer -> last time.
+	pending  queue
+	pruned   int64
+	file     *os.File
+	out      *bufio.Writer
+	counts   struct{ rejected, duplicate, hidden, delivered int }
+}
+
+func (f *feed) observe(r *row) {
+	f.release(r.T - 1)
+	if r.T-f.pruned > 60 {
+		f.pruned = r.T
+		f.prune(r.T - f.win - 120)
+	}
+	if r.admitted {
+		calls := f.evidence[r.key]
+		if calls == nil {
+			calls = map[string]map[string]int64{}
+			f.evidence[r.key] = calls
+		}
+		if calls[r.Raw] == nil {
+			calls[r.Raw] = map[string]int64{}
+		}
+		calls[r.Raw][r.DE] = r.T
+	}
+	if r.Term != "output" {
+		f.counts.rejected++
+		return
+	}
+	heap.Push(&f.pending, r)
+}
+
+func (f *feed) prune(before int64) {
+	for key, calls := range f.evidence {
+		for call, skimmers := range calls {
+			for de, t := range skimmers {
+				if t < before {
+					delete(skimmers, de)
+				}
+			}
+			if len(skimmers) == 0 {
+				delete(calls, call)
+			}
+		}
+		if len(calls) == 0 {
+			delete(f.evidence, key)
+		}
+	}
+}
+
+func (f *feed) release(through int64) {
+	for len(f.pending) > 0 && f.pending[0].at <= through {
+		f.deliver(heap.Pop(&f.pending).(*row))
+	}
+}
+
+func (f *feed) deliver(r *row) {
+	sp := spot.NewSpot(r.Out, r.DE, r.F, "CW")
+	sp.Time, sp.SourceType = time.Unix(r.T, 0).UTC(), spot.SourceRBN
+	sp.DEMetadata.ADIF, sp.DEMetadata.CQZone = r.adif, r.zone
+	sp.Report, sp.HasReport = r.SNR, true
+	if fresh, _ := f.dedupe.Evaluate(sp); !fresh {
+		f.counts.duplicate++
+		return
+	}
+	if f.family && !f.filter.Passes(sp, time.Unix(r.at, 0).UTC(), func() spot.ResolverSnapshot { return f.snapshot(r) }) {
+		f.counts.hidden++
+		return
+	}
+	f.counts.delivered++
+	fmt.Fprintf(f.out, "%d %d %s\n", r.day, r.Ord, r.Out)
+}
+
+// snapshot ranks the calls reported in the row's slot when it is released.
+func (f *feed) snapshot(r *row) spot.ResolverSnapshot {
+	snap := spot.ResolverSnapshot{Key: r.key, SupportBasis: spot.ResolverSupportBasisReceivers, State: spot.ResolverState(r.State)}
+	total := map[string]bool{}
+	for call, skimmers := range f.evidence[r.key] {
+		n := 0
+		for de, t := range skimmers {
+			if t >= r.at-f.win && t <= r.at-f.lag {
+				n++
+				total[de] = true
+			}
+		}
+		if n > 0 {
+			snap.CandidateRanks = append(snap.CandidateRanks, spot.ResolverCandidateSupport{Call: call, VoteKey: spot.CorrectionVoteKey(call), ObservedCalls: []string{call}, Support: n})
+		}
+	}
+	sort.Slice(snap.CandidateRanks, func(i, j int) bool {
+		a, b := snap.CandidateRanks[i], snap.CandidateRanks[j]
+		return a.Support > b.Support || a.Support == b.Support && a.Call < b.Call
+	})
+	snap.TotalReporters = len(total)
+	if len(snap.CandidateRanks) > 0 {
+		snap.Winner, snap.WinnerSupport = snap.CandidateRanks[0].Call, snap.CandidateRanks[0].Support
+	}
+	if r.State == "" && snap.WinnerSupport >= 2 {
+		snap.State = spot.ResolverStateProbable
+	}
+	return snap
+}
+
+func main() {
+	arm := flag.String("arm", "", "arm folder holding rbn_replay/DAY/per_spot.jsonl")
+	days := flag.String("days", "", "comma-separated replay days, in order")
+	out := flag.String("out", "", "output path prefix")
+	cfgDir := flag.String("cfg", "", "the arm's configuration directory")
+	ctyPath := flag.String("cty", "", "country file")
+	cutoff := flag.Bool("cutoff", true, "leave skimmers below the arm's score cutoff out of the evidence")
+	flag.Parse()
+	cfg, err := config.Load(*cfgDir)
+	must(err)
+	db, err := cty.LoadCTYDatabase(*ctyPath)
+	must(err)
+	cc, dd := cfg.CallCorrection, cfg.Dedup
+	spot.ConfigureMorseWeights(cc.MorseWeights.Insert, cc.MorseWeights.Delete, cc.MorseWeights.Sub, cc.MorseWeights.Scale)
+	base, _, err := spot.LoadSpotterReliability(cc.SpotterReliabilityFile)
+	must(err)
+	cw, _, err := spot.LoadSpotterReliability(cc.SpotterReliabilityFileCW)
+	must(err)
+	ch := dd.SecondaryFrequencyChanges
+	feeds := []*feed{}
+	for _, family := range []bool{true, false} {
+		for _, lag := range []int64{0, 1} {
+			f := &feed{name: fmt.Sprintf("%s_%d", map[bool]string{true: "hiding", false: "nohiding"}[family], lag), family: family, lag: lag, win: int64(cc.RecencySeconds),
+				filter: cluster.NewStudyFamilyFilter(cc), evidence: map[spot.ResolverSignalKey]map[string]map[string]int64{}}
+			f.dedupe, err = dedup.NewSecondaryDeduperWithFrequencyChanges(time.Duration(dd.SecondarySlowWindowSeconds)*time.Second, dd.SecondarySlowPreferStrong, dedup.SecondaryKeyCQZone,
+				dedup.FrequencyChangeOptions{State: ch.State, CWRTTYToleranceHz: ch.CWRTTYToleranceHz, FTToleranceHz: ch.FTToleranceHz,
+					OtherSkimmerToleranceHz: ch.OtherSkimmerToleranceHz, HumanToleranceHz: ch.HumanToleranceHz, MaxChanges: ch.MaxChanges})
+			must(err)
+			file, err := os.Create(*out + "_" + f.name + ".txt")
+			must(err)
+			f.file, f.out = file, bufio.NewWriterSize(file, 1<<20)
+			feeds = append(feeds, f)
+		}
+	}
+	batches := make([]chan []*row, len(feeds))
+	var workers sync.WaitGroup
+	for i, f := range feeds {
+		batches[i] = make(chan []*row, 4)
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for batch := range batches[i] {
+				for _, r := range batch {
+					f.observe(r)
+				}
+			}
+			f.release(1 << 60)
+		}()
+	}
+	batch := make([]*row, 0, 4096)
+	send := func() {
+		for _, c := range batches {
+			c <- batch
+		}
+		batch = make([]*row, 0, 4096)
+	}
+	seq := 0
+	last := row{Ord: -1}
+	arrive := func(r *row) {
+		if r.day == last.day && (r.Ord <= last.Ord || r.T < last.T) {
+			panic(fmt.Sprintf("day %d: spot %d arrived out of order after %d", r.day, r.Ord, last.Ord))
+		}
+		last, r.seq = *r, seq
+		seq++
+		if batch = append(batch, r); len(batch) == cap(batch) {
+			send()
+		}
+	}
+	skimmers := map[string]row{} // Country data and admission per skimmer.
+	for day, date := range strings.Split(*days, ",") {
+		checkArm(filepath.Join(*arm, "rbn_replay", date), *cfgDir, cc.SpotterReliabilityFile, cc.SpotterReliabilityFileCW)
+		file, err := os.Open(filepath.Join(*arm, "rbn_replay", date, "per_spot.jsonl"))
+		must(err)
+		sc := bufio.NewScanner(file)
+		sc.Buffer(make([]byte, 1<<20), 1<<24)
+		complete := false
+		var waiting arrivals
+		newest := int64(0)
+		for sc.Scan() {
+			complete = complete || bytes.Contains(sc.Bytes(), []byte(`"footer":true`))
+			if !bytes.Contains(sc.Bytes(), []byte(`"mode":"CW"`)) {
+				continue
+			}
+			r := &row{}
+			must(json.Unmarshal(sc.Bytes(), r))
+			if r.Beacon || r.Footer {
+				continue
+			}
+			de, ok := skimmers[r.DE]
+			if !ok {
+				call, _, _ := strings.Cut(r.DE, "-")
+				if p, found := db.LookupCallsignPortable(call); found {
+					de.adif, de.zone = p.ADIF, p.CQZone
+				}
+				de.admitted = !*cutoff || spot.StudySkimmerAdmitted(base, cw, r.DE, cc.MinSpotterReliability)
+				skimmers[r.DE] = de
+			}
+			r.adif, r.zone, r.admitted = de.adif, de.zone, de.admitted
+			r.day, r.at = day, r.T
+			r.key = spot.NewResolverSignalKey(r.F, spot.FreqToBand(r.F), "CW", cc.FrequencyToleranceHz)
+			if strings.HasPrefix(r.Stab, "delay:") {
+				r.at += holdSeconds
+			}
+			heap.Push(&waiting, r)
+			newest = max(newest, r.T)
+			for len(waiting) > 0 && waiting[0].T < newest-reorderSeconds {
+				arrive(heap.Pop(&waiting).(*row))
+			}
+		}
+		for len(waiting) > 0 {
+			arrive(heap.Pop(&waiting).(*row))
+		}
+		must(sc.Err())
+		must(file.Close())
+		if !complete {
+			panic(date + ": incomplete replay output")
+		}
+	}
+	send()
+	for _, c := range batches {
+		close(c)
+	}
+	workers.Wait()
+	for _, f := range feeds {
+		fmt.Fprintf(f.out, "end %d\n", f.counts.delivered)
+		must(f.out.Flush())
+		must(f.file.Close())
+	}
+	ignored := 0
+	for _, de := range skimmers {
+		if !de.admitted {
+			ignored++
+		}
+	}
+	for _, f := range feeds {
+		fmt.Printf("%s %s: rejected %d, duplicate %d, hidden %d, delivered %d; %d of %d skimmers ignored\n",
+			filepath.Base(*arm), f.name, f.counts.rejected, f.counts.duplicate, f.counts.hidden, f.counts.delivered, ignored, len(skimmers))
+	}
+}

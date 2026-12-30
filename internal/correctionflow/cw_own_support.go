@@ -44,7 +44,7 @@ func (t CWOwnSupportThresholds) Active() bool {
 // call was kept), as opposed to a rejected or applied correction.
 func IsCWRetentionReason(reason string) bool {
 	switch reason {
-	case CWFrequencySeparationRetained, CWBurstWPMDecayRetained, CWOwnSupportRetained, CWOwnSupportGapRetained:
+	case CWFrequencySeparationRetained, CWBurstWPMDecayRetained, CWOwnSupportRetained, CWOwnSupportGapRetained, CWEstablishedCallRetained:
 		return true
 	}
 	return false

@@ -1,0 +1,15 @@
+{
+ "source": "Approved scope ledger v3, December 29, 2026. Written before any contest arm finished. Fractions, not percent.",
+ "lost_good_max": 0.02,
+ "step_g": {"genuine_cut_min": 0.25, "near_fix_cost_max": 0.005},
+ "step_a": {"near_fix_gain_min": 0.005, "genuine_cut_min": 0.05, "near_fix_loss_allowed": 0.005},
+ "step_c": {"near_fix_gain_min": 0.03, "right_fixes_per_extra_genuine_rename_min": 15},
+ "step_c_distance2": {"near_fix_gain_min": 0.01, "right_fixes_per_extra_genuine_rename_min": 15},
+ "F1": {"genuine_ratio_max": 0.50, "genuine_ratio_hi_max": 0.67},
+ "F2": {"near_fix_change_min": 0.0, "near_fix_change_lo_min": -0.005},
+ "F3": {"two_letter_fix_change_min": -0.01},
+ "F4": {"other_confirmed_renamed_increase_max": 0},
+ "F5": {"visible_genuine_ratio_max": 0.75, "visible_near_bust_increase_max": 0},
+ "F6": {"lost_good_max": 0.02, "wrong_share_increase_max": 0.0, "wrong_number_ratio_max": 1.10},
+ "F7": {"genuine_hidden_increase_max": 0.0001}
+}

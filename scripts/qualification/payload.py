@@ -30,6 +30,7 @@ DOCS = {
 }
 MODELS = {"data/fcc/allowlist.txt", "data/rbn/priors/confusion_model.json",
           "data/rbn/priors/spotter_reliability.txt", "data/rbn/priors/spotter_reliability_cw.txt",
+          "data/rbn/priors/spotter_reliability_cw_near_miss.txt",
           "data/rbn/priors/spotter_reliability_rtty.txt"}
 
 

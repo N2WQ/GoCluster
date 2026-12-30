@@ -1,0 +1,8 @@
+id: similar-call-trial
+title: Replay trials for CW callsign corrections
+audience: [internal]
+summary: Adds replay-only options that compare a reported CW callsign with similar callsigns when a stronger unrelated station blocks the correction, and that force the established-call safeguard on. A paired scorer compares any two replay arms.
+reason: Contest logs show that most missed corrections are dropped because an unrelated station leads the frequency slot.
+operator_action: none
+impact: The second look exists only in replay. No server package or setting reaches it.
+references: [ADR-0446, ADR-0447, ADR-0466]

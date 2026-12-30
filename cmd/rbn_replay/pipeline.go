@@ -66,6 +66,11 @@ type replayResolverApplyOutcome struct {
 	// No request-ID table or retained handoff marker is needed by replay.
 	temporal    bool
 	temporalKey spot.ResolverSignalKey
+	// similarTrial is empty unless -similar-call-trial examined the row.
+	similarTrial  string // "renamed", or "kept:" and why the second look kept the call.
+	shippedWinner string // Set on a trial rename: the winner the shipped path rejected.
+	// establishedOver is the new call the established-call safeguard refused.
+	establishedOver string
 }
 
 // normalizedDXCall exists to keep replay code visually aligned with the runtime
@@ -338,6 +343,9 @@ func maybeApplyResolverCorrectionReplayDiagnosticCore(
 		outcome.Confidence.Final = normalizeConfidenceGlyph(spotEntry.Confidence)
 		if retained {
 			outcome.retainReason = reason
+		}
+		if reason == correctionflow.CWEstablishedCallRetained {
+			outcome.establishedOver = winnerCall
 		}
 		if reason == studyOrdinaryGuardRetained {
 			outcome.methodReason = reason

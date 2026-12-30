@@ -40,7 +40,7 @@ func TestPublicAssetClassification(t *testing.T) {
 		}
 		required = append(required, paths...)
 	}
-	for _, name := range []string{"data/rbn/priors/renamed.txt", "data/fcc/allowlist.txt", "data/h3/res1.bin", "data/h3/res2.bin"} {
+	for _, name := range []string{"data/rbn/priors/renamed.txt", "data/rbn/priors/spotter_reliability_cw_near_miss.txt", "data/fcc/allowlist.txt", "data/h3/res1.bin", "data/h3/res2.bin"} {
 		if !slices.Contains(required, name) {
 			t.Errorf("missing %s", name)
 		}
@@ -144,6 +144,23 @@ func TestCheckSmokeDirectory(t *testing.T) {
 		if err := os.Remove(filepath.Join(dir, tc.file)); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// The previous CW table ships for private configurations. Unlike the optional
+// topology seed, a commit without it cannot be packaged.
+func TestFixedAssets(t *testing.T) {
+	source := &gitTree{}
+	if got := fixedAssets(source); !slices.Equal(got, []string{previousCWReliability}) {
+		t.Fatalf("fixed assets %v", got)
+	}
+	stage, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stage.Close()
+	if _, err := source.stageAsset(stage, previousCWReliability); err == nil {
+		t.Fatal("staged a table the commit does not have")
 	}
 }
 

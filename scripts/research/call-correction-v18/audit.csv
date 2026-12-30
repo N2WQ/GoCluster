@@ -1,0 +1,214 @@
+group,day,utc_hour,reported,refused,khz,spots,shown_nearby
+sample: both real,2026-05-30,0,NR4M,DL4ME,3520,3,no
+sample: both real,2026-05-30,5,N0TT,YT4T,7032.3,5,yes
+sample: both real,2026-05-30,10,R9MM,OM7M,21031.85,1,no
+sample: both real,2026-05-30,13,DP9A,DP5A,21026,1,no
+sample: both real,2026-05-30,14,EC3A,SK3W,21057.7,3,no
+sample: both real,2026-05-30,14,G9W,R9GM,14000.8,10,yes
+sample: both real,2026-05-30,14,NN1AA,DR1A,21009.21,1,no
+sample: both real,2026-05-30,16,OI3V,OH3RF,14062.7,1,no
+sample: both real,2026-05-30,17,N6MI,N4IQ,14020.21,1,no
+sample: both real,2026-05-30,19,KM5G,OK5Z,14051.7,10,no
+sample: both real,2026-05-30,20,RU4SO,KT4O,14062.4,11,yes
+sample: both real,2026-05-30,20,XE2X,VE2FK,14061.4,2,no
+sample: both real,2026-05-30,23,B4T,HG4A,14005.8,49,yes
+sample: both real,2026-05-31,0,M0Q,HG0Y,14027.8,4,no
+sample: both real,2026-05-31,3,KQ7I,N7JI,14043.4,8,no
+sample: both real,2026-05-31,6,DD5M,KT5J,14000.5,1,no
+sample: both real,2026-05-31,6,SD1A,UC9A,21008.5,1,yes
+sample: both real,2026-05-31,8,9A7A,E78A,14011.6,1,no
+sample: both real,2026-05-31,8,UC7A,UC9A,14019.3,1,no
+sample: both real,2026-05-31,11,K0ZR,K1ZZ,14052.2,1,no
+sample: both real,2026-05-31,14,AA4PA,PJ4PA,14052,1,no
+sample: both real,2026-05-31,14,DL5YM,DL5YL,21026.7,2,no
+sample: both real,2026-05-31,15,K3QP,KH0W,14069.3,2,no
+sample: both real,2026-05-31,19,KT5J,G5O,21038,1,no
+sample: both real,2026-05-31,21,AG3I,3G2S,14061.3,8,no
+sample: both real,2026-05-31,22,KI9A,KG9X,14072.8,9,no
+sample: both real,2026-05-31,23,S58A,S50W,14001.07,1,no
+sample: both real,2026-11-28,1,K4ZW,R4WD,3543.8,8,no
+sample: both real,2026-11-28,5,YT5W,YP5A,7050.42,1,no
+sample: both real,2026-11-28,6,DR1A,9A1A,1815.5,5,no
+sample: both real,2026-11-28,6,UA4M,RA5G,14022.8,1,no
+sample: both real,2026-11-28,7,RM4K,RT6A,21042.6,4,no
+sample: both real,2026-11-28,8,DU1IC,DR1A,21036.4,8,no
+sample: both real,2026-11-28,8,IO4A,OL3A,14038.1,1,yes
+sample: both real,2026-11-28,8,R2QA,RW9QA,21019.4,1,no
+sample: both real,2026-11-28,9,E2X,SN2B,21033.2,1,no
+sample: both real,2026-11-28,9,SP1NY,SZ1A,21025.8,1,no
+sample: both real,2026-11-28,10,VE3DZ,EA3D,14034.1,6,no
+sample: both real,2026-11-28,12,GM3A,GM5A,21058.9,1,no
+sample: both real,2026-11-28,12,K2SE,K2SSS,14069.5,1,no
+sample: both real,2026-11-28,12,RL3A,R9LY,7026.5,13,no
+sample: both real,2026-11-28,13,G6T,VK6T,3510.3,1,no
+sample: both real,2026-11-28,13,WT3Q,WA3C,21094.1,1,no
+sample: both real,2026-11-28,14,YT1T,YT1NP,14032.2,6,no
+sample: both real,2026-11-28,15,N6RO,LY6O,7007,33,yes
+sample: both real,2026-11-28,16,YO2NWW,YU7WW,7008.5,7,no
+sample: both real,2026-11-28,17,E2M,4L2M,7037.8,1,no
+sample: both real,2026-11-28,17,SX1T,SX1X,7056,1,no
+sample: both real,2026-11-28,18,E2A,EF6T,3555.6,1,no
+sample: both real,2026-11-28,18,WA1S,WJ9B,14055.6,1,no
+sample: both real,2026-11-28,19,E2A,IP0A,3543.3,1,no
+sample: both real,2026-11-28,19,SN3C,P3X,7051.8,1,no
+sample: both real,2026-11-28,19,ZA3A,SZ1A,3521.9,3,no
+sample: both real,2026-11-28,20,HA7I,HA7RY,3506.2,1,no
+sample: both real,2026-11-28,21,9A1A,DR1A,1831.6,3,no
+sample: both real,2026-11-28,21,K3EL,HK3G,14053.3,2,no
+sample: both real,2026-11-28,21,N2AA,KR2AA,14012.3,1,no
+sample: both real,2026-11-28,21,RW7K,OR7K,1835.3,2,no
+sample: both real,2026-11-28,22,ED1R,EW1I,1832,5,no
+sample: both real,2026-11-28,22,M3A,G3V,3513.3,1,no
+sample: both real,2026-11-29,0,DF8V,DP9A,1834.5,1,no
+sample: both real,2026-11-29,0,K3WW,W3RJ,7014.6,4,no
+sample: both real,2026-11-29,0,RT6A,RA6MQ,7032.3,2,no
+sample: both real,2026-11-29,0,TM8O,OM7M,1823,5,no
+sample: both real,2026-11-29,0,W7WA,RW0A,7002.8,1,no
+sample: both real,2026-11-29,1,IO4X,IO6A,3544.5,1,no
+sample: both real,2026-11-29,1,RW0A,RW0LD,14021.8,2,no
+sample: both real,2026-11-29,2,CR2X,YT2RX,3552.8,1,no
+sample: both real,2026-11-29,2,E2M,YU2M,3539.5,2,no
+sample: both real,2026-11-29,2,M7M,ZW7M,7002.4,1,no
+sample: both real,2026-11-29,3,DF7A,TI7W,7043.4,1,no
+sample: both real,2026-11-29,3,HG7T,M6T,7032.4,1,no
+sample: both real,2026-11-29,3,IO3F,4O3A,3541.5,9,no
+sample: both real,2026-11-29,3,RT6A,IO6T,3561.3,1,no
+sample: both real,2026-11-29,4,DQ1L,DM4L,3538.2,1,no
+sample: both real,2026-11-29,6,LN8W,R8WO,14029.1,13,no
+sample: both real,2026-11-29,6,OK5Z,OT6M,1835.2,1,no
+sample: both real,2026-11-29,7,OL7T,M6T,7041.7,6,no
+sample: both real,2026-11-29,9,EA7A,9A7A,14046.6,1,no
+sample: both real,2026-11-29,9,RG5A,HG5A,14018.9,3,no
+sample: both real,2026-11-29,11,EA6N,EF6T,28012.9,1,yes
+sample: both real,2026-11-29,11,EA6N,M6N,21008.4,2,no
+sample: both real,2026-11-29,11,EC1A,EC1RS,21038.4,1,no
+sample: both real,2026-11-29,11,UA4M,RK4FM,21017.5,4,no
+sample: both real,2026-11-29,12,ED3Z,E7DX,21023.3,2,no
+sample: both real,2026-11-29,12,HA5G,HA5MIG,14097.5,1,no
+sample: both real,2026-11-29,12,OH9W,LZ9W,14046.4,5,no
+sample: both real,2026-11-29,12,R4GM,XR4T,21080.3,1,no
+sample: both real,2026-11-29,12,RL3A,RU1A,14062.2,1,no
+sample: both real,2026-11-29,12,RM9A,3W9A,21009,1,no
+sample: both real,2026-11-29,12,RZ9L,R9SS,14022.5,10,no
+sample: both real,2026-11-29,15,R3RI,CR3A,14030.9,1,no
+sample: both real,2026-11-29,16,EA5M,OQ5M,14005.2,3,no
+sample: both real,2026-11-29,17,K4NDX,N7DX,14048.7,2,no
+sample: both real,2026-11-29,18,S52AW,SN5W,7024.7,1,no
+sample: both real,2026-11-29,20,K2SE,K2SSS,14002.2,4,no
+sample: both real,2026-11-29,20,RL3A,N6AA,14001.6,10,no
+sample: both real,2026-11-29,23,9A1P,YU1Q,7064.9,1,no
+sample: both real,2026-11-29,23,S53N,7S3X,3568.5,1,no
+sample: both real,2026-11-29,23,VE3NE,EI9E,7071.9,1,no
+all: reported call in no log,2026-05-30,9,YO9CMC,YO9KWC,18083.1,2,no
+all: reported call in no log,2026-05-30,10,CR3DT,CR3DX,28012,2,no
+all: reported call in no log,2026-05-30,11,YO9CMC,YO9KWC,18083,1,no
+all: reported call in no log,2026-05-30,12,RA2FA,EW2A,14050.6,1,no
+all: reported call in no log,2026-05-30,13,N9AX,N9ANA,7060.5,1,yes
+all: reported call in no log,2026-05-30,14,K5EX,K5ENT,10119,1,no
+all: reported call in no log,2026-05-30,14,LA2X,LY2XW,14002.6,2,no
+all: reported call in no log,2026-05-30,15,IK7U,IK7FPU,10109,2,yes
+all: reported call in no log,2026-05-30,18,DL5DTL,DL5YL,7028.4,2,no
+all: reported call in no log,2026-05-30,18,NU6W,YU5A,14059.5,6,no
+all: reported call in no log,2026-05-30,20,RU0I,RU0A,7027.1,1,no
+all: reported call in no log,2026-05-30,20,SQ6JAN,SQ6OEP,3565,4,no
+all: reported call in no log,2026-05-30,21,K6KPH,EK6KP,18077.5,2,no
+all: reported call in no log,2026-05-31,1,DK2WD,DB2WD,3523.8,2,no
+all: reported call in no log,2026-05-31,6,NI6L,NI6W,14057.8,2,no
+all: reported call in no log,2026-05-31,7,I1GIS,I1QII,10119,1,no
+all: reported call in no log,2026-05-31,8,IZ5BBSNST,IZ5BBS,14041.6,10,yes
+all: reported call in no log,2026-05-31,9,IZ5BBSNST,IZ5BBS,14041.7,2,no
+all: reported call in no log,2026-05-31,17,YO9CMC,YO9KWC,10125,1,no
+all: reported call in no log,2026-05-31,18,RK2W,RK3Y,7016.8,7,yes
+all: reported call in no log,2026-05-31,20,RK2W,RK3Y,7059,1,no
+all: reported call in no log,2026-11-28,7,A3FME,EA3FM,10108,7,no
+all: reported call in no log,2026-11-28,10,PA5XM,PA8MM,10123,3,no
+all: reported call in no log,2026-11-28,12,M/LZ4UU,YO/LZ4UU,14098,1,no
+all: reported call in no log,2026-11-28,14,IK4EWX,IK4EATX,10120,3,yes
+all: reported call in no log,2026-11-28,16,IK4EWX,IK4EATX,10123,3,no
+all: reported call in no log,2026-11-28,19,N3XTR,NH7T,14049.5,5,no
+all: reported call in no log,2026-11-29,0,LY3X,PY2XL,14006,1,no
+all: reported call in no log,2026-11-29,1,4AS2M,4L2M,7018.2,1,no
+all: reported call in no log,2026-11-29,2,4AS2M,4L2M,7018.3,1,no
+all: reported call in no log,2026-11-29,3,4AS2M,4L2M,7018.3,18,no
+all: reported call in no log,2026-11-29,6,W2PE,W2FU,3528.2,2,no
+all: reported call in no log,2026-11-29,8,9H3R,9H4C,18075.1,4,no
+all: reported call in no log,2026-11-29,8,9H4C,9H3R,18071.1,7,no
+all: reported call in no log,2026-11-29,8,IK4EATX,IK4EWX,10123,1,yes
+all: reported call in no log,2026-11-29,9,IK4EATX,IK4EWX,10123,1,yes
+all: reported call in no log,2026-11-29,9,IK4EWX,IK4EATX,10123,9,no
+all: reported call in no log,2026-11-29,10,9H4C,9H3R,18071.5,2,no
+all: reported call in no log,2026-11-29,10,F5ITKJ,F5IQJ,18069.9,4,no
+all: reported call in no log,2026-11-29,11,G4MLW,G4TPJ,10118,1,yes
+all: reported call in no log,2026-11-29,11,W1RN,W1RCR,7022.7,1,no
+all: reported call in no log,2026-11-29,13,4AS2M,4L2M,7002,1,no
+all: reported call in no log,2026-11-29,14,YO9CMC,YO9KWC,18079.4,1,no
+all: reported call in no log,2026-11-29,15,YO9KWC,YO9CMC,10124,5,no
+all: reported call in no log,2026-11-29,16,IK4EWX,IK4EATX,10123,10,no
+all: reported call in no log,2026-11-29,17,SM2KSW,SM2CEW,7018.6,1,no
+all: reported call in no log,2026-11-29,18,YO9KWC,YO9CMC,10127,2,no
+all: reported call in no log,2026-11-29,19,K4TNE,K4AB,14021.2,1,no
+all: reported call in no log,2026-11-29,20,AC5P,AC5AN,10123,2,no
+all: reported call in no log,2026-11-29,20,W1RN,W1RCR,7035.4,2,no
+all: reported call in no log,2026-11-29,21,W1RN,W1RCR,7035.4,3,no
+all: reported call in no log,2026-12-15,2,W5CB,W5KEB,7051,6,yes
+all: reported call in no log,2026-12-15,2,W5KEB,W5CB,7051,2,yes
+all: reported call in no log,2026-12-15,8,YO9KWC,YO9CMC,14014,1,no
+all: reported call in no log,2026-12-15,10,HB9BAB,HB9BWS,14059,1,yes
+all: reported call in no log,2026-12-15,13,K6TDB,K6ZB,7025.9,4,no
+all: reported call in no log,2026-12-15,14,YO9KWC,YO9CMC,14023,2,no
+all: reported call in no log,2026-12-15,16,F4JHT,F4HOR,14005,4,no
+all: reported call in no log,2026-12-15,16,SA6NAN,SA6XN,3520,13,no
+all: reported call in no log,2026-12-15,18,HB9DK,HB9DTA,3531.3,5,no
+all: reported call in no log,2026-12-15,19,KQ4EFU,KQ4EUV,10113.99,2,no
+all: reported call in no log,2026-12-15,19,SP6MQO,SP2QG,3536.4,9,no
+all: reported call in no log,2026-12-15,21,HB9DK,HB9DTA,3566.4,1,no
+all: reported call in no log,2026-12-15,23,EA3ENB,EA2EXF,7029,1,no
+all: reported call in no log,2026-12-16,2,KC4KNN,KR4NZN,7032.5,5,no
+all: reported call in no log,2026-12-16,2,W6ZL,W6MIL,7020,1,yes
+all: reported call in no log,2026-12-16,4,R6ZZ,T5ZZ,7024.9,1,yes
+all: reported call in no log,2026-12-16,4,T5ZZ,R6ZZ,7024.6,1,yes
+all: reported call in no log,2026-12-16,7,EA1RFK,EA1FDE,7033.9,1,no
+all: reported call in no log,2026-12-16,8,RW9WK,RW9JA,14018.7,1,yes
+all: reported call in no log,2026-12-16,9,EA1RFK,EA1FDE,7034,1,no
+all: reported call in no log,2026-12-16,9,IK4EATX,IK4EWX,10123,5,no
+all: reported call in no log,2026-12-16,9,IK4EWX,IK4EATX,10123,2,yes
+all: reported call in no log,2026-12-16,10,M0PKD,M0PYI,7018,5,yes
+all: reported call in no log,2026-12-16,13,K4RO,KR2Q,14025,13,no
+all: reported call in no log,2026-12-16,13,SD6MCWT,SD6M,14025.9,11,yes
+all: reported call in no log,2026-12-16,16,RA3PMM,AU3PMM,3519,4,no
+all: reported call in no log,2026-12-16,17,AU3PMM,RA3PMM,3519,2,no
+all: reported call in no log,2026-12-16,17,SA6NAN,SA6XN,3559,3,yes
+all: reported call in no log,2026-12-16,17,TJ3T,YT3T,7038,3,no
+all: reported call in no log,2026-12-16,18,DA6NEL,HA6NL,3517,2,no
+all: reported call in no log,2026-12-16,18,F8UWU,F8UAX,7017,7,no
+all: reported call in no log,2026-12-16,18,R3EA,RD4A,3512.9,1,no
+all: reported call in no log,2026-12-16,19,N2YO,N2NL,7038.1,5,no
+all: reported call in no log,2026-12-16,20,KC6P,C6PG,14021,3,yes
+all: reported call in no log,2026-12-16,20,SP7Q,SP7FCX,3565,1,no
+all: reported call in no log,2026-12-16,20,TJ3T,YT3T,7038,4,no
+all: reported call in no log,2026-12-16,23,TJ3T,YT3T,7036.3,7,no
+all: reported call in no log,2026-12-17,3,VE7KW,VE2FK,7024.3,11,no
+all: reported call in no log,2026-12-17,4,W5KEB,W5CB,7060,5,yes
+all: reported call in no log,2026-12-17,8,RW9WK,RW9JA,14019.8,3,no
+all: reported call in no log,2026-12-17,8,SV2CMWS,SV2CQB,14015.3,8,yes
+all: reported call in no log,2026-12-17,8,SV2CQB,SV2CMWS,14015.2,14,yes
+all: reported call in no log,2026-12-17,8,W9WK,RW9JA,14019.8,1,no
+all: reported call in no log,2026-12-17,9,RW9JA,RW9WK,14019.8,8,yes
+all: reported call in no log,2026-12-17,9,RW9WK,RW9JA,14019.8,7,yes
+all: reported call in no log,2026-12-17,9,W9WK,RW9JA,14019.8,1,no
+all: reported call in no log,2026-12-17,11,DL8KUD,DL7ED,14060,6,no
+all: reported call in no log,2026-12-17,11,UA6WW,EA6EJ,14028,2,no
+all: reported call in no log,2026-12-17,13,IK6JUV,IK6JFF,10116,1,no
+all: reported call in no log,2026-12-17,15,IK4EATX,IK4EWX,10123,3,no
+all: reported call in no log,2026-12-17,15,IK4EWX,IK4EATX,10123,2,yes
+all: reported call in no log,2026-12-17,16,IK4EATX,IK4EWX,10123,1,yes
+all: reported call in no log,2026-12-17,16,KG1A,K1VP,14051,1,yes
+all: reported call in no log,2026-12-17,16,KK7NUB,KK7NET,10122,3,no
+all: reported call in no log,2026-12-17,17,TJ3T,YT3T,7038,10,no
+all: reported call in no log,2026-12-17,19,AC5AN,AC5P,10115,3,no
+all: reported call in no log,2026-12-17,20,DL6UEF,DL6DAS,7031.8,3,no
+all: reported call in no log,2026-12-17,20,OE3IAK,OE3IWA,3564.2,17,yes
+all: reported call in no log,2026-12-17,20,OE3IWA,OE3IAK,3564,3,yes
+all: reported call in no log,2026-12-17,21,TJ3T,YT3T,7034.3,18,no
+all: reported call in no log,2026-12-17,22,TJ3T,YT3T,7038,2,no
+all: reported call in no log,2026-12-17,23,TJ3T,YT3T,7038,12,no

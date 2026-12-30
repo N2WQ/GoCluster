@@ -239,6 +239,7 @@ var runtimePresenceExemptPaths = map[string]struct{}{
 	"call_correction.cw_frequency_separation_enabled":       {},
 	"call_correction.cw_burst_wpm_enabled":                  {},
 	"call_correction.cw_own_support_enabled":                {},
+	"call_correction.cw_established_call_enabled":           {},
 	"call_correction.bayes_bonus.enabled_distances_by_mode": {},
 }
 
@@ -333,7 +334,7 @@ func mergedRuntimePresenceDiagnostics(raw map[string]any) []string {
 			diagnostics = append(diagnostics, `invalid YAML setting "rbn_node_locations.enabled": must be a boolean, not null`)
 		}
 	}
-	for _, key := range []string{"selective_rescue_enabled", "cw_frequency_separation_enabled", "cw_burst_wpm_enabled", "cw_own_support_enabled"} {
+	for _, key := range []string{"selective_rescue_enabled", "cw_frequency_separation_enabled", "cw_burst_wpm_enabled", "cw_own_support_enabled", "cw_established_call_enabled"} {
 		if value, present := yamlValueAt(raw, "call_correction", key); present {
 			if _, ok := value.(bool); !ok {
 				diagnostics = append(diagnostics, fmt.Sprintf(`invalid YAML setting "call_correction.%s": must be a boolean, not null`, key))

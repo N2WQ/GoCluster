@@ -1,0 +1,449 @@
+{
+ "opened": "2026-12-30",
+ "frozen_utc": "frozen 2026-12-30 15:44:11 UTC",
+ "verdict": [
+  "RULE CHECKS",
+  "PASS V1 ww25 s: 472 of 641 truly wrong renames caught, 73.6%",
+  "PASS V2 ww25 s: 16 of 641 called good, 2.5%",
+  "PASS V3 ww25 s: 0 of 11923 truly right fixes (one or two letters off) called wrong, 0.00%",
+  "PASS V3 ww25 s: 7 of 12229 truly right fixes (any distance) called wrong, 0.06%",
+  "PASS V1 ww25 ga: 174 of 265 truly wrong renames caught, 65.7%",
+  "PASS V2 ww25 ga: 15 of 265 called good, 5.7%",
+  "PASS V3 ww25 ga: 0 of 12835 truly right fixes (one or two letters off) called wrong, 0.00%",
+  "PASS V3 ww25 ga: 6 of 13143 truly right fixes (any distance) called wrong, 0.05%",
+  "=> all met",
+  "CHANGES 1+2",
+  "PASS F1 ww25: genuine renamed 2233 to 563, 25.2% of today (upper bound 31.5%)",
+  "PASS F2 ww25: near busts fixed 71.8% to 76.8%, change +4.93% (lower bound +3.69%)",
+  "PASS F3 ww25: two-letter busts fixed 73.1% to 77.7%, change +4.60%",
+  "PASS F4 ww25: other confirmed stations renamed 1867 to 1081",
+  "PASS F5 ww25 hiding_0: visible genuine renames 718 to 187 (26.0%), visible near busts 3624 to 1798",
+  "PASS F5 ww25 hiding_1: visible genuine renames 718 to 187 (26.0%), visible near busts 3617 to 1798",
+  "PASS F5 ww25 nohiding_0: visible genuine renames 718 to 187 (26.0%), visible near busts 4952 to 4049",
+  "PASS F5 ww25 nohiding_1: visible genuine renames 718 to 187 (26.0%), visible near busts 4952 to 4049",
+  "PASS F7 ww25: genuine stations hidden 37 to 37 of 2006141, change +0.0000%",
+  "PASS F8 ww25: genuine stations renamed to a look-alike, episodes 228 to 92",
+  "PASS O1 new counting: good fixes 11498 to 12135, 0.70% of today's lost",
+  "PASS O1 old counting: good fixes 5024 to 5316, 1.09% of today's lost",
+  "PASS O2 counted: wrong share 4.98% to 3.74%",
+  "PASS O2 upper bound of the counted change: -0.94 points",
+  "PASS O2 corrected: wrong share 11.66% to 9.53%",
+  "PASS O3 counted: wrong renames 603 to 471",
+  "PASS O3 corrected: wrong renames 1517 to 1279",
+  "=> all met",
+  "SECOND LOOK, contest only",
+  "PASS F1 ww25: genuine renamed 2233 to 612, 27.4% of today (upper bound 34.5%)",
+  "PASS F2 ww25: near busts fixed 71.8% to 88.4%, change +16.55% (lower bound +14.87%)",
+  "PASS F3 ww25: two-letter busts fixed 73.1% to 77.7%, change +4.60%",
+  "PASS F4 ww25: other confirmed stations renamed 1867 to 1509",
+  "PASS F5 ww25 hiding_0: visible genuine renames 718 to 205 (28.6%), visible near busts 3624 to 1572",
+  "PASS F5 ww25 hiding_1: visible genuine renames 718 to 205 (28.6%), visible near busts 3617 to 1572",
+  "PASS F5 ww25 nohiding_0: visible genuine renames 718 to 205 (28.6%), visible near busts 4952 to 1955",
+  "PASS F5 ww25 nohiding_1: visible genuine renames 718 to 205 (28.6%), visible near busts 4952 to 1955",
+  "PASS F7 ww25: genuine stations hidden 37 to 37 of 2006141, change +0.0000%",
+  "PASS F8 ww25: genuine stations renamed to a look-alike, episodes 228 to 112",
+  "PASS S1 ww25: near busts fixed +11.61 points on top of 1+2",
+  "PASS S2 ww25: 2285 more right fixes, +49 genuine renames, 46.6 per extra rename",
+  "=> all met",
+  "FOR INFORMATION: second look on ordinary days, and the rule on its renames",
+  "O1 new counting: good fixes 11498 to 12478, 0.50% of today's lost",
+  "O1 old counting: good fixes 5024 to 5455, 0.98% of today's lost",
+  "O2 counted: wrong share 4.98% to 3.78%",
+  "O2 upper bound of the counted change: -0.86 points",
+  "O2 corrected: wrong share 11.89% to 9.96%",
+  "O3 counted: wrong renames 603 to 490",
+  "O3 corrected: wrong renames 1552 to 1380",
+  "V1 ww25 gac1: 177 of 285 truly wrong renames caught, 62.1%",
+  "V2 ww25 gac1: 16 of 285 called good, 5.6%",
+  "V3 ww25 gac1: 0 of 13937 truly right fixes (one or two letters off) called wrong, 0.00%",
+  "V3 ww25 gac1: 6 of 14245 truly right fixes (any distance) called wrong, 0.04%",
+  "RESULT A separate plan to make changes 1+2 live. The second look stays off; propose how to test it on ordinary days."
+ ],
+ "counts": {
+  "contest_days": {
+   "ww25": [
+    "2025-11-29",
+    "2025-11-30"
+   ]
+  },
+  "ordinary_days": [
+   "2026-12-01",
+   "2026-12-03",
+   "2026-12-08",
+   "2026-12-10",
+   "2026-12-22"
+  ],
+  "contests": {
+   "ww25": {
+    "s": {
+     "truly wrong": {
+      "alike": {
+       "wrong": 73,
+       "good": 16,
+       "not judged": 139
+      },
+      "unrelated": {
+       "wrong": 399,
+       "good": 0,
+       "not judged": 14
+      }
+     },
+     "truly right": {
+      "alike": {
+       "wrong": 0,
+       "good": 11690,
+       "not judged": 233
+      },
+      "unrelated": {
+       "wrong": 0,
+       "good": 0,
+       "not judged": 0
+      }
+     },
+     "other station": {
+      "alike": {
+       "wrong": 29,
+       "good": 343,
+       "not judged": 153
+      },
+      "unrelated": {
+       "wrong": 279,
+       "good": 0,
+       "not judged": 13
+      }
+     },
+     "right, farther off": {
+      "alike": {
+       "wrong": 0,
+       "good": 0,
+       "not judged": 0
+      },
+      "unrelated": {
+       "wrong": 7,
+       "good": 0,
+       "not judged": 299
+      }
+     },
+     "wrong target": {
+      "alike": {
+       "wrong": 0,
+       "good": 31,
+       "not judged": 19
+      },
+      "unrelated": {
+       "wrong": 3,
+       "good": 0,
+       "not judged": 64
+      }
+     },
+     "garbage": {
+      "alike": {
+       "wrong": 1,
+       "good": 3557,
+       "not judged": 98
+      },
+      "unrelated": {
+       "wrong": 0,
+       "good": 0,
+       "not judged": 66
+      }
+     },
+     "None": {
+      "alike": {
+       "wrong": 560,
+       "good": 81717,
+       "not judged": 5066
+      },
+      "unrelated": {
+       "wrong": 2224,
+       "good": 0,
+       "not judged": 1777
+      }
+     }
+    },
+    "ga": {
+     "truly wrong": {
+      "alike": {
+       "wrong": 16,
+       "good": 15,
+       "not judged": 61
+      },
+      "unrelated": {
+       "wrong": 158,
+       "good": 0,
+       "not judged": 15
+      }
+     },
+     "truly right": {
+      "alike": {
+       "wrong": 0,
+       "good": 12610,
+       "not judged": 225
+      },
+      "unrelated": {
+       "wrong": 0,
+       "good": 0,
+       "not judged": 0
+      }
+     },
+     "other station": {
+      "alike": {
+       "wrong": 5,
+       "good": 346,
+       "not judged": 98
+      },
+      "unrelated": {
+       "wrong": 81,
+       "good": 0,
+       "not judged": 13
+      }
+     },
+     "right, farther off": {
+      "alike": {
+       "wrong": 0,
+       "good": 0,
+       "not judged": 0
+      },
+      "unrelated": {
+       "wrong": 6,
+       "good": 0,
+       "not judged": 302
+      }
+     },
+     "wrong target": {
+      "alike": {
+       "wrong": 0,
+       "good": 37,
+       "not judged": 19
+      },
+      "unrelated": {
+       "wrong": 2,
+       "good": 0,
+       "not judged": 62
+      }
+     },
+     "garbage": {
+      "alike": {
+       "wrong": 1,
+       "good": 3692,
+       "not judged": 100
+      },
+      "unrelated": {
+       "wrong": 1,
+       "good": 0,
+       "not judged": 70
+      }
+     },
+     "None": {
+      "alike": {
+       "wrong": 258,
+       "good": 87646,
+       "not judged": 4561
+      },
+      "unrelated": {
+       "wrong": 730,
+       "good": 0,
+       "not judged": 1874
+      }
+     }
+    },
+    "gac1": {
+     "truly wrong": {
+      "alike": {
+       "wrong": 19,
+       "good": 16,
+       "not judged": 77
+      },
+      "unrelated": {
+       "wrong": 158,
+       "good": 0,
+       "not judged": 15
+      }
+     },
+     "truly right": {
+      "alike": {
+       "wrong": 0,
+       "good": 13685,
+       "not judged": 252
+      },
+      "unrelated": {
+       "wrong": 0,
+       "good": 0,
+       "not judged": 0
+      }
+     },
+     "other station": {
+      "alike": {
+       "wrong": 13,
+       "good": 482,
+       "not judged": 148
+      },
+      "unrelated": {
+       "wrong": 81,
+       "good": 0,
+       "not judged": 13
+      }
+     },
+     "right, farther off": {
+      "alike": {
+       "wrong": 0,
+       "good": 0,
+       "not judged": 0
+      },
+      "unrelated": {
+       "wrong": 6,
+       "good": 0,
+       "not judged": 302
+      }
+     },
+     "wrong target": {
+      "alike": {
+       "wrong": 0,
+       "good": 42,
+       "not judged": 28
+      },
+      "unrelated": {
+       "wrong": 2,
+       "good": 0,
+       "not judged": 62
+      }
+     },
+     "garbage": {
+      "alike": {
+       "wrong": 4,
+       "good": 5033,
+       "not judged": 131
+      },
+      "unrelated": {
+       "wrong": 1,
+       "good": 0,
+       "not judged": 70
+      }
+     },
+     "None": {
+      "alike": {
+       "wrong": 305,
+       "good": 95765,
+       "not judged": 5187
+      },
+      "unrelated": {
+       "wrong": 730,
+       "good": 0,
+       "not judged": 1874
+      }
+     }
+    }
+   }
+  },
+  "ordinary": {
+   "ga": {
+    "base": {
+     "good": 11498,
+     "wrong": 603,
+     "wrong_alike": 347,
+     "wrong_unrelated": 256,
+     "not_judged": 1207,
+     "wrong_share": 0.049830592513015456,
+     "wrong_share_if_third_of_unjudged_wrong": 0.07554353271215308,
+     "old_good": 5024,
+     "old_wrong": 449,
+     "old_wrong_share": 0.08203910104147634,
+     "good_with_reported_call_copied_elsewhere": 0.01000173943294486,
+     "wrong_us_canadian_calls": 95,
+     "wrong_us_canadian_licensed": 91,
+     "corrected_wrong": 1516.9689952191718,
+     "corrected_share": 0.11655571333104249
+    },
+    "trial": {
+     "good": 12135,
+     "wrong": 471,
+     "wrong_alike": 308,
+     "wrong_unrelated": 163,
+     "not_judged": 1356,
+     "wrong_share": 0.037363160399809615,
+     "wrong_share_if_third_of_unjudged_wrong": 0.06610800744878957,
+     "old_good": 5316,
+     "old_wrong": 430,
+     "old_wrong_share": 0.0748346675948486,
+     "good_with_reported_call_copied_elsewhere": 0.00980634528224145,
+     "wrong_us_canadian_calls": 82,
+     "wrong_us_canadian_licensed": 78,
+     "corrected_wrong": 1278.9022653460554,
+     "corrected_share": 0.09534155237212487
+    },
+    "catch_rate_together": {
+     "alike": 0.278125,
+     "unrelated": 0.9505119453924915
+    },
+    "lost_good": 80,
+    "lost_good_share": 0.006957731779439902,
+    "old_lost_good": 55,
+    "old_lost_good_share": 0.010947452229299362,
+    "wrong_share_change": -0.012467432113205841,
+    "wrong_share_change_lo": -0.01573626148660786,
+    "wrong_share_change_hi": -0.009401593501113997,
+    "reported_calls": 9392,
+    "corrected_change_of_differing_renames": -205.7071793113187,
+    "same_with_own_catch_rates": -15.701039489655273
+   },
+   "gac1": {
+    "base": {
+     "good": 11498,
+     "wrong": 603,
+     "wrong_alike": 347,
+     "wrong_unrelated": 256,
+     "not_judged": 1207,
+     "wrong_share": 0.049830592513015456,
+     "wrong_share_if_third_of_unjudged_wrong": 0.07554353271215308,
+     "old_good": 5024,
+     "old_wrong": 449,
+     "old_wrong_share": 0.08203910104147634,
+     "good_with_reported_call_copied_elsewhere": 0.01000173943294486,
+     "wrong_us_canadian_calls": 95,
+     "wrong_us_canadian_licensed": 91,
+     "corrected_wrong": 1551.7198501287958,
+     "corrected_share": 0.11890828829658598
+    },
+    "trial": {
+     "good": 12478,
+     "wrong": 490,
+     "wrong_alike": 327,
+     "wrong_unrelated": 163,
+     "not_judged": 1401,
+     "wrong_share": 0.037785317705120294,
+     "wrong_share_if_third_of_unjudged_wrong": 0.06660171201892964,
+     "old_good": 5455,
+     "old_wrong": 447,
+     "old_wrong_share": 0.07573703829210437,
+     "good_with_reported_call_copied_elsewhere": 0.01009777207885879,
+     "wrong_us_canadian_calls": 83,
+     "wrong_us_canadian_licensed": 79,
+     "corrected_wrong": 1379.964795878542,
+     "corrected_share": 0.09957918180662094
+    },
+    "catch_rate_together": {
+     "alike": 0.27058823529411763,
+     "unrelated": 0.9505119453924915
+    },
+    "lost_good": 58,
+    "lost_good_share": 0.005044355540093929,
+    "old_lost_good": 49,
+    "old_lost_good_share": 0.009753184713375796,
+    "wrong_share_change": -0.012045274807895162,
+    "wrong_share_change_lo": -0.015550467619664991,
+    "wrong_share_change_hi": -0.008613700233633663,
+    "reported_calls": 9604,
+    "corrected_change_of_differing_renames": -142.18983685894926,
+    "same_with_own_catch_rates": 97.18540607631445
+   }
+  }
+ },
+ "cross_check": {
+  "what": "Older counting, frozen counts against the Go scorer: base good, base wrong, trial good, trial wrong, lost good",
+  "lines": [
+   "ga scorer (5025, 449, 5317, 430, 55) frozen counts (5024, 449, 5316, 430, 55)",
+   "gac1 scorer (5025, 449, 5457, 447, 49) frozen counts (5024, 449, 5455, 447, 49)"
+  ]
+ },
+ "same_verdicts_when_portable_endings_are_dropped": true
+}

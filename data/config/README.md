@@ -212,17 +212,26 @@ and the [correction contract](../../spot/README.md#bounded-historical-bonuses).
 
 ### Selective CW rescue
 
-The three optional original-call safeguards use
+The four optional original-call safeguards use
 `call_correction.cw_frequency_separation_enabled`,
-`call_correction.cw_burst_wpm_enabled` and
-`call_correction.cw_own_support_enabled`. All are optional booleans in
-`pipeline.yaml`. The supplied configuration enables all three. An omitted key
+`call_correction.cw_burst_wpm_enabled`,
+`call_correction.cw_own_support_enabled` and
+`call_correction.cw_established_call_enabled`. All are optional booleans in
+`pipeline.yaml`. The supplied configuration enables all four. An omitted key
 disables its safeguard. In an active private configuration, set a key to
 `true` to enable it or `false` to disable it, then restart. Ordinary correction
 must be enabled for any safeguard. Burst/WPM also requires selective rescue
 to be disabled. Own support keeps an RBN CW callsign that at least 8 other
 skimmers report, or 3 report 150 Hz or more from the proposed replacement
-([ADR-0447](../../docs/decisions/ADR-0447-cw-own-support-retention.md)). See the
+([ADR-0447](../../docs/decisions/ADR-0447-cw-own-support-retention.md)).
+Established call keeps one that at least 3 receivers had verified on the band
+in the last 12 hours, unless the replacement is nearly the same call. It needs
+`custom_scp.enabled: true`. Set it together with
+`call_correction.spotter_reliability_file_cw:
+"data/rbn/priors/spotter_reliability_cw_near_miss.txt"`; the two were tested as
+a pair. To undo, set the switch to `false` and name
+`data/rbn/priors/spotter_reliability_cw.txt`, which still ships
+([ADR-0466](../../docs/decisions/ADR-0466-cw-established-call.md)). See the
 [CW call-retention guide](../../docs/cw-call-correction-branch.md).
 
 `pipeline.yaml` owns optional `call_correction.selective_rescue_enabled`.

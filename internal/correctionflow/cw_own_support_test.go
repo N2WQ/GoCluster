@@ -211,7 +211,7 @@ func TestCWSourcesIntact(t *testing.T) {
 }
 
 func TestIsCWRetentionReason(t *testing.T) {
-	for _, r := range []string{CWFrequencySeparationRetained, CWBurstWPMDecayRetained, CWOwnSupportRetained, CWOwnSupportGapRetained} {
+	for _, r := range []string{CWFrequencySeparationRetained, CWBurstWPMDecayRetained, CWOwnSupportRetained, CWOwnSupportGapRetained, CWEstablishedCallRetained} {
 		if !IsCWRetentionReason(r) {
 			t.Fatalf("%q not a retention", r)
 		}

@@ -1,0 +1,19 @@
+{
+ "source": "Approved scope ledger v5, December 30, 2026. Written before the unseen data was opened. Fractions, not percent.",
+ "rule": {"skimmers_min": 5, "times_look_alike": 2, "logs_min": 3},
+ "V1": {"truly_wrong_caught_min": 0.50},
+ "V2": {"truly_wrong_called_good_max": 0.20},
+ "V3": {"truly_right_called_wrong_max": 0.02},
+ "F1": {"genuine_ratio_max": 0.50, "genuine_ratio_hi_max": 0.67},
+ "F2": {"near_fix_change_min": 0.0, "near_fix_change_lo_min": -0.005},
+ "F3": {"two_letter_fix_change_min": -0.01},
+ "F4": {"other_confirmed_renamed_increase_max": 0},
+ "F5": {"visible_genuine_ratio_max": 0.75, "visible_near_bust_increase_max": 0},
+ "F7": {"genuine_hidden_increase_max": 0.0001},
+ "F8": {"look_alike_genuine_episodes_increase_max": 0},
+ "O1": {"lost_good_max": 0.02},
+ "O2": {"wrong_share_increase_max": 0.0, "wrong_share_increase_hi_max": 0.0025},
+ "O3": {"wrong_number_ratio_max": 1.10},
+ "S1": {"near_fix_gain_min": 0.03},
+ "S2": {"right_fixes_per_extra_genuine_rename_min": 15}
+}

@@ -325,10 +325,10 @@ and [TSR-0040](../docs/troubleshooting/TSR-0040-release-preflight-and-output-saf
 ### Four-target package rehearsal
 
 Use a clean, trusted checkout with Git LFS, Go, PowerShell 7 and Python 3.12+
-for independent inspection. Hydrate `data/fcc/allowlist.txt` and the four
+for independent inspection. Hydrate `data/fcc/allowlist.txt` and the five
 files under `data/rbn/priors/` named `confusion_model.json`,
-`spotter_reliability.txt`, `spotter_reliability_cw.txt` and
-`spotter_reliability_rtty.txt`. Run from the repository root.
+`spotter_reliability.txt`, `spotter_reliability_cw.txt`,
+`spotter_reliability_cw_near_miss.txt` and `spotter_reliability_rtty.txt`. Run from the repository root.
 
 ```powershell
 pwsh -NoProfile -File scripts/test-release-package.ps1 -TestLastFailure

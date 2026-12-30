@@ -38,6 +38,13 @@ call_correction:
   # at least 3 of them have a known frequency whose median is 150 Hz or more
   # from the proposed replacement's. Omitting the key turns this safeguard off.
   cw_own_support_enabled: true
+
+  # Keep the reported CW callsign when at least 3 skimmers have had it verified
+  # (V) on this band within the last 12 hours, unless the proposed replacement is
+  # nearly the same call. Needs custom_scp.enabled. Omitting the key turns this
+  # safeguard off. Set it together with spotter_reliability_file_cw below: the
+  # two were tested as a pair.
+  cw_established_call_enabled: true
   # ---------------------------------------------------------------------------
   # 1) Enablement
   # Purpose: Turn resolver-primary correction on/off.
@@ -267,7 +274,10 @@ call_correction:
   # Purpose: Down-weight/ignore corroborators from less reliable spotters.
   # ---------------------------------------------------------------------------
   spotter_reliability_file: "data/rbn/priors/spotter_reliability.txt" # Global SPOTTER WEIGHT table; nonfinite/invalid configured assets fail startup/replay
-  spotter_reliability_file_cw: "data/rbn/priors/spotter_reliability_cw.txt" # CW override; absent receiver uses global, invalid configured asset fails
+  # CW override; absent receiver uses global, invalid configured asset fails. This
+  # table goes with cw_established_call_enabled: true. To undo, set that switch to
+  # false and use data/rbn/priors/spotter_reliability_cw.txt here.
+  spotter_reliability_file_cw: "data/rbn/priors/spotter_reliability_cw_near_miss.txt"
   spotter_reliability_file_rtty: "data/rbn/priors/spotter_reliability_rtty.txt" # RTTY override; absent receiver uses global, invalid configured asset fails
   min_spotter_reliability: 0.95       # Ignore reporters below this reliability weight
 

@@ -1,0 +1,7 @@
+package spot
+
+// StudySkimmerAdmitted applies the resolver's own score lookup and cutoff. It
+// exists only in the feed simulator's build overlay.
+func StudySkimmerAdmitted(base, cw SpotterReliability, reporter string, minimum float64) bool {
+	return reliabilityToMilli(reliabilityForMode(base, cw, nil, "CW", reporter)) >= reliabilityToMilli(minimum)
+}

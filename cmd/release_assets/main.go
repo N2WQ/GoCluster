@@ -122,11 +122,8 @@ func run(repo, commit, stage, manifest string, distribution bool) error {
 			required[name] = true
 		}
 	}
-	// Earlier ZIPs shipped this public seed for operators enabling peering
-	// after installation, even when the example config disabled persistence.
-	const historicalTopologySeed = "data/peers/topology.db"
-	if _, present := source.blobs[historicalTopologySeed]; present {
-		required[historicalTopologySeed] = true
+	for _, name := range fixedAssets(source) {
+		required[name] = true
 	}
 	if distribution {
 		for _, name := range []string{"data/config/README.md", "data/config/PATH_PREDICTIONS.md", "data/cty/cty.plist.status.json", "data/h3/README.md"} {
@@ -160,6 +157,23 @@ func run(repo, commit, stage, manifest string, distribution bool) error {
 		return err
 	}
 	return os.WriteFile(manifest, encoded, 0600)
+}
+
+// previousCWReliability was the shipped CW table before ADR-0466. Private
+// configurations still name it, and a named file that is missing stops startup.
+const previousCWReliability = "data/rbn/priors/spotter_reliability_cw.txt"
+
+// fixedAssets are shipped whatever the public configuration selects.
+func fixedAssets(source *gitTree) []string {
+	// Staging fails if the commit lacks this file.
+	names := []string{previousCWReliability}
+	// Earlier ZIPs shipped this public seed for operators enabling peering
+	// after installation, even when the example config disabled persistence.
+	const historicalTopologySeed = "data/peers/topology.db"
+	if _, present := source.blobs[historicalTopologySeed]; present {
+		names = append(names, historicalTopologySeed)
+	}
+	return names
 }
 
 // Dirty previews also pass public-config checks. Never silently replace an

@@ -19,7 +19,8 @@ import (
 	"dxcluster/spot"
 )
 
-// spotRecord mirrors the rbn_replay per-spot record fields the scorer uses.
+// spotRecord mirrors every rbn_replay per-spot record field: the paired
+// comparison (paired.go) relies on == covering the whole row.
 type spotRecord struct {
 	Date       string  `json:"date"`
 	Ordinal    int64   `json:"ord"`
@@ -29,13 +30,25 @@ type spotRecord struct {
 	FreqKHz    float64 `json:"f"`
 	Mode       string  `json:"mode"`
 	Beacon     bool    `json:"beacon"`
+	Report     int     `json:"snr"`
+	HasReport  bool    `json:"has_snr"`
 	Emitted    string  `json:"out"`
 	Glyph      string  `json:"glyph"`
 	Applied    bool    `json:"applied"`
+	Winner     string  `json:"winner"`
+	SnapshotOK bool    `json:"snap_ok"`
+	State      string  `json:"state"`
 	Support    int     `json:"sup"`
 	Total      int     `json:"tot"`
 	Percent    int     `json:"pct"`
+	Gate       string  `json:"gate"`
+	GateAllow  bool    `json:"gate_allow"`
+	Temporal   string  `json:"temporal"`
+	Stabilizer string  `json:"stab"`
 	Terminal   string  `json:"term"`
+	Retain     string  `json:"retain"`
+	Trial      string  `json:"trial"`      // -similar-call-trial: "renamed" or "kept:<why>".
+	TrialOver  string  `json:"trial_over"` // Winner the shipped path rejected.
 	Footer     bool    `json:"footer"`
 	Records    int64   `json:"records"`
 	AcceptedRw int64   `json:"accepted_rows"`

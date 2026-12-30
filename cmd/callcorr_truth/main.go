@@ -44,11 +44,31 @@ func (c *contestFlags) Set(value string) error {
 func main() {
 	var contests contestFlags
 	flag.Var(&contests, "contest", "Contest to score: name=cabrillo_dir=per_spot1.jsonl,per_spot2.jsonl (repeatable)")
-	out := flag.String("out", "", "Output directory for report.json, report.md and audit CSVs")
+	var compares []compareSpec
+	flag.Var(compareFlags{specs: &compares}, "compare", "Paired comparison: name=cabrillo_dir=base1.jsonl,...=trial1.jsonl,... (repeatable)")
+	flag.Var(compareFlags{specs: &compares, quiet: true}, "compare-quiet", "Paired comparison of days without logs; cabrillo_dirs only decide which calls are proven real")
+	configDir := flag.String("config", "data/config", "Cluster configuration directory; supplies the similarity rule for paired comparisons")
+	fccDB := flag.String("fcc-db", "", "FCC license database for the paired license check (with -ised-db)")
+	isedDB := flag.String("ised-db", "", "ISED license database for the paired license check (with -fcc-db)")
+	anyChange := flag.Bool("any-change", false, "Paired comparison of any two replay arms: accept a different decision on any row, not only on rows marked by -similar-call-trial")
+	similarDistance := flag.Int("similar-distance", 0, "Morse distance of the trial arm's similarity rule in paired comparisons (0 = configured, 1 or 2)")
+	out := flag.String("out", "", "Output directory for report.json, report.md and audit CSVs, or paired.json and paired.md")
 	seed := flag.Int64("seed", 20261221, "Seed for the audit sample and bootstrap")
 	iterations := flag.Int("bootstrap", 1000, "Cluster bootstrap iterations (0 disables)")
 	flag.Parse()
-	if err := run(contests, *out, *seed, *iterations); err != nil {
+	var err error
+	switch {
+	case len(compares) == 0 && (*anyChange || *similarDistance != 0):
+		err = errors.New("-any-change and -similar-distance need a paired comparison")
+	case len(compares) == 0:
+		err = run(contests, *out, *seed, *iterations)
+	case len(contests) > 0:
+		err = errors.New("-contest and paired comparisons need separate runs")
+	default:
+		err = runPaired(compares, *out, pairedOptions{ConfigDir: *configDir, FCCPath: *fccDB, ISEDPath: *isedDB, Seed: *seed, Iterations: *iterations,
+			AnyChange: *anyChange, SimilarDistance: *similarDistance})
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "callcorr_truth: %v\n", err)
 		os.Exit(1)
 	}

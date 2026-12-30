@@ -19,12 +19,15 @@ GoCluster also exposes independently switchable RBN CW safeguards after an
 ordinary rename has qualified. Retaining the incoming call preserves the
 ordinary authority for downstream licensing and output processing. The burst
 safeguard uses local arrival time. Each switch accepts explicit YAML booleans
-and treats omission as disabled. The supplied configuration enables all three
+and treats omission as disabled. The supplied configuration enables all four
 (`cw_frequency_separation_enabled`, `cw_burst_wpm_enabled`,
-`cw_own_support_enabled`). All require ordinary correction. Burst/WPM also
+`cw_own_support_enabled`, `cw_established_call_enabled`). All require ordinary correction. Burst/WPM also
 requires selective rescue to be disabled. Own support runs only when the other
 two decline and abstains on lost or newer-than-decision evidence
-([ADR-0447](decisions/ADR-0447-cw-own-support-retention.md)). See [what the safeguards do](cw-call-correction-branch.md#what-the-safeguards-do).
+([ADR-0447](decisions/ADR-0447-cw-own-support-retention.md)). Established call
+runs last, reads CustomSCP history instead of frequency evidence and exempts
+similar calls. It does nothing without CustomSCP
+([ADR-0466](decisions/ADR-0466-cw-established-call.md)). See [what the safeguards do](cw-call-correction-branch.md#what-the-safeguards-do).
 
 - `call_correction.selective_rescue_enabled` is an optional boolean shipping
   false. Present null/nonboolean is invalid. It adds only current-supported CW

@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `ac5670b6072e551d`
+- Source fingerprint: `b5b07c5b17e40224`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,7 +12,7 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 256 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 257 |
 | `dxcluster/peer` | `peer` | 69 | 150 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
 | `dxcluster/telnet` | `telnet` | 97 | 212 |
@@ -290,6 +290,7 @@ Test files:
 - `internal/cluster/custom_scp_static_future_delivery_test.go`
 - `internal/cluster/cw_agreement_test.go`
 - `internal/cluster/cw_decay_retention_test.go`
+- `internal/cluster/cw_established_call_delivery_test.go`
 - `internal/cluster/cw_own_support_delivery_test.go`
 - `internal/cluster/cw_retention_delivery_test.go`
 - `internal/cluster/cw_retention_differential_test.go`
@@ -1180,6 +1181,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0466](../decisions/ADR-0466-cw-established-call.md) | Accepted | 2026-12-30 | call-correction, config, replay, release assets | `path:internal/cluster` |
 | [ADR-0465](../decisions/ADR-0465-sondaml-160m-outlook.md) | Accepted | 2026-12-30 | pathreliability, SHOW PROP, Path Predictions | `path:telnet` |
 | [ADR-0462](../decisions/ADR-0462-peer-copies-share-one-flood-charge.md) | Accepted | 2026-12-28 | Shared ingest, peer spots, diagnostics | `area:peer, path:internal/cluster, path:peer` |
 | [ADR-0460](../decisions/ADR-0460-faithful-peer-spot-forwarding.md) | Accepted | 2026-12-28 | Peer relay, local publication, license checks | `area:peer, path:internal/cluster, path:peer` |

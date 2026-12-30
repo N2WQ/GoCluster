@@ -30,6 +30,80 @@ match its records, is rejected: it comes from an incomplete replay.
 Only CW, non-beacon spots are scored. RTTY rows in the same archive are counted
 and skipped.
 
+### Paired comparison
+
+`-compare` scores two replay outputs of the same days against each other: the
+shipped arm and an arm run with
+[`-similar-call-trial`](../../docs/rbn_replay.md#similar-call-trial).
+
+```powershell
+go run ./cmd/callcorr_truth `
+  -compare "cqww_cw=<cabrillo_dir>=<base day1>,<base day2>=<trial day1>,<trial day2>" `
+  -compare-quiet "quiet=<cabrillo_dir1>,<cabrillo_dir2>=<base day>=<trial day>" `
+  -fcc-db data/fcc/fcc_uls.db -ised-db data/ised/ised.db -out .tmp/callcorr_truth/paired
+```
+
+It writes `paired.json` and `paired.md` and cannot be combined with `-contest`.
+
+- Rows are matched on date and ordinal. A missing, extra or incomplete row set,
+  different input fields, any change on a row the trial did not mark `renamed`,
+  or a renamed row that the shipped arm did not stop at `max_edit_distance`
+  stops the run.
+- Both arms use one fixed set of labeled spots (N = 3), and suppressed spots
+  stay in the count. Hiding a bust therefore never raises the fix rate.
+- For each tier the report gives counts, rates, spots gained and lost, and the
+  change with a 95% interval that resamples **runner callsigns**. Band rows in
+  the JSON are descriptive and have no interval.
+  L3 and L3b: fixed, changed to a third call, unchanged, suppressed.
+  L1, L2, L2own and L4: renamed to any other call, suppressed.
+- It lists why busts are still shown unchanged, by the last rule that kept them.
+- Two rename populations are described without labels: the trial's extra
+  renames, and shipped renames that pass the same similarity rule. For each it
+  reports which of the two calls the logs prove real (N = 3) and the most
+  frequent pairs where both are.
+
+`-compare-quiet` is for days without logs. It skips the labels; its log
+directories only decide which calls are proven real.
+
+#### Any two arms
+
+By default the second arm must be a `-similar-call-trial` run, and only rows it
+marked may differ. `-any-change` compares any two replay arms of the same days:
+every row may differ, and either arm may carry trial marks. The rows must still
+match one for one with the same input fields. A third rename group, `removed`,
+then describes the first arm's renames that the second arm no longer makes or makes
+differently.
+
+Every paired report, with or without the option, also has:
+
+- **Pooled genuine tier** (`genuine`): L1, L2 and L2own together, with
+  `genuine_rename_ratio`, the second arm's genuine renames divided by the first
+  arm's. Its 95% interval resamples runner callsigns.
+- **Episodes** for `-compare-quiet`: one reported call, one new call and one UTC
+  hour. An episode is *good* when only the new call is proven real, *wrong* when
+  only the reported call is, and *lost* when the first arm has a good episode
+  that the second arm makes none of. Its intervals resample reported calls. A
+  rename that is hidden later still counts.
+
+`-similar-distance 1` or `2` sets the Morse distance of the similarity rule used
+to describe renames and garbles, for arms run with `-similar-call-distance`. The
+default, 0, reads the cluster configuration. Labels never use it.
+
+**License check (report-only, needs both databases).** It estimates how many
+replaced US/Canada calls were busts. It covers ordinary calls only: a US or
+Canadian prefix, one digit and two or three letters. Busted calls are often licensed to someone
+else, so the share without an active license is corrected for chance:
+`(observed - genuine) / (chance - genuine)`. `chance` is the unlicensed share
+among one-edit garbles of the replacement call with the same type of edit that
+pass the trial's similarity rule. `genuine` is the unlicensed share of reported
+calls the logs prove real. Renames that are not one plain edit are skipped and
+counted. The interval resamples replacement calls. The check assumes the
+replacement is right: it shows the reported call was a bust, not that the new
+call is correct.
+
+The method's own similarity rule selects the comparable shipped renames and the
+garbles of the license check, and explains missed busts. Labels never use it.
+
 ## Labeling contract
 
 The contract and its thresholds came from an independent review that measured
@@ -147,6 +221,14 @@ fails are marked "unvalidated" in the report. When a second contest's crowding
 near runners exceeds the first contest's by more than 1.5 times, the report
 flags it.
 
+**Known fault, measured in December 2026.** The gate verdict is too strict: on the 2026
+WW and WPX logs it also rejects 47% to 68% of the L3 calls that have a
+US/Canada pattern and no active license, which are almost certainly busts. A
+license-based estimate corrected for chance puts L3 purity at 0.86 to 0.99
+(intervals 0.75 to 1.10, US/Canada only). The gate and its rule are kept as
+approved; read a failed gate as "not proven by this rule", and use the labels to
+compare methods rather than to claim absolute accuracy.
+
 Audited L3 precision is closer to an upper bound: a real station that never
 appears in any log and is copied by only one skimmer away from runners is
 counted as a bust.
@@ -166,7 +248,8 @@ counted as a bust.
   retention safeguards when its configuration enables them. The report's
   first note reads each per-spot file's `manifest.json` and states whether
   they ran, including the own-support rules (from the record's `own_support`
-  entry, or the experiment flags of runs made before ADR-0447); a manifest
+  entry, or the experiment flags of runs made before ADR-0447) and the
+  established-call safeguard; a manifest
   without a `cw_retention` record means they did not, which is true of runs
   made before replay supported them.
 - If the spotter priors were trained on a contest's dates, its results may be

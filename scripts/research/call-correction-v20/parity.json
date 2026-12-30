@@ -1,0 +1,205 @@
+{
+ "2025-11-29": {
+  "on = tested, CW": {
+   "CW rows": 6005281,
+   "CW differ": 0
+  },
+  "on = today, other modes": {
+   "other rows": 224,
+   "other differ": 0
+  },
+  "off = today, all": {
+   "CW rows": 6005281,
+   "CW differ": 0,
+   "other rows": 224,
+   "other differ": 0
+  },
+  "kept": 4743,
+  "kept in trial": 4743,
+  "drops": {
+   "queue_full": 0,
+   "max_keys": 0,
+   "max_candidates": 0,
+   "max_reporters": 0
+  },
+  "evidence lost": 20,
+  "source": [
+   "config",
+   null
+  ]
+ },
+ "2025-11-30": {
+  "on = tested, CW": {
+   "CW rows": 6452181,
+   "CW differ": 0
+  },
+  "on = today, other modes": {
+   "other rows": 143,
+   "other differ": 0
+  },
+  "off = today, all": {
+   "CW rows": 6452181,
+   "CW differ": 0,
+   "other rows": 143,
+   "other differ": 0
+  },
+  "kept": 5092,
+  "kept in trial": 5092,
+  "drops": {
+   "queue_full": 0,
+   "max_keys": 0,
+   "max_candidates": 0,
+   "max_reporters": 0
+  },
+  "evidence lost": 115,
+  "source": [
+   "config",
+   null
+  ]
+ },
+ "2026-12-01": {
+  "on = tested, CW": {
+   "CW rows": 393427,
+   "CW differ": 0
+  },
+  "on = today, other modes": {
+   "other rows": 1529,
+   "other differ": 0
+  },
+  "off = today, all": {
+   "CW rows": 393427,
+   "CW differ": 0,
+   "other rows": 1529,
+   "other differ": 0
+  },
+  "kept": 248,
+  "kept in trial": 248,
+  "drops": {
+   "queue_full": 0,
+   "max_keys": 0,
+   "max_candidates": 0,
+   "max_reporters": 0
+  },
+  "evidence lost": 0,
+  "source": [
+   "config",
+   null
+  ]
+ },
+ "2026-12-03": {
+  "on = tested, CW": {
+   "CW rows": 457243,
+   "CW differ": 0
+  },
+  "on = today, other modes": {
+   "other rows": 2028,
+   "other differ": 0
+  },
+  "off = today, all": {
+   "CW rows": 457243,
+   "CW differ": 0,
+   "other rows": 2028,
+   "other differ": 0
+  },
+  "kept": 253,
+  "kept in trial": 253,
+  "drops": {
+   "queue_full": 0,
+   "max_keys": 0,
+   "max_candidates": 0,
+   "max_reporters": 0
+  },
+  "evidence lost": 0,
+  "source": [
+   "config",
+   null
+  ]
+ },
+ "2026-12-08": {
+  "on = tested, CW": {
+   "CW rows": 473271,
+   "CW differ": 0
+  },
+  "on = today, other modes": {
+   "other rows": 2315,
+   "other differ": 0
+  },
+  "off = today, all": {
+   "CW rows": 473271,
+   "CW differ": 0,
+   "other rows": 2315,
+   "other differ": 0
+  },
+  "kept": 189,
+  "kept in trial": 189,
+  "drops": {
+   "queue_full": 0,
+   "max_keys": 0,
+   "max_candidates": 0,
+   "max_reporters": 0
+  },
+  "evidence lost": 0,
+  "source": [
+   "config",
+   null
+  ]
+ },
+ "2026-12-10": {
+  "on = tested, CW": {
+   "CW rows": 455655,
+   "CW differ": 0
+  },
+  "on = today, other modes": {
+   "other rows": 3071,
+   "other differ": 0
+  },
+  "off = today, all": {
+   "CW rows": 455655,
+   "CW differ": 0,
+   "other rows": 3071,
+   "other differ": 0
+  },
+  "kept": 125,
+  "kept in trial": 125,
+  "drops": {
+   "queue_full": 0,
+   "max_keys": 0,
+   "max_candidates": 0,
+   "max_reporters": 0
+  },
+  "evidence lost": 0,
+  "source": [
+   "config",
+   null
+  ]
+ },
+ "2026-12-22": {
+  "on = tested, CW": {
+   "CW rows": 399502,
+   "CW differ": 0
+  },
+  "on = today, other modes": {
+   "other rows": 1569,
+   "other differ": 0
+  },
+  "off = today, all": {
+   "CW rows": 399502,
+   "CW differ": 0,
+   "other rows": 1569,
+   "other differ": 0
+  },
+  "kept": 182,
+  "kept in trial": 182,
+  "drops": {
+   "queue_full": 0,
+   "max_keys": 0,
+   "max_candidates": 0,
+   "max_reporters": 0
+  },
+  "evidence lost": 0,
+  "source": [
+   "config",
+   null
+  ]
+ }
+}

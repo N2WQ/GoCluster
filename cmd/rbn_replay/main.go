@@ -30,6 +30,9 @@ func main() {
 		ownSupportK         = flag.Int("own-support-guard", 0, "Replay experiment: own-support count threshold; any own-support flag replaces the shipped rule set (0 = rule off)")
 		ownSupportGapHz     = flag.Float64("own-support-gap-hz", 0, "Replay experiment: own-support gap rule in Hz, with -own-support-gap-k (0 = rule off)")
 		ownSupportGapK      = flag.Int("own-support-gap-k", 0, "Replay experiment: other receivers with a known frequency required by -own-support-gap-hz")
+		similarCallTrial    = flag.Bool("similar-call-trial", false, "Replay experiment: reconsider CW calls dropped for edit distance by comparing them with similar calls only")
+		similarCallDistance = flag.Int("similar-call-distance", 1, "Replay experiment: Morse distance that counts as similar for -similar-call-trial (1 or 2)")
+		establishedGuard    = flag.Bool("established-call-guard", false, "Replay experiment: run the established-call safeguard even when call_correction.cw_established_call_enabled is off")
 		studyPlan           = flag.String("study-plan", "", "Frozen CCv2 study JSON (local archives only)")
 		studyFreeze         = flag.String("study-freeze", "", "SHA256 of the already frozen study plan")
 		studyArm            = flag.String("study-arm", "", "Study arm: shipped, repaired_off, or repaired_on")
@@ -121,11 +124,13 @@ func main() {
 	diagnosticRequested, compareRequested := false, false
 	methodRequested := false
 	var replayOverrides []string
-	ownSupportGiven := false
+	ownSupportGiven, similarDistanceGiven := false, false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "own-support-guard", "own-support-gap-hz", "own-support-gap-k":
 			ownSupportGiven = true
+		case "similar-call-distance":
+			similarDistanceGiven = true
 		}
 		if f.Name == "study-diagnostic-selection" || f.Name == "study-diagnostic-freeze" {
 			diagnosticRequested = true
@@ -180,6 +185,8 @@ func main() {
 		must(runCCV2Study(req))
 		return
 	}
+	similarDistance, err := similarCallDistanceOption(*similarCallTrial, similarDistanceGiven, *similarCallDistance)
+	must(err)
 	must(runReplay(replayRequest{
 		dateValue:        *dateFlag,
 		replayConfigPath: *replayConfigFlag,
@@ -189,7 +196,8 @@ func main() {
 		perSpotOutput:    *perSpotOutput,
 		customSCPSeed:    *customSCPSeed,
 		cwExperiment: replayCWExperiment{BurstAllFamilies: *burstAllFamilies,
-			OwnSupportK: *ownSupportK, OwnSupportGapHz: *ownSupportGapHz, OwnSupportGapK: *ownSupportGapK},
+			OwnSupportK: *ownSupportK, OwnSupportGapHz: *ownSupportGapHz, OwnSupportGapK: *ownSupportGapK,
+			SimilarCallTrial: *similarCallTrial, SimilarCallDistance: similarDistance, EstablishedCallGuard: *establishedGuard},
 		ownSupportGiven: ownSupportGiven,
 	}))
 }

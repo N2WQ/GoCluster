@@ -80,7 +80,8 @@ func (r *replayRunner) applyResolverOutcome(s *spot.Spot, evidence spot.Resolver
 	if !selected || r.diagnostics.owner.Err() != nil {
 		ordinary := maybeApplyResolverCorrectionReplayDiagnosticCore(s, r.resolver, evidence, hasEvidence, r.cfg.CallCorrection, r.ctyDB, r.tracker,
 			r.adaptiveMinReports, r.recentBandStore, now, nil, nil, r.cwRetentionHook(s, evidence.Key, now, replayRetentionImmediate))
-		return r.applyMethodRescue(s, evidence, hasEvidence, now, ordinary, "", nil)
+		ordinary = r.applyMethodRescue(s, evidence, hasEvidence, now, ordinary, "", nil)
+		return r.applySimilarCallTrial(s, evidence, hasEvidence, now, time.Time{}, replayRetentionImmediate, ordinary)
 	}
 	var capture studyDiagnosticSelectorCall
 	outcome := maybeApplyResolverCorrectionReplayDiagnosticCore(s, r.resolver, evidence, hasEvidence, r.cfg.CallCorrection, r.ctyDB, r.tracker, r.adaptiveMinReports, r.recentBandStore, now, nil, &capture, nil)

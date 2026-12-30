@@ -25,6 +25,7 @@ type replayCWRetention struct {
 		OwnSupportK      int     `json:"own_support_k"`
 		OwnSupportGapHz  float64 `json:"own_support_gap_hz"`
 		OwnSupportGapK   int     `json:"own_support_gap_k"`
+		EstablishedCall  bool    `json:"established_call_guard"`
 	} `json:"experiment"`
 	// OwnSupport is the rule set that ran (ADR-0447); older manifests carry
 	// only the experiment fields. When present it wins.
@@ -33,6 +34,9 @@ type replayCWRetention struct {
 		GapHz float64 `json:"gap_hz"`
 		GapK  int     `json:"gap_k"`
 	} `json:"own_support"`
+	// EstablishedCall is "config" or "flag" (ADR-0466); the replay-only trial
+	// before it recorded the experiment flag alone.
+	EstablishedCall string `json:"established_call"`
 }
 
 // ownSupport returns the own-support rule set that ran: the record when
@@ -52,9 +56,6 @@ func (r *replayCWRetention) describe() string {
 		return "CW retention safeguards did not run"
 	}
 	k, gapHz, gapK := r.ownSupport()
-	if !r.FrequencySeparation && !r.BurstWPM && !r.Experiment.BurstAllFamilies && k == 0 && gapHz == 0 {
-		return "CW retention safeguards did not run"
-	}
 	var parts []string
 	if r.FrequencySeparation {
 		parts = append(parts, "frequency separation")
@@ -71,6 +72,15 @@ func (r *replayCWRetention) describe() string {
 	}
 	if gapHz > 0 {
 		parts = append(parts, fmt.Sprintf("own-support gap %.0f Hz with K=%d", gapHz, gapK))
+	}
+	switch {
+	case r.EstablishedCall == "config":
+		parts = append(parts, "established call")
+	case r.EstablishedCall != "" || r.Experiment.EstablishedCall:
+		parts = append(parts, "established call (forced by flag)")
+	}
+	if len(parts) == 0 {
+		return "CW retention safeguards did not run"
 	}
 	return "CW retention safeguards ran: " + strings.Join(parts, ", ")
 }

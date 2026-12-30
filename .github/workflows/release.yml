@@ -140,7 +140,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git lfs pull --include='data/fcc/allowlist.txt,data/rbn/priors/confusion_model.json,data/rbn/priors/spotter_reliability.txt,data/rbn/priors/spotter_reliability_cw.txt,data/rbn/priors/spotter_reliability_rtty.txt' --exclude=''
+          git lfs pull --include='data/fcc/allowlist.txt,data/rbn/priors/confusion_model.json,data/rbn/priors/spotter_reliability.txt,data/rbn/priors/spotter_reliability_cw.txt,data/rbn/priors/spotter_reliability_cw_near_miss.txt,data/rbn/priors/spotter_reliability_rtty.txt' --exclude=''
           mkdir "$RUNNER_TEMP/tools"
           cd "$RUNNER_TEMP/tools"
           curl -fsSL --max-time 90 --retry 2 -o dyff.tar.gz https://github.com/homeport/dyff/releases/download/v1.12.0/dyff_1.12.0_linux_amd64.tar.gz

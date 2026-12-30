@@ -3,12 +3,14 @@
 package cluster
 
 import (
+	"fmt"
 	"time"
 
 	"dxcluster/config"
 	"dxcluster/cty"
 	"dxcluster/internal/correctionflow"
 	"dxcluster/spot"
+	"dxcluster/stats"
 )
 
 // cwBurstComparisonEnabled reports whether burst history and the decay
@@ -49,6 +51,7 @@ func (p *outputPipeline) cwRetentionInput(ctx *outputSpotContext, key spot.Resol
 		Bursts:                p.cwBursts,
 		DecayPrior:            ctx.cwDecayPrior,
 		SetConfidence:         setResolverConfidence,
+		History:               p.customSCPStore,
 	}
 	if p.temporal != nil && p.temporal.Enabled() {
 		in.TemporalHold = p.temporal.decoder
@@ -60,6 +63,27 @@ func (p *outputPipeline) cwRetentionInput(ctx *outputSpotContext, key spot.Resol
 		in.ProbeLicenseRejected = cwProbeLicenseRejected
 	}
 	return in
+}
+
+// observe counts one finished CW decision for the system log. Only the
+// stabilizer looks at the same spot again.
+func (r *cwRetentionRequest) observe(tracker *stats.Tracker, reason string) {
+	recheck := r != nil && r.context != nil && r.context.stabilizerHeld
+	tracker.ObserveCWDecision(reason == resolverDecisionEvidenceLoss, reason == correctionflow.CWEstablishedCallRetained, recheck)
+}
+
+func formatCWDecisionSummary(c stats.CWDecisionCounts) string {
+	return fmt.Sprintf("CW call decisions: %d total, %d skipped for lost evidence, established-call kept %d first and %d on recheck, cumulative",
+		c.Decisions, c.EvidenceLost, c.EstablishedKept, c.EstablishedKeptAgain)
+}
+
+// cwEstablishedCallInertNotice is the startup line for a switch that cannot
+// act, or "".
+func cwEstablishedCallInertNotice(cfg *config.CallCorrectionConfig) string {
+	if !cfg.Enabled || !cfg.CWEstablishedCallEnabled || cfg.CustomSCP.Enabled {
+		return ""
+	}
+	return "Call correction: cw_established_call_enabled does nothing because call_correction.custom_scp.enabled is false"
 }
 
 // cwLicenseCache recovers the pipeline's metadata cache; nil when absent.

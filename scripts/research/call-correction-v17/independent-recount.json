@@ -1,0 +1,521 @@
+{
+ "wpx26": {
+  "days": [
+   "2026-05-30",
+   "2026-05-31"
+  ],
+  "cw_spots": 9522389,
+  "extra_renames": {
+   "garbage": 1631,
+   "no active runner": 12372,
+   "L3": 1949,
+   "L4": 276,
+   "both confirmed, within 2": 357,
+   "  of which renamed to the runner": 355,
+   "several runners": 406,
+   "L2": 8,
+   "L2own": 22,
+   "L1": 42,
+   "confirmed, like a logged caller": 23,
+   "L3b": 11
+  },
+  "tiers": {
+   "L3": {
+    "spots": 18671,
+    "shipped": {
+     "fixed": 13193,
+     "other": 91,
+     "unchanged": 5173,
+     "suppressed": 214
+    },
+    "trial": {
+     "fixed": 15141,
+     "other": 92,
+     "unchanged": 3305,
+     "suppressed": 133
+    }
+   },
+   "L3 one letter": {
+    "spots": 17856,
+    "shipped": {
+     "fixed": 12855,
+     "other": 88,
+     "unchanged": 4709,
+     "suppressed": 204
+    },
+    "trial": {
+     "fixed": 14754,
+     "other": 89,
+     "unchanged": 2889,
+     "suppressed": 124
+    }
+   },
+   "L3 contained only": {
+    "spots": 815,
+    "shipped": {
+     "fixed": 338,
+     "other": 3,
+     "unchanged": 464,
+     "suppressed": 10
+    },
+    "trial": {
+     "fixed": 387,
+     "other": 3,
+     "unchanged": 416,
+     "suppressed": 9
+    }
+   },
+   "L3b": {
+    "spots": 6964,
+    "shipped": {
+     "fixed": 4894,
+     "other": 41,
+     "unchanged": 1856,
+     "suppressed": 173
+    },
+    "trial": {
+     "fixed": 4894,
+     "other": 52,
+     "unchanged": 1845,
+     "suppressed": 173
+    }
+   },
+   "L1": {
+    "spots": 1628072,
+    "shipped": {
+     "fixed": 0,
+     "other": 1203,
+     "unchanged": 1623219,
+     "suppressed": 3650
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 1245,
+     "unchanged": 1623177,
+     "suppressed": 3650
+    }
+   },
+   "L2": {
+    "spots": 25876,
+    "shipped": {
+     "fixed": 0,
+     "other": 300,
+     "unchanged": 25557,
+     "suppressed": 19
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 308,
+     "unchanged": 25549,
+     "suppressed": 19
+    }
+   },
+   "L2own": {
+    "spots": 330824,
+    "shipped": {
+     "fixed": 0,
+     "other": 919,
+     "unchanged": 329212,
+     "suppressed": 693
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 941,
+     "unchanged": 329190,
+     "suppressed": 693
+    }
+   },
+   "L4": {
+    "spots": 497808,
+    "shipped": {
+     "fixed": 646,
+     "other": 1169,
+     "unchanged": 495926,
+     "suppressed": 67
+    },
+    "trial": {
+     "fixed": 646,
+     "other": 1445,
+     "unchanged": 495651,
+     "suppressed": 66
+    }
+   },
+   "unlabeled: within 2 of the runner": {
+    "spots": 8346,
+    "shipped": {
+     "fixed": 2848,
+     "other": 45,
+     "unchanged": 5450,
+     "suppressed": 3
+    },
+    "trial": {
+     "fixed": 3203,
+     "other": 47,
+     "unchanged": 5095,
+     "suppressed": 1
+    }
+   },
+   "unlabeled: within 2 of a logged caller": {
+    "spots": 15821,
+    "shipped": {
+     "fixed": 58,
+     "other": 62,
+     "unchanged": 15699,
+     "suppressed": 2
+    },
+    "trial": {
+     "fixed": 58,
+     "other": 85,
+     "unchanged": 15676,
+     "suppressed": 2
+    }
+   }
+  }
+ },
+ "ww26": {
+  "days": [
+   "2026-11-28",
+   "2026-11-29"
+  ],
+  "cw_spots": 15883942,
+  "extra_renames": {
+   "no active runner": 25144,
+   "L3": 2848,
+   "both confirmed, within 2": 813,
+   "  of which renamed to the runner": 808,
+   "confirmed, like a logged caller": 40,
+   "garbage": 1823,
+   "L4": 427,
+   "several runners": 432,
+   "L1": 66,
+   "L3b": 11,
+   "L2": 20,
+   "L2own": 6
+  },
+  "tiers": {
+   "L3": {
+    "spots": 21708,
+    "shipped": {
+     "fixed": 16144,
+     "other": 82,
+     "unchanged": 5270,
+     "suppressed": 212
+    },
+    "trial": {
+     "fixed": 18985,
+     "other": 89,
+     "unchanged": 2544,
+     "suppressed": 90
+    }
+   },
+   "L3 one letter": {
+    "spots": 18323,
+    "shipped": {
+     "fixed": 13969,
+     "other": 75,
+     "unchanged": 4080,
+     "suppressed": 199
+    },
+    "trial": {
+     "fixed": 16394,
+     "other": 81,
+     "unchanged": 1771,
+     "suppressed": 77
+    }
+   },
+   "L3 contained only": {
+    "spots": 3385,
+    "shipped": {
+     "fixed": 2175,
+     "other": 7,
+     "unchanged": 1190,
+     "suppressed": 13
+    },
+    "trial": {
+     "fixed": 2591,
+     "other": 8,
+     "unchanged": 773,
+     "suppressed": 13
+    }
+   },
+   "L3b": {
+    "spots": 8529,
+    "shipped": {
+     "fixed": 6272,
+     "other": 83,
+     "unchanged": 2041,
+     "suppressed": 133
+    },
+    "trial": {
+     "fixed": 6272,
+     "other": 94,
+     "unchanged": 2030,
+     "suppressed": 133
+    }
+   },
+   "L1": {
+    "spots": 1889563,
+    "shipped": {
+     "fixed": 0,
+     "other": 788,
+     "unchanged": 1888775,
+     "suppressed": 0
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 854,
+     "unchanged": 1888709,
+     "suppressed": 0
+    }
+   },
+   "L2": {
+    "spots": 54352,
+    "shipped": {
+     "fixed": 0,
+     "other": 540,
+     "unchanged": 53809,
+     "suppressed": 3
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 560,
+     "unchanged": 53789,
+     "suppressed": 3
+    }
+   },
+   "L2own": {
+    "spots": 400166,
+    "shipped": {
+     "fixed": 0,
+     "other": 1036,
+     "unchanged": 399130,
+     "suppressed": 0
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 1042,
+     "unchanged": 399124,
+     "suppressed": 0
+    }
+   },
+   "L4": {
+    "spots": 536420,
+    "shipped": {
+     "fixed": 619,
+     "other": 1542,
+     "unchanged": 534244,
+     "suppressed": 15
+    },
+    "trial": {
+     "fixed": 619,
+     "other": 1969,
+     "unchanged": 533819,
+     "suppressed": 13
+    }
+   },
+   "unlabeled: within 2 of the runner": {
+    "spots": 12901,
+    "shipped": {
+     "fixed": 5487,
+     "other": 87,
+     "unchanged": 7326,
+     "suppressed": 1
+    },
+    "trial": {
+     "fixed": 6295,
+     "other": 92,
+     "unchanged": 6514,
+     "suppressed": 0
+    }
+   },
+   "unlabeled: within 2 of a logged caller": {
+    "spots": 26870,
+    "shipped": {
+     "fixed": 73,
+     "other": 116,
+     "unchanged": 26681,
+     "suppressed": 0
+    },
+    "trial": {
+     "fixed": 73,
+     "other": 156,
+     "unchanged": 26641,
+     "suppressed": 0
+    }
+   }
+  }
+ },
+ "wpx25": {
+  "days": [
+   "2025-05-24",
+   "2025-05-25"
+  ],
+  "cw_spots": 9776447,
+  "extra_renames": {
+   "no active runner": 11783,
+   "L3": 1604,
+   "both confirmed, within 2": 214,
+   "  of which renamed to the runner": 214,
+   "garbage": 1077,
+   "L4": 235,
+   "several runners": 233,
+   "L2": 3,
+   "confirmed, like a logged caller": 13,
+   "L2own": 10,
+   "L3b": 6,
+   "L1": 11
+  },
+  "tiers": {
+   "L3": {
+    "spots": 16364,
+    "shipped": {
+     "fixed": 11370,
+     "other": 46,
+     "unchanged": 4496,
+     "suppressed": 452
+    },
+    "trial": {
+     "fixed": 12972,
+     "other": 48,
+     "unchanged": 3073,
+     "suppressed": 271
+    }
+   },
+   "L3 one letter": {
+    "spots": 14778,
+    "shipped": {
+     "fixed": 10968,
+     "other": 44,
+     "unchanged": 3327,
+     "suppressed": 439
+    },
+    "trial": {
+     "fixed": 12511,
+     "other": 46,
+     "unchanged": 1960,
+     "suppressed": 261
+    }
+   },
+   "L3 contained only": {
+    "spots": 1586,
+    "shipped": {
+     "fixed": 402,
+     "other": 2,
+     "unchanged": 1169,
+     "suppressed": 13
+    },
+    "trial": {
+     "fixed": 461,
+     "other": 2,
+     "unchanged": 1113,
+     "suppressed": 10
+    }
+   },
+   "L3b": {
+    "spots": 3804,
+    "shipped": {
+     "fixed": 2784,
+     "other": 33,
+     "unchanged": 852,
+     "suppressed": 135
+    },
+    "trial": {
+     "fixed": 2784,
+     "other": 39,
+     "unchanged": 846,
+     "suppressed": 135
+    }
+   },
+   "L1": {
+    "spots": 1380479,
+    "shipped": {
+     "fixed": 0,
+     "other": 580,
+     "unchanged": 1377165,
+     "suppressed": 2734
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 591,
+     "unchanged": 1377154,
+     "suppressed": 2734
+    }
+   },
+   "L2": {
+    "spots": 16186,
+    "shipped": {
+     "fixed": 0,
+     "other": 117,
+     "unchanged": 16019,
+     "suppressed": 50
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 120,
+     "unchanged": 16016,
+     "suppressed": 50
+    }
+   },
+   "L2own": {
+    "spots": 328388,
+    "shipped": {
+     "fixed": 0,
+     "other": 676,
+     "unchanged": 327372,
+     "suppressed": 340
+    },
+    "trial": {
+     "fixed": 0,
+     "other": 686,
+     "unchanged": 327362,
+     "suppressed": 340
+    }
+   },
+   "L4": {
+    "spots": 371859,
+    "shipped": {
+     "fixed": 706,
+     "other": 672,
+     "unchanged": 369073,
+     "suppressed": 1408
+    },
+    "trial": {
+     "fixed": 746,
+     "other": 867,
+     "unchanged": 368838,
+     "suppressed": 1408
+    }
+   },
+   "unlabeled: within 2 of the runner": {
+    "spots": 6400,
+    "shipped": {
+     "fixed": 2842,
+     "other": 33,
+     "unchanged": 3525,
+     "suppressed": 0
+    },
+    "trial": {
+     "fixed": 3056,
+     "other": 33,
+     "unchanged": 3311,
+     "suppressed": 0
+    }
+   },
+   "unlabeled: within 2 of a logged caller": {
+    "spots": 11930,
+    "shipped": {
+     "fixed": 13,
+     "other": 42,
+     "unchanged": 11875,
+     "suppressed": 0
+    },
+    "trial": {
+     "fixed": 13,
+     "other": 55,
+     "unchanged": 11862,
+     "suppressed": 0
+    }
+   }
+  }
+ }
+}

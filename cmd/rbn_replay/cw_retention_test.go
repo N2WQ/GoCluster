@@ -203,6 +203,7 @@ func ownSupportFixture(t *testing.T, exp replayCWExperiment) (*replayRunner, spo
 	at := time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC)
 	cfg := replayTemporalFreshConfig()
 	cfg.TemporalDecoder.Enabled = false
+	cfg.CustomSCP.Enabled = exp.EstablishedCallGuard
 	r, key := replayTemporalFreshRunner(t, cfg, at, 2*time.Minute)
 	for _, ev := range []struct{ call, receiver string }{{"K1ABD", "N0EEE"}, {"K1ABC", "N0FFF"}, {"K1ABC", "N0GGG"}, {"K1ABC", "N0HHH"}} {
 		if !r.resolver.Enqueue(spot.ResolverEvidence{ObservedAt: at, Key: key, DXCall: ev.call, Spotter: ev.receiver,

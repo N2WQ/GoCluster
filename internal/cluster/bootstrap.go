@@ -521,7 +521,7 @@ func formatCorrectionDecisionSummary(tracker *stats.Tracker) string {
 		reasons,
 		appliedReasons,
 		paths,
-		humanize.Comma(int64(reasonCounts["resolver_evidence_loss"])),
+		humanize.Comma(int64(reasonCounts[resolverDecisionEvidenceLoss])),
 	)
 }
 
@@ -1028,6 +1028,7 @@ func displayStatsWithFCC(ctx context.Context, interval time.Duration, tracker *s
 		shadowReporter.report(now, secondaryPolicyEngines{secondaryFast, secondaryMed, secondarySlow}, func(line string) { log.Print(line) })
 		// Use the shared system logger in both headless and console UI modes.
 		log.Printf("Telnet CW retention recovered offers: %d cumulative", tracker.CWRetentionRecoveredOffers())
+		log.Print(formatCWDecisionSummary(tracker.CWDecisionCounts()))
 		log.Print(formatFloodSummary(tracker))
 		log.Print(formatPeerLicenseSummary(tracker, stats.PeerLicenseRelayed))
 		log.Print(formatPeerLicenseSummary(tracker, stats.PeerLicenseCorrectedLocal))
@@ -2027,6 +2028,7 @@ const (
 	resolverDecisionAppliedBayesAdvantage         = "resolver_applied_bayes_advantage"
 	resolverDecisionAppliedNeighborBayesAdvantage = "resolver_applied_neighbor_bayes_advantage"
 	resolverDecisionNoSnapshot                    = "resolver_no_snapshot"
+	resolverDecisionEvidenceLoss                  = "resolver_evidence_loss"
 	resolverDecisionNeighborConflict              = "resolver_neighbor_conflict"
 	resolverDecisionStateSplit                    = "resolver_state_split"
 	resolverDecisionStateUncertain                = "resolver_state_uncertain"

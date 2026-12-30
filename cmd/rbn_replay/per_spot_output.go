@@ -52,6 +52,12 @@ type perSpotRecord struct {
 	Stabilizer string  `json:"stab,omitempty"`
 	Terminal   string  `json:"term"`
 	Retain     string  `json:"retain,omitempty"` // Safeguard that kept the original call.
+	// Present only on rows -similar-call-trial examined. On a rename the
+	// decision fields above describe the trial's comparison, not the slot.
+	SimilarTrial  string `json:"trial,omitempty"`
+	ShippedWinner string `json:"trial_over,omitempty"` // Winner the shipped path rejected.
+	// New call that the established-call safeguard refused.
+	EstablishedOver string `json:"established_over,omitempty"`
 }
 
 // perSpotFooter terminates a complete file; the scorer rejects files without it.
@@ -150,6 +156,8 @@ func (w *perSpotWriter) finish(s *spot.Spot, outcome replayResolverApplyOutcome,
 	rec.Terminal = terminal
 	rec.Stabilizer = stabilizer
 	rec.Retain = outcome.retainReason
+	rec.SimilarTrial, rec.ShippedWinner = outcome.similarTrial, outcome.shippedWinner
+	rec.EstablishedOver = outcome.establishedOver
 	if outcome.GateEvaluated {
 		rec.GateReason, rec.GateAllow = outcome.Gate.Reason, outcome.Gate.Allow
 	}
