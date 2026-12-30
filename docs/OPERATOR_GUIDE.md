@@ -855,8 +855,14 @@ Example readings:
 
 `SHOW PROP <call|prefix|grid> [band] [mode]` uses SondaML on demand.
 It requires path reliability and an enabled `prop_prior_fallback`. Nodes
-without that section keep forecasts disabled. On upgrade, every enabled
-outlook includes 160m even if the live CW blend is off or absent.
+without that section keep forecasts disabled.
+
+Check `SHOW BUILD` and `HELP SHOW PROP` before troubleshooting a missing
+band. [Release 261230r82f2](https://github.com/N2WQ/GoCluster/releases/tag/261230r82f2)
+includes FR and defaults to 80m through 10m. Its live 160m CW blend
+does not enable a 160m outlook. The [160m outlook change](decisions/ADR-0465-sondaml-160m-outlook.md)
+requires a newer executable. On those builds, every enabled outlook
+includes 160m even if the live CW blend is off or absent.
 Try `SHOW PROP JO22 160m FT8`. A dot means the model predicts a closed
 hour. Distant 160m signals can be substantially stronger than predicted.
 

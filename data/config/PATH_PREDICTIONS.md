@@ -234,6 +234,26 @@ ignored with a warning.
 
 ### Reading the hourly outlook
 
+**Check your build.** Release `261230r82f2` includes SondaML FR and has
+nine default outlook bands (80m through 10m). If `HELP SHOW PROP` mentions
+160m, the node supports the outlook described below (ten bands by default). The presence of
+160m CW spot ratings alone cannot tell you which outlook the node supports.
+
+FR learned from WSPR reports in 2014–2025, including comparisons between
+receivers hearing the same transmission. It estimates signal strength
+relative to noise on a 100 W WSPR reference scale and the spread of
+those estimates. GoCluster uses v4.4 for the entire path outside FR’s
+limits. See the [model comparison](../../docs/decisions/ADR-0464-sondaml-fr.md).
+
+For each great-circle route, 21 points including the endpoints contribute
+to 31 inputs covering frequency, geography, sunlight, season and space
+weather. At a short-path distance of 4,000 km or more, GoCluster also
+evaluates long path and adds the two estimated signal powers. A pair of
+equal signals contributes about 3 dB more together than either alone.
+This calculation cannot identify the actual arrival direction or separate
+groundwave from skywave. The `Hear` and `Heard` rows describe which station
+receives, independent of the routes included.
+
 `SHOW PROP <call|prefix|grid> [band] [mode]` uses SondaML without live spot
 reports. With path reliability and SondaML enabled, `SHOW PROP JO22` shows
 160m first, followed by the configured 80m–10m bands. The mode defaults to

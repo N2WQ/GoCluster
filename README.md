@@ -631,10 +631,16 @@ The web console shows the same summary as a "Heard in" chip, an ear on DX
 calls whose country heard you on that band, and a Heard me block in the
 single-band Openings rail.
 
-Ask for a point-to-point propagation outlook. With SondaML enabled, try
-`SHOW PROP JO22 160m FT8` or `SHOW PROP JO22` for all bands in CW.
-The shipped grid covers ten bands from 160m through 10m. A dot marks a
-predicted closed hour. Distant 160m signals can be stronger than predicted.
+With your grid set, try `SHOW PROP JO22` for an hourly CW outlook or
+`SHOW PROP JO22 20m FT8` for a single band. [SondaML FR](https://www.n2wq.com/sondaml/)
+uses the route and space weather even when there are no live reports.
+
+[Release 261230r82f2](https://github.com/N2WQ/GoCluster/releases/tag/261230r82f2)
+includes FR and defaults to nine outlook bands from 80m through 10m.
+If `HELP SHOW PROP` lists 160m, your node adds Top Band first for a
+ten-band default grid. Try `SHOW PROP JO22 160m FT8` on those nodes.
+A dot marks a predicted closed hour. Distant 160m signals can be stronger
+than predicted.
 Here is a single-band outlook.
 
 ```text

@@ -167,6 +167,11 @@ inspect user-visible diagnostics:
   effective SNR, closed forecast versus p50 class, and SNR-delta buckets.
   A miss only records the counter.
 
+- For a missing 160m outlook, check `SHOW BUILD` and `HELP SHOW PROP`.
+  Release `261230r82f2` already uses FR and can rate sparse live 160m CW,
+  but its outlook defaults to 80m through 10m. Do not suggest enabling
+  the live blend to add the outlook. The following instructions apply to
+  builds whose HELP lists 160m.
 - With SondaML enabled, `SHOW PROP JO22` starts with 160m and continues
   through the configured 80m–10m bands. Try `SHOW PROP JO22 160m FT8`.
   All modes use 1.836 MHz on 160m regardless of the live CW settings.

@@ -71,6 +71,9 @@ current source/tests.
 - SondaML uses embedded FR with v4.4 for requests outside the FR domain.
   Both use HFPR format and schema 4. See [ADR-0464](ADR-0464-sondaml-fr.md)
   for the selection rule and external replay weights.
+- [ADR-0465](ADR-0465-sondaml-160m-outlook.md) adds 160m to every enabled
+  outlook at 1.836 MHz. This follows the FR release and leaves live
+  CW blending and the sunlight fallback independent of the outlook.
 - Sparse-path Bayesian fusion and its current operational annotation are in
   [ADR-0408](ADR-0408-bayesian-sparse-path-fusion.md).
 - Bounded live GFZ/NOAA space-weather feed pollers (`prop_prior_feeds`),

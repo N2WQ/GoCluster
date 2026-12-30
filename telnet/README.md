@@ -1731,8 +1731,9 @@ The telnet layer asks the path predictor for a class and glyph when path display
 
 `SHOW PROP` resolves a grid, gridstore callsign, or CTY-derived prefix/callsign
 and asks SondaML for hourly forecasts starting at the current UTC hour.
-On Windows and Linux, `SHOW PROP JO22` shows 160m first, followed by the
-configured bands. `SHOW PROP JO22 160m FT8` uses the same model-only
+In release `261230r82f2`, the outlook covers 80m through 10m by default.
+On Windows and Linux builds whose `HELP SHOW PROP` lists 160m,
+`SHOW PROP JO22` shows 160m first, followed by the configured bands. `SHOW PROP JO22 160m FT8` uses the same model-only
 outlook as the console. Live CW settings do not affect these forecasts.
 If forecasting is disabled, the command reports that it is unavailable.
 The reply is a band x hour grid: a `UTC` row from the current hour, then one
