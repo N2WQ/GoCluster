@@ -97,6 +97,10 @@ func TestSondaMLShowPropCannotAffectLaterSpotRating(t *testing.T) {
 	if !handled || !strings.Contains(resp, "\nUTC   06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 00 01 02 03 04 05\n") {
 		t.Fatalf("expected a SondaML outlook: %s", resp)
 	}
+	_, clock, _ := commandServer.handleShowPropCommand(jsonShowPropClient("FN20", "QUIET"), "SHOW PROP JO22 ALL CW ID CLOCK")
+	if got := readTestClock(t, clock); len(got.Bands) != 10 || strings.Count(string(clock), `"status":"ready"`) != 10 {
+		t.Fatalf("incomplete clock: %s", clock)
+	}
 	now = origin.Add(10 * time.Hour)
 	later := weather.Evaluate(now)
 	if initial.Generation == 0 || initial.Generation != later.Generation || initial.Features == later.Features {

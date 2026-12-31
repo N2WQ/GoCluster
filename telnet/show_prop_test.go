@@ -67,12 +67,14 @@ func FuzzParseShowPropCommand(f *testing.F) {
 		"SHOW PROP IT9 20m FT8 ID X1",
 		"SHOW PROP JO22 160m FT8 ID T2",
 		"SHOW PROP ID ID ID ID",
+		"SHOW PROP JO22 ALL CW ID P-1",
+		"SH/PROP ID ALL ID X_1",
 	} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, line string) {
 		cmd, _, perr := parseShowPropCommand(line)
-		if cmd.machine && perr.code == "" && (!validShowPropID(cmd.id) || cmd.band == "") {
+		if cmd.machine && perr.code == "" && (!validShowPropID(cmd.id) || (cmd.band == "" && !cmd.clock)) {
 			t.Fatalf("accepted machine form without ID or band: %+v", cmd)
 		}
 	})
@@ -565,9 +567,18 @@ func TestShowPropMachineRecordOverJSONSession(t *testing.T) {
 	readLine()
 	readLine()
 	hello := jsonWireRecord(t, r, "hello")
-	var caps struct{ Prop *bool }
+	var caps struct {
+		Prop      *bool
+		PropClock struct {
+			V     int
+			Bands []string
+		}
+	}
 	if json.Unmarshal(hello[2], &caps) != nil || caps.Prop == nil || !*caps.Prop {
 		t.Fatalf("hello lacks prop:true: %s", hello[2])
+	}
+	if caps.PropClock.V != 1 || strings.Join(caps.PropClock.Bands, ",") != "160m,20m" {
+		t.Fatalf("bad clock capability: %s", hello[2])
 	}
 	jsonWireRecord(t, r, "schema")
 	jsonWireRecord(t, r, "schema")
@@ -596,6 +607,14 @@ func TestShowPropMachineRecordOverJSONSession(t *testing.T) {
 			t.Fatalf("ready record %s", f)
 		}
 		break
+	}
+	send("SHOW PROP FN32 ALL FT8 ID c1")
+	send("SHOW PROP")
+	if f := jsonWireRecord(t, r, "prop"); string(f[1]) != `"C1"` || !strings.Contains(string(f[2]), `"bands":[{"band":"160m"`) {
+		t.Fatalf("clock %s", f)
+	}
+	if f := jsonWireRecord(t, r, "text"); !strings.Contains(string(f[1]), "Usage: SHOW PROP") {
+		t.Fatalf("text %s", f)
 	}
 }
 

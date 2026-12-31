@@ -615,6 +615,61 @@ select.txt { appearance: auto; }
 .sd-row { display: flex; gap: 12px; align-items: center; }
 .sd-row b { display: block; }
 .sd-row span.muted { font-size: var(--fs-s); }
+/* Propagation clock. Path colours and edges are shared with the live tile
+   and legacy strip. All overlays are transparent to pointer picking. */
+.prop-clock { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; font-size: var(--fs-s); }
+.pc-heading, .pc-rating { display: flex; align-items: center; gap: 4px 7px; flex-wrap: wrap; }
+.pc-heading { justify-content: space-between; }
+.pc-heading b { font-size: var(--fs-m); }
+.pc-heading .pc-rating { display: inline-flex; }
+.prop-clock .seg button { flex: 1; padding: 0 2px; white-space: nowrap; }
+.pc-face { width: 100%; display: block; overflow: visible; user-select: none; color: var(--text); }
+.pc-face text { font-family: var(--mono); font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: currentColor; }
+.pc-hour { color: var(--muted); font-size: var(--fs-m); }
+.pc-major { font-size: var(--fs-l); }
+.pc-hour path, .pc-major path { stroke: currentColor; stroke-width: 1.4; }
+.pc-band, .pc-spot { font-size: var(--fs-xs); }
+.pc-band rect, .pc-spot text { fill: var(--surface); }
+.pc-spot rect { fill: currentColor; }
+.pc-mark { pointer-events: none; }
+.pc-cell { fill: var(--p-fill); stroke: var(--p-edge); stroke-width: 1; cursor: pointer; pointer-events: all; }
+.pc-cell.p-closed { stroke-dasharray: 3 2.5; }
+.pc-cell.p-insufficient { fill: transparent; stroke: var(--path-unrated-edge); stroke-linecap: round; stroke-dasharray: .25 2.75; stroke-width: 1.45; }
+.pc-detail { background: var(--surface-2); padding: 9px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.pc-legs { display: flex; justify-content: space-between; gap: 3px 8px; flex-wrap: wrap; }
+.pc-step { display: none; }
+@media (any-pointer: coarse), (max-width: 390px) {
+  .pc-step { display: flex; gap: 5px; }
+  .pc-step button { flex: 1; min-height: 40px; color: var(--text); border: 1px solid var(--line-2); background: var(--surface-2); border-radius: var(--r-sm); }
+  .pc-step button:disabled { color: var(--soft); }
+}
+.pc-detail .muted { margin: 3px 0; }
+.pc-legend.op-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 3px; padding: 0; }
+.pc-legend span { display: inline-flex; align-items: center; }
+.pc-legend .sw { flex: none; }
+@media (max-width: 390px) {
+  .prop-clock .seg button, .pc-legend span { font-size: var(--fs-xs); }
+  .prop-clock { margin-inline: -6px; }
+  .pc-heading b { font-size: var(--fs-s); }
+}
+@media (forced-colors: active) {
+  .pc-face { forced-color-adjust: none; color: CanvasText; }
+  .pc-face .pc-hour { color: CanvasText; }
+  .pc-band rect { fill: Canvas; }
+  .pc-face .pc-hand-edge { stroke: Canvas; }
+  .pc-cell, .pc-cell.p-insufficient { fill: Canvas; stroke: CanvasText; }
+  .pc-cell.p-high { fill: CanvasText; stroke: Canvas; }
+  .pc-cell.p-medium { stroke-width: 3; }
+  .pc-cell.p-low { stroke-width: 1.8; }
+  .pc-face .pc-spot rect { fill: CanvasText; }
+  .pc-pick { stroke: Highlight; stroke-width: 3; }
+  .pc-spot text { fill: Canvas; }
+  .pc-legend.op-legend .sw { forced-color-adjust: none; background: Canvas; border-color: CanvasText; }
+  .pc-legend.op-legend .sw.p-high { background: CanvasText; }
+  .pc-legend.op-legend .sw.p-medium { border-width: 3px; }
+  .pc-legend.op-legend .sw.p-low { border-width: 2px; }
+  .prop-clock .seg button.on { outline: 2px solid Highlight; }
+}
 .prop-row { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; margin-top: 6px; }
 .ph { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--soft); min-width: 0; }
 .ph i { width: 100%; height: 20px; border-radius: 3px; background: var(--line); border: 1px solid transparent; }

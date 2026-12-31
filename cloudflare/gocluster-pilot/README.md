@@ -289,16 +289,30 @@ Click **×3** to expand reports from three distinct spotter callsigns. **×1** m
 
 ## Read the spot card outlook
 
-Click a DX callsign to open its spot card. On a live connection to a node that
-advertises outlooks, the path section shows the next 24 hours on that spot's
-band and mode, with an hour label every three hours. Each cell uses the path
-colors: orange for favorable, green for workable, blue for weak, pale blue for
-poor and a dashed outline for closed. Hover a cell to see both
-directions, for example `14Z Workable · you hear them Weak · they hear you
-Workable`. The console asks the node once per selection, using the spot's grid
-or else its callsign, and reuses the answer until the next :00 or :30 UTC
-weather update. Replay, older nodes and unsupported modes show no strip. See
-[ADR-0427](../../docs/decisions/ADR-0427-show-prop-grid-and-machine-record.md).
+Click a DX callsign on a supported band in Live. The **Propagation clock**
+compares the station's path to your grid in the spotted mode. It includes
+all bands the node forecasts, even when your filters hide them. The shipped
+configuration has ten rings from 160 m inside to 10 m outside, including
+60 m. The spotted band has an outline. The Path tile above the clock
+continues to show the spot's rating.
+
+Read clockwise from 00 UTC at the top. The hand shows current UTC. Hover
+or tap a cell to see its band, date, hour and both directions. With keyboard
+focus on the clock, use left and right for hours and up and down for rings.
+Escape returns to the spotted band and current hour. Touch controls also
+let you step between adjacent cells. Switch between **Two-way**, **I hear
+them** and **They hear me** without requesting another forecast.
+
+The colours match Path. A dashed outline means predicted closed. A dotted
+outline means no rating, including past hours and hours beyond the node's
+forecast window. The default is 24 hours starting at the current UTC hour.
+Reopen the spot to refresh an older forecast. Complete results are reused
+until the next :00 or :30 UTC boundary for the same target, mode and
+station settings. The node uses the spot's grid or, if missing, its callsign.
+
+Earlier nodes with outlook support show the original single-band strip.
+Replay, unsupported modes and nodes without outlook support show neither.
+See [ADR-0470](../../docs/decisions/ADR-0470-propagation-clock.md).
 
 ## See who hears you
 

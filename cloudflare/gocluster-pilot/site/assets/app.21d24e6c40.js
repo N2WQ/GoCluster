@@ -1763,6 +1763,39 @@ const GCP = (() => {
 
   // ---------------------------------------------------------------- the session
   // opts: send(text), emit(event, data), parseYaml(text), setTimer(fn, ms), clearTimer(id), now()
+  // Clock v1 uses fixed UTC positions, never a spot filter or array offset
+  // from "now". Invalid versions keep the advertised legacy prop path.
+  function clockBands(cap) {
+    const b = cap?.bands;
+    return cap?.v === 1 && Array.isArray(b) && b.length > 0 && b.length <= 10 &&
+      b.every(x => typeof x === "string" && /^(160|80|60|40|30|20|17|15|12|10)m$/.test(x)) &&
+      new Set(b).size === b.length ? [...b].sort((a, b) => parseInt(b, 10) - parseInt(a, 10)) : null;
+  }
+  function decodeClock(body, bands, requested) {
+    if (body?.v !== 1 || typeof body.start !== "string" || !/^\d{1,19}$/.test(body.start) ||
+        !Number.isInteger(body.horizon) || body.horizon < 1 || body.horizon > 24 ||
+        !Array.isArray(body.bands) || body.bands.length !== bands.length) return null;
+    const start = nsToMs(body.start);
+    if (!start || start % 3600000 || BigInt(body.start) !== BigInt(start) * 1000000n ||
+        start > Date.now() || start + 3600000 <= requested) return null;
+    const first = new Date(start).getUTCHours(), rows = [];
+    let any = false, complete = true;
+    for (const band of bands) {
+      const row = body.bands.find(r => r?.band === band);
+      if (!row || !["ready", "computing", "busy", "failed", "unavailable"].includes(row.status) ||
+          ![row.eff, row.rx, row.tx].every(s => typeof s === "string" && /^[HMLUC-]{24}$/.test(s))) return null;
+      if (row.status !== "ready") complete = false;
+      for (let h = 0; h < 24; h++) {
+        const missing = row.eff[h] === "-", inRange = (h - first + 24) % 24 < body.horizon;
+        if ((row.rx[h] === "-") !== missing || (row.tx[h] === "-") !== missing || (!inRange && !missing)) return null;
+        if (!missing) any = true;
+        else if (inRange) complete = false;
+      }
+      rows.push({ band, status: row.status, eff: row.eff, rx: row.rx, tx: row.tx });
+    }
+    return any ? { start, first, horizon: body.horizon, rows, status: complete ? "ready" : "partial" } : null;
+  }
+
   class Session {
     constructor(opts) {
       this.o = Object.assign({ setTimer: (f, ms) => setTimeout(f, ms), clearTimer: id => clearTimeout(id), now: () => Date.now(), timeouts: {} }, opts);
@@ -1887,7 +1920,7 @@ const GCP = (() => {
       const version = rec[1], info = rec[2] && typeof rec[2] === "object" ? rec[2] : {};
       if (version !== 1) { this.fail("version", `Unsupported JSON version ${version}.`); return; }
       this.hello = { node: str(info.node), login: str(info.login), server: str(info.server), timeNs: str(info.time), limits: info.limits || {},
-        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null, clubLog: info.clubLog === true, prop: info.prop === true, whospotsme: info.whospotsme === true };
+        goRuleMaxSlot: info.goRuleMaxSlot === GC.LIM.Slots - 1 ? info.goRuleMaxSlot : null, clubLog: info.clubLog === true, prop: info.prop === true, clockBands: clockBands(info.propClock), whospotsme: info.whospotsme === true };
       this.emit("hello", this.hello);
       this.checkReady();
     }
@@ -2052,7 +2085,7 @@ const GCP = (() => {
     requestProp({ target, band, mode, id }) {
       if (this.state !== "live" || this.mode !== "json" || !this.hello || !this.hello.prop) return Promise.reject(Object.assign(new Error("Outlook unavailable"), { code: "unavailable" }));
       return new Promise((resolve, reject) => {
-        this.pendingProp.set(id, { resolve, reject });
+        this.pendingProp.set(id, { resolve, reject, requested: Date.now(), bands: band === "ALL" ? this.hello.clockBands : null });
         this.timer("prop:" + id, this.t.yaml, () => {
           if (!this.pendingProp.delete(id)) return;
           reject(Object.assign(new Error(`No outlook reply within ${Math.round(this.t.yaml / 1000)} s.`), { code: "timeout" }));
@@ -2068,7 +2101,11 @@ const GCP = (() => {
       this.pendingProp.delete(id);
       this.clear("prop:" + id);
       const body = rec[2], err = rec[3] && typeof rec[3] === "object" ? rec[3] : {};
-      if (body && typeof body === "object" && Array.isArray(body.hours)) entry.resolve(body);
+      // A prop-only node can never supply a clock, even if a malformed
+      // reply contains both shapes. Only decodeClock can produce rows.
+      const result = entry.bands ? (rec.length === 3 && decodeClock(body, entry.bands, entry.requested)) :
+        (Array.isArray(body?.hours) && !("rows" in body) && body);
+      if (result) entry.resolve(result);
       else entry.reject(Object.assign(new Error(err.message ? String(err.message) : "The node returned no outlook."), { code: err.code ? String(err.code) : "error" }));
     }
     // ------------------------------------------------------------ WHOSPOTSME record (ADR-0428)
@@ -2551,6 +2588,10 @@ const CONN = (() => {
         case "notice":
           if (d.code === "session-replaced" && this.mode === "live") return session.fail("evicted", d.text);
           if (d.code === "presence-changed") this.observeLoggerPresence(d.text);
+          if (d.code === "config-changed" && this.hello?.clockBands) {
+            this.invalidateOutlook();
+            this.changed();
+          }
           if (d.code === "config-changed" || d.code === "save-status-changed") this.refreshSoon();
           if (d.code === "refused") { this.emit("notice", { text: d.text || "The node refused that request.", kind: "error" }); this.line("sys", "Refused: " + d.text); }
           else if (d.code === "omitted") this.line("sys", "Node notice (omitted): " + d.text);
@@ -2587,6 +2628,7 @@ const CONN = (() => {
     }
     renegotiate() {
       const s = this.session;
+      this.invalidateOutlook();
       s.hello = null; s.sIdx = null; s.stIdx = null;
       s.setState("negotiating");
       try { s.send(GCP.NEGOTIATE); } catch (e) { /* socket closing */ }
@@ -2616,7 +2658,9 @@ const CONN = (() => {
       this.stale = false; this.error = null;
       this.line("sys", `Live on ${this.nodeCall || "the node"} as ${(this.hello && this.hello.login) || this.loginCall}.`);
       this.setPhase("live");
-      // A new session always reloads the profile from the node.
+      // A profile read from the previous JSON negotiation may still own
+      // the request slot. Retain one fresh read for this hello in that case.
+      if (this.hello?.clockBands && this.profileRead) this.refreshSoon();
       this.refreshConfig().catch(() => { /* reported in cfgError */ });
       this.session.requestBuildVersion();
       this.loadVisitorIP();
@@ -2666,53 +2710,71 @@ const CONN = (() => {
     // How far back the buffer is complete: Infinity until it evicts a report.
     coveredMs(now) { return now - this.evictedT; }
     sampleFor(call) { return this.sample.filter(s => s.dxCall === call).slice(-30); }
-    // A 24-hour SHOW PROP outlook for one spot, or null when this connection
-    // cannot ask for one (replay, offline, or a node without hello prop:true).
-    // One request is in flight; while it waits only the newest selection is
-    // kept. Ready replies are cached until the next :00 or :30 UTC weather update,
-    // under the profile grid and noise; a change to either empties the cache and
-    // keeps replies already in flight out of it.
+    // One active command and at most the newest waiting selection. An
+    // in-flight command stays owned by its session until reply or timeout.
+    cancelQueuedProp() {
+      this.propQueued?.reject(Object.assign(new Error("Outlook superseded."), { code: "superseded" }));
+      this.propQueued = null;
+    }
+    invalidateOutlook() {
+      this.cancelQueuedProp();
+      this.propCache.clear();
+      this.propGen++;
+    }
+    get outlookReady() {
+      if (!this.live || !this.hello?.prop || this.session.hello !== this.hello) return false;
+      return !this.hello.clockBands || (this.profileHello === this.hello && !this.cfgError &&
+        !this.refreshPending && !this.profileRead && !this.writing);
+    }
     prop(s) {
-      if (!this.live || !this.hello?.prop || !s || !s.band) return null;
+      this.cancelQueuedProp();
+      if (!this.outlookReady || !s?.band) return null;
+      const bands = this.hello.clockBands;
+      if (bands && !bands.includes(s.band)) return null;
       const target = String(s.dxGrid || s.dxCall || "").toUpperCase();
-      if (!target) return null;
-      const req = { key: `${target}|${s.band}|${String(s.mode || "").toUpperCase()}`, target, band: s.band, mode: String(s.mode || "").toUpperCase() };
-      const hit = this.propCached(req.key);
+      const mode = String(s.mode || "").toUpperCase();
+      if (!target || /\s/.test(target + mode)) return null;
+      const band = bands ? "ALL" : s.band;
+      const key = JSON.stringify([target, band, mode, this.propSettings]);
+      const hit = this.propCached(key);
       if (hit) return Promise.resolve(hit);
       return new Promise((resolve, reject) => {
-        Object.assign(req, { resolve, reject });
-        if (!this.propBusy) return this.sendProp(req);
-        if (this.propQueued) this.propQueued.reject(Object.assign(new Error("A newer selection replaced this request."), { code: "superseded" }));
-        this.propQueued = req;
+        const req = { key, target, band, mode, resolve, reject, gen: this.propGen, hello: this.hello };
+        if (this.propBusy) this.propQueued = req;
+        else this.sendProp(req);
       });
     }
     propCached(key) {
-      const hit = this.propCache.get(key + "|" + this.propSettings);
+      const hit = this.propCache.get(key);
       if (!hit) return null;
       if (hit.expires > Date.now()) return hit.rec;
-      this.propCache.delete(key + "|" + this.propSettings);
+      this.propCache.delete(key);
       return null;
     }
     sendProp(req) {
-      const session = this.session, gen = this.propGen;
+      const session = this.session;
+      const current = r => session === this.session && r.gen === this.propGen && r.hello === this.hello && this.outlookReady;
+      // Snapshot expiry belongs to the request, even for a delayed reply.
+      const expires = (Math.floor(Date.now() / 1800000) + 1) * 1800000;
       this.propBusy = true;
       session.requestProp({ ...req, id: GCP.newRequestId("P").toUpperCase() }).then(rec => {
-        if (session === this.session && gen === this.propGen && rec.status === "ready") {
-          const key = req.key + "|" + this.propSettings;
-          this.propCache.delete(key);
-          this.propCache.set(key, { rec, expires: (Math.floor(Date.now() / 1800000) + 1) * 1800000 });
+        if (!current(req)) return req.reject(new Error("Outdated outlook."));
+        const value = rec.rows ? { ...rec, expires } : rec;
+        if (rec.status === "ready" && Date.now() < expires) {
+          this.propCache.delete(req.key);
+          this.propCache.set(req.key, { rec: value, expires });
           if (this.propCache.size > 64) this.propCache.delete(this.propCache.keys().next().value);
         }
-        req.resolve(rec);
+        req.resolve(value);
       }, e => req.reject(e)).finally(() => {
         if (session !== this.session) return;
         this.propBusy = false;
         const next = this.propQueued; this.propQueued = null;
         if (!next) return;
+        if (!current(next)) return next.reject(new Error("Outdated outlook."));
         const hit = this.propCached(next.key);
         if (hit) next.resolve(hit);
-        else if (this.live) this.sendProp(next);
-        else next.reject(Object.assign(new Error("Disconnected."), { code: "disconnected" }));
+        else this.sendProp(next);
       });
     }
     // ------------------------------------------------------------ who spots me (ADR-0428)
@@ -2785,7 +2847,7 @@ const CONN = (() => {
         this.profileHello = hello;
         this.nearby = nearbyFor(cfg.settings.grid || (cfg.effective && cfg.effective.grid) || "");
         const propSettings = `${cfg.settings.grid || cfg.effective?.grid || ""}|${cfg.settings.noise || ""}`;
-        if (propSettings !== this.propSettings) { this.propSettings = propSettings; this.propCache.clear(); this.propGen++; }
+        if (propSettings !== this.propSettings) { this.propSettings = propSettings; this.invalidateOutlook(); }
         const ent = entityFor(this.loginCall);
         this.operating = { cont: ent ? ent[3] : "", dxcc: ent ? ent[1] : 0 };
         return cfg;
@@ -6444,20 +6506,137 @@ function BandOverview({ lo, hi, layout, ordered, scrollRef, motion }) {
 // ---------------------------------------------------------------- spot drawer
 const propWord = cls => (DATA.PATH[cls] || DATA.PATH.INSUFFICIENT)[1];
 const propHourTitle = h => `${pad2(h.h)}Z ${propWord(h.eff)} · you hear them ${propWord(h.rx)} · they hear you ${propWord(h.tx)}`;
+const PC_CLASS = { H: "HIGH", M: "MEDIUM", L: "LOW", U: "UNLIKELY", C: "CLOSED", "-": "INSUFFICIENT" };
+const PC_LEGS = [["eff", "Two-way"], ["rx", "I hear them"], ["tx", "They hear me"]];
+const PC_HOUR = 3600000;
+const pcPoint = (r, a) => [r * Math.sin(a), -r * Math.cos(a)].map(n => +n.toFixed(3));
+const pcAngle = h => h * Math.PI / 12;
+
+// Leave a narrow label column at 00 without rotating any hour boundaries.
+// The two adjacent wedges still have their own hit areas, even on 160m.
+function pcSector(radius, step, hour) {
+  const inner = radius + 1.2, outer = radius + step - 1.2;
+  const from = r => pcPoint(r, pcAngle(hour) + Math.asin((hour === 0 ? 10.6 : 1.2) / r));
+  const to = r => pcPoint(r, pcAngle(hour + 1) - Math.asin((hour === 23 ? 10.6 : 1.2) / r));
+  return `M${from(outer)} A${outer} ${outer} 0 0 1 ${to(outer)} L${to(inner)} A${inner} ${inner} 0 0 0 ${from(inner)} Z`;
+}
+function pcTime(record, h) {
+  return record.start + ((h - record.first + 24) % 24) * PC_HOUR;
+}
+function pcAvailable(record, h, current) {
+  const at = pcTime(record, h);
+  return at >= current && at < record.start + record.horizon * PC_HOUR;
+}
+function pcFace(record, step, leg, current) {
+  const cells = [];
+  record.rows.forEach((row, b) => {
+    for (let h = 0; h < 24; h++) {
+      const available = pcAvailable(record, h, current);
+      const cls = PC_CLASS[available ? row[leg][h] : "-"];
+      cells.push(html`<path class=${"pc-cell p-" + cls.toLowerCase()} data-band=${row.band} data-hour=${h}
+        d=${pcSector(50 + b * step, step, h)} />`);
+    }
+  });
+  return cells;
+}
+function pcDial(rows, spotIndex, step) {
+  const hours = Array.from({ length: 24 }, (_, h) => {
+    const a = pcAngle(h), [x, y] = pcPoint(204, a);
+    return html`<g class=${h % 3 ? "pc-hour" : "pc-major"}>
+      <path d=${"M" + pcPoint(186, a) + "L" + pcPoint(h % 3 ? 190 : 194, a)} />
+      <text x=${x} y=${y}>${pad2(h)}</text></g>`;
+  });
+  return html`<g class="pc-mark">
+    ${hours}
+    ${[spotIndex, spotIndex + 1].map(i => html`<circle r=${50 + step * i} fill="none" stroke="currentColor" stroke-width="1.3"/>`)}
+    ${rows.map((row, i) => html`<g transform=${"translate(0 " + -(50 + (i + 0.5) * step) + ")"} class=${i === spotIndex ? "pc-spot" : "pc-band"}>
+      <rect x="-11" y="-6.6" width="22" height="13.2" rx="2"/><text>${parseInt(row.band, 10)}</text></g>`)}
+  </g>`;
+}
+
+function PropagationClock({ record, spot }) {
+  const { rows, horizon } = record;
+  const [leg, setLeg] = useState("eff"), [pick, setPick] = useState(null);
+  const now = Date.now(), current = Math.floor(now / PC_HOUR) * PC_HOUR;
+  const date = new Date(now), hour = date.getUTCHours(), minute = date.getUTCMinutes();
+  const spotIndex = rows.findIndex(r => r.band === spot.band);
+  const b = pick?.b ?? spotIndex, h = pick?.h ?? hour, row = rows[b];
+  const step = 134 / rows.length, angle = pcAngle(hour + minute / 60);
+  const [cx, cy] = pcPoint(190, angle), hand = "M" + pcPoint(46, angle) + "L" + [cx, cy];
+  const face = useMemo(() => pcFace(record, step, leg, current), [record, leg, current]);
+  const dial = useMemo(() => pcDial(rows, spotIndex, step), [rows, spotIndex]);
+  const at = pcTime(record, h), available = pcAvailable(record, h, current);
+  const cls = k => PC_CLASS[available ? row[k][h] : "-"];
+  const day = new Date(at).toISOString().slice(5, 10);
+  const expired = now >= record.start + horizon * PC_HOUR;
+  const status = !available ? (at < current ? "Past hour" : "Outside forecast") :
+    row.status === "ready" ? "" : "Forecast " + row.status;
+  const select = e => {
+    const cell = e.target.closest(".pc-cell");
+    if (cell) setPick({ b: rows.findIndex(r => r.band === cell.dataset.band), h: Number(cell.dataset.hour) });
+  };
+  const adjust = (db, dh) => setPick({ b: Math.min(rows.length - 1, Math.max(0, b + db)), h: (h + dh + 24) % 24 });
+  const move = e => {
+    if (e.key === "Escape") { e.stopPropagation(); setPick(null); return; }
+    const delta = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    adjust(...delta);
+  };
+  return html`<div class="prop-clock">
+    <div class="pc-heading"><b>Propagation clock</b><span class="muted">${horizon} h · UTC</span></div>
+    <div class="seg" role="group" aria-label="Path direction">
+      ${PC_LEGS.map(([key, label]) => html`<button type="button" aria-pressed=${leg === key} class=${leg === key ? "on" : ""} onClick=${() => setLeg(key)}>${label}</button>`)}
+    </div>
+    <svg viewBox="-216 -216 432 432" class="pc-face" tabindex="0" role="group" aria-label="Propagation clock. Use left and right for UTC hour, up and down for band."
+      onKeyDown=${move} onPointerOver=${e => { if (e.pointerType === "mouse") select(e); }} onClick=${select}
+      onPointerLeave=${e => { if (e.pointerType === "mouse") setPick(null); }}>
+      <g aria-hidden="true">${face}</g>
+      <g class="pc-mark" aria-hidden="true">
+        <path class="pc-hand-edge" d=${hand} stroke="var(--surface)" stroke-width="4.5"/><path d=${hand} stroke="currentColor" stroke-width="2"/>
+        <circle cx=${cx} cy=${cy} r="4" fill="currentColor" stroke="var(--surface)"/>
+        <text y="-19" font-size=${Math.min(14, 124 / (spot.dxCall || spot.dxGrid || "").length)}>${spot.dxCall || spot.dxGrid}</text>
+        <text font-size="22" font-weight="700">${pad2(hour)}:${pad2(minute)}</text>
+        <text y="19" font-size="13">UTC</text>
+      </g>
+      ${dial}
+      <path class="pc-mark pc-pick" d=${pcSector(50 + b * step, step, h)} fill="none" stroke="currentColor" stroke-width="2.4"/>
+    </svg>
+    <div class="pc-detail" aria-live="polite" aria-atomic="true">
+      <div class="pc-heading"><b class="mono">${row.band} · ${pad2(h)}–${pad2((h + 1) % 24)} UTC</b>
+        <b class="pc-rating"><${PathGlyph} cls=${cls(leg)} size="sm" />${propWord(cls(leg))}</b></div>
+      <div class="muted">${day} · ${status || (at >= current + (24 - hour) * PC_HOUR ? "Tomorrow" : "Today")}</div>
+      <div class="pc-legs"><span>I hear them · ${propWord(cls("rx"))}</span><span>They hear me · ${propWord(cls("tx"))}</span></div>
+    </div>
+    <div class="pc-step">
+      <button type="button" aria-label="Previous hour" onClick=${() => adjust(0, -1)}>←</button>
+      <button type="button" aria-label="Next hour" onClick=${() => adjust(0, 1)}>→</button>
+      <button type="button" onClick=${() => setPick(null)}>Now</button>
+      <button type="button" aria-label="Inner band" disabled=${b === 0} onClick=${() => adjust(-1, 0)}>↓</button>
+      <button type="button" aria-label="Outer band" disabled=${b === rows.length - 1} onClick=${() => adjust(1, 0)}>↑</button>
+    </div>
+    ${now >= record.expires || expired ? html`<div class="muted">${expired ? "Forecast expired." : "Earlier forecast."} Reopen the spot to refresh.</div>` : null}
+    <div class="pc-legend op-legend">${Object.values(PC_CLASS).map(c => html`<span><i class=${"sw p-" + c.toLowerCase()}></i>${propWord(c)}</span>`)}</div>
+  </div>`;
+}
+
 function SpotDrawer() {
   const s = S.selSpot;
   if (!s) return null;
   const conf = DATA.CONF[s.conf];
   const pth = DATA.PATH[s.path] || DATA.PATH.INSUFFICIENT;
-  // undefined: loading; null: no strip; otherwise the node's outlook record.
-  const [prop, setProp] = useState(null);
+  // Never paint an earlier selection/profile during the render before an effect runs.
+  const [outlook, setOutlook] = useState(null);
+  const ready = cluster.outlookReady, gen = cluster.propGen, hello = cluster.hello;
+  const prop = ready && outlook?.gen === gen && outlook.hello === hello && outlook.spot === s ? outlook.value : null;
   useEffect(() => {
     let alive = true;
     const request = cluster.prop(s);
-    setProp(request ? undefined : null);
-    request?.then(rec => { if (alive) setProp(rec.hours.length ? rec : null); }, () => { if (alive) setProp(null); });
-    return () => { alive = false; };
-  }, [s.id, S.snap.settings.grid, S.snap.settings.noise, S.snap.conn.phase]);
+    const publish = value => { if (alive) setOutlook({ gen, hello, spot: s, value }); };
+    publish(request ? undefined : null);
+    request?.then(rec => publish(rec.rows || rec.hours?.length ? rec : null), () => publish(null));
+    return () => { alive = false; cluster.cancelQueuedProp(); };
+  }, [s, ready, gen, hello]);
   const hist = cluster.sampleFor(s.dxCall).filter(h => h.id !== s.id).slice().reverse().slice(0, 8);
   const live = S.snap.conn.phase === "live";
   const showHistory = () => { try { cluster.historySearch({ selector: s.dxCall, count: 10 }); location.hash = "history"; showView("history", { drawer: null }); } catch (e) { toast(e.message, "error"); } };
@@ -6497,8 +6676,10 @@ function SpotDrawer() {
       </section>
       <section class="sd-card">
         <div class="sd-row"><${PathGlyph} cls=${s.path} size="lg" /><div><b>${s.path ? `Path ${pth[1].toLowerCase()}` : "Path not shown"}</b><span class="muted">${!s.path ? (s.kind === "history" ? "History rows carry no path rating." : "No path rating is shown; display or prediction may be unavailable.") : s.path === "INSUFFICIENT" ? "Not enough recent evidence to rate this path. Blank does not mean closed." : `From ${S.snap.settings.grid || "your grid"}${S.snap.settings.noise ? ` with ${S.snap.settings.noise.toLowerCase()} noise` : ""}. A hint, not a promise.`}</span></div></div>
-        ${prop === undefined ? html`<div class="prop" aria-label="Next 24 hours" aria-busy="true"><div class="muted small">Next 24 hours on ${s.band} ${s.mode}</div>
+        ${prop === undefined && hello?.clockBands ? html`<div role="status" class="muted small" aria-busy="true">Loading propagation clock…</div>`
+        : prop === undefined ? html`<div class="prop" aria-label="Next 24 hours" aria-busy="true"><div class="muted small">Next 24 hours on ${s.band} ${s.mode}</div>
           <div class="prop-row">${Array.from({ length: 24 }, () => html`<div class="ph"><i></i><span class="mono">\u00a0</span></div>`)}</div></div>`
+        : prop?.rows ? html`<${PropagationClock} record=${prop} spot=${s} />`
         : prop ? html`<div class="prop" aria-label="Next 24 hours"><div class="muted small">Next 24 hours on ${prop.band} ${prop.mode}</div>
           <div class="prop-row">${prop.hours.slice(0, 24).map((h, i) => html`<div class=${"ph p-" + String(h.eff).toLowerCase()} title=${propHourTitle(h)}><i></i><span class="mono">${i % 3 === 0 ? pad2(h.h) : "\u00a0"}</span></div>`)}</div></div>` : null}
       </section>

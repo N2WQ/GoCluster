@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-17
 - Decision Origin: Design
+- Spot-card strip superseded on clock-capable nodes by [ADR-0470](ADR-0470-propagation-clock.md).
 
 ## Context
 

@@ -144,6 +144,12 @@ func (c *Client) writeJSONHello(out *jsonWriterOutput, quote *jsonQuoteScratch) 
 		if err := out.literal(`,"prop":true`); err != nil {
 			return err
 		}
+		if bands := c.server.pathPredictor.Config().OutlookBands(); len(bands) > 0 && len(bands) <= propClockMaxBands {
+			// The same validated, finite band vocabulary drives SHOW PROP ALL.
+			if err := out.literal(`,"propClock":{"v":1,"bands":["` + strings.Join(bands, `","`) + `"]}`); err != nil {
+				return err
+			}
+		}
 	}
 	// The ID-tagged WHOSPOTSME form is available to every JSON client.
 	if c.server.whoSpotsMeAvailable() {

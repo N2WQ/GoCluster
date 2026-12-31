@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `3704002679502a39`
+- Source fingerprint: `fe1fd84a247b6c0d`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -12,10 +12,10 @@
 | Package | Directory | Go files | Test files |
 |---|---|---:|---:|
 | `dxcluster/commands` | `commands` | 16 | 28 |
-| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 257 |
+| `dxcluster/internal/cluster` | `internal/cluster` | 69 | 258 |
 | `dxcluster/peer` | `peer` | 69 | 150 |
 | `dxcluster/spot` | `spot` | 50 | 93 |
-| `dxcluster/telnet` | `telnet` | 97 | 212 |
+| `dxcluster/telnet` | `telnet` | 98 | 213 |
 
 ## In-Scope Package Edges
 
@@ -429,6 +429,7 @@ Test files:
 - `internal/cluster/peer_spot_admission_test.go`
 - `internal/cluster/prop_capture_dx_test.go`
 - `internal/cluster/prop_capture_test.go`
+- `internal/cluster/prop_clock_qualification_test.go`
 - `internal/cluster/prop_prior_feeds_runtime_test.go`
 - `internal/cluster/prop_report_rooted_test.go`
 - `internal/cluster/prop_report_scheduler_test.go`
@@ -955,6 +956,7 @@ Source files:
 - `telnet/session_notices.go`
 - `telnet/session_profile.go`
 - `telnet/show_prop.go`
+- `telnet/show_prop_clock.go`
 - `telnet/ve7cc_format.go`
 - `telnet/ve7cc_history.go`
 - `telnet/ve7cc_session.go`
@@ -1155,6 +1157,7 @@ Test files:
 - `telnet/shared_ssid_test.go`
 - `telnet/show_hold_command_test.go`
 - `telnet/show_hold_delivery_test.go`
+- `telnet/show_prop_clock_test.go`
 - `telnet/show_prop_test.go`
 - `telnet/shutdown_replacement_test.go`
 - `telnet/solar_command_test.go`
@@ -1181,6 +1184,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0470](../decisions/ADR-0470-propagation-clock.md) | Accepted | 2026-12-31 | telnet, JSON, web console | `area:telnet, path:internal/cluster, path:telnet` |
 | [ADR-0468](../decisions/ADR-0468-pskreporter-identity.md) | Accepted | 2026-12-31 | PSKReporter MQTT identity | `path:internal/cluster` |
 | [ADR-0466](../decisions/ADR-0466-cw-established-call.md) | Accepted | 2026-12-30 | call-correction, config, replay, release assets | `path:internal/cluster` |
 | [ADR-0465](../decisions/ADR-0465-sondaml-160m-outlook.md) | Accepted | 2026-12-30 | pathreliability, SHOW PROP, Path Predictions | `path:telnet` |

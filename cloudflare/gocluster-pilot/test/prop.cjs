@@ -1,4 +1,4 @@
-// Spot-card 24-hour outlook against a simulated node (ADR-0427). Only the
+// Spot-card clock and legacy strip against a simulated node. Only the
 // network peer is simulated; the shipped page, session and drawer run as is.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -17,26 +17,42 @@ before(async () => {
 after(async () => { await browser?.close(); });
 
 const CLASSES = ["HIGH", "MEDIUM", "LOW", "UNLIKELY", "CLOSED"];
+const fullBands = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"];
+const golden = JSON.parse(readFileSync(path.join(__dirname, "../../../telnet/testdata/prop_clock.golden.json"), "utf8"));
 
 // The peer answers each SHOW PROP ID request unless it is told to hold.
-async function livePage(t, { prop = true, viewport = { width: 1400, height: 1000 } } = {}) {
-  const page = await browser.newPage({ viewport });
+async function livePage(t, { prop = true, viewport = { width: 1400, height: 1000 }, bands, rules = [], hasTouch = false } = {}) {
+  const page = await browser.newPage({ viewport, hasTouch });
   t.after(() => page.close());
   page.setDefaultTimeout(7000);
   await page.goto(site);
-  await page.evaluate(({ prop, classes }) => {
+  if (bands) await page.clock.setFixedTime(new Date("2026-12-31T23:18:00Z"));
+  await page.evaluate(async ({ prop, classes, bands, rules }) => {
     window.connect = timeouts => {
-      const peer = window.peer = { sent: [], held: [], hold: false, reply: null, grid: "FN20", revision: 0 };
+      const peer = window.peer = { sent: [], held: [], hold: false, reply: null, grid: "FN20", noise: "QUIET", revision: 0 };
+      if (bands) {
+        peer.body = () => ({
+          v: 1, start: String(BigInt(Math.floor(Date.now() / 3600000)) * 3600000000000n), horizon: 24,
+          bands: bands.map(band => ({ band, status: "ready", eff: "HMLUCHMLUCHMLUCHMLUCHMLU", rx: "M".repeat(24), tx: "L".repeat(24) })),
+        });
+        peer.reply = id => ["prop", id, peer.body()];
+      }
       const session = new GCP.Session({
         timeouts,
         emit(event, data) { cluster.onSession(session, event, data); },
         parseYaml: JSON.parse,
         send(text) {
           if (text.startsWith("GET YAML CONFIG SCHEMA 7 ID ")) {
-            const go = { include_beacons: "DEFAULT", allow_wwv: "DEFAULT", allow_wcy: "DEFAULT", allow_announce: "DEFAULT", allow_self: "DEFAULT", allow_toxic: "DEFAULT", rules: [] };
+            const go = { include_beacons: "DEFAULT", allow_wwv: "DEFAULT", allow_wcy: "DEFAULT", allow_announce: "DEFAULT", allow_self: "DEFAULT", allow_toxic: "DEFAULT", rules };
             const reply = { schema_version: 7, revision: String(++peer.revision), request_id: text.split(" ").at(-1),
-              configuration: { settings: { dialect: "go", grid: peer.grid, noise_class: "QUIET" }, filters: { go } } };
-            queueMicrotask(() => session.onYaml(JSON.stringify(reply)));
+              configuration: { settings: { dialect: "go", grid: peer.grid, noise_class: peer.noise }, filters: { go } } };
+            if (peer.failRead) {
+              delete reply.configuration;
+              reply.error = { code: "read_failed", message: "Profile read failed" };
+            }
+            const finish = () => session.onYaml(JSON.stringify(reply));
+            if (peer.pauseRead) peer.finish = finish;
+            else queueMicrotask(finish);
             return;
           }
           if (!text.startsWith("SHOW PROP ")) return;
@@ -59,12 +75,15 @@ async function livePage(t, { prop = true, viewport = { width: 1400, height: 1000
       session.mode = "json";
       cluster.session = session;
       cluster.loginCall = "TEST-1";
-      session.onHello(["hello", 1, { login: "TEST-1", ...(prop ? { prop: true } : {}) }]);
+      peer.hello = supported => session.onHello(["hello", 1, { login: "TEST-1", ...(prop ? { prop: true } : {}),
+        ...(supported ? { propClock: { v: 1, bands: supported } } : {}) }]);
+      peer.hello(bands);
       return session;
     };
     window.connect();
+    if (bands) await cluster.refreshConfig();
     set({ connectOpen: false });
-  }, { prop, classes: CLASSES });
+  }, { prop, classes: CLASSES, bands, rules });
   await feedSpots(page);
   return page;
 }
@@ -251,6 +270,14 @@ test("timeout, error records and an unadvertised node show no strip", async t =>
   await page.waitForFunction(() => peer.sent.length === 1);
   await page.locator(".spot-dr .prop").waitFor({ state: "detached" });
 
+  await closeDrawer(page);
+  await page.evaluate(() => { peer.reply = id => ["prop", id, { status: "ready", hours: [], rows: [] }]; });
+  await select(page, "JA1AAA");
+  await page.waitForFunction(() => peer.sent.length === 2 && !cluster.propBusy);
+  await page.locator(".spot-dr .sd-hist").waitFor();
+  assert.equal(await page.locator(".spot-dr .prop-clock, .spot-dr .prop").count(), 0);
+  assert.equal(await page.evaluate(() => cluster.propCache.size), 0);
+
   const old = await livePage(t, { prop: false });
   await select(old, "JA1AAA");
   await old.locator(".spot-dr").waitFor();
@@ -277,4 +304,307 @@ test("a reconnect rejects the pending request and the strip fits a 320 px drawer
     return { scroll: row.scrollWidth, client: row.clientWidth };
   });
   assert.ok(fit.scroll <= fit.client, `strip overflows: ${JSON.stringify(fit)}`);
+});
+
+const face = page => page.locator(".spot-dr .prop-clock svg.pc-face");
+const cell = (page, band, h) => face(page).locator(`path.pc-cell[data-band="${band}"][data-hour="${h}"]`);
+const detail = page => page.locator(".spot-dr .pc-detail");
+const sent = page => page.evaluate(() => peer.sent);
+const clockSpot = (page, id, dxGrid, band = "20m", mode = "CW") => page.evaluate(({ id, dxGrid, band, mode }) => {
+  set({ selSpot: { ...cluster.sample.find(s => s.dxCall === "JA1AAA"), id, dxGrid, band, mode }, drawer: "spot" });
+}, { id, dxGrid, band, mode });
+
+test("the Go wire golden keeps midnight missing, 01 closed and 23 directional, without caching a partial", async t => {
+  const page = await livePage(t, { bands: ["160m", "20m"] });
+  await page.evaluate(record => { peer.reply = id => [record[0], id, record[2]]; }, golden);
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  assert.match((await sent(page))[0], /^SHOW PROP FN42 ALL CW ID P-[0-9A-Z-]+$/);
+  assert.equal(await face(page).locator(".pc-cell").count(), 48);
+  const directions = page.locator(".prop-clock .seg button");
+  assert.deepEqual(await directions.allTextContents(), ["Two-way", "I hear them", "They hear me"]);
+  for (const [i, classes] of [["high", "closed"], ["medium", "low"], ["low", "unlikely"]].entries()) {
+    await directions.nth(i).click();
+    for (const [h, label] of [[23, classes[0]], [0, "insufficient"], [1, classes[1]]]) {
+      await cell(page, "20m", h).and(page.locator(".p-" + label)).waitFor();
+    }
+  }
+  assert.equal((await sent(page)).length, 1);
+  await face(page).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.match(await detail(page).innerText(), /20m · 00–01 UTC/);
+  assert.match(await detail(page).innerText(), /01-01 · Tomorrow/);
+  assert.match(await detail(page).innerText(), /Not rated/);
+  await page.keyboard.press("ArrowRight");
+  assert.match(await detail(page).innerText(), /20m · 01–02 UTC/);
+  assert.match(await detail(page).innerText(), /Poor/);
+  await page.keyboard.press("ArrowRight");
+  assert.match(await detail(page).innerText(), /Outside forecast/);
+  await page.keyboard.press("Escape");
+  assert.match(await detail(page).innerText(), /20m · 23–00 UTC/);
+  await page.keyboard.press("ArrowDown");
+  assert.match(await detail(page).innerText(), /Forecast busy/);
+  await closeDrawer(page);
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  assert.equal((await sent(page)).length, 2);
+});
+
+test("all ten physical rings survive a 20m-only filter and band focus, alongside existing actions at 320px", async t => {
+  const page = await livePage(t, { bands: [...fullBands].reverse(), rules: [{ slot: 1, action: "pass", expr: "BAND=20M" }],
+    viewport: { width: 320, height: 720 } });
+  await page.evaluate(() => set({ focusBand: "20m" }));
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  const geometry = await face(page).evaluate(svg => {
+    const { x, y, width, height } = svg.viewBox.baseVal;
+    const cx = x + width / 2, cy = y + height / 2;
+    const paths = [...svg.querySelectorAll("path.pc-cell")];
+    const centre = p => {
+      const rect = p.getBBox();
+      return [rect.x + rect.width / 2 - cx, rect.y + rect.height / 2 - cy];
+    };
+    const radii = paths.filter(p => p.dataset.hour === "12").map(p => [p.dataset.band, Math.hypot(...centre(p))]);
+    const quadrants = [0, 6, 12, 18].map(h => centre(paths.find(p => p.dataset.hour === String(h))));
+    const drawer = svg.closest(".dr-scroll");
+    return { unique: new Set(paths.map(p => p.dataset.band + "/" + p.dataset.hour)).size,
+      order: radii.sort((a, b) => a[1] - b[1]).map(r => r[0]), quadrants, overflow: drawer.scrollWidth - drawer.clientWidth };
+  });
+  assert.equal(geometry.unique, 240);
+  assert.deepEqual(geometry.order, fullBands);
+  for (const [i, [x, y]] of geometry.quadrants.entries()) {
+    assert.ok([-y, x, y, -x][i] > 0.95 * Math.hypot(x, y), "00 at top, moving clockwise");
+  }
+  assert.equal(geometry.overflow, 0);
+  await face(page).focus();
+  await page.keyboard.press("ArrowUp");
+  assert.match(await detail(page).innerText(), /17\s*m/);
+  await cell(page, "160m", 0).hover();
+  assert.match(await detail(page).innerText(), /160m · 00–01 UTC/);
+  await cell(page, "160m", 23).click();
+  assert.match(await detail(page).innerText(), /160m · 23–00 UTC/);
+  const drawer = page.locator(".spot-dr");
+  const visible = (await drawer.innerText()).toLowerCase();
+  for (const text of ["LOCAL DEMO ONE", "Heard by", "Source", "Grid", "Other reports you received", "Hide JA1AAA", "SH DX JA1AAA 10"]) {
+    assert.ok(visible.includes(text.toLowerCase()), text);
+  }
+  await drawer.getByRole("button", { name: "Watch", exact: true }).click();
+  await drawer.getByRole("button", { name: "Unwatch", exact: true }).click();
+  assert.equal((await sent(page)).length, 1);
+});
+
+test("clock cells use the Path fills and edges in all themes and retain text under forced colours", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  for (const ui of ["light", "dark"]) for (const contrast of ["normal", "high"]) {
+    const differences = await page.evaluate(({ ui, contrast }) => {
+      Object.assign(document.documentElement.dataset, { ui, contrast });
+      return ["high", "medium", "low", "unlikely", "closed"].filter(name => {
+        const cell = getComputedStyle(document.querySelector(".pc-cell.p-" + name));
+        const swatch = getComputedStyle(document.querySelector(".pc-legend .sw.p-" + name));
+        return cell.fill !== swatch.backgroundColor || cell.stroke !== swatch.borderColor ||
+          (cell.strokeDasharray !== "none") !== (name === "closed");
+      });
+    }, { ui, contrast });
+    assert.deepEqual(differences, [], ui + " " + contrast);
+  }
+  await page.emulateMedia({ forcedColors: "active" });
+  const shapes = await page.locator(".pc-legend .sw").evaluateAll(elements => elements.map(el => {
+    const s = getComputedStyle(el);
+    return [s.backgroundColor, s.borderStyle, s.borderWidth].join("/");
+  }));
+  assert.equal(new Set(shapes).size, 6);
+  await face(page).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.match(await detail(page).innerText(), /Favorable/);
+  await page.keyboard.press("ArrowRight");
+  assert.match(await detail(page).innerText(), /Workable/);
+});
+
+test("cache spans bands for one mode and target, never an unsupported spot, grid change, noise change or weather expiry", async t => {
+  const page = await livePage(t, { bands: ["20m", "160m"] });
+  await select(page, "VK2BBB");
+  await page.locator(".spot-dr .sd-hist").waitFor();
+  assert.deepEqual(await sent(page), []);
+  for (const [id, band, mode, count] of [[100, "20m", "CW", 1], [101, "160m", "CW", 1], [102, "160m", "FT8", 2]]) {
+    await clockSpot(page, id, "FN42", band, mode);
+    await face(page).waitFor();
+    assert.equal((await sent(page)).length, count);
+    await closeDrawer(page);
+  }
+  assert.match((await sent(page))[1], / ALL FT8 ID /);
+  for (const [field, value] of [["grid", "FN21"], ["noise", "URBAN"]]) {
+    await page.evaluate(async ([field, value]) => { peer[field] = value; await cluster.refreshConfig(); }, [field, value]);
+    await select(page, "JA1AAA");
+    await face(page).waitFor();
+    await closeDrawer(page);
+  }
+  assert.equal((await sent(page)).length, 4);
+  await page.clock.setFixedTime(new Date("2026-12-31T23:30:00Z"));
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  assert.equal((await sent(page)).length, 5);
+});
+
+test("a cached selection overtakes the queue and a retired answer cannot repaint the clock", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  await clockSpot(page, 100, "FN42");
+  await face(page).waitFor();
+  await page.evaluate(() => { peer.hold = true; });
+  await clockSpot(page, 101, "JN18");
+  await page.waitForFunction(() => peer.held.length === 1);
+  await clockSpot(page, 102, "JO22");
+  await page.waitForFunction(() => !!cluster.propQueued);
+  await clockSpot(page, 103, "FN42");
+  await face(page).waitFor();
+  await page.evaluate(() => {
+    peer.reply = id => ["prop", id, null, { code: "unavailable" }];
+    peer.held.shift()();
+  });
+  await page.waitForFunction(() => !cluster.propBusy);
+  assert.deepEqual((await sent(page)).map(c => c.split(" ")[2]), ["FN42", "JN18"]);
+  assert.ok(await face(page).isVisible());
+});
+
+test("a held forecast cannot repopulate a profile changed away and back, or outlive its weather window in cache", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  await page.evaluate(() => { peer.hold = true; });
+  await select(page, "JA1AAA");
+  await page.waitForFunction(() => peer.held.length === 1);
+  await closeDrawer(page);
+  await page.evaluate(async () => {
+    peer.grid = "FN31";
+    await cluster.refreshConfig();
+    peer.grid = "FN20";
+    await cluster.refreshConfig();
+    peer.held.shift()();
+  });
+  await page.waitForFunction(() => !cluster.propBusy);
+  await select(page, "JA1AAA");
+  await page.waitForFunction(() => peer.held.length === 1);
+  await page.clock.setFixedTime(new Date("2026-12-31T23:30:01Z"));
+  await page.evaluate(() => { peer.hold = false; peer.held.shift()(); });
+  await page.waitForFunction(() => !cluster.propBusy);
+  await closeDrawer(page);
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  assert.equal((await sent(page)).length, 3);
+});
+
+test("an unsupported spot never substitutes CW for UNKNOWN or sends a request for 6m", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  await page.evaluate(() => {
+    peer.reply = id => ["prop", id, null, { code: "bad_mode", message: "Unsupported mode" }];
+  });
+  await clockSpot(page, 100, "JO22", "6m");
+  await page.locator(".spot-dr .sd-hist").waitFor();
+  await closeDrawer(page);
+  await clockSpot(page, 101, "JO22", "20m", "UNKNOWN");
+  await page.waitForFunction(() => peer.sent.length && !cluster.propBusy);
+  assert.deepEqual((await sent(page)).map(line => line.split(" ID ")[0]), ["SHOW PROP JO22 ALL UNKNOWN"]);
+  assert.equal(await face(page).count(), 0);
+  assert.ok(await page.locator(".spot-dr .sd-hist").isVisible());
+});
+
+test("a failed profile read after a change suppresses the old forecast until confirmed", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  await page.evaluate(() => {
+    peer.failRead = true;
+    cluster.session.onJsonLine(JSON.stringify(["notice", "config-changed", "Grid updated"]));
+  });
+  await page.waitForFunction(() => cluster.cfgError);
+  await face(page).waitFor({ state: "detached" });
+  await page.evaluate(async () => { peer.failRead = false; peer.grid = "FN31"; await cluster.refreshConfig(); });
+  await face(page).waitFor();
+  assert.equal((await sent(page)).length, 2);
+});
+
+test("same socket renegotiation cannot use a profile read owned by the previous hello", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  await page.evaluate(schemas => {
+    peer.pauseRead = true;
+    cluster.refreshConfig().catch(() => {});
+    const session = cluster.session;
+    session.feed('["notice","json-off",""]\n');
+    session.feed("JSON ON 1\n");
+    peer.hello(["160m", "20m"]);
+    for (const schema of schemas) session.feed(JSON.stringify(schema) + "\n");
+    peer.body = () => ({ v: 1, start: "1798758000000000000", horizon: 24, bands: ["160m", "20m"].map(band =>
+      ({ band, status: "ready", eff: "H".repeat(24), rx: "M".repeat(24), tx: "L".repeat(24) })) });
+    peer.finish();
+  }, capture.filter(record => record[0] === "schema"));
+  await page.waitForFunction(() => peer.revision >= 3);
+  assert.equal((await sent(page)).length, 1);
+  assert.equal(await face(page).count(), 0);
+  await page.evaluate(() => { peer.pauseRead = false; peer.finish(); });
+  await face(page).waitFor();
+  assert.equal(await face(page).locator(".pc-cell").count(), 48);
+  assert.equal((await sent(page)).length, 2);
+});
+
+test("invalid windows, shapes and inconsistent rows leave the drawer usable without caching or falling back", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  for (const fault of ["date", "duplicate", "class", "direction", "horizon", "old", "empty"]) {
+    await page.evaluate(fault => {
+      peer.reply = id => {
+        const body = peer.body();
+        if (fault === "date") body.start = "1798758000000000001";
+        if (fault === "duplicate") body.bands[1].band = "160m";
+        if (fault === "class") body.bands[0].eff = "?".repeat(24);
+        if (fault === "direction") body.bands[1].tx = "-".repeat(24);
+        if (fault === "horizon") body.horizon = 1;
+        if (fault === "old") return ["prop", id, { hours: [{ h: 23, eff: "HIGH" }] }];
+        if (fault === "empty") for (const row of body.bands) row.eff = row.rx = row.tx = "-".repeat(24);
+        return ["prop", id, body];
+      };
+    }, fault);
+    const count = (await sent(page)).length;
+    await select(page, "JA1AAA");
+    await page.waitForFunction(n => peer.sent.length > n && !cluster.propBusy, count);
+    await page.locator(".spot-dr .sd-hist").waitFor();
+    assert.equal(await face(page).count(), 0, fault);
+    assert.equal(await strip(page).count(), 0, fault);
+    assert.equal((await sent(page)).length, count + 1, fault);
+    await closeDrawer(page);
+  }
+});
+
+test("touch controls and an open snapshot follow UTC without polling or recycling yesterday", async t => {
+  const page = await livePage(t, { bands: fullBands, hasTouch: true, viewport: { width: 320, height: 800 } });
+  await select(page, "JA1AAA");
+  await face(page).waitFor();
+  await cell(page, "10m", 6).tap();
+  assert.match(await detail(page).innerText(), /10m · 06–07 UTC/);
+  await page.getByRole("button", { name: "Inner band" }).tap();
+  await page.getByRole("button", { name: "Next hour" }).tap();
+  assert.match(await detail(page).innerText(), /12m · 07–08 UTC/);
+  await page.locator(".pc-step").getByText("Now").tap();
+  await page.clock.setFixedTime(new Date("2026-12-31T23:30:00Z"));
+  await page.getByText(/Earlier forecast/).waitFor();
+  await page.clock.setFixedTime(new Date("2027-01-01T00:03:00Z"));
+  await page.waitForFunction(() => document.querySelector(".pc-detail").innerText.includes("00–01 UTC"));
+  assert.match(await detail(page).innerText(), /01-01 · Today/);
+  await cell(page, "20m", 23).and(page.locator(".p-insufficient")).waitFor();
+  await page.clock.setFixedTime(new Date("2027-01-01T23:01:00Z"));
+  await page.getByText(/Forecast expired/).waitFor();
+  assert.equal(await face(page).locator(".p-insufficient").count(), 240);
+  assert.equal((await sent(page)).length, 1);
+});
+
+test("ready all-band cache is bounded and evicts the oldest target", async t => {
+  const page = await livePage(t, { bands: fullBands });
+  const result = await page.evaluate(async () => {
+    const ask = n => cluster.prop({ dxGrid: "FN" + String(n).padStart(2, "0"), mode: "CW", band: "20m" });
+    for (let n = 0; n < 65; n++) await ask(n);
+    await ask(64);
+    await ask(0);
+    return [cluster.propCache.size, peer.sent.length, peer.sent.at(-1).split(" ")[2]];
+  });
+  assert.deepEqual(result, [64, 66, "FN00"]);
 });

@@ -176,6 +176,27 @@ the band), `unavailable` or `bad_id` and never end the session. A text session g
 ["prop","P-2",null,{"code":"bad_mode","message":"Unsupported mode for SHOW PROP: ZZZ"}]
 ```
 
+<a id="propagation-clock"></a>
+
+**Propagation clock**
+
+When hello also includes `"propClock":{"v":1,"bands":["160m","20m"]}`
+(example subset), JSON clients can request all advertised bands together
+with `SHOW PROP <call|prefix|grid> ALL [mode] ID <id>`. The ID, error codes,
+CW default, per-band voice normalization and FIFO delivery follow the
+single-band command. The new selector applies only to the ID form.
+
+A success is one `["prop","<id>",{...}]` line. The body has `v: 1`,
+`start` (UTC hour boundary as Unix nanoseconds in a string), `horizon`
+(1 to 24 hours from that boundary) and `bands` (one row per advertised
+band, up to ten). Each row has `band`, `status` as above and three
+24-character strings, `eff`, `rx` and `tx`. Index 0 means 00 UTC and index
+23 means 23 UTC, regardless of the starting hour. H, M, L, U and C mean
+HIGH, MEDIUM, LOW, UNLIKELY and CLOSED. A hyphen marks a missing hour
+or one outside the window. A partial reply may include usable bands.
+Match the request ID, verify the window and discard results when the
+session or station settings change. See the [midnight example](testdata/prop_clock.golden.json).
+
 A JSON client can ask for the whole WHOSPOTSME summary as a record with
 `WHOSPOTSME ID <id>`, when `hello` carries `"whospotsme":true`. The form
 applies when the second-to-last word is `ID`; `WHOSPOTSME ID` alone is the text

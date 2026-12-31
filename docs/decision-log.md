@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0470 | Propagation clock on the spot card | Accepted | 2026-12-31 | telnet, JSON, web console | ADR-0427 strip on clock-capable nodes | none | [ADR-0470](decisions/ADR-0470-propagation-clock.md) |
 | ADR-0469 | Check release coverage before updating main | Accepted | 2026-12-31 | Release coverage and Git hooks | extends ADR-0433 and ADR-0467 | none | [ADR-0469](decisions/ADR-0469-main-release-coverage.md) |
 | ADR-0468 | PSKReporter client identity | Accepted | 2026-12-31 | PSKReporter MQTT identity | extends ADR-0364 | none | [ADR-0468](decisions/ADR-0468-pskreporter-identity.md) |
 | ADR-0467 | Check whitespace before updating main | Accepted | 2026-12-30 | workflow, Git hooks | extends ADR-0409 and ADR-0413 | none | [ADR-0467](decisions/ADR-0467-main-whitespace.md) |
@@ -68,7 +69,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0430 | Keep the Openings continent across band changes | Accepted | 2026-12-18 | Browser console navigation | none | none | [ADR-0430](decisions/ADR-0430-openings-continent-focus.md) |
 | ADR-0429 | Retire the standalone console Band Map | Accepted | 2026-12-17 | Browser console | ADR-0397, ADR-0428 horizontal map indicator | none | [ADR-0429](decisions/ADR-0429-console-band-map-retirement.md) |
 | ADR-0428 | WHOSPOTSME machine record and web console display | Accepted | 2026-12-17 | telnet, commands, WHOSPOTSME, JSON, web console | none | ADR-0429 horizontal map indicator; ADR-0440 D8 at zero countries; ADR-0442 narrow collapsed-rail row | [ADR-0428](decisions/ADR-0428-whospotsme-machine-record-and-console.md) |
-| ADR-0427 | SHOW PROP grid output and machine outlook record | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | ADR-0187; ADR-0172 glyph-column and REL clauses | none | [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md) |
+| ADR-0427 | SHOW PROP grid output and machine outlook record | Accepted | 2026-12-17 | telnet, SHOW PROP, JSON, web console | ADR-0187; ADR-0172 glyph-column and REL clauses | ADR-0470 (clock-capable nodes) | [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md) |
 | ADR-0426 | SHOW PROP per-input space-weather projection | Accepted | 2026-12-17 | path reliability, SHOW PROP, SondaML | ADR-0393 SHOW PROP request-time weather clause | none | [ADR-0426](decisions/ADR-0426-show-prop-projected-space-weather.md) |
 | ADR-0425 | Bounded flood event summaries | Accepted | 2026-12-16 | shared ingest, logging | none | none | [ADR-0425](decisions/ADR-0425-flood-event-log.md) |
 | ADR-0424 | Share daily release admission across both schedulers | Accepted | 2026-12-16 | release tooling | extends ADR-0420 and ADR-0422 | none | [ADR-0424](decisions/ADR-0424-dual-release-scheduling.md) |

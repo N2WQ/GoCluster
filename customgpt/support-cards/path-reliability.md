@@ -182,8 +182,11 @@ inspect user-visible diagnostics:
   cell is the merged path class glyph and `.` is a closed hour. With one band,
   `Both` is the merged path, `Hear` the target-to-user leg after `SET NOISE`,
   and `Heard` the user-to-target leg. Every hour is shown; p50 is not. The web
-  console shows the same outlook as a 24-hour strip on a spot's card when the
-  node advertises it (ADR-0427).
+  console shows the propagation clock on supported-band spots when both
+  ends support it (ADR-0470). Every node-supported HF band appears, even
+  when filtered out. Older combinations with outlook support keep the
+  single-band strip (ADR-0427). Check grid, mode, band, connection and
+  node capability before diagnosing a missing clock.
 - `SHOW PROP` rows assume current space weather relaxes toward typical levels
   at historically measured rates. It does not forecast new storms. When
   weather feeds are late, its current-hour row can differ from live spot

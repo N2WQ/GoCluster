@@ -918,8 +918,18 @@ Hear = you hear them, Heard = they hear you
 - A band still computing shows its status message on its row.
 - Bucket p50 is intentionally not shown; sufficient bucket p50 remains
   authoritative for live spot glyphs.
-- The web console shows the same outlook as a 24-hour strip on a spot's card.
-  See [ADR-0427](decisions/ADR-0427-show-prop-grid-and-machine-record.md).
+- Open a spot on a supported band to compare the same station and mode on
+  every supported HF band. The **Propagation clock** runs clockwise from
+  midnight UTC at the top. Rings run from 160 m inside to 10 m outside
+  with the spotted band outlined. Spot filters do not remove rings.
+  Select an hour to see its date and both directions. The Path tile above
+  the clock retains the spot's original rating. A dashed outline means
+  closed. Dots mean there is no rating for that hour.
+- Both the node and web console must support the clock. Older combinations
+  with outlook support keep the single-band strip. See the
+  [console guide](../cloudflare/gocluster-pilot/README.md#read-the-spot-card-outlook).
+
+
 ## Logs And Health
 
 System logs, propagation logs, optional dropped-call logs, and file-only event

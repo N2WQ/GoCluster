@@ -36,13 +36,14 @@ const (
 )
 
 // showPropCommand is one parsed request. id is set only for the machine form,
-// which requires one band and a JSON session.
+// which requires a physical band or the ALL clock selector and a JSON session.
 type showPropCommand struct {
 	target  string
 	band    string
 	mode    string
 	id      string
 	machine bool
+	clock   bool
 }
 
 type showPropTarget struct {
@@ -93,7 +94,14 @@ func (s *Server) handleShowPropCommand(client *Client, line string) (string, []b
 		}
 		outlook, err := s.buildShowPropOutlook(client, cmd)
 		if err.code != "" {
-			return "", renderShowPropError(cmd.id, err), true
+			record := renderShowPropError(cmd.id, err)
+			if cmd.clock && len(record) > maxShowPropRecordBytes {
+				record = renderShowPropError(cmd.id, showPropError{"unavailable", "Propagation clock error too large."})
+			}
+			return "", record, true
+		}
+		if cmd.clock {
+			return "", renderPropClock(cmd.id, outlook, s.pathPredictor.Config()), true
 		}
 		return "", renderShowPropRecord(cmd.id, outlook, s.pathPredictor.Config()), true
 	}
@@ -142,6 +150,9 @@ func (s *Server) buildShowPropOutlook(client *Client, cmd showPropCommand) (show
 
 	target, ok := s.resolveShowPropTarget(cmd.target)
 	if !ok {
+		if cmd.clock {
+			return showPropOutlook{}, showPropError{"bad_target", "Could not resolve target grid."}
+		}
 		return showPropOutlook{}, showPropError{"bad_target", fmt.Sprintf("Could not resolve target grid for %s.\n", strings.TrimSpace(cmd.target))}
 	}
 	bands, errMsg := showPropBands(cmd.band, cfg)
@@ -151,6 +162,15 @@ func (s *Server) buildShowPropOutlook(client *Client, cmd showPropCommand) (show
 	modeRaw := strutil.NormalizeUpper(cmd.mode)
 	if modeRaw == "" {
 		modeRaw = "CW"
+	}
+	// Preflight before inference. Do not expand the operator's mode list
+	// into a clock error: extra threshold names have no aggregate byte cap.
+	if cmd.clock {
+		for _, band := range bands {
+			if _, ok := normalizeShowPropModeForBand(modeRaw, band, cfg); !ok {
+				return showPropOutlook{}, showPropError{"bad_mode", "Unsupported mode for propagation clock."}
+			}
+		}
 	}
 	now := s.now()
 	noiseClass := strutil.NormalizeUpper(state.noiseClass)
@@ -240,7 +260,7 @@ func parseShowPropCommand(line string) (showPropCommand, bool, showPropError) {
 	return cmd, true, showPropError{}
 }
 
-// parseShowPropMachineArgs parses `<target> <band> [mode]` with fixed
+// parseShowPropMachineArgs parses `<target> <band|ALL> [mode]` with fixed
 // positions. A malformed ID is reported before any other error.
 func parseShowPropMachineArgs(args []string, id string) (showPropCommand, bool, showPropError) {
 	if !validShowPropID(id) {
@@ -250,12 +270,15 @@ func parseShowPropMachineArgs(args []string, id string) (showPropCommand, bool, 
 	if len(args) > 3 {
 		return cmd, true, showPropError{"bad_mode", showPropMachineUsage}
 	}
-	if !spot.IsValidBand(args[1]) {
+	cmd.clock = strings.EqualFold(args[1], "ALL")
+	if !cmd.clock && !spot.IsValidBand(args[1]) {
 		return cmd, true, showPropError{"bad_band", "Unsupported SHOW PROP band: " + args[1]}
 	}
-	cmd.band = spot.NormalizeBand(args[1])
+	if !cmd.clock {
+		cmd.band = spot.NormalizeBand(args[1])
+	}
 	if len(args) == 3 {
-		if spot.IsValidBand(args[2]) {
+		if spot.IsValidBand(args[2]) || (cmd.clock && strings.EqualFold(args[2], "ALL")) {
 			return cmd, true, showPropError{"bad_mode", showPropMachineUsage}
 		}
 		cmd.mode = args[2]
