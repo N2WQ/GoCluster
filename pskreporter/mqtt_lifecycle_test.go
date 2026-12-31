@@ -137,7 +137,7 @@ func TestMQTTSubscriptionRecovery(t *testing.T) {
 	peers := make(chan net.Conn)
 	client.start(t.Context(), func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return mqttTestPipe(ctx, peers)
-	}, nil)
+	}, nil, "test")
 	t.Cleanup(client.Stop)
 
 	first := mqttTestAccept(t, peers)
@@ -185,7 +185,7 @@ func TestMQTTSubscriptionRecovery(t *testing.T) {
 
 func TestMQTTFallsBackAfterHandshakeTimeout(t *testing.T) {
 	client := mqttTestClient()
-	opts := client.mqttOptions()
+	opts := client.mqttOptions(mqttClientID("G0CLTR-1", time.Now()))
 	opts.SetConnectTimeout(500 * time.Millisecond)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -204,6 +204,9 @@ func TestMQTTFallsBackAfterHandshakeTimeout(t *testing.T) {
 	}
 	mqttTestClosed(t, first) // Withhold CONNACK for the entire first deadline.
 	second, legacy := mqttTestConnectPacket(t, peers)
+	if initial.ClientIdentifier != opts.ClientID || legacy.ClientIdentifier != opts.ClientID {
+		t.Fatal("protocol fallback changed client ID")
+	}
 	if legacy.ProtocolVersion != 3 {
 		t.Fatalf("fallback protocol = %d, want 3", legacy.ProtocolVersion)
 	}
@@ -242,7 +245,7 @@ func TestMQTTStopWhilePending(t *testing.T) {
 				}
 				return mqttTestPipe(ctx, peers)
 			}
-			client.start(t.Context(), dial, nil)
+			client.start(t.Context(), dial, nil, "test")
 			t.Cleanup(client.Stop)
 			if phase == "dial" || phase == "backoff" {
 				select {
@@ -280,7 +283,7 @@ func TestMQTTModeReceipt(t *testing.T) {
 	peers := make(chan net.Conn)
 	client.start(t.Context(), func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return mqttTestPipe(ctx, peers)
-	}, nil)
+	}, nil, "test")
 	t.Cleanup(client.Stop)
 	broker := mqttTestAccept(t, peers)
 	if err := mqttTestAck(broker, mqttTestSubscribe(t, broker), 0); err != nil {
@@ -344,7 +347,7 @@ func TestMQTTCountersSurviveSessionRetirement(t *testing.T) {
 	peers := make(chan net.Conn)
 	client.start(t.Context(), func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return mqttTestPipe(ctx, peers)
-	}, nil)
+	}, nil, "test")
 	t.Cleanup(client.Stop)
 	var previous uint64
 	for range 3 {

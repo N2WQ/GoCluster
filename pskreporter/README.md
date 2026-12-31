@@ -66,6 +66,12 @@ For the operator-facing summary, see [`../README.md`](../README.md). For path sc
 
 ## Connection and health
 
+Give each running node a distinct `server.node_id` in `app.yaml`. The broker
+sees this ID, including the SSID, plus the feed start time in milliseconds.
+Reconnects reuse the same MQTT identity. Copies with the same ID starting
+in the same millisecond can still repeatedly disconnect each other.
+See [client identity](../docs/decisions/ADR-0468-pskreporter-identity.md).
+
 The optional feed starts in the background. If connection or subscription
 fails, PSKReporter retires the attempt and retries with jittered backoff.
 Repeated failures increase the delay up to a one-minute cap. Both ordinary

@@ -1703,7 +1703,7 @@ func (r *clusterRuntime) connectPSKReporterFeed() {
 	})
 	name := ingestSourceName(r.cfg.PSKReporter.Name, "PSKReporter")
 	endpoint := r.pskrClient.Endpoint()
-	r.pskrClient.Start(r.ctx, func(err error) {
+	r.pskrClient.StartForNode(r.ctx, r.cfg.Server.NodeID, func(err error) {
 		r.logIngestConnectionEvent(name, "failed", endpoint, err.Error(), "disconnected")
 	})
 }

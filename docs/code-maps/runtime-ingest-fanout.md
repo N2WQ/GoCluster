@@ -2,7 +2,7 @@
 # Code Map: Runtime Ingest And Fanout
 
 - Map ID: `runtime-ingest-fanout`
-- Source fingerprint: `b5b07c5b17e40224`
+- Source fingerprint: `3704002679502a39`
 - Generated from: `docs/code-maps/manifest.json`
 - Regenerate: `go run ./cmd/codemap generate -map runtime-ingest-fanout`
 - Check: `go run ./cmd/codemap check -map runtime-ingest-fanout`
@@ -1181,6 +1181,7 @@ Test files:
 
 | ADR | Status | Date | Area | Match |
 |---|---|---|---|---|
+| [ADR-0468](../decisions/ADR-0468-pskreporter-identity.md) | Accepted | 2026-12-31 | PSKReporter MQTT identity | `path:internal/cluster` |
 | [ADR-0466](../decisions/ADR-0466-cw-established-call.md) | Accepted | 2026-12-30 | call-correction, config, replay, release assets | `path:internal/cluster` |
 | [ADR-0465](../decisions/ADR-0465-sondaml-160m-outlook.md) | Accepted | 2026-12-30 | pathreliability, SHOW PROP, Path Predictions | `path:telnet` |
 | [ADR-0462](../decisions/ADR-0462-peer-copies-share-one-flood-charge.md) | Accepted | 2026-12-28 | Shared ingest, peer spots, diagnostics | `area:peer, path:internal/cluster, path:peer` |

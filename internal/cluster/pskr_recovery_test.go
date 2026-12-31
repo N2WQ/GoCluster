@@ -5,6 +5,7 @@ import (
 	"net"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -54,9 +55,12 @@ func TestPSKReporterRuntimeRecoversBothRoutes(t *testing.T) {
 	if r.pskrClient != nil {
 		t.Fatal("disabled PSKReporter created a client")
 	}
-	cfg.PSKReporter = config.PSKReporterConfig{Enabled: true, Broker: "127.0.0.1", Port: address.Port, Topic: "s5/recovery", Workers: 1}
+	cfg.Server.NodeID = "G0CLTR-7"
+	cfg.PSKReporter = config.PSKReporterConfig{Name: "PSKReporter", Enabled: true, Broker: "127.0.0.1", Port: address.Port, Topic: "s5/recovery", Workers: 1}
 	t.Cleanup(r.stopPSKReporterFeed)
+	beforeStart := time.Now().UnixMilli()
 	r.connectPSKReporterFeed()
+	afterStart := time.Now().UnixMilli()
 	client := r.pskrClient
 	if client == nil {
 		t.Fatal("enabled PSKReporter did not start")
@@ -101,6 +105,11 @@ func TestPSKReporterRuntimeRecoversBothRoutes(t *testing.T) {
 		t.Fatal("retired feed reported ready or sent an unexpected duplicate spot")
 	}
 	result, err := broker.Close()
+	suffix, found := strings.CutPrefix(result.ClientID, "G0CLTR-7-")
+	started, parseErr := strconv.ParseInt(suffix, 36, 64)
+	if !found || parseErr != nil || started < beforeStart || started > afterStart {
+		t.Fatalf("unexpected MQTT client ID %q", result.ClientID)
+	}
 	if err != nil || result.Connections != 1 || result.Subscriptions != 1 || result.Published != 2 || !result.ClientClosed {
 		t.Fatalf("unexpected broker recovery/retirement result: %+v, %v", result, err)
 	}

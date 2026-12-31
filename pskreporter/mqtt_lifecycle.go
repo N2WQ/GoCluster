@@ -2,6 +2,7 @@ package pskreporter
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,8 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/url"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,10 +51,41 @@ type mqttDial func(context.Context, string, string) (net.Conn, error)
 // reportFailure, when present, receives rate-limited diagnostics and must
 // return promptly.
 func (c *Client) Start(ctx context.Context, reportFailure func(error)) {
-	c.start(ctx, proxy.Dial, reportFailure)
+	c.StartForNode(ctx, "", reportFailure)
 }
 
-func (c *Client) start(ctx context.Context, dial mqttDial, reportFailure func(error)) {
+// StartForNode starts the feed with the cluster identity visible to the broker.
+// Keep the same ID across retries and protocol fallback for this client.
+func (c *Client) StartForNode(ctx context.Context, nodeID string, reportFailure func(error)) {
+	c.start(ctx, proxy.Dial, reportFailure, mqttClientID(nodeID, time.Now()))
+}
+
+// MQTT strings have a two-byte length. Escape before measuring, but avoid
+// expanding unbounded input. QueryEscape reserves both marker prefixes and
+// escapes literal + and #. The broker also rejects + used to encode spaces.
+func mqttClientID(nodeID string, started time.Time) string {
+	const maxBytes = 65535
+	suffix := "-" + strconv.FormatInt(started.UnixMilli(), 36)
+	if nodeID == "" {
+		return "!empty" + suffix
+	}
+	if len(nodeID) <= maxBytes-len(suffix) {
+		encoded := strings.ReplaceAll(url.QueryEscape(nodeID), "+", "%20")
+		if len(encoded) <= maxBytes-len(suffix) {
+			return encoded + suffix
+		}
+	}
+	// Preserve differences beyond the wire limit instead of truncating the ID.
+	h := sha256.New()
+	for len(nodeID) > 0 {
+		n := min(len(nodeID), 4096)
+		h.Write([]byte(nodeID[:n]))
+		nodeID = nodeID[n:]
+	}
+	return fmt.Sprintf("!sha256-%x%s", h.Sum(nil), suffix)
+}
+
+func (c *Client) start(ctx context.Context, dial mqttDial, reportFailure func(error), clientID string) {
 	c.lifecycle.mu.Lock()
 	defer c.lifecycle.mu.Unlock()
 	if c.lifecycle.done != nil || c.lifecycle.stopped {
@@ -65,7 +99,7 @@ func (c *Client) start(ctx context.Context, dial mqttDial, reportFailure func(er
 	go func() {
 		defer close(done)
 		defer cancel()
-		c.runMQTT(ctx, dial, reportFailure)
+		c.runMQTT(ctx, dial, reportFailure, clientID)
 		c.closeOutput()
 	}()
 }
@@ -112,10 +146,10 @@ func (c *Client) IsConnected() bool {
 	return ready
 }
 
-func (c *Client) mqttOptions() mqtt.ClientOptions {
+func (c *Client) mqttOptions(clientID string) mqtt.ClientOptions {
 	opts := mqtt.NewClientOptions()
 	opts.AddBroker("tcp://" + c.Endpoint())
-	opts.SetClientID(fmt.Sprintf("gocluster-%d", time.Now().UTC().Unix()))
+	opts.SetClientID(clientID)
 	opts.SetKeepAlive(60 * time.Second)
 	opts.SetPingTimeout(10 * time.Second)
 	opts.SetConnectTimeout(mqttConnectTimeout)
@@ -142,8 +176,8 @@ func (c *Client) mqttOptions() mqtt.ClientOptions {
 	return *opts
 }
 
-func (c *Client) runMQTT(ctx context.Context, dial mqttDial, reportFailure func(error)) {
-	opts := c.mqttOptions()
+func (c *Client) runMQTT(ctx context.Context, dial mqttDial, reportFailure func(error), clientID string) {
+	opts := c.mqttOptions(clientID)
 	delay := mqttRetryInitial
 	var lastFailureLog time.Time
 	for ctx.Err() == nil {

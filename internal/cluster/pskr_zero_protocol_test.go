@@ -125,6 +125,7 @@ func pskrZeroJoin(done <-chan struct{}) error {
 }
 
 type pskrZeroBrokerResult struct {
+	ClientID                              string
 	Connections, Subscriptions, Published int
 	Disconnected                          bool
 	Unsubscribed, ClientClosed            bool
@@ -232,9 +233,11 @@ func (b *pskrZeroBroker) serve() error {
 	if err != nil {
 		return fmt.Errorf("MQTT CONNECT: %w", err)
 	}
-	if _, ok := packet.(*packets.ConnectPacket); !ok {
+	connect, ok := packet.(*packets.ConnectPacket)
+	if !ok {
 		return fmt.Errorf("MQTT requires CONNECT, got %T", packet)
 	}
+	b.runResult.ClientID = connect.ClientIdentifier
 	if err := packets.NewControlPacket(packets.Connack).Write(conn); err != nil {
 		return err
 	}
