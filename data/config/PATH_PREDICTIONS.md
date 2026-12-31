@@ -258,7 +258,23 @@ receives, independent of the routes included.
 reports. With path reliability and SondaML enabled, `SHOW PROP JO22` shows
 160m first, followed by the configured 80m–10m bands. The mode defaults to
 CW. To see just 160m, try `SHOW PROP JO22 160m CW` or `SHOW PROP JO22 160m FT8`.
-The web console uses the same single-band outlook on a spot's card.
+
+### Compare bands on the propagation clock
+
+In the live web console, select a DX callsign on a supported band. The
+[clock in spot details](../../cloudflare/gocluster-pilot/README.md#read-the-spot-card-outlook)
+uses the spotted mode and compares every band the node forecasts, including
+bands hidden by filters. The default is ten rings from 160 m inside to
+10 m outside. Hour 00 UTC is at the top. Select a cell to see the date,
+hour and both directions. The clock uses the Path colours, with a dashed
+outline for closed and a dotted outline for no rating.
+
+The Path rating above it describes the original spot and can include live
+evidence. The clock uses the model alone. Older nodes and consoles with
+outlook support show only the spotted band. See
+[ADR-0470](../../docs/decisions/ADR-0470-propagation-clock.md).
+
+### Read the SHOW PROP text table
 
 Columns start at the current UTC hour and cover the configured horizon
 (24 hours by default). With one band, `Hear` shows how well you might hear

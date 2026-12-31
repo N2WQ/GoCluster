@@ -39,12 +39,32 @@ const SHOW = "MODE=CW,LSB,USB,UNKNOWN,RTTY,MSK144,PSK31,SSTV AND SOURCE=HUMAN,SK
     old[0][1].count = old.filter(r => r[0] === "h").length;
     await page.evaluate(async ({ records, old, rules }) => {
       const feed = record => session.onJsonLine(JSON.stringify(record));
+      // Illustrative two-way ratings, indexed by UTC hour from midnight.
+      const outlook = {
+        "160m": "UULLLUUCCCCCCCCCCCCCCCUU",
+        "80m":  "LLMMMMMLUCCCCCCCCCCCUULL",
+        "60m":  "MMMHHHMMUCCCCCCCCCCULLMM",
+        "40m":  "MHHHHHHMLUCCCCCCCCULLMMM",
+        "30m":  "LMMHHMMLLUUULLMMLLLLMMMM",
+        "20m":  "ULLLUUCCCCULMMHHHHHHMMLL",
+        "17m":  "CCCCCCCCCCULMHHHHHMMMLUC",
+        "15m":  "CCCCCCCCCCULMHHHHHMMLUCC",
+        "12m":  "CCCCCCCCCCCULMMHHMLLUCCC",
+        "10m":  "CCCCCCCCCCCCULLMMLUCCCCC",
+      };
       const session = new GCP.Session({
         emit(event, data) { cluster.onSession(session, event, data); },
         parseYaml: JSON.parse,
         send(command) {
           queueMicrotask(() => {
             if (command.startsWith("SH DX")) old.forEach(feed);
+            else if (command.startsWith("SHOW PROP ")) {
+              const start = String(BigInt(Math.floor(Date.now() / 3600000)) * 3600000000000n);
+              const bands = Object.entries(outlook).map(([band, eff]) => ({
+                band, status: "ready", eff, rx: eff, tx: eff,
+              }));
+              feed(["prop", command.split(" ").at(-1), { v: 1, start, horizon: 24, bands }]);
+            }
             else if (command.startsWith("GET YAML")) session.onYaml(JSON.stringify({
               schema_version: 7, request_id: command.split(" ").at(-1), revision: "1",
               configuration: { settings: { dialect: "go", grid: "FN31", noise_class: "SUBURBAN", dedupe_policy: "MED", path_min_observation_count: 5, solar_summary_minutes: 60, cw_speed: true }, filters: { go: {
@@ -62,7 +82,10 @@ const SHOW = "MODE=CW,LSB,USB,UNKNOWN,RTTY,MSK144,PSK31,SSTV AND SOURCE=HUMAN,SK
       cluster.loginCall = "K1ABC-9";
       cluster.presets = ["CONTEST", "EVERYDAY", "LOWBANDS"].map(name => ({ name, dialect: "go" })); cluster.presetsLoaded = true;
       set({ connectOpen: false });
-      records.filter(r => r[0] !== "s").forEach(feed);
+      for (const r of records) {
+        if (r[0] === "hello") Object.assign(r[2], { prop: true, propClock: { v: 1, bands: Object.keys(outlook) } });
+        if (r[0] !== "s") feed(r);
+      }
       cluster.refreshConfig();
       // Each spot arrives at its own time, so ages are real.
       const clock = Date.now;
@@ -152,13 +175,15 @@ const SHOW = "MODE=CW,LSB,USB,UNKNOWN,RTTY,MSK144,PSK31,SSTV AND SOURCE=HUMAN,SK
       await settle(d.page); await d.shoot();
     },
     async spotDetails() {
-      const d = await drawer("console-spot-drawer", 865, {}, page => page.evaluate(() => {
+      const d = await drawer("console-spot-drawer", 1540, {}, page => page.evaluate(() => {
         // A skimmer spot of a rated path with other reports to list.
         const count = new Map(); for (const s of S.spots) count.set(s.dxCall, (count.get(s.dxCall) || 0) + 1);
         const s = S.spots.filter(s => s.automated && s.mode === "CW" && s.path === "MEDIUM" && s.conf === "P" && s.dxCont !== "NA").sort((a, b) => count.get(b.dxCall) - count.get(a.dxCall))[0];
         set({ selSpot: s, drawer: "spot" });
       }));
+      await d.panel.locator(".pc-face").waitFor();
       await d.shoot();
+      await save("console-propagation-clock", d.panel.locator(".prop-clock").screenshot());
     },
     async filters() { await (await drawer("console-filters", 734, { drawer: "filters", filterTab: "rules" })).shoot(); },
     async applyReview() {

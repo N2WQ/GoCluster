@@ -310,7 +310,12 @@ Reopen the spot to refresh an older forecast. Complete results are reused
 until the next :00 or :30 UTC boundary for the same target, mode and
 station settings. The node uses the spot's grid or, if missing, its callsign.
 
-Earlier nodes with outlook support show the original single-band strip.
+[See the illustrated clock and full spot drawer](https://www.n2wq.com/start/web-console/#details).
+If you see the original single-band strip, reload the page and reconnect.
+Check that the running node and console both support the clock. Upgrading
+the Worker alone leaves the cluster executable unchanged. No new YAML
+setting is needed for an existing working outlook.
+
 Replay, unsupported modes and nodes without outlook support show neither.
 See [ADR-0470](../../docs/decisions/ADR-0470-propagation-clock.md).
 

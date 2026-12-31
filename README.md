@@ -631,6 +631,17 @@ The web console shows the same summary as a "Heard in" chip, an ear on DX
 calls whose country heard you on that band, and a Heard me block in the
 single-band Openings rail.
 
+In the [live web console](https://ui.n2wq.com/), open a supported HF spot
+to see the [propagation clock](https://www.n2wq.com/start/web-console/#propagation-clock).
+Each ring is a band. Follow one ring clockwise to find a later opening,
+or compare the rings at one UTC hour. You can check both directions
+for the spotted mode, even on bands hidden by your filters.
+
+<img src="cloudflare/gocluster-site/site/assets/guide/console-propagation-clock.webp" width="342" alt="Sample propagation clock for SP7QRH with 30 m outlined and a workable two-way forecast at 14 UTC.">
+
+The clock needs both the updated node and console. Older versions with
+forecast support show only the spotted band.
+
 With your grid set, try `SHOW PROP JO22` for an hourly CW outlook or
 `SHOW PROP JO22 20m FT8` for a single band. [SondaML FR](https://www.n2wq.com/sondaml/)
 uses the route and space weather even when there are no live reports.

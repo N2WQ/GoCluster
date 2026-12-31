@@ -186,7 +186,10 @@ inspect user-visible diagnostics:
   ends support it (ADR-0470). Every node-supported HF band appears, even
   when filtered out. Older combinations with outlook support keep the
   single-band strip (ADR-0427). Check grid, mode, band, connection and
-  node capability before diagnosing a missing clock.
+  node capability before diagnosing a missing clock. Reload and reconnect
+  after both upgrades. A working outlook needs no extra YAML setting.
+  The clock’s dashed outline means closed and a dotted one means no rating.
+  The text command uses a dot for closed. [See the example](https://www.n2wq.com/start/web-console/#propagation-clock).
 - `SHOW PROP` rows assume current space weather relaxes toward typical levels
   at historically measured rates. It does not forecast new storms. When
   weather feeds are late, its current-hour row can differ from live spot

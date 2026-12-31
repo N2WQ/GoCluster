@@ -420,7 +420,7 @@ func buildHelpCatalog(dialect string, dedupeHelp DedupeHelpConfig, whoSpotsMeHel
 	}
 
 	showPropLines := helpEntryLines(
-		"SHOW PROP - Show point-to-point propagation outlook.",
+		"SHOW PROP - Path outlook. Open a spot in the web console for the clock.",
 		[]string{"SHOW PROP <call|prefix|grid> [band] [mode]"},
 		[]string{"SH PROP", "SHOW/PROP", "SH/PROP"},
 		[]string{

@@ -925,9 +925,15 @@ Hear = you hear them, Heard = they hear you
   Select an hour to see its date and both directions. The Path tile above
   the clock retains the spot's original rating. A dashed outline means
   closed. Dots mean there is no rating for that hour.
-- Both the node and web console must support the clock. Older combinations
-  with outlook support keep the single-band strip. See the
-  [console guide](../cloudflare/gocluster-pilot/README.md#read-the-spot-card-outlook).
+- **If the old strip still appears**, check the running server build with
+  `SHOW BUILD`. Publishing the console alone leaves the server unchanged.
+  Upgrade both components, reload the page and reconnect in Live. A working
+  single-band outlook needs no new YAML settings. The [JSON greeting](../telnet/README.md#propagation-clock)
+  advertises `propClock` version 1 and the node’s band list.
+- **If there is no forecast**, check the station grid, the spot’s band and
+  mode, and whether the node offers `SHOW PROP`. Replay has no forecast.
+  See the [illustrated guide](https://www.n2wq.com/start/web-console/#propagation-clock)
+  and [console reference](../cloudflare/gocluster-pilot/README.md#read-the-spot-card-outlook).
 
 
 ## Logs And Health

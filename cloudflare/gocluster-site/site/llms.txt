@@ -13,6 +13,7 @@ Key facts:
 ## Docs
 - [Get started](https://www.n2wq.com/start/): choose browser, telnet or logger
 - [Web console guide](https://www.n2wq.com/start/web-console/): step-by-step use of ui.n2wq.com: login, reading spots, filters, presets
+- [Propagation clock](https://www.n2wq.com/start/web-console/#propagation-clock): open a supported spot in Live to compare the spotted mode across all forecast bands by UTC hour, including filtered bands. Updated consoles and nodes show both directions. Earlier versions with outlook support show the spotted band only.
 - [Telnet guide](https://www.n2wq.com/start/telnet/): enabling telnet on Windows/Mac/Linux, logging in, first commands, filters
 - [Connect](https://www.n2wq.com/connect/): host, port, logger guides, troubleshooting
 - [Command reference](https://www.n2wq.com/commands/): every command grouped by scope (lookup, this connection, saved per login, shared across SSIDs, sent to everyone) and marked GO, CC or both; rule fields; the complete HELP text

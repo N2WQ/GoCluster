@@ -2676,7 +2676,7 @@ def help_route_contract(key, dialect):
                      "  Numeric SSIDs are ignored for own-call features.", ("SH OWN",)),
         "SHOW DXCC": ("SHOW DXCC - Look up DXCC/ADIF and zones.", ("SHOW DXCC <prefix|callsign>",),
                       "  Returns other prefixes for the same country when available.", ("SH DXCC",)),
-        "SHOW PROP": ("SHOW PROP - Show point-to-point propagation outlook.",
+        "SHOW PROP": ("SHOW PROP - Path outlook. Open a spot in the web console for the clock.",
                       ("SHOW PROP <call|prefix|grid> [band] [mode]",),
                       "  With a band, Hear is you hearing them and Heard is them hearing you.", ("SH PROP", "SHOW/PROP", "SH/PROP")),
         "SHOW HOLD": ("SHOW HOLD - Show read-pause status.", ("SHOW HOLD",),
