@@ -579,6 +579,14 @@ select.txt { appearance: auto; }
 .set-body { padding: 4px 18px 28px; display: flex; flex-direction: column; gap: 6px; }
 .sgroup { display: flex; flex-direction: column; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
 .sgroup:last-child { border-bottom: 0; }
+.backup .field { gap: 10px; }
+.backup .lint, .restore-review { overflow-wrap: anywhere; }
+.restore-review { min-width: 0; }
+.restore-review table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-s); }
+.restore-review th, .restore-review td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+.restore-review th { color: var(--muted); font-weight: 600; }
+.restore-review td { font-family: var(--mono); }
+.restore-review td:last-child { font-weight: 700; background: var(--sunken); }
 .sgroup h3 { font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); display: flex; gap: 8px; align-items: baseline; }
 .sgroup h3 .small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .field { display: flex; flex-direction: column; gap: 6px; }

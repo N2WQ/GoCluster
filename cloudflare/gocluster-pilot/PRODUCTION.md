@@ -83,7 +83,7 @@ $testDeps = Join-Path ([System.IO.Path]::GetTempPath()) "gocluster-worker-tests"
 npm install --prefix $testDeps miniflare@5.20261123.0-beta ws@8.21.0 playwright-core@1.56.1
 $env:NODE_PATH = Join-Path $testDeps "node_modules"
 $env:CHROMIUM_CHANNEL = "msedge"
-node --test test/filters.cjs test/responsive.cjs test/whospotsme.cjs test/replay.cjs
+node --test test/backup.cjs test/filters.cjs test/responsive.cjs test/whospotsme.cjs test/replay.cjs
 ```
 
 For browser recovery, run `node --test test/responsive.cjs` with the browser

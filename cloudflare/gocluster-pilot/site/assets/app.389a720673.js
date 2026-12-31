@@ -1648,9 +1648,58 @@ const GCP = (() => {
   const SETTING_FIELD = { dialect: "dialect", grid: "grid", noise: "noise_class", dedupe: "dedupe_policy", pathSamples: "path_min_observation_count", solar: "solar_summary_minutes", cwSpeed: "cw_speed" };
 
   // One upload = one message: header, ---, body, ... and nothing after the terminator.
-  function uploadText(header, body) {
+  function uploadText(header, body, configSource) {
     const lines = yamlBlock(body);
+    if (configSource !== undefined) {
+      lines.push("configuration:" + configSource);
+      if (new TextEncoder().encode(lines.join("\n") + "\n").length > CONFIG_LIMIT) throw new Error("This backup exceeds the node’s configuration size limit.");
+    }
     return [header, "---", ...lines, "..."].join("\n");
+  }
+  const CONFIG_LIMIT = 262144;
+  // Select the original YAML value using the bundled parser's node boundaries.
+  // Rebuilding it from the editor would lose CC, and even a JS number round
+  // trip can silently change a 64-bit country value. Never replay the GET.
+  function backupDocument(text) {
+    const invalid = new Error("Choose a complete GoCluster backup saved with Save backup or Copy configuration (schema 7).");
+    const spans = new WeakMap();
+    let depth = 0, start;
+    function listener(event, node) {
+      if (event === "open") {
+        if (++depth > 24) throw invalid;
+        if (depth === 2) start = node.position;
+        return;
+      }
+      if (node.anchor != null || node.kind === "scalar" && [null, "<<", "__proto__"].includes(node.result)) throw invalid;
+      if (depth-- === 2 && node.kind === "mapping") spans.set(node.result, [start, node.position]);
+    }
+    let doc;
+    try { doc = jsyaml.load(text, { schema: jsyaml.CORE_SCHEMA, listener }); }
+    catch { throw invalid; }
+    const cfg = doc?.configuration, span = spans.get(cfg), info = doc?.status?.session;
+    if (doc?.resource !== "CONFIG" || doc.schema_version !== 7 || !span || !info ||
+        typeof doc.revision !== "string" || typeof doc.request_id !== "string" ||
+        typeof info.callsign !== "string" || !/^[A-Z0-9/-]{1,32}$/.test(info.callsign) ||
+        typeof info.temporary_defaults !== "boolean" || typeof cfg.settings?.grid !== "string" ||
+        !cfg.filters?.cc || Object.keys(doc).some(k => !["schema_version", "resource", "request_id", "revision", "configuration", "status"].includes(k))) throw invalid;
+    const source = text.slice(...span).trimEnd();
+    if (!/^\s/.test(source) || /^(?:---|\.\.\.)\s*$/m.test(source) || /\r(?!\n)/.test(source)) throw invalid;
+    const view = configFromDoc(doc);
+    return { source, call: info.callsign, grid: cfg.settings.grid, count: view.rules.length, revision: view.revision,
+      temporary: info.temporary_defaults, unsaved: info.unsaved_changes === true };
+  }
+
+  // Compare the entire writable readback, ignoring key order, formatting and
+  // read-only status. Keep exact scalar spelling for integers outside JS range.
+  function sameBackup(expected, actual) {
+    if (expected.source === actual.source) return true;
+    const canonical = backup => {
+      const { configuration } = jsyaml.load("configuration:" + backup.source, { schema: jsyaml.FAILSAFE_SCHEMA });
+      // A complete pre-CW-speed schema 7 document restores this switch to off.
+      if (backup === expected) configuration.settings.cw_speed ??= "false";
+      return jsyaml.dump(configuration, { sortKeys: true });
+    };
+    return canonical(expected) === canonical(actual);
   }
   function getText(resource, id) { return `GET YAML ${resource} SCHEMA 7 ID ${id}`; }
   // rules: [{slot, action, expr}] replaces every slot; omit to leave rules alone.
@@ -1983,6 +2032,12 @@ const GCP = (() => {
       const requestId = newRequestId("get");
       return this.requestYaml(getText(resource, requestId), { requestId, verb: "GET", resource });
     }
+    configRequest(verb, backup, revision) {
+      const requestId = newRequestId(verb === "PUT" ? "put" : "check");
+      const body = { schema_version: 7, request_id: requestId, if_revision: revision };
+      const text = uploadText(`${verb} YAML CONFIG SCHEMA 7`, body, backup.source);
+      return this.requestYaml(text, { requestId, verb, resource: "CONFIG" });
+    }
     patchFilter(args) {
       const requestId = newRequestId("flt");
       return this.requestYaml(patchFilterText({ ...args, requestId }), { requestId, verb: "PATCH", resource: "FILTER" });
@@ -2068,7 +2123,18 @@ const GCP = (() => {
         entry.reject(Object.assign(new Error(`Unexpected schema_version ${doc.schema_version}`), { code: "schema", doc, text }));
         return;
       }
-      if (entry.verb !== "GET") {
+      if (doc.request_id !== entry.requestId) {
+        entry.reject(new Error("Missing or incorrect YAML reply ID."));
+        return;
+      }
+      if (entry.verb === "VALIDATE" || entry.verb === "PUT") {
+        const r = doc.result, applying = entry.verb === "PUT";
+        if (doc.resource !== "CONFIG" || typeof doc.revision !== "string" || !doc.revision ||
+            r?.operation !== entry.verb || r.valid !== true || r.applied !== applying || r.persisted !== applying) {
+          entry.reject(new Error("Unexpected configuration confirmation from the node."));
+          return;
+        }
+      } else if (entry.verb !== "GET") {
         const r = doc.result || {};
         if (!(r.valid && r.applied)) {
           entry.reject(Object.assign(new Error("The node did not apply the change."), { code: "not-applied", doc, text, verb: entry.verb }));
@@ -2140,7 +2206,7 @@ const GCP = (() => {
     }
   }
 
-  return { Session, splitLines, cleanText, nsToMs, decodeSpot, decodeStation, indexOf, configFromDoc, patchFilterText, patchSettingsText, getText, uploadText, newRequestId, PATTERNS, ACK, NEGOTIATE, SWITCH_FIELD, SETTING_FIELD };
+  return { Session, splitLines, cleanText, nsToMs, decodeSpot, decodeStation, indexOf, configFromDoc, patchFilterText, patchSettingsText, getText, uploadText, newRequestId, PATTERNS, ACK, NEGOTIATE, SWITCH_FIELD, SETTING_FIELD, CONFIG_LIMIT, backupDocument, sameBackup };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = GCP;
@@ -2289,7 +2355,7 @@ const CONN = (() => {
 
     get baseCall() { return baseCallOf(this.loginCall); }
     get live() { return this.mode === "live" && this.phase === "live" && this.session && !this.session.closed; }
-    get canWrite() { return this.live && !!this.cfg && !this.writing && !this.profileRead; }
+    get canWrite() { return this.live && !!this.cfg && !this.writing && !this.profileRead && !this.checkingBackup; }
 
     snapshot() {
       const c = this.cfg;
@@ -2450,6 +2516,7 @@ const CONN = (() => {
       this.emit("reset");
     }
     clearConnectionViews() {
+      this.checkingBackup = false;
       clearTimeout(this.refreshTimer);
       this.refreshTimer = null; this.refreshPending = false; this.refreshRetries = 0; this.profileRead = null; this.profileHello = null;
       this.buildVersion = "";
@@ -2466,7 +2533,8 @@ const CONN = (() => {
       if (session !== this.session || (this.mode === "live" && this.fatal)) return;
       switch (ev) {
         case "state": return this.onSessionState(d);
-        case "sent": return this.line("out", d);
+        // Keep whole backups (including private station information) out of the command log.
+        case "sent": return this.line("out", /^(PUT|VALIDATE) YAML CONFIG /.test(d) ? d.split("\n", 1)[0] : d);
         case "text":
           // Login can deliver the first presence notice before the JSON switch.
           if (session.mode === "text" && (session.state === "logging-in" || session.state === "negotiating")) this.observeLoggerPresence(d);
@@ -2733,14 +2801,14 @@ const CONN = (() => {
       this.scheduleProfileRefresh();
     }
     scheduleProfileRefresh() {
-      if (!this.refreshPending || !this.live || this.refreshTimer !== null || this.writing || this.profileRead) return;
+      if (!this.refreshPending || !this.live || this.refreshTimer !== null || this.writing || this.profileRead || this.checkingBackup) return;
       // Retain one invalidation through a read or a PATCH confirmation. The
       // node holds its response reservation until the writer flushes it.
       const session = this.session;
       this.refreshTimer = setTimeout(async () => {
         if (session !== this.session) return;
         this.refreshTimer = null;
-        if (!this.live || this.writing || this.profileRead) return;
+        if (!this.live || this.writing || this.profileRead || this.checkingBackup) return;
         this.refreshPending = false;
         try { await this.refreshConfig(session); }
         catch (error) {
@@ -2752,12 +2820,71 @@ const CONN = (() => {
       }, 700);
     }
     configYaml() { return this.cfgDoc || "Not loaded yet. Connect Live to read GET YAML CONFIG SCHEMA 7."; }
+    // A file belongs to a single review. The destination always comes from
+    // this live session. Never treat a file's revision as permission to write.
+    async prepareBackup(session, incoming) {
+      this.guardWrite();
+      if (session !== this.session) throw new Error("Connection changed. Start again.");
+      const hello = session.hello;
+      this.checkingBackup = true;
+      this.changed();
+      try {
+        await this.refreshConfig(session);
+        if (session !== this.session || !this.live) throw new Error("Reconnect and start again.");
+        const text = this.cfgDoc, current = GCP.backupDocument(text);
+        // The node can normalize a typed portable call (e.g. strip /P).
+        if (current.call !== hello?.login || hello !== session.hello) throw new Error("The profile does not match this login. Reconnect and try again.");
+        if (incoming) {
+          if (current.temporary) throw new Error("The node is using temporary defaults. Your saved profile is protected. Contact the node operator.");
+          // VALIDATE reports the node's revision but does not enforce if_revision.
+          const { doc } = await session.configRequest("VALIDATE", incoming);
+          if (doc.revision !== current.revision) {
+            this.refreshSoon();
+            throw new Error("Your profile changed. Choose the file again to review the latest settings.");
+          }
+        }
+        if (session !== this.session || hello !== session.hello || !this.live || current.revision !== this.cfg?.revision || this.refreshPending) {
+          throw new Error("The connection or profile changed. Please try again.");
+        }
+        return { session, hello, current, text, incoming };
+      } finally {
+        if (session === this.session) {
+          this.checkingBackup = false;
+          this.changed();
+          this.scheduleProfileRefresh();
+        }
+      }
+    }
+    async restoreBackup({ session, hello, current, incoming }) {
+      this.guardWrite(current.revision);
+      if (session !== this.session || hello !== session.hello || hello.login !== current.call || this.cfgError || this.refreshPending ||
+          this.cfg.session.temporary_defaults || this.profileHello !== session.hello) throw new Error("Your login or profile changed. Choose the file again.");
+      return this.write("restore", async () => {
+        let receipt;
+        try {
+          receipt = (await session.configRequest("PUT", incoming, current.revision)).doc;
+        } catch (e) {
+          if (e.doc?.error || e.code === "timeout" || e.code === "disconnected") throw e;
+          this.refreshSoon();
+          throw new Error("Restore could not be confirmed. Reload your profile before trying again.");
+        }
+        try {
+          await this.refreshConfig(session);
+          if (session === this.session && session.hello === hello && this.live) {
+            const saved = GCP.backupDocument(this.cfgDoc);
+            if (saved.revision === receipt.revision && saved.call === current.call && !saved.unsaved &&
+                !saved.temporary && GCP.sameBackup(incoming, saved)) return;
+          }
+        } catch { /* PUT already succeeded. Do not retry it after a failed GET. */ }
+        throw new Error("The node saved the backup, but the latest profile could not be verified. Reload and check it before restoring again.");
+      });
+    }
     guardWrite(baseRev) {
       if (this.mode === "replay") throw new Error(READ_ONLY);
       if (!this.live) throw new Error("Not connected. Reconnect, then try again.");
       if (!this.cfg) throw new Error("Your profile has not loaded yet.");
       if (this.writing) throw new Error("Another change is still being saved.");
-      if (this.profileRead) throw new Error("The profile is refreshing. Try again when it finishes.");
+      if (this.profileRead || this.checkingBackup) throw new Error("The profile is refreshing. Try again when it finishes.");
       if (baseRev && baseRev !== this.cfg.revision) throw Object.assign(new Error("The node's configuration changed after you started editing. Review the latest version first."), { code: "revision_conflict" });
     }
     async write(kind, fn) {
@@ -4216,6 +4343,7 @@ function FiltersDrawer() {
   return html`<aside class="drawer left" role="dialog" aria-label="Filters">
     <header class="dr-head">
       <div><h2>Filters</h2><div class="muted small" title=${snap.conn.configLoaded ? `Revision ${snap.revision}` : undefined}>${snap.conn.configLoaded ? `Applied on ${snap.nodeCall} for ${snap.loginCall}` : snap.conn.mode === "replay" ? "Replay carries no filter profile" : "Your rules load after you connect"}</div></div>
+      <button type="button" class="link sm" onClick=${() => set({ drawer: "settings" })}>Backup & restore</button>
       <button type="button" class="icon-btn" aria-label="Close filters" onClick=${() => set({ drawer: null })}><${Icon} name="close" /></button>
     </header>
     <nav class="tabs" role="tablist">
@@ -6410,6 +6538,121 @@ function ColumnEditor() {
   })}</ol>
   <button type="button" class="link sm" onClick=${() => setPrefs({ colOrder: DEFAULT_ORDER.slice(), colShow: {}, colWidths: {} })}>Reset columns</button>`;
 }
+function downloadBackup({ current, text }) {
+  if (current.temporary && !confirm("The node could not load your saved profile. Download temporary defaults instead?")) return;
+  const url = URL.createObjectURL(new Blob([text], { type: "application/yaml" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `GoCluster-${current.call.replaceAll("/", "-")}-${new Date().toISOString().slice(0, 10)}${current.temporary ? "-temporary" : current.unsaved ? "-unsaved" : ""}.yaml`;
+  document.body.append(a);
+  try { a.click(); }
+  finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+
+function RestoreReview({ review, busy, stale, cancel, restore }) {
+  const { current, incoming } = review;
+  const other = current.call !== incoming.call;
+  return html`<${ModalFrame} labelledBy="restore-title" onClose=${cancel} escape=${!busy}>
+    <div class="modal restore-review">
+      <header class="dr-head"><h2 id="restore-title">Restore this backup?</h2></header>
+      <div class="modal-body">
+        <table aria-label="Profile comparison">
+          <thead><tr><th></th><th scope="col">Current</th><th scope="col">Backup</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Callsign</th><td>${current.call}</td><td>${incoming.call}</td></tr>
+            <tr><th scope="row">Grid</th><td>${current.grid || "Automatic"}</td><td>${incoming.grid || "Automatic"}</td></tr>
+            <tr><th scope="row">GO rules</th><td>${current.count}</td><td>${incoming.count}</td></tr>
+          </tbody>
+        </table>
+        ${other && html`<div class="lint warn"><${Icon} name="warn" /><span>Different login. Check the grid before restoring this backup.</span></div>`}
+        ${incoming.temporary && html`<div class="lint warn">This file contains temporary defaults. The original saved profile was unavailable.</div>`}
+        ${incoming.unsaved && html`<div class="lint warn">This file includes changes that were live but unsaved.</div>`}
+        <div>This replaces both GO and CC filters and all station settings for <b>${current.call}</b>. Any logger using this login will see the changes too.</div>
+        ${current.unsaved && html`<div class="lint warn">Your current profile has unsaved changes. Save a backup first to keep them.</div>`}
+        ${!busy && stale ? html`<div class="lint error" role="alert">Your profile changed. Cancel and select the file again to review it.</div>`
+          : html`<button type="button" class="link" disabled=${!!busy} onClick=${() => downloadBackup(review)}>Save current backup first</button>`}
+      </div>
+      <footer class="modal-foot">
+        <button type="button" class="btn" disabled=${!!busy} onClick=${cancel}>Cancel</button>
+        <button type="button" class="btn primary" disabled=${!!busy || stale || !cluster.canWrite} onClick=${restore}>${busy || "Restore backup"}</button>
+      </footer>
+    </div>
+  <//>`;
+}
+
+function BackupSettings({ gridEdited }) {
+  const input = useRef(null), owner = useRef(null), picker = useRef(null);
+  const [busy, setBusy] = useState(""), [review, setReview] = useState(null);
+  const [error, setError] = useState(""), [message, setMessage] = useState("");
+  const session = cluster.session, edited = gridEdited || isDirty() || !!S.draft?.uncertainSubmission;
+  const available = cluster.canWrite && !busy && !edited;
+  // Closing the drawer or leaving this socket invalidates outstanding file
+  // reads and previews. A PUT already sent remains owned by Cluster.write.
+  useLayoutEffect(() => {
+    owner.current = session;
+    setReview(null); setBusy(""); setError(""); setMessage("");
+    return () => { owner.current = null; picker.current = null; };
+  }, [session]);
+  const active = () => session && session === owner.current && session === cluster.session && cluster.live;
+  const start = async file => {
+    if (!available || !active() || file && picker.current !== session) return;
+    setError(""); setMessage(""); setBusy(file ? "Checking backup…" : "Getting your profile…");
+    try {
+      let incoming;
+      if (file) {
+        if (!file.size || file.size > GCP.CONFIG_LIMIT) throw new Error("Choose a nonempty YAML backup up to 256 KB.");
+        let text;
+        try { text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()); }
+        catch { throw new Error("Could not read this file. Choose a UTF-8 YAML backup."); }
+        if (!active()) return;
+        incoming = GCP.backupDocument(text);
+      }
+      const checked = await cluster.prepareBackup(session, incoming);
+      if (!active()) return;
+      if (incoming) setReview(checked);
+      else downloadBackup(checked);
+    } catch (e) {
+      if (active()) setError(`${file ? "Nothing was restored." : "Could not save a backup."} ${e.message}`);
+    } finally { if (active()) setBusy(""); }
+  };
+  const stale = edited || review && (review.session !== session || review.current.revision !== cluster.cfg?.revision ||
+    review.hello !== session?.hello || !!cluster.cfgError || cluster.refreshPending || !cluster.live);
+  const restore = async () => {
+    if (!review || stale || !available || !active()) return;
+    setBusy("Restoring…");
+    try {
+      await cluster.restoreBackup(review);
+      if (active()) {
+        if (S.draft && !isDirty() && !S.draft.uncertainSubmission) discardDraft();
+        setMessage(`Filters and station settings restored for ${review.current.call}.`);
+      }
+    } catch (e) {
+      if (active()) setError(e.message);
+    } finally {
+      if (active()) { setBusy(""); setReview(null); }
+    }
+  };
+  return html`<section class="sgroup backup">
+    <h3>Backup & restore</h3>
+    <div class="field">
+      <p class="hint">Save both GO and CC filters and your station settings in one YAML file. Browser preferences and named presets stay separate.</p>
+      <div class="btn-row">
+        <button type="button" class="btn primary" disabled=${!available} onClick=${() => start()}><${Icon} name="download" size=${16} /> Save backup</button>
+        <button type="button" class="btn" disabled=${!available} onClick=${() => { picker.current = session; input.current.click(); }}><${Icon} name="undo" size=${16} /> Restore from file</button>
+        <input hidden type="file" ref=${input} accept=".yaml,.yml,.txt,application/yaml,text/yaml,text/plain" onChange=${e => {
+          const file = e.target.files[0];
+          e.target.value = "";
+          if (file) start(file);
+        }} />
+      </div>
+      ${edited && html`<p class="hint">Apply or discard filter edits and finish any grid edits first.</p>`}
+      ${cluster.cfg?.session.unsaved_changes && html`<p class="hint">A backup will include your unsaved live settings.</p>`}
+      ${error ? html`<div class="lint error" role="alert">${error}</div>` : (busy || message) && html`<div class="lint info" role="status">${busy || message}</div>`}
+    </div>
+    ${review && html`<${RestoreReview} review=${review} busy=${busy} stale=${stale} cancel=${() => { if (!busy) setReview(null); }} restore=${restore} />`}
+  </section>`;
+}
+
 function SettingsDrawer() {
   const snap = S.snap, st = snap.settings, c = snap.conn;
   const [grid, setGrid] = useState(st.grid);
@@ -6436,6 +6679,7 @@ function SettingsDrawer() {
       <button type="button" class="icon-btn" aria-label="Close settings" onClick=${() => set({ drawer: null })}><${Icon} name="close" /></button></header>
     <div class="dr-scroll set-body">
       ${why ? html`<div class="lint warn"><${Icon} name="info" size=${15} /><span>${why}</span>${c.phase !== "live" && c.mode !== "replay" ? html`<button type="button" class="link sm" onClick=${() => set({ connectOpen: true })}>Connect</button>` : null}</div>` : null}
+      <${BackupSettings} gridEdited=${grid !== st.grid} />
       <section class="sgroup">
         <h3>Readability <span class="muted small">this browser</span></h3>
         <div class="field"><span class="flabel">Theme</span><${Seg} label="Theme" value=${S.prefs.theme} onChange=${v => setPrefs({ theme: v })} options=${[["system", "System"], ["light", "Light"], ["dark", "Dark"]]} /></div>
@@ -6536,12 +6780,12 @@ function SettingsDrawer() {
         <div class="field row"><div><span class="flabel">Command dialect</span><p class="hint">${!c.configLoaded ? "Shown after your profile loads." : c.activeDialect === "go" ? "GO is active, so numbered rules and every console command work. Your native CC filters are kept and not changed here." : `This login uses ${c.activeDialect.toUpperCase()}. The console edits GO rules; switching keeps your CC filters and is saved for ${snap.loginCall}.`}</p></div>
           ${c.configLoaded ? (c.activeDialect === "go" ? html`<span class="badge ok">GO</span>` : html`<button type="button" class="btn" disabled=${!can} onClick=${() => patch({ dialect: "go" }, "Switched this login to GO. Your CC filters are kept.")}>Switch to GO</button>`) : null}</div>
         <div class="field">
-          <span class="flabel">Backup</span>
+          <span class="flabel">Configuration YAML</span>
           <div class="btn-row"><button type="button" class="btn" disabled=${!c.configLoaded} onClick=${() => setYamlOpen(!yamlOpen)}><${Icon} name="code" size=${15} /> ${yamlOpen ? "Hide" : "Show"} configuration</button>
             <button type="button" class="btn ghost" disabled=${!c.configLoaded} onClick=${() => copyText(cluster.configYaml(), "Configuration copied")}><${Icon} name="copy" size=${15} /> Copy</button>
             <button type="button" class="btn ghost" disabled=${!can} onClick=${() => cluster.refreshConfig().then(() => toast("Profile reloaded from the node."), e => toast(e.message, "error"))}><${Icon} name="undo" size=${15} /> Reload</button></div>
           ${yamlOpen ? html`<pre class="sends">${cluster.configYaml()}</pre>` : null}
-          <p class="hint">The schema 7 document exactly as GET YAML CONFIG SCHEMA 7 returned it${c.configLoaded ? `, revision ${snap.revision}` : ""}. Keep it to restore both filter banks and your settings.</p>
+          <p class="hint">The full schema 7 document from the latest profile read${c.configLoaded ? `, revision ${snap.revision}` : ""}. Reload refreshes this view from the node.</p>
         </div>
         <div class="field"><button type="button" class="btn ghost danger" onClick=${() => { try { for (const k of ["gcui.prefs", "gcui.login", "gcui.hist"]) localStorage.removeItem(k); } catch (e) { /* ignore */ } location.reload(); }}>Forget this browser's display settings</button>
           <p class="hint">Clears theme, columns, watch list, saved login and console history here. Nothing on the node changes.</p></div>
@@ -6756,7 +7000,7 @@ function ConnectionBanner() {
     acts = [["Switch to GO", () => cluster.switchToGo().then(() => toast("Switched to GO."), e => toast(e.message, "error"))]];
   } else if (c.needsReview) {
     kind = "warn";
-    body = html`A change was not confirmed before the connection dropped. Nothing was resent. Your profile has been reloaded from the node; check it before trying again.`;
+    body = html`A change could not be confirmed. Nothing was resent. Reload your profile in Settings → Advanced and check it before trying again.`;
     acts = [["Dismiss", () => { cluster.needsReview = false; cluster.changed(); }]];
   } else return null;
   return html`<div class=${"conn-banner " + kind} role=${kind === "error" ? "alert" : "status"}>
@@ -6924,7 +7168,10 @@ function useDrawerOverlay(name) {
     // Keep an in-progress edit focused when a docked drawer becomes an overlay.
     const focused = document.activeElement;
     if (drawer.contains(focused)) focused.scrollIntoView({ block: "nearest", inline: "nearest" });
-    else if (!S.connectOpen && !S.postOpen) drawer.querySelector(".dr-head button")?.focus();
+    else if (!S.connectOpen && !S.postOpen) {
+      // The backup shortcut precedes Close in Filters. Keep the original focus target.
+      drawer.querySelector(name === "filters" ? ".dr-head .icon-btn" : ".dr-head button")?.focus();
+    }
     return () => {
       for (const region of background) region.inert = false;
       drawer.removeAttribute("aria-modal");
@@ -7000,7 +7247,7 @@ function stepActiveBand(dir) {
 window.addEventListener("keydown", e => {
   const tag = (e.target.tagName || "").toLowerCase();
   const typing = tag === "input" || tag === "textarea" || tag === "select";
-  if (S.connectOpen || S.postOpen) return; // The native dialog owns Escape and focus.
+  if (S.connectOpen || S.postOpen || document.querySelector("dialog[open]")) return; // Native dialogs own Escape and focus.
   if (e.key === "Escape") { if (S.drawer) set({ drawer: null }); return; }
   if (document.querySelector(".drawer[aria-modal=true]")) return;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;

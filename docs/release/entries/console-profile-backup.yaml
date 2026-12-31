@@ -1,0 +1,8 @@
+id: console-profile-backup
+title: Save and restore filters and station settings
+audience: [console]
+summary: In Live mode, open Settings or Filters and choose Backup & restore to download a YAML file or review one before restoring it.
+reason: Users can keep a copy of their setup and move it to another login without editing YAML.
+operator_action: none
+impact: Restore replaces both filter banks and station settings for the current login, including any logger sharing it. Check the callsign and grid and save the current setup first. Named presets and browser preferences stay unchanged.
+references: [ADR-0330, ADR-0376]

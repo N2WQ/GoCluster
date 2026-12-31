@@ -1,0 +1,110 @@
+---
+schema_version: 7
+request_id: read-1
+resource: CONFIG
+revision: epoch-1
+configuration:
+  filters:
+    go:
+      rules:
+        - slot: 8
+          action: reject
+          expr: MODE=CW
+      include_beacons: true
+      allow_wwv: DEFAULT
+      allow_wcy: DEFAULT
+      allow_announce: DEFAULT
+      allow_self: false
+      allow_toxic: DEFAULT
+    cc:
+      modes: [CW, FT8]
+      sources: [HUMAN, SKIMMER]
+      geography:
+        DOC:
+          global:
+            action: pass
+            countries: [291]
+          bands:
+            "6":
+              action: "off"
+            "20":
+              action: reject
+              countries: [1]
+        DOS:
+          global:
+            action: "off"
+          bands: {}
+        DXCTY:
+          global:
+            action: pass
+            countries: [9007199254740992, 9007199254740993]
+          bands: {}
+        DXSTATE:
+          global:
+            action: "off"
+          bands: {}
+      dxbm:
+        active: false
+        base_allow: true
+        slots: {}
+      include_beacons: DEFAULT
+      allow_wwv: DEFAULT
+      allow_wcy: DEFAULT
+      allow_announce: DEFAULT
+      allow_self: DEFAULT
+      allow_toxic: DEFAULT
+  settings:
+    dialect: go
+    grid: FN42
+    noise_class: URBAN
+    dedupe_policy: SLOW
+    path_min_observation_count: 9
+    solar_summary_minutes: 30
+    cw_speed: true
+status:
+  configured:
+    dialect: go
+    grid: FN42
+    noise_class: URBAN
+    dedupe_policy: SLOW
+    path_min_observation_count: 9
+    solar_summary_minutes: 30
+    cw_speed: true
+  effective:
+    dialect: go
+    grid: ""
+    grid_derived: false
+    noise_class: ""
+    dedupe_policy: ""
+    path_min_observation_count: 0
+    solar_summary_minutes: 0
+  session:
+    callsign: W1ABC-1
+    diagnostic_comments: ""
+    pause_active: false
+    pause_pending_delivery: false
+    pause_remaining_seconds: 0
+    suppressed_spots: 0
+    temporary_defaults: false
+  server:
+    default_dialect: ""
+    default_dedupe_policy: ""
+    default_noise_class: ""
+    path_min_observation_count: 0
+    auto_read_pause_min_rows: 0
+    auto_read_pause_seconds: 0
+  preset:
+    associated: false
+    name: ""
+    modified: false
+  active_dialect: go
+  presets:
+    cc:
+      associated: false
+      name: ""
+      modified: false
+    go:
+      associated: false
+      name: ""
+      modified: false
+...

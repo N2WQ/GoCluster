@@ -18,6 +18,17 @@ If both edits changed the same rule differently, the console shows the current r
 
 The console reads the profile back after saving. If confirmation fails, your draft stays open. Use **Reload profile** if prompted, review the latest values, and decide whether to apply again. A failed confirmation can occur after the node has already saved the change.
 
+## Back up and restore filters and settings
+
+Connect **Live**, finish any grid edits and apply or discard pending filter edits. Open **Settings → Backup & restore**, or choose **Backup & restore** in **Filters**.
+
+- **Save backup** downloads the current profile as a dated YAML file. Keep it private. It includes your callsign, grid and profile information. A file marked `-unsaved` contains live changes that the node has yet to save. If offered temporary defaults, keep your previous backup until the node operator recovers the saved profile.
+- **Restore from file** checks a backup with the node before changing anything. You can also use a complete schema 7 configuration previously copied from **Advanced** and saved as UTF-8 text. Compare the callsigns and grids. **Automatic** means the node will try to determine the grid for the destination callsign. Choose **Save current backup first** if you want a way back, then **Restore backup** or **Cancel**.
+
+Restoring replaces both GO and CC filters, their switches and the station settings for the current callsign and SSID. A logger using the same login shares these changes. Named presets and browser preferences such as the theme, columns and watch list stay as they are. The web console requires GO. If a backup selects CC as the active dialect, disconnect the browser and use the [schema 7 Telnet restore](../../docs/cc-dialect.md#yaml-and-backups).
+
+If the profile changes during review, select the file again and check the new comparison. If the connection drops during restore, the node might have saved the change. Reconnect, use **Settings → Advanced → Reload** and check the current configuration before trying again. The console never resends a restore automatically.
+
 ## Toolbar and band counts
 
 The toolbar groups the three view icons (Spots, History and Openings) and the spot controls. Hover over an icon
