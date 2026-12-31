@@ -346,6 +346,30 @@ The separate receiver-compatibility B comparison is replay-only and has no live
 asset loader or policy setting. See [ADR-0361](../docs/decisions/ADR-0361-selective-current-signal-call-rescue.md)
 and [configuration](../data/config/README.md#selective-cw-rescue).
 
+### CW call-retention safeguards
+
+Before an ordinary rename of an RBN skimmer CQ CW report, four safeguards can
+keep the incoming call. They run in this order, and the first that qualifies
+decides:
+
+1. Frequency separation: the two calls sit on distinct frequencies.
+2. Burst timing and WPM: the incoming call has its own burst and keying speed.
+3. Own support: enough other skimmers currently report the incoming call.
+4. Established call: at least 3 receivers had the incoming call verified (`V`)
+   on that band in the last 12 hours, and the replacement is not nearly the
+   same call. It reads CustomSCP history, so it needs `custom_scp.enabled`.
+
+Each has its own `call_correction` switch. The supplied configuration enables
+all four, and an omitted switch is off. The established-call switch goes with
+the CW skimmer score file `spotter_reliability_cw_near_miss.txt`; change both
+together. Own support and established call set no glyph, so a kept call follows
+the normal confidence rules and can wait in the stabilizer.
+
+See the [CW call-retention guide](../docs/cw-call-correction-branch.md) for the
+exact rules, limits and rollback, and
+[ADR-0466](../docs/decisions/ADR-0466-cw-established-call.md) for the newest
+safeguard and its measurements.
+
 ### The `S` floor
 
 `S` is not produced by `FormatConfidence`.

@@ -102,6 +102,7 @@ RESUME</pre>
  <div class="section-head"><span class="eyebrow">Under the hood</span><h2>How does GoCluster fix busted skimmer calls?</h2></div>
  <div class="prose">
   <p>Skimmers sometimes disagree on the callsign they heard. GoCluster compares recent reports on the same band and mode near the spot frequency. The example below follows a CW spot through the signal resolver, correction checks, and stabilizer.</p>
+  <p>Real stations need protection too. With the supplied settings, a CW call that at least three skimmers recently verified on the band normally stays as reported, even when another station nearby has more reports. If the replacement is nearly the same call, GoCluster can still correct it, because skimmers can repeat a one-letter mistake.</p>
  </div>
  <figure class="callsign-method" aria-label="How GoCluster corrects callsigns">
   <p class="context">Illustrative CW spot on 40 m · 7,010.0 kHz</p>
