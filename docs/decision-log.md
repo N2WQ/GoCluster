@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0469 | Check release coverage before updating main | Accepted | 2026-12-31 | Release coverage and Git hooks | extends ADR-0433 and ADR-0467 | none | [ADR-0469](decisions/ADR-0469-main-release-coverage.md) |
 | ADR-0468 | PSKReporter client identity | Accepted | 2026-12-31 | PSKReporter MQTT identity | extends ADR-0364 | none | [ADR-0468](decisions/ADR-0468-pskreporter-identity.md) |
 | ADR-0467 | Check whitespace before updating main | Accepted | 2026-12-30 | workflow, Git hooks | extends ADR-0409 and ADR-0413 | none | [ADR-0467](decisions/ADR-0467-main-whitespace.md) |
 | ADR-0466 | Protect established CW calls and score CW skimmers by near misses | Accepted | 2026-12-30 | call-correction, config, replay, release assets | extends ADR-0385 release rule | none | [ADR-0466](decisions/ADR-0466-cw-established-call.md) |

@@ -59,6 +59,13 @@ class Repository(unittest.TestCase):
     def manage(self, action, **kwargs):
         return self.call(sys.executable, "-B", self.installer, action, **kwargs)
 
+    def copy_install_sources(self, root):
+        for source in (*installer.SOURCES.values(), self.installer):
+            target = root / source.relative_to(installer.ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        self.installer = root / "scripts/install_commit_titles.py"
+
     def check(self, *args, **kwargs):
         return self.call(sys.executable, "-B", self.cli, *args, **kwargs)
 
@@ -161,16 +168,9 @@ class Titles(Repository):
         proof = hashlib.sha256(source + b"\0Old subject\0" + raw).hexdigest().encode()
         fixture = source + b" " + proof + b"\n"
         scripts = self.root / "scripts"
-        scripts.mkdir()
+        self.copy_install_sources(self.root)
         self.cli = scripts / CHECKER.name
         self.cli.write_text(CHECKER.read_text().replace(policy.BASE_HASH, hashlib.sha256(fixture).hexdigest()))
-        self.installer = scripts / self.installer.name
-        shutil.copyfile(CHECKER.with_name(self.installer.name), self.installer)
-        for name in ("push_maps.py", "command_fixture_process.py"):
-            shutil.copyfile(CHECKER.with_name(name), scripts / name)
-        generator = self.root / "cmd/codemap/main.go"
-        generator.parent.mkdir(parents=True)
-        shutil.copyfile(installer.SOURCES["codemap.go"], generator)
         snapshot = scripts / policy.BASE.name
         snapshot.write_bytes(fixture)
         self.check("history")

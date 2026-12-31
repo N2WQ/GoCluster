@@ -63,7 +63,7 @@ Other text files such as `robots.txt` need a website outcome.
 For tests use `Release-Impact: tests` and for agent instructions use
 `Release-Impact: agent-docs`. These are explicit classifications with
 shared descriptions. Check the diff before using them. Mixed changes need
-additional coverage. Commit titles and installed hooks stay unchanged.
+additional coverage. Keep the normal commit title.
 
 Run `python -B scripts/release_notes.py check --worktree` from the root.
 Use `--impact ID` for each intended trailer on pending changes. After
@@ -77,6 +77,29 @@ reverts as new changes. CI resolves the published tag. Local checks use a
 reachable release tag, so supply `--base <full-sha>` if tags are stale.
 Never reassign a released commit. The scheduled gate checks the exact
 release interval again. A green local check cannot prove operational impact.
+
+## Before updating main
+
+The [shared hook](commit-titles.md#main-release-coverage) checks the full
+unreleased history of the commit you push. The same offline rule as
+`python -B scripts/release_notes.py check` selects the newest eligible
+local release tag reachable from that commit, falling back to the
+repository's release adoption boundary if no tag qualifies. The hook
+does not fetch. CI uses the latest published GitHub release.
+
+If the check reports a missing entry, inspect the named commit with
+`git show --stat <commit>`. For an unreleased commit, add a suitable
+entry and a mapping as described above. A new entry alone covers only
+the change that introduces it. Commit the correction before pushing.
+See [TSR-0178](../troubleshooting/TSR-0178-missing-release-entry.md).
+
+If the local and hosted checks disagree, verify the release tag and its
+target on GitHub. Fetch a missing tag with
+`git fetch origin tag <published-tag>`. Investigate conflicting tags
+before changing any refs. From the intended checkout, compare with
+`python -B scripts/release_notes.py check --published-tag <published-tag>`.
+If the hook reports a tool or policy failure, follow the
+[installation procedure](commit-titles.md#check-and-enable).
 
 ## Reader checks
 

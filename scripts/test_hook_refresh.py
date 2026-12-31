@@ -72,6 +72,28 @@ class HookRefresh(unittest.TestCase):
         installer.inspect_install(self.hooks)
         self.assertFalse((self.hooks / installer.PREVIOUS).exists())
 
+    def test_map_bundle_rollback_upgrade_and_lfs_removal(self):
+        for name in ("push_maps.py", "command_fixture_process.py", "codemap.go"):
+            (self.state / name).write_bytes(installer.SOURCES[name].read_bytes())
+        manifest = self.state / "manifest.json"
+        files = [p for p in self.state.iterdir() if p != manifest]
+        files.extend(self.hooks / name for name in ("commit-msg", "pre-push"))
+        manifest.write_text(json.dumps(installer.fingerprints(files)))
+        with self.assertRaisesRegex(ValueError, "enable release coverage"):
+            installer.status(self.hooks)
+        before = self.snapshot()
+        with patch.object(installer, "status", side_effect=OSError("verification failed")):
+            with self.assertRaisesRegex(OSError, "verification failed"):
+                installer.refresh(self.hooks)
+        self.assertEqual(self.snapshot(), before)
+        installer.refresh(self.hooks)
+        installer.status(self.hooks)
+        for name in ("push_release.py", "release_coverage.py", "impact-main.go",
+                     "impact-entry.go", "release.mod", "release.sum"):
+            self.assertEqual((self.state / name).read_bytes(), installer.SOURCES[name].read_bytes())
+        installer.remove(self.hooks)
+        self.assertEqual(self.snapshot(), {Path("pre-push"): before[Path(installer.STATE, "original-pre-push")]})
+
     def test_modified_installation_is_preserved(self):
         installer.refresh(self.hooks)
         (self.state / "codemap.go").write_bytes(b"unverified\n")

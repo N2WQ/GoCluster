@@ -7,6 +7,9 @@ import subprocess
 
 ANCHOR = "22a5cc0abb2d967b8542ab7c0f475f4aebe5314b"
 ADOPTION = "3f91e9b5b3c65b6b55b14f1be58b535363f6d0e1"
+# Only the supervised offline hook sets this limit. Its parent bounds the
+# whole process tree, including the time spent waiting for a pipe read.
+HOOK_OUTPUT_LIMIT = None
 ENTRY = "docs/release/entries/"
 MAP = "docs/release/mappings/"
 RECORD = re.compile(r"docs/(?:decisions/(ADR-\d{4})|troubleshooting/(TSR-\d{4}))-[\w.-]+\.md$")
@@ -22,8 +25,34 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def git(*args):
-    return subprocess.check_output(["git", "--no-replace-objects", *args], timeout=60).decode("utf-8")
+def git(*args, ok=(0,)):
+    command = ["git", "--no-replace-objects", *args]
+    if HOOK_OUTPUT_LIMIT is None:
+        proc = subprocess.run(command, stdout=subprocess.PIPE, timeout=60)
+        output = proc.stdout
+    else:
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+            output = proc.stdout.read(HOOK_OUTPUT_LIMIT + 1)
+            if len(output) > HOOK_OUTPUT_LIMIT:
+                proc.kill()
+                raise ValueError(f"Git {args[0]} output exceeds the hook limit")
+    if proc.returncode not in ok:
+        raise subprocess.CalledProcessError(proc.returncode, command)
+    return output.decode("utf-8")
+
+
+def baseline(tag=None, *, tip="HEAD"):
+    # Local validation uses tags reachable from the commit being checked.
+    # CI supplies the published tag and never relies on local tag ordering.
+    tags = [tag] if tag else git("tag", "--merged", tip, "--sort=-creatordate",
+                                 "--format=%(refname:strip=2)", "--list", "??????r????").splitlines()
+    for candidate in tags:
+        require(re.fullmatch("[0-9]{6}r[a-f0-9]{4}", candidate), "invalid baseline tag")
+        sha = git("rev-parse", "refs/tags/" + candidate + "^{commit}").strip()
+        if sha.endswith(candidate[-4:]) and git("merge-base", ANCHOR, sha).strip() == ANCHOR:
+            return sha
+        require(not tag, "published tag does not match the release boundary")
+    return ANCHOR
 
 
 def paths(*args):
@@ -62,14 +91,14 @@ def tree(rev):
     return paths("ls-tree", "-rz", "--name-only", rev)
 
 
-def public(paths_set, rev):
+def public(paths_set, rev, read_source=read):
     data = {}
     for path in sorted(paths_set):
         if not re.fullmatch(r"data/config/[^/]+\.ya?ml", path):
             continue
         name = path.split("/")[-1]
         require(name.lower() != "openai.yaml", "private YAML in public directory")
-        data[name] = read(rev, path)
+        data[name] = read_source(rev, path)
     return data
 
 
@@ -79,10 +108,18 @@ def catalogue(base, tip, changed):
     # Older blocks still reserve their IDs. Filter by heading so checks never
     # include an entire repository of incident narratives in the helper input.
     source = "HEAD" if tip == "worktree" else tip
-    grep = subprocess.run(["git", "grep", "-lz", "^## Release impact", source, "--",
-                           "docs/decisions", "docs/troubleshooting"], stdout=subprocess.PIPE, timeout=60)
-    require(grep.returncode in (0, 1), "cannot inventory release blocks")
-    reserved = {p.split(":", 1)[1] for p in grep.stdout.decode().split("\0") if p}
+    grep = git("grep", "-lz", "^## Release impact", source, "--",
+               "docs/decisions", "docs/troubleshooting", ok=(0, 1))
+    reserved = {p.split(":", 1)[1] for p in grep.split("\0") if p}
+    # Bound retained text before constructing the Go helper's JSON envelope.
+    remaining = 16 << 20
+
+    def source_text(rev, path):
+        nonlocal remaining
+        text = read(rev, path)
+        remaining -= len(text.encode())
+        require(HOOK_OUTPUT_LIMIT is None or remaining >= 0, "release inputs too large")
+        return text
     for path in sorted(new):
         ref = record(path)
         if ref:
@@ -91,18 +128,19 @@ def catalogue(base, tip, changed):
         if path.startswith(MAP) and path in changed:
             sha = Path(path).stem
             require(re.fullmatch("[0-9a-f]{40}", sha) and path == MAP + sha + ".json", path)
-            ids = json.loads(read(tip, path))
+            ids = json.loads(source_text(tip, path))
             require(isinstance(ids, list) and ids and all(isinstance(i, str) for i in ids)
                     and len(set(ids)) == len(ids), f"invalid mapping {path}")
             mappings[sha] = ids
         if path.startswith(ENTRY) or (ref and path in changed | reserved):
-            sources[path] = read(tip, path)
+            sources[path] = source_text(tip, path)
     for path in changed & old:
         if path.startswith(MAP):
             require(path in new and read(base, path) == read(tip, path), f"changed mapping {path}")
         if record(path) or path.startswith(ENTRY):
-            previous["old/" + path] = read(base, path)
-    parsed = inspect(sources | previous, public(changed & old, base), public(changed & new, tip))
+            previous["old/" + path] = source_text(base, path)
+    parsed = inspect(sources | previous, public(changed & old, base, source_text),
+                     public(changed & new, tip, source_text))
     blocks = parsed.get("entries") or {}
     for path in previous:
         if path in blocks:
@@ -248,7 +286,9 @@ def cover(base, tip, pending=()):
         # Implicit introductions still need to be represented.
         ids = set(mappings.get(sha, trailers))
         implicit = {introduced[p] for p in names if p in introduced and p not in seen}
-        seen.update(names)
+        # Only new entry paths participate in implicit introductions. Do
+        # not retain transient paths from every tree in the release range.
+        seen.update(introduced.keys() & names)
         ids |= implicit - mapped
         files = {p for p in names if not p.startswith((MAP, "docs/code-maps/"))}
         if not files and not ids:

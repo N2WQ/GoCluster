@@ -14,6 +14,7 @@ This index tracks troubleshooting records (`TSR-XXXX`) that can lead to ADRs.
 ## TSR Index
 | TSR | Title | Status | Date | Area | Led To ADR | Links |
 |---|---|---|---|---|---|---|
+| TSR-0178 | A cleanup commit blocked release coverage | Monitoring | 2026-12-31 | Release coverage and Git hooks | ADR-0469 | `docs/troubleshooting/TSR-0178-missing-release-entry.md` |
 | TSR-0177 | PSKReporter clients displacing each other | Monitoring | 2026-12-31 | PSKReporter MQTT identity | ADR-0468 | `docs/troubleshooting/TSR-0177-pskreporter-identity.md` |
 | TSR-0176 | Unrelated allocations can fail archive and PC92 checks | Monitoring | 2026-12-30 | Archive and peer tests | none | `docs/troubleshooting/TSR-0176-isolated-allocation-tests.md` |
 | TSR-0175 | New files reached main with whitespace errors | Monitoring | 2026-12-30 | Git hooks and CI | ADR-0467 | `docs/troubleshooting/TSR-0175-main-whitespace.md` |

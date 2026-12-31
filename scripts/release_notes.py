@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from qualification import documents, receipt
-from release_coverage import ANCHOR, cover, git, require
+from release_coverage import ANCHOR, baseline, cover, git, require
 
 REPO = "https://github.com/N2WQ/GoCluster"
 SECTIONS = {"server": "Server", "console": "Web console", "website": "Website",
@@ -126,20 +126,6 @@ def verify(data, identity):
         require(sorted(titles) == sorted(expected_titles), f"{name}: wrong outcomes")
         require((DISCLAIMER in text) == full, f"{name}: incorrect audience")
         require(text.encode() == render(name, identity, items, refs, legacy), f"{name}: altered document")
-
-
-def baseline(tag=None):
-    # Offline closeout can use a reachable release tag. CI passes the actual
-    # latest published tag and the scheduled comparison binds its own full SHA.
-    tags = [tag] if tag else git("tag", "--merged", "HEAD", "--sort=-creatordate",
-                                 "--list", "??????r????").splitlines()
-    for candidate in tags:
-        require(re.fullmatch("[0-9]{6}r[a-f0-9]{4}", candidate), "invalid baseline tag")
-        sha = git("rev-parse", "refs/tags/" + candidate + "^{commit}").strip()
-        if sha.endswith(candidate[-4:]) and git("merge-base", ANCHOR, sha).strip() == ANCHOR:
-            return sha
-        require(not tag, "published tag does not match the release boundary")
-    return ANCHOR
 
 
 def main():

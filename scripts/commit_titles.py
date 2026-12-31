@@ -172,6 +172,9 @@ def push(payload):
     for tip in sorted(main):
         subprocess.run([sys.executable, "-I", "-B", str(BASE.with_name("push_maps.py")),
                         tip.decode()], check=True)
+    for tip in sorted({tip for _, tip in ranges}):
+        subprocess.run([sys.executable, "-I", "-B", str(BASE.with_name("push_release.py")),
+                        tip.decode()], check=True)
 
 
 def main():

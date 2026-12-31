@@ -1,0 +1,6 @@
+id: reference-refresh-261231
+title: Updated country and callsign data
+audience: [server, internal]
+summary: Server downloads include a newer country prefix file. The source repository also has updated Canadian callsign data and no longer contains an old backup of the spotter tables.
+reason: The refreshed files keep callsign lookups current.
+operator_action: none

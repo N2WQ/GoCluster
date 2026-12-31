@@ -26,6 +26,16 @@ SOURCES = {
     "command_fixture_process.py": CHECKER.with_name("command_fixture_process.py"),
     "codemap.go": CHECKER.parent.parent / "cmd" / "codemap" / "main.go",
 }
+MAP_BUNDLE = frozenset(SOURCES)
+ROOT = CHECKER.parent.parent
+SOURCES.update({
+    "push_release.py": CHECKER.with_name("push_release.py"),
+    "release_coverage.py": CHECKER.with_name("release_coverage.py"),
+    "impact-main.go": ROOT / "cmd/release_impact/main.go",
+    "impact-entry.go": ROOT / "cmd/release_impact/entry.go",
+    "release.mod": ROOT / "go.mod",
+    "release.sum": ROOT / "go.sum",
+})
 PREVIOUS = STATE + ".previous"
 
 
@@ -76,9 +86,9 @@ def inspect_install(hooks):
     if redirected(state) or not state.is_dir():
         raise ValueError("title hooks are not installed")
     saved = state / "original-pre-push"
-    # Accept the exact pre-map bundle for verified migration or removal only.
+    # Accept both previous layouts for verified migration or removal only.
     members = {p.name for p in state.iterdir()} - {"manifest.json", saved.name}
-    if members not in ({CHECKER.name, BASE.name}, set(SOURCES)):
+    if members not in ({CHECKER.name, BASE.name}, MAP_BUNDLE, set(SOURCES)):
         raise ValueError("unexpected installation files, inspect before recovery")
     files = [hooks / name for name in NAMES] + [state / name for name in members]
     if redirected(saved):
@@ -114,10 +124,12 @@ def status(hooks):
     inspect_install(hooks)
     if not (hooks / STATE / "codemap.go").exists():
         raise ValueError("legacy installation, run refresh to enable code map checks")
+    if not (hooks / STATE / "push_release.py").exists():
+        raise ValueError("legacy installation, run refresh to enable release coverage checks")
     for name, source in SOURCES.items():
         installed = hooks / STATE / name
         actual, expected = installed.read_bytes(), source.read_bytes()
-        if name == "codemap.go":
+        if name == "codemap.go" or name not in MAP_BUNDLE:
             actual = actual.replace(b"\r\n", b"\n")
             expected = expected.replace(b"\r\n", b"\n")
         if actual != expected:

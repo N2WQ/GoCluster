@@ -165,8 +165,9 @@ def supervise(command, timeout):
     else:
         with subprocess.Popen(command, start_new_session=True) as process:
             try:
-                if process.wait(timeout):
-                    raise ValueError("committed map check failed")
+                status = process.wait(timeout)
+                if status:
+                    raise subprocess.CalledProcessError(status, command)
             finally:
                 try:
                     os.killpg(process.pid, signal.SIGKILL)

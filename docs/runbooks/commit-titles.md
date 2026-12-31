@@ -106,6 +106,29 @@ repair an existing commit. For a tool failure check Go, dependencies and hook
 status. For an unsupported tree or changed generator see
 [ADR-0413](../decisions/ADR-0413-code-map-completion.md).
 
+## Main release coverage
+
+Updates to an existing `refs/heads/main` on any remote must pass
+[release coverage](release-impact.md#before-updating-main) after maps
+and before LFS. The hook reads the outgoing commit, even from a linked
+worktree or an explicit commit push. A staged correction cannot fix a
+committed omission. A failure or unverifiable range blocks all refs in
+the push. Creation, deletion and other destinations have no release check.
+
+Run `python -B scripts/install_commit_titles.py refresh` from a reviewed
+checkout with Git idle, then verify `status`. Refresh after changing hook
+sources, `scripts/release_coverage.py`, the Go release parser, `go.mod`
+or `go.sum`. The hook uses installed copies and the default Go module
+cache. If the YAML dependency is missing, populate it from a trusted
+checkout with `go mod download gopkg.in/yaml.v3`. No download is
+attempted by the release check itself.
+
+Allow 180 seconds for the release check. The hook limits each Git result
+to 8 MiB and collected release input to 16 MiB. The release rules also
+limit the range to 2,000 commits, each release file to 512 KiB and the
+parser request to 16 MiB. See
+[ADR-0469](../decisions/ADR-0469-main-release-coverage.md).
+
 ## Title checks
 
 The local commit hook rejects bad messages. Before a push, all reachable
