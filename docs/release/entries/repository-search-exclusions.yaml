@@ -1,0 +1,6 @@
+id: repository-search-exclusions
+title: Narrower repository searches
+audience: [internal]
+summary: Ripgrep now skips RBN CSV files, databases, property lists and ZIP archives under data, along with the third_party directory.
+reason: This keeps large data files and third-party code out of routine source searches.
+operator_action: none
