@@ -68,6 +68,23 @@ pwsh -NoProfile -File scripts/test-windows.ps1
 & ./scripts/test-windows.ps1 -Packages ./peer -Race
 ```
 
+Pass package arrays directly from PowerShell as shown. A comma-separated
+argument passed with `pwsh -File` can reach the runner as one package path.
+
+For an optional full root run on an idle host, use
+`./scripts/test-windows.ps1 -OverlapCluster` or add `-Race`.
+The default stays serial. The supervised cluster package starts first and
+the other packages run one at a time under the same lock. The cluster RUN
+line and its output appear together after retirement. An active foreground
+test may finish after a cluster failure. An observed failure stops new work.
+For diagnosis keep the failed log and repeat serially on the same source.
+
+Use the serial path for package or case selectors, required cases, timeouts,
+tags, campaigns, alternate modules and preparation. Overlap accepts empty
+GOFLAGS or `-buildvcs=false`. It refuses campaign variables including
+GOCLUSTER, CCV2, DXSPIDER and DXC settings and the solar archive override.
+See [ADR-0471](../docs/decisions/ADR-0471-windows-cluster-overlap.md).
+
 Each package is compiled with `go test -c -o`, then its saved binary is run in
 the package's source directory with `-test.count=1`. This avoids Go's temporary
 execution paths and test-result caching. Go's unexpected `os.Exit(0)` safeguard

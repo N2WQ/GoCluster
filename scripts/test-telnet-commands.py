@@ -18,8 +18,6 @@ import yaml
 
 MAX_FRAME = 65536
 MAX_BUFFER = 262144
-CATEGORIES = "BAND MODE MINSNR COMMENT SOURCE EVENT CONFIDENCE PATH DXCONT DECONT DXZONE DEZONE DXGRID2 DEGRID2 DXDXCC DEDXCC DXSTATE DESTATE DXCALL DECALL BEACON WWV WCY ANNOUNCE SELF TOXIC NEARBY".split()
-HEADINGS = dict(zip(CATEGORIES, ["Bands", "Modes", "Minimum SNR", "Comments", "Sources", "Events", "Confidence", "Path", "DX continents", "DE continents", "DX zones", "DE zones", "DX grids", "DE grids", "DX DXCC", "DE DXCC", "DX states", "DE states", "DX calls", "DE calls", "Beacons", "WWV", "WCY", "Announce", "Self", "Toxic", "Nearby"]))
 
 
 class StrictLoader(yaml.SafeLoader):
@@ -190,10 +188,15 @@ class Session:
         command = f"GET YAML {resource}" + (f" SCHEMA {version}" if version != 1 else "") + f" ID {identifier}"
         self.send(command + "\r\n")
         document, _ = self.frame(resource, identifier, version, command)
-        assert "error" not in document, document.get("error")
-        assert isinstance(document.get("configuration"), dict) and isinstance(document.get("status"), dict)
-        assert isinstance(document.get("revision"), str) and document["revision"]
+        self.check_readback(document)
         return document
+
+    @staticmethod
+    def check_readback(document):
+        check("error" not in document, f"barrier error: {document.get('error')}")
+        for field in ("configuration", "status"):
+            check(isinstance(document.get(field), dict), f"invalid barrier {field}")
+        check(isinstance(document.get("revision"), str) and document["revision"], "invalid barrier revision")
 
     def human(self, command, expected=None, *, resource="CONFIG"):
         identifier = self.suite.identifier()
@@ -377,51 +380,6 @@ HISTORY_MAX_PAGES = 64
 HISTORY_MAX_SECONDS = 120
 
 
-def required_live_cases(token, call):
-    """Independent leaf inventory, deliberately separate from execution loops."""
-    reads = []
-    categories = "BAND MODE MINSNR COMMENT SOURCE EVENT CONFIDENCE PATH DXCONT DECONT DXZONE DEZONE DXGRID2 DEGRID2 DXDXCC DEDXCC DXSTATE DESTATE DXCALL DECALL BEACON WWV WCY ANNOUNCE SELF TOXIC NEARBY".split()
-    for dialect, allow, block in (("go", "PASS", "REJECT"), ("cc", "SET/FILTER", "UNSET/FILTER")):
-        prefix = dialect + " "
-        reads += [prefix + f"COMMENT step {i}" for i in range(9)] + [prefix + "COMMENT overlong"]
-        reads += [prefix + c for c in ("HELP", "H", "DIALECT LIST", "SHOW BUILD", "SHOW OWN", "SHOW DEDUPE", "SHOW DXCC VE", "WHOSPOTSME", "WHOSPOTSME 20M")]
-        head = "SHOW FILTER" if dialect == "go" else "SHOW/FILTER"
-        reads += [prefix + head + (" " + c if c else "") for c in ["", "FULL"] + categories + ["CONF", "PC93"]]
-        reads += [prefix + "SHOW SETTINGS"]
-        reads += [prefix + v + " " + d for d in ("BAND", "MODE", "SOURCE", "EVENT", "DXZONE", "DXGRID2", "DXDXCC", "DXCALL", "DECALL", "ANNOUNCE") for v in (allow, block)]
-        reads += [prefix + "atomic " + c for c in (allow + " DXSTATE ON,ZZ", block + " DESTATE NY,ZZ", allow + " DXGRID2 FN,SS", block + " DXDXCC VE,ZZZZ", allow + " MINSNR CW,BOGUS 10")]
-        reads += [prefix + c for c in (allow + " MINSNR CW,RTTY 0", block + " MINSNR FT8,FT4 -10", allow + " MINSNR ALL 7", allow + " MINSNR CW ALL", block + " MINSNR ALL NONE")]
-        reads += [prefix + v + " " + d + " ALL" for d in ("DXSTATE", "DESTATE") for v in (block, allow)]
-        reads += [prefix + "configured detail " + c for c in ("MINSNR", "DXSTATE", "DXGRID2")]
-    reads += ["SET GRID FN31", "SET NOISE URBAN", "SET PATHSAMPLES 1000", "SET SOLAR 30", "SET DEDUPE FAST"]
-    reads += ["SET DIAG " + mode for mode in ("OFF", "DEDUPE", "SOURCE", "CONF", "PATH", "MODE")]
-    reads += ["SET/" + alias for alias in ("ANN", "NOANN", "BEACON", "NOBEACON", "WWV", "NOWWV", "WCY", "NOWCY", "SELF", "NOSELF", "SKIMMER", "NOSKIMMER", "FT8", "NOFT8", "FILTER DXBM/PASS 20", "FILTER DXBM/REJECT 20", "NOFILTER")]
-    machine = ["PAUSE", "PAUSE 300", "PAUSE 1", "PAUSE 0", "PAUSE 301", "PAUSE BAD", "PAUSE 3 EXTRA", "SHOW HOLD"]
-    machine += [f"GET FILTER schema {v}" for v in (1, 2, 3, 4)] + [f"GET {r} schema 4" for r in ("SETTINGS", "CONFIG", "CAPABILITIES")]
-    machine += [f"PUT {action} {r}" for r in ("FILTER", "SETTINGS", "CONFIG") for action in ("unchanged", "changed")]
-    machine += ["PATCH " + r for r in ("SETTINGS", "FILTER", "CONFIG")]
-    machine += ["VALIDATE read-only", "stale revision atomic rejection", "invalid YAML {'noise_class': None}", "invalid YAML {'unexpected': True}", "old schema writes preserve newer fields", "RESUME immediate state"]
-    history = ["DX valid syntax 0", "DX valid syntax 1", "DX invalid input"]
-    history += ["history selection " + q for q in ("BAND 10m", "BAND 15", "MODE cw", "MODE FT8", "BAND 10m,15m", "BAND 10, 15", "MODE CW,FT8", "MODE CW, FT8", "BAND 10m,10 MODE CW,CW", "BAND 10,15 MODE CW", "MODE CW, FT8 BAND 15m", "BAND 10 MODE FT8", "MODE UNKNOWN", "BAND 10 MODE CW")]
-    history += [f"history selection literal T{token}-0 up-5{ending}" for ending in ("?", "!")]
-    history += ["history narrows saved BAND", "history narrows saved MODE", "history selection NEXT and invalid preservation"]
-    target = "K1ABC" if call.upper() == "VA3UXA" else "VA3UXA"
-    target_prefix = "K" if target == "K1ABC" else "VE"
-    for dialect in ("go", "cc"):
-        history += [dialect + " " + c for c in ("SHOW DX 1", "SH DX 1", f"SHOW MYDX {target} 2", f"SH MYDX 2 {target}", f"SHOW DX {target_prefix} 1")]
-        if dialect == "cc":
-            history += ["cc SHOW/DX 1", "cc SH/DX 1"]
-        history += [dialect + " selection " + c for c in ("SHOW DX", "SH DX", "SHOW MYDX", "SH MYDX")]
-        if dialect == "cc":
-            history += ["cc selection SHOW/DX", "cc selection SH/DX"]
-        history += [dialect + " invalid " + c for c in ("SHOW DX 0", "SHOW MYDX 251")]
-    history += ["SHOW PROP syntax", "SHOW PROP forecast"]
-    return {"human commands and filters": reads, "pause and machine commands": machine,
-            "original preset regression plus state/SNR": ["original preset regression plus state/SNR"],
-            "history and read commands": history,
-            "terminal inputs": ["terminal upload " + k for k in ("header", "oversize", "deadline", "incomplete")] + ["disconnect " + v for v in ("BYE", "QUIT", "EXIT")]}
-
-
 class Suite:
     def __init__(self, args):
         self.args, self.deadline = args, time.monotonic() + args.run_seconds
@@ -477,265 +435,6 @@ class Suite:
         assert "error" not in document, document.get("error")
         result = document.get("result", {})
         assert result.get("valid") is True and result.get("applied") is applied and result.get("persisted") is applied, document
-
-    def reads_and_filters(self, a):
-        for dialect in ("go", "cc"):
-            _, selected = a.human("DIALECT " + dialect)
-            assert selected["configuration"]["settings"]["dialect"] == dialect
-            a.human("PAUSE 300")
-            for step, (command, allow, block) in enumerate((
-                ("RESET FILTER COMMENT", [], []),
-                ("PASS COMMENT up  5: please!", ["UP  5: PLEASE!"], []),
-                ("PASS COMMENT up  5: please!", ["UP  5: PLEASE!"], []),
-                ("REJECT COMMENT QRT", ["UP  5: PLEASE!"], ["QRT"]),
-                ("REJECT COMMENT up  5: please!", [], ["QRT", "UP  5: PLEASE!"]),
-                ("REMOVE REJECT COMMENT UP  5: PLEASE!", [], ["QRT"]),
-                ("RESET FILTER COMMENT REJECT", [], []),
-                ("PASS COMMENT " + "A" * 64, ["A" * 64], []),
-                ("RESET FILTER COMMENT PASS", [], []),
-            )):
-                def comment_rule(c=command, pa=allow, re=block):
-                    _, doc = a.human(c)
-                    fields = doc["configuration"]["filters"]
-                    assert fields["comments"] == pa and fields["block_comments"] == re
-                self.case(f"{dialect} COMMENT step {step}", comment_rule)
-            self.case(dialect + " COMMENT overlong", lambda: self.unchanged(a, "PASS COMMENT " + "A" * 65, "Usage:"))
-            for command, expected in (("HELP", "Getting help"), ("H", "Getting help"), ("DIALECT LIST", "GO"), ("SHOW BUILD", "Build version:"), ("SHOW OWN", "Own call: " + self.args.call.upper()), ("SHOW DEDUPE", "Dedupe"), ("SHOW DXCC VE", "Canada"), ("WHOSPOTSME", "WHOSPOTSME"), ("WHOSPOTSME 20M", "WHOSPOTSME")):
-                self.case(dialect + " " + command, lambda c=command, e=expected: a.human(c, e))
-            for category in ["", "FULL"] + CATEGORIES + ["CONF", "PC93"]:
-                command = ("SHOW FILTER" if dialect == "go" else "SHOW/FILTER") + (" " + category if category else "")
-                def human_view(c=command, cat=category):
-                    text, status = a.human(c)
-                    assert split_auto_pause(text.splitlines())[1], "filter readback lacks its complete pause footer"
-                    assert status["status"]["session"]["pause_active"] is True
-                    assert all(len(line) <= 78 and all(32 <= ord(ch) <= 126 for ch in line) for line in text.splitlines())
-                    if cat == "FULL":
-                        assert all(heading in text for heading in HEADINGS.values())
-                    elif cat:
-                        assert HEADINGS[{"CONF": "CONFIDENCE", "PC93": "ANNOUNCE"}.get(cat, cat)] in text
-                    else:
-                        assert "Bands" in text and "Sources" in text and "DX geography" in text
-                self.case(dialect + " " + command, human_view)
-            self.case(dialect + " SHOW SETTINGS", lambda: a.human("SHOW SETTINGS", "Session only"))
-            pass_verb, reject_verb = ("PASS", "REJECT") if dialect == "go" else ("SET/FILTER", "UNSET/FILTER")
-            # Exhaustive categories remain in the owner tests. These witnesses
-            # cover named, scalar, grid-canonicalization and prefix-lookup paths.
-            domains = {"BAND": ("20M", "bands", "20m"), "MODE": ("CW", "modes", "CW"), "SOURCE": ("HUMAN", "sources", "HUMAN"), "EVENT": ("POTA", "events", "POTA"), "DXZONE": ("5", "dx_zones", 5), "DXGRID2": ("FN20", "dx_grid2", "FN"), "DXDXCC": ("VE", "dx_dxcc", 1)}
-            a.human("RESET FILTER", "Filters reset")
-            for domain, (value, field, key) in domains.items():
-                for verb, collection in ((pass_verb, "allow"), (reject_verb, "block")):
-                    def rule(v=verb, d=domain, val=value, f=field, k=key, coll=collection):
-                        _, doc = a.human(f"{v} {d} {val}")
-                        assert doc["configuration"]["filters"][f][coll].get(k) is True, doc["configuration"]["filters"][f]
-                    self.case(f"{dialect} {verb} {domain}", rule)
-            for domain, field in (("DXCALL", "dx_callsigns"), ("DECALL", "de_callsigns")):
-                for verb, prefix in ((pass_verb, ""), (reject_verb, "block_")):
-                    def pattern(v=verb, d=domain, f=prefix + field):
-                        _, doc = a.human(f"{v} {d} VA3*")
-                        assert "VA3*" in doc["configuration"]["filters"][f]
-                    self.case(f"{dialect} {verb} {domain}", pattern)
-            for domain, field in (("ANNOUNCE", "allow_announce"),):
-                for verb, value in ((pass_verb, True), (reject_verb, False)):
-                    def toggle(v=verb, d=domain, f=field, expected=value):
-                        _, doc = a.human(f"{v} {d}")
-                        assert doc["configuration"]["filters"][f] is expected
-                    self.case(f"{dialect} {verb} {domain}", toggle)
-            for command, expected in ((f"{pass_verb} DXSTATE ON,ZZ", "Invalid state"), (f"{reject_verb} DESTATE NY,ZZ", "Invalid state"), (f"{pass_verb} DXGRID2 FN,SS", "Unknown 2-character grid"), (f"{reject_verb} DXDXCC VE,ZZZZ", "Invalid DXCC"), (f"{pass_verb} MINSNR CW,BOGUS 10", "Invalid MINSNR")):
-                self.case(dialect + " atomic " + command, lambda c=command, e=expected: self.unchanged(a, c, e))
-            for command in (f"{pass_verb} MINSNR CW,RTTY 0", f"{reject_verb} MINSNR FT8,FT4 -10", f"{pass_verb} MINSNR ALL 7", f"{pass_verb} MINSNR CW ALL", f"{reject_verb} MINSNR ALL NONE"):
-                def minimum(c=command):
-                    _, doc = a.human(c, "Minimum SNR")
-                    minima = doc["configuration"]["filters"]["min_snr"]
-                    if "ALL NONE" in c:
-                        assert minima == {}
-                    elif "CW,RTTY 0" in c:
-                        assert minima.get("CW") == 0 and minima.get("RTTY") == 0
-                    elif "FT8,FT4 -10" in c:
-                        assert minima.get("FT8") == -10 and minima.get("FT4") == -10
-                    elif "ALL 7" in c:
-                        assert minima and all(value == 7 for value in minima.values())
-                    else:
-                        assert "CW" not in minima
-                self.case(dialect + " " + command, minimum)
-            for command in (f"{reject_verb} DXSTATE ALL", f"{pass_verb} DXSTATE ALL", f"{reject_verb} DESTATE ALL", f"{pass_verb} DESTATE ALL"):
-                self.case(dialect + " " + command, lambda c=command: a.human(c, c.replace("SET/FILTER", "PASS").replace("UNPASS", "REJECT")))
-            for category, expected in (("MINSNR", "Minimum SNR"), ("DXSTATE", "PASS: ALL"), ("DXGRID2", "REJECT: FN")):
-                self.case(dialect + " configured detail " + category, lambda cat=category, e=expected: a.human("SHOW FILTER " + cat, e))
-        for command, field, value, expected in (("SET GRID FN31", "grid", "FN31", "Grid set"), ("SET NOISE URBAN", "noise_class", "URBAN", "Noise class set"), ("SET PATHSAMPLES 1000", "path_min_observation_count", 1000, "Path sample minimum set"), ("SET SOLAR 30", "solar_summary_minutes", 30, "Solar summaries"), ("SET DEDUPE FAST", "dedupe_policy", "FAST", "Dedupe policy")):
-            def setting(c=command, f=field, val=value, e=expected):
-                _, doc = a.human(c, e)
-                assert doc["configuration"]["settings"][f] == val
-            self.case(command, setting)
-        for mode in ("OFF", "DEDUPE", "SOURCE", "CONF", "PATH", "MODE"):
-            def diagnostic(m=mode):
-                _, doc = a.human("SET DIAG " + m)
-                assert doc["status"]["session"]["diagnostic_comments"] == m
-            self.case("SET DIAG " + mode, diagnostic)
-        for alias in ("SET/ANN", "SET/NOANN", "SET/BEACON", "SET/NOBEACON", "SET/WWV", "SET/NOWWV", "SET/WCY", "SET/NOWCY", "SET/SELF", "SET/NOSELF", "SET/SKIMMER", "SET/NOSKIMMER", "SET/FT8", "SET/NOFT8", "SET/FILTER DXBM/PASS 20", "SET/FILTER DXBM/REJECT 20", "SET/NOFILTER"):
-            def cc_alias(c=alias):
-                text, document = a.human(c)
-                assert text.strip() and not any(error in text for error in ("Usage:", "Unknown", "Invalid")), text
-                f = document["configuration"]["filters"]
-                if c == "SET/NOFILTER":
-                    assert f["min_snr"] == {} and f["bands"]["allow_all"] and not f["bands"]["block_all"]
-                elif "DXBM" in c:
-                    assert f["bands"]["block" if "REJECT" in c else "allow"].get("20m") is True
-                elif "SKIMMER" in c:
-                    assert f["sources"]["block" if "NOSKIMMER" in c else "allow"].get("SKIMMER") is True
-                elif "FT8" in c:
-                    assert f["modes"]["allow"].get("FT8", False) is (c == "SET/FT8")
-                else:
-                    name = c.removeprefix("SET/")
-                    enabled = not name.startswith("NO")
-                    name = name.removeprefix("NO")
-                    field = {"ANN": "allow_announce", "BEACON": "include_beacons", "WWV": "allow_wwv", "WCY": "allow_wcy", "SELF": "allow_self"}[name]
-                    assert f[field] is enabled
-            self.case(alias, cc_alias)
-
-    def pause_and_machine(self, a):
-        for command, seconds in (("PAUSE", 30), ("PAUSE 300", 300), ("PAUSE 1", 1)):
-            def pause(c=command, n=seconds):
-                text, doc = a.human(c)
-                assert text.strip() == pause_footer(n)
-                assert doc["status"]["session"]["pause_active"] is True
-                assert 0 < doc["status"]["session"]["pause_remaining_seconds"] <= n
-            self.case(command, pause)
-        a.human("PAUSE 120", pause_footer(120))
-        for command in ("PAUSE 0", "PAUSE 301", "PAUSE BAD", "PAUSE 3 EXTRA"):
-            def bad_pause(c=command):
-                _, doc = a.human(c, "Usage: PAUSE")
-                assert doc["status"]["session"]["pause_remaining_seconds"] > 100
-            self.case(command, bad_pause)
-        self.case("SHOW HOLD", lambda: a.human("SHOW HOLD", "Live spots paused"))
-        for version in (1, 2, 3, 4):
-            for resource in (("FILTER", "SETTINGS", "CONFIG", "CAPABILITIES") if version == 4 else ("FILTER",)):
-                def projection(r=resource, v=version):
-                    doc = a.get(r, v)
-                    data = doc["configuration"]
-                    if r in ("FILTER", "CONFIG"):
-                        fields = data if r == "FILTER" else data["filters"]
-                        assert ("min_snr" in fields) == (v >= 3)
-                        assert ("dx_states" in fields) == (v >= 2)
-                        assert ("comments" in fields) == (v >= 4)
-                        assert ("block_comments" in fields) == (v >= 4)
-                    assert doc["status"]["session"]["pause_remaining_seconds"] > 80
-                self.case(f"GET {resource} schema {version}", projection)
-        for resource in ("FILTER", "SETTINGS", "CONFIG"):
-            def put(r=resource):
-                before = a.get(r)
-                self.acknowledge(a.upload("PUT", r, before["configuration"], revision=before["revision"]))
-                after = a.get(r)
-                assert before["configuration"] == after["configuration"] and before["revision"] == after["revision"]
-            self.case("PUT unchanged " + resource, put)
-            def changed_put(r=resource):
-                candidate = copy.deepcopy(a.get(r)["configuration"])
-                if r == "SETTINGS":
-                    candidate["noise_class"] = "INDUSTRIAL"
-                elif r == "FILTER":
-                    candidate["min_snr"] = {"RTTY": -3}
-                else:
-                    candidate["settings"]["noise_class"] = "SUBURBAN"
-                    candidate["filters"]["min_snr"] = {"CW": 11}
-                self.acknowledge(a.upload("PUT", r, candidate))
-                assert a.get(r)["configuration"] == candidate
-            self.case("PUT changed " + resource, changed_put)
-        for resource, patch in (("SETTINGS", {"noise_class": "QUIET"}), ("FILTER", {"min_snr": {"CW": 6}}), ("CONFIG", {"settings": {"noise_class": "RURAL"}, "filters": {"min_snr": {"FT8": -12}}})):
-            def patch_case(r=resource, p=patch):
-                expected = copy.deepcopy(a.get()["configuration"])
-                for section, fields in (p.items() if r == "CONFIG" else [("filters" if r == "FILTER" else "settings", p)]):
-                    expected[section].update(fields)
-                self.acknowledge(a.upload("PATCH", r, p))
-                doc = a.get()["configuration"]
-                assert doc == expected, "PATCH lost an omitted field"
-                for section, fields in (p.items() if r == "CONFIG" else [("filters" if r == "FILTER" else "settings", p)]):
-                    for key, value in fields.items():
-                        assert doc[section][key] == value
-            self.case("PATCH " + resource, patch_case)
-        def validate():
-            before = a.get()
-            candidate = copy.deepcopy(before["configuration"])
-            candidate["settings"]["noise_class"] = "INDUSTRIAL"
-            self.acknowledge(a.upload("VALIDATE", "CONFIG", candidate), False)
-            after = a.get()
-            assert before["configuration"] == after["configuration"] and before["revision"] == after["revision"]
-        self.case("VALIDATE read-only", validate)
-        def conflict():
-            before = a.get()
-            doc = a.upload("PATCH", "SETTINGS", {"noise_class": "URBAN"}, revision="stale-revision")
-            assert doc.get("error", {}).get("code") == "revision_conflict", doc
-            assert a.get()["configuration"] == before["configuration"]
-        self.case("stale revision atomic rejection", conflict)
-        for patch in ({"noise_class": None}, {"unexpected": True}):
-            def invalid(p=patch):
-                before = a.get()
-                result = a.upload("PATCH", "SETTINGS", p, error_id=any(value is None for value in p.values()))
-                assert result.get("error", {}).get("code") == "invalid_document", result
-                assert a.get()["configuration"] == before["configuration"]
-            self.case("invalid YAML " + repr(patch), invalid)
-        def old_write():
-            a.human("SET/FILTER DXSTATE ON,NY")
-            a.human("PASS COMMENT POTA")
-            a.human("REJECT COMMENT QRT")
-            before = a.get()["configuration"]
-            for version in (1, 2, 3):
-                projected = a.get("FILTER", version)
-                self.acknowledge(a.upload("PUT", "FILTER", projected["configuration"], version, projected["revision"]))
-                assert a.get()["configuration"] == before
-            a.human("RESET FILTER COMMENT")
-        self.case("old schema writes preserve newer fields", old_write)
-        def resume():
-            _, doc = a.human("RESUME")
-            assert doc["status"]["session"]["pause_active"] is False
-        self.case("RESUME immediate state", resume)
-
-    def presets(self, a, b):
-        names = [f"LIVE-{self.token}-ALPHA", f"LIVE-{self.token}-ZULU"]
-        listing, _ = a.human("LIST PRESET", "Saved presets")
-        assert all(name not in listing for name in names), "test preset collision"
-        count = re.search(r"\((\d+)/20\)", listing)
-        assert count and int(count.group(1)) <= 18, "need two unused preset slots"
-        a.human("DIALECT GO")
-        a.human("RESET FILTER", "Filters reset")
-        for command in ("PASS BAND 20M", "PASS SOURCE HUMAN", "REJECT WWV", "SET GRID FN31", "SET NOISE URBAN", "SET PATHSAMPLES 1000", "SET SOLAR 30", "SET DEDUPE SLOW", "PASS DXSTATE ON,NY", "PASS MINSNR CW 4"):
-            a.human(command)
-        gold = a.get()["configuration"]
-        for name in reversed(names):
-            self.owned.add(name)  # Reserve before send: a lost ACK may still commit.
-            a.human("SAVE PRESET " + name.lower(), "Saved preset " + name)
-        listing, _ = b.human("LIST PRESET", "Saved presets")
-        assert listing.index(names[0]) < listing.index(names[1])
-        a.human("SET GRID IO91")
-        assert a.get()["status"]["preset"]["modified"] is True
-        other = a.get()["configuration"]
-        b.human("LOAD PRESET " + names[0].lower(), "Loaded preset")
-        loaded = b.get()
-        assert loaded["configuration"] == gold and loaded["status"]["preset"]["modified"] is False and loaded["status"]["preset"]["name"] == names[0]
-        assert a.get()["configuration"] == other
-        b.close()
-        b = Session(self, self.calls[1])
-        assert b.get()["configuration"] == gold
-        for command, expected in (("LOAD PRESET LIVE-MISSING-" + self.token, "not found"), ("SAVE PRESET", "Usage:"), ("LIST PRESET EXTRA", "Usage:"), ("LOAD PRESET " + names[0] + " EXTRA", "Usage:"), ("DELETE PRESET", "Usage:"), ("SAVE PRESET -BAD", "must start"), ("SAVE PRESET " + "A" * 33, "must contain")):
-            self.unchanged(b, command, expected)
-        b.human("PASS NEARBY ON", "Nearby filter enabled")
-        b.human("DIALECT CC", "Dialect set")
-        cc = b.get()["configuration"]
-        b.human("SAVE PRESET " + names[1], "Saved preset")
-        a.human("LOAD PRESET " + names[1], "Loaded preset")
-        loaded = a.get()
-        assert loaded["configuration"] == cc and loaded["status"]["preset"]["modified"] is False
-        a.human("SHOW/FILTER NEARBY", "ON")
-        a.human("HELP LOAD PRESET", "hyphens")
-        a.human("SET/FILTER NEARBY OFF", "Nearby filter disabled")
-        a.human("LOAD PRESET " + names[1], "Loaded preset")
-        a.close()
-        a = Session(self, self.calls[0])
-        assert a.get()["configuration"] == cc
-        for name in names:
-            a.human("DELETE PRESET " + name, "Deleted preset")
-            self.owned.remove(name)
-        doc = a.get()
-        assert doc["configuration"] == cc and doc["status"]["preset"]["associated"] is True
-        self.unchanged(a, "LOAD PRESET " + names[0], "not found")
 
     def history_label(self):
         return "T" + self.token
@@ -903,44 +602,6 @@ class Suite:
         self.case("SHOW PROP syntax", lambda: a.human("SHOW PROP", "Usage: SHOW PROP"))
         self.case("SHOW PROP forecast", lambda: a.human("SHOW PROP FN31 20M CW", "20m"))
 
-    def terminal_inputs(self, call):
-        for kind in ("header", "oversize", "deadline", "incomplete"):
-            def terminal(k=kind):
-                c = Session(self, call)
-                before = c.get()["configuration"]
-                if k == "header":
-                    payload = "PUT YAML CONFIG EXTRA\r\n---\r\nRESUME\r\n...\r\n"
-                elif k == "oversize":
-                    payload = "PUT YAML CONFIG\r\n---\r\n#" + "X" * 65535 + "\r\n...\r\n"
-                else:
-                    payload = "PUT YAML CONFIG\r\n---\r\n"
-                try:
-                    # TCP RST is an observable terminal close, just like FIN.
-                    try:
-                        c.send(payload)
-                    except ConnectionResetError:
-                        pass
-                    if k == "incomplete":
-                        c.sock.shutdown(socket.SHUT_WR)
-                    c.reader.deadline = min(self.deadline, time.monotonic() + (36 if k == "deadline" else 12))
-                    received = bytearray()
-                    try:
-                        while len(received) <= MAX_BUFFER:
-                            received.extend(c.reader.line())
-                        raise AssertionError("terminal response exceeded bound")
-                    except (EOFError, ConnectionResetError):
-                        pass
-                    self.log.write(f"\nTERMINAL {k}\n".encode() + received)
-                finally:
-                    c.sock.close()
-                    c.closed = True
-                after = Session(self, call)
-                assert after.get()["configuration"] == before
-                after.close()
-            self.case("terminal upload " + kind, terminal)
-        for verb in ("BYE", "QUIT", "EXIT"):
-            self.case("disconnect " + verb, lambda v=verb: Session(self, call).close(v))
-
     def cleanup(self):
         # Separate time budget and fresh sockets; retired test streams are never reused.
         for session in self.sessions:
@@ -969,45 +630,6 @@ class Suite:
         for session in self.sessions:
             session.sock.close()
             session.closed = True
-
-    def run(self):
-        inventory = required_live_cases(self.token, self.args.call)
-        required = [name for family in inventory.values() for name in family]
-        try:
-            main = Session(self, self.args.call.upper())
-            original = main.get()
-            self.remote_build, _ = main.human("SHOW BUILD", "Build version:")
-            assert main.get()["configuration"] == original["configuration"]
-            main.close()
-            a, b = [Session(self, call) for call in self.calls]
-            for c in (a, b):
-                baseline = c.get()
-                assert baseline["status"]["preset"]["associated"] is False, "refusing an associated test profile"
-                assert baseline["status"]["session"]["temporary_defaults"] is False
-                self.baselines[c.call] = baseline
-            (self.args.output / "baselines.json").write_text(json.dumps(self.baselines, indent=2), encoding="utf-8")
-            self.case("human commands and filters", lambda: self.reads_and_filters(a), inventory["human commands and filters"])
-            self.case("pause and machine commands", lambda: self.pause_and_machine(a), inventory["pause and machine commands"])
-            self.case("original preset regression plus state/SNR", lambda: self.presets(a, b))
-            a = Session(self, self.calls[0])
-            self.case("history and read commands", lambda: self.history(a), inventory["history and read commands"])
-            a.close()
-            self.terminal_inputs(self.calls[0])
-        except Exception as error:
-            self.results.append({"case": "setup/run", "result": "FAIL", "detail": str(error)})
-        finally:
-            try:
-                self.cleanup()
-            except Exception as error:
-                self.cleanup_errors.append({"detail": f"{type(error).__name__}: {error}"})
-            self.account_required(required)
-            counts = {status: sum(row["result"] == status and row.get("kind") != "family" and row["case"] in required for row in self.results) for status in ("PASS", "FAIL", "BLOCKED", "UNEXECUTED")}
-            report = {"host": self.args.host, "port": self.args.port, "remote_build": getattr(self, "remote_build", "unknown"), "commands_including_GET_barriers": self.commands, "required": required, "required_leaf_results": counts, "results": self.results, "wire_failures": self.wire_failures, "cleanup_errors": self.cleanup_errors, "remaining_owned_presets": sorted(self.owned), "residual_remote_test_profiles": list(self.baselines), "test_spot_comment": "T" + self.token}
-            (self.args.output / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-            self.log.close()
-        failures = sum(row["result"] != "PASS" for row in self.results)
-        print(json.dumps({"commands": self.commands, "semantic_cases": len(self.results), "semantic_failures": failures, "wire_failures": len(self.wire_failures), "cleanup_errors": self.cleanup_errors, "output": str(self.args.output)}, indent=2))
-        return int(bool(failures or self.wire_failures or self.cleanup_errors or self.owned))
 
 
 class V7Session(Session):
@@ -1075,9 +697,7 @@ class V7Session(Session):
             if len(retry_prefix) > MAX_BUFFER or (retry_prefix and not retry_prefix.endswith(b"\r\n")) or any(
                     not line.endswith(b"\r") or b"\r" in line[:-1] for line in retry_prefix.split(b"\n")[:-1]):
                 self.suite.wire_failures.append({"call": self.call, "command": retry, "errors": ["retry prefix violates CRLF/size contract"]})
-        check("error" not in document and isinstance(document.get("configuration"), dict)
-              and isinstance(document.get("status"), dict) and bool(document.get("revision")),
-              f"invalid barrier response: {document}")
+        self.check_readback(document)
         return text, document
 
     def upload(self, verb, resource, configuration, version=7, revision=None, raw_body=None, error_id=False):

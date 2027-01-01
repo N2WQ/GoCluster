@@ -54,7 +54,7 @@ func TestDXSpiderLoginNegotiation(t *testing.T) {
 		{"preference disabled", []string{dxLoginBanner}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, m, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, tc.prefer)
+			s, m, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, tc.prefer, "", true)
 			r := bufio.NewReader(c)
 			if got := readSessionWire(t, r, c); got != "G0CLTR" {
 				t.Fatalf("login=%q", got)
@@ -101,7 +101,7 @@ func TestDXSpiderLoginStrictBoundary(t *testing.T) {
 	if _, err := ParseFrame(dxLoginBanner); err == nil {
 		t.Fatal("shared parser accepted the transport prompt")
 	}
-	_, _, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, true)
+	_, _, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, true, "", true)
 	r := bufio.NewReader(c)
 	readSessionWire(t, r, c)
 	for _, line := range []string{
@@ -126,7 +126,7 @@ func TestDXSpiderLoginStrictBoundary(t *testing.T) {
 }
 
 func TestDXSpiderLoginRequiresPC22(t *testing.T) {
-	_, m, c, done, _ := outboundHarness(t)
+	_, m, c, done, _ := outboundHarnessWithStartup(t, true)
 	r := bufio.NewReader(c)
 	readSessionWire(t, r, c)
 	writeSessionWire(t, c, dxLoginBanner)
@@ -150,7 +150,7 @@ func TestDXSpiderLoginBannerErrors(t *testing.T) {
 		{"login: PC18^DXSpider Version: 1.57", "malformed PC18"},
 		{"login: PC18^DXSpider Version: 1.57 CC Cluster Version: 3.397^5457^", "family mismatch"},
 	} {
-		_, _, c, done, _, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, true)
+		_, _, c, done, _, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, true, "", true)
 		readSessionWire(t, bufio.NewReader(c), c)
 		writeSessionWire(t, c, tc.line)
 		select {
@@ -165,7 +165,7 @@ func TestDXSpiderLoginBannerErrors(t *testing.T) {
 }
 
 func TestDXSpiderLoginOtherPaths(t *testing.T) {
-	_, _, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyCCluster, true)
+	_, _, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyCCluster, true, "", true)
 	r := bufio.NewReader(c)
 	readSessionWire(t, r, c)
 	writeDXChunk(t, c, dxChallenge)
@@ -184,7 +184,7 @@ func TestDXSpiderLoginOtherPaths(t *testing.T) {
 		handshakeStep{kind: handshakeSendRx, line: "PC20^"},
 		handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC19^1^G0CLTR^0^5457^H99^")},
 		handshakeStep{kind: handshakeExpectTx, matcher: exactLine("PC22^")})
-	runInboundScenario(t, inboundScenario{name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyDXSpider)}, wantRemoteCall: "N1REM", wantRegistered: true, steps: append(steps, inboundEndSteps()...)})
+	runInboundScenario(t, inboundScenario{advanceStartup: true, name: t.Name(), peers: []config.PeeringPeer{inboundPeer(config.PeeringPeerFamilyDXSpider)}, wantRemoteCall: "N1REM", wantRegistered: true, steps: append(steps, inboundEndSteps()...)})
 }
 
 func TestDXSpiderPasswordNegotiation(t *testing.T) {
@@ -199,7 +199,7 @@ func TestDXSpiderPasswordNegotiation(t *testing.T) {
 		{"at limit", "", strings.Replace(banner, " Git:", strings.Repeat("x", 4096-len(banner)-len(dxChallenge))+" Git:", 1), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, m, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, true, tc.password)
+			_, m, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, true, tc.password, true)
 			r := bufio.NewReader(c)
 			readDXReply(t, r, c, "G0CLTR")
 			if tc.password != "" {
@@ -255,7 +255,7 @@ func TestDXSpiderBlankBoundToPendingLine(t *testing.T) {
 	banner := strings.TrimPrefix(dxLoginBanner, "login: ")
 	overlong := strings.Replace(banner, " Git:", strings.Repeat("x", 4097-len(dxChallenge)-len(banner))+" Git:", 1)
 	for _, tail := range []string{"junk", overlong} {
-		_, _, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, true)
+		_, _, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, true, "", true)
 		r := bufio.NewReader(c)
 		readDXReply(t, r, c, "G0CLTR")
 		writeDXChunk(t, c, dxChallenge)
@@ -273,7 +273,7 @@ func TestDXSpiderBlankBoundToPendingLine(t *testing.T) {
 func TestDXSpiderBlankInterrupted(t *testing.T) {
 	for _, mode := range []string{"eof", "cancel", "deadline", "missing PC22"} {
 		t.Run(mode, func(t *testing.T) {
-			s, m, c, done, cancel, _ := ccOutboundHarness(t, config.PeeringPeerFamilyDXSpider, true)
+			s, m, c, done, cancel, _ := outboundLoginHarness(t, config.PeeringPeerFamilyDXSpider, true, "", true)
 			r := bufio.NewReader(c)
 			readDXReply(t, r, c, "G0CLTR")
 			writeDXChunk(t, c, dxChallenge)

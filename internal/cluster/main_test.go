@@ -1066,95 +1066,65 @@ func TestApplySupportFloorPromotesViaSlashFamilyRecentSupport(t *testing.T) {
 	}
 }
 
-// Legacy fixture predicate models pending ownership only. Production now
-// reaches its accepted recorder by returning early on pending/suppressed work;
-// secondary eligibility is tested through actual delivery paths separately.
-func shouldRecordRecentBandInMainLoop(stabilizerEnabled bool, delayedQueued bool) bool {
-	return !stabilizerEnabled || !delayedQueued
-}
-
 func TestRecentBandAdmissionDelayedReleaseWaitsForOutcome(t *testing.T) {
-	store := newRecentBandStoreForStabilizerAdmissionTests()
-	cfg := config.CallCorrectionConfig{
-		StabilizerEnabled: true,
-	}
-	now := time.Now().UTC()
-	s := spot.NewSpot("K1RISK", "W2TT", 7010.0, "CW")
-	s.Time = now // Query at the observation clock, not before construction.
-
-	if shouldRecordRecentBandInMainLoop(true, true) {
-		recordRecentBandObservation(s, store, nil, cfg)
-	}
-	if count := recentBandSupportCountForSpot(store, s, now); count != 0 {
-		t.Fatalf("expected no recent support before delayed release, got %d", count)
-	}
-
-	if !shouldRecordRecentBandAfterStabilizerDelay(stabilizerTimeoutRelease, true) {
-		t.Fatalf("expected release timeout action to admit delayed spot")
-	}
-	recordRecentBandObservation(s, store, nil, cfg)
-	if count := recentBandSupportCountForSpot(store, s, now); count != 1 {
-		t.Fatalf("expected one recent support after delayed release, got %d", count)
-	}
+	checkDelayedRecentBand(t, stabilizerTimeoutRelease, 1)
 }
 
 func TestRecentBandAdmissionDelayedSuppressSkipsRecord(t *testing.T) {
-	store := newRecentBandStoreForStabilizerAdmissionTests()
-	cfg := config.CallCorrectionConfig{
-		StabilizerEnabled: true,
-	}
-	now := time.Now().UTC()
-	s := spot.NewSpot("K1RISK", "W2TT", 7010.0, "CW")
-	s.Time = now // Query at the observation clock, not before construction.
+	checkDelayedRecentBand(t, stabilizerTimeoutSuppress, 0)
+}
 
-	if shouldRecordRecentBandInMainLoop(true, true) {
-		recordRecentBandObservation(s, store, nil, cfg)
+func checkDelayedRecentBand(t *testing.T, action string, want int) {
+	t.Helper()
+	p := newDeliveryTestPipeline(nil, nil, nil)
+	p.stabilizerEnabled = true
+	p.correctionCfg.StabilizerTimeoutAction = action
+	p.tracker = stats.NewTracker()
+	p.telnetStabilizer = newTelnetSpotStabilizer(time.Nanosecond, 1)
+	p.telnetStabilizer.Start()
+	t.Cleanup(p.telnetStabilizer.Stop)
+	s := spot.NewSpot("K1RISK", "W2TT", 7010, "CW")
+	s.Confidence = "?"
+	p.deliverSpot(&outputSpotContext{spot: s})
+	if got := p.recentBandStore.RecentSupportCount("K1RISK", "40m", "CW", s.Time); got != 0 || p.tracker.StabilizerHeld() != 1 {
+		t.Fatalf("before release: held=%d support=%d", p.tracker.StabilizerHeld(), got)
 	}
-	if count := recentBandSupportCountForSpot(store, s, now); count != 0 {
-		t.Fatalf("expected no recent support before timeout decision, got %d", count)
+	select {
+	case envelope := <-p.telnetStabilizer.ReleaseChan():
+		p.handleStabilizerRelease(envelope)
+	case <-time.After(3 * time.Second):
+		t.Fatal("no delayed spot")
 	}
-
-	if shouldRecordRecentBandAfterStabilizerDelay(stabilizerTimeoutSuppress, true) {
-		t.Fatalf("expected suppress timeout action to skip delayed admission")
-	}
-	if count := recentBandSupportCountForSpot(store, s, now); count != 0 {
-		t.Fatalf("expected no recent support after suppressed timeout, got %d", count)
+	if got := p.recentBandStore.RecentSupportCount("K1RISK", "40m", "CW", s.Time); got != want || p.tracker.StabilizerSuppressedTimeout() != uint64(1-want) {
+		t.Fatalf("timeout %s: support=%d want=%d suppressed=%d", action, got, want, p.tracker.StabilizerSuppressedTimeout())
 	}
 }
 
 func TestRecentBandAdmissionOverflowReleaseRecordsInMainPath(t *testing.T) {
-	store := newRecentBandStoreForStabilizerAdmissionTests()
-	cfg := config.CallCorrectionConfig{
-		StabilizerEnabled: true,
+	p := newDeliveryTestPipeline(nil, nil, nil)
+	p.stabilizerEnabled = true
+	p.tracker = stats.NewTracker()
+	p.telnetStabilizer = newTelnetSpotStabilizer(time.Hour, 1)
+	p.telnetStabilizer.Start()
+	t.Cleanup(p.telnetStabilizer.Stop)
+	if !p.telnetStabilizer.Enqueue(spot.NewSpot("K1FILL", "N0AAA", 7010, "CW")) {
+		t.Fatal("could not fill stabilizer")
 	}
-	now := time.Now().UTC()
-	s := spot.NewSpot("K1OVR", "W2TT", 7010.0, "CW")
-	s.Time = now // Query at the observation clock, not before construction.
-
-	if !shouldRecordRecentBandInMainLoop(true, false) {
-		t.Fatalf("expected overflow fail-open path to record in main loop")
-	}
-	recordRecentBandObservation(s, store, nil, cfg)
-	if count := recentBandSupportCountForSpot(store, s, now); count != 1 {
-		t.Fatalf("expected one recent support for overflow release, got %d", count)
+	s := spot.NewSpot("K1OVR", "W2TT", 7010, "CW")
+	s.Confidence = "?"
+	p.deliverSpot(&outputSpotContext{spot: s})
+	if got := p.recentBandStore.RecentSupportCount("K1OVR", "40m", "CW", s.Time); got != 1 || p.tracker.StabilizerOverflowRelease() != 1 {
+		t.Fatalf("overflow: released=%d support=%d", p.tracker.StabilizerOverflowRelease(), got)
 	}
 }
 
 func TestRecentBandAdmissionNonStabilizerRecordsInMainPath(t *testing.T) {
-	store := newRecentBandStoreForStabilizerAdmissionTests()
-	cfg := config.CallCorrectionConfig{
-		RecentBandBonusEnabled: true,
-	}
-	now := time.Now().UTC()
-	s := spot.NewSpot("K1MAIN", "W2TT", 7010.0, "CW")
-	s.Time = now // Query at the observation clock, not before construction.
-
-	if !shouldRecordRecentBandInMainLoop(false, false) {
-		t.Fatalf("expected non-stabilizer path to record in main loop")
-	}
-	recordRecentBandObservation(s, store, nil, cfg)
-	if count := recentBandSupportCountForSpot(store, s, now); count != 1 {
-		t.Fatalf("expected one recent support on non-stabilizer path, got %d", count)
+	p := newDeliveryTestPipeline(nil, nil, nil)
+	p.correctionCfg = config.CallCorrectionConfig{RecentBandBonusEnabled: true}
+	s := spot.NewSpot("K1MAIN", "W2TT", 7010, "CW")
+	p.deliverSpot(&outputSpotContext{spot: s})
+	if got := p.recentBandStore.RecentSupportCount("K1MAIN", "40m", "CW", s.Time); got != 1 {
+		t.Fatalf("expected one recent support without stabilizer, got %d", got)
 	}
 }
 
@@ -1582,6 +1552,46 @@ func TestMaybeApplyResolverCorrectionUsesAdaptiveMinReports(t *testing.T) {
 	})
 }
 
+func applyNeighborhoodVotes(t *testing.T, resolver *spot.SignalResolver, key spot.ResolverSignalKey, ratio float64) (*spot.Spot, *stats.Tracker) {
+	t.Helper()
+	tracker := stats.NewTracker()
+	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+	s.EnsureNormalized()
+	suppress := maybeApplyResolverCorrection(
+		s,
+		resolver,
+		spot.ResolverEvidence{Key: key},
+		true,
+		config.CallCorrectionConfig{
+			Enabled:                          true,
+			MaxEditDistance:                  6,
+			MinConsensusReports:              1,
+			MinAdvantage:                     0,
+			MinConfidencePercent:             0,
+			DistanceModelCW:                  "morse",
+			DistanceModelRTTY:                "baudot",
+			InvalidAction:                    "broadcast",
+			ResolverNeighborhoodEnabled:      true,
+			ResolverNeighborhoodBucketRadius: 1,
+			FreqGuardRunnerUpRatio:           ratio,
+		},
+		nil,
+		nil,
+		tracker,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+	)
+	if suppress {
+		t.Fatalf("did not expect suppress")
+	}
+	return s, tracker
+}
+
 func TestMaybeApplyResolverCorrectionUsesNeighborhoodWinner(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
@@ -1597,41 +1607,7 @@ func TestMaybeApplyResolverCorrectionUsesNeighborhoodWinner(t *testing.T) {
 		requireCorrectionVotes(t, resolver, key, events[:1], "K1ABD", 1, "", 0)
 		requireCorrectionVotes(t, resolver, neighborKey, events[1:], "K1ABC", 3, "", 0)
 
-		tracker := stats.NewTracker()
-		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-		s.EnsureNormalized()
-		suppress := maybeApplyResolverCorrection(
-			s,
-			resolver,
-			spot.ResolverEvidence{Key: key},
-			true,
-			config.CallCorrectionConfig{
-				Enabled:                          true,
-				MaxEditDistance:                  6,
-				MinConsensusReports:              1,
-				MinAdvantage:                     0,
-				MinConfidencePercent:             0,
-				DistanceModelCW:                  "morse",
-				DistanceModelRTTY:                "baudot",
-				InvalidAction:                    "broadcast",
-				ResolverNeighborhoodEnabled:      true,
-				ResolverNeighborhoodBucketRadius: 1,
-				FreqGuardRunnerUpRatio:           0.6,
-			},
-			nil,
-			nil,
-			tracker,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-		)
-		if suppress {
-			t.Fatalf("did not expect suppress")
-		}
+		s, tracker := applyNeighborhoodVotes(t, resolver, key, 0.6)
 		if got := s.DXCallNorm; got != "K1ABC" {
 			t.Fatalf("expected neighborhood winner K1ABC, got %q", got)
 		}
@@ -1659,41 +1635,7 @@ func TestMaybeApplyResolverCorrectionRejectsNeighborhoodConflict(t *testing.T) {
 		requireCorrectionVotes(t, resolver, key, events[:4], "K1ABC", 4, "", 0)
 		requireCorrectionVotes(t, resolver, neighborKey, events[4:], "K1ABD", 3, "", 0)
 
-		tracker := stats.NewTracker()
-		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-		s.EnsureNormalized()
-		suppress := maybeApplyResolverCorrection(
-			s,
-			resolver,
-			spot.ResolverEvidence{Key: key},
-			true,
-			config.CallCorrectionConfig{
-				Enabled:                          true,
-				MaxEditDistance:                  6,
-				MinConsensusReports:              1,
-				MinAdvantage:                     0,
-				MinConfidencePercent:             0,
-				DistanceModelCW:                  "morse",
-				DistanceModelRTTY:                "baudot",
-				InvalidAction:                    "broadcast",
-				ResolverNeighborhoodEnabled:      true,
-				ResolverNeighborhoodBucketRadius: 1,
-				FreqGuardRunnerUpRatio:           0.7,
-			},
-			nil,
-			nil,
-			tracker,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-		)
-		if suppress {
-			t.Fatalf("did not expect suppress")
-		}
+		s, tracker := applyNeighborhoodVotes(t, resolver, key, 0.7)
 		if got := s.DXCallNorm; got != "K1ABD" {
 			t.Fatalf("expected neighborhood conflict to block correction, got %q", got)
 		}
@@ -1929,13 +1871,16 @@ func TestMaybeApplyResolverCorrectionHonorsTruncationDelta2ValidationRail(t *tes
 	}
 }
 
-func TestEvaluateResolverPrimaryGatesAppliesRecentPlus1OneShort(t *testing.T) {
+func recentPlusOneGate(extraSubject ...string) spot.ResolverPrimaryGateResult {
 	now := time.Now().UTC()
 	recent := newRecentBandStoreForStabilizerAdmissionTests()
 	recent.Record("K1ABC", "40m", "CW", "N0AAA", now.Add(-time.Minute))
 	recent.Record("K1ABC", "40m", "CW", "N0AAB", now.Add(-time.Minute))
 	recent.Record("K1ABC", "40m", "CW", "N0AAC", now.Add(-time.Minute))
 	recent.Record("K1ABD", "40m", "CW", "N0AAD", now.Add(-time.Minute))
+	for _, reporter := range extraSubject {
+		recent.Record("K1ABD", "40m", "CW", reporter, now.Add(-time.Minute))
+	}
 
 	settings := spot.CorrectionSettings{
 		MinConsensusReports:                     3,
@@ -1952,7 +1897,7 @@ func TestEvaluateResolverPrimaryGatesAppliesRecentPlus1OneShort(t *testing.T) {
 		ResolverRecentPlus1MaxDistance:          1,
 		ResolverRecentPlus1AllowTruncation:      true,
 	}
-	result := spot.EvaluateResolverPrimaryGates(
+	return spot.EvaluateResolverPrimaryGates(
 		"K1ABD",
 		"K1ABC",
 		"40m",
@@ -1966,6 +1911,10 @@ func TestEvaluateResolverPrimaryGatesAppliesRecentPlus1OneShort(t *testing.T) {
 		now,
 		spot.ResolverPrimaryGateOptions{},
 	)
+}
+
+func TestEvaluateResolverPrimaryGatesAppliesRecentPlus1OneShort(t *testing.T) {
+	result := recentPlusOneGate()
 	if !result.Allow {
 		t.Fatalf("expected resolver recent plus1 to admit one-short winner, result=%+v", result)
 	}
@@ -1978,44 +1927,7 @@ func TestEvaluateResolverPrimaryGatesAppliesRecentPlus1OneShort(t *testing.T) {
 }
 
 func TestEvaluateResolverPrimaryGatesRejectsRecentPlus1WhenSubjectNotWeaker(t *testing.T) {
-	now := time.Now().UTC()
-	recent := newRecentBandStoreForStabilizerAdmissionTests()
-	recent.Record("K1ABC", "40m", "CW", "N0AAA", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N0AAB", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N0AAC", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N0AAD", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N0AAE", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N0AAF", now.Add(-time.Minute))
-
-	settings := spot.CorrectionSettings{
-		MinConsensusReports:                     3,
-		MinAdvantage:                            1,
-		MinConfidencePercent:                    45,
-		MaxEditDistance:                         3,
-		DistanceModelCW:                         "morse",
-		DistanceModelRTTY:                       "baudot",
-		RecentBandStore:                         recent,
-		RecentBandRecordMinUniqueSpotters:       2,
-		ResolverRecentPlus1Enabled:              true,
-		ResolverRecentPlus1MinUniqueWinner:      3,
-		ResolverRecentPlus1RequireSubjectWeaker: true,
-		ResolverRecentPlus1MaxDistance:          1,
-		ResolverRecentPlus1AllowTruncation:      true,
-	}
-	result := spot.EvaluateResolverPrimaryGates(
-		"K1ABD",
-		"K1ABC",
-		"40m",
-		"CW",
-		1,
-		2,
-		66,
-		1000,
-		2000,
-		settings,
-		now,
-		spot.ResolverPrimaryGateOptions{},
-	)
+	result := recentPlusOneGate("N0AAE", "N0AAF")
 	if result.Allow {
 		t.Fatalf("expected subject_not_weaker to block plus1 path, result=%+v", result)
 	}
@@ -2027,16 +1939,8 @@ func TestEvaluateResolverPrimaryGatesRejectsRecentPlus1WhenSubjectNotWeaker(t *t
 	}
 }
 
-func TestEvaluateResolverPrimaryGatesAppliesBayesReportBonusOneShort(t *testing.T) {
-	now := time.Now().UTC()
-	recent := newRecentBandStoreForStabilizerAdmissionTests()
-	recent.Record("K1ABC", "40m", "CW", "N0AAA", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N0AAB", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N0AAC", now.Add(-time.Minute))
-	recent.Record("K1ABC", "40m", "CW", "N0AAD", now.Add(-time.Minute))
-	recent.Record("K1ABD", "40m", "CW", "N0AAE", now.Add(-time.Minute))
-
-	settings := spot.CorrectionSettings{
+func bayesGateSettings(recent *spot.RecentBandStore) spot.CorrectionSettings {
+	return spot.CorrectionSettings{
 		MinConsensusReports:               3,
 		MinAdvantage:                      1,
 		MinConfidencePercent:              45,
@@ -2056,6 +1960,18 @@ func TestEvaluateResolverPrimaryGatesAppliesBayesReportBonusOneShort(t *testing.
 			AdvantageExtraConfidenceDistance1:       3,
 		},
 	}
+}
+
+func TestEvaluateResolverPrimaryGatesAppliesBayesReportBonusOneShort(t *testing.T) {
+	now := time.Now().UTC()
+	recent := newRecentBandStoreForStabilizerAdmissionTests()
+	recent.Record("K1ABC", "40m", "CW", "N0AAA", now.Add(-time.Minute))
+	recent.Record("K1ABC", "40m", "CW", "N0AAB", now.Add(-time.Minute))
+	recent.Record("K1ABC", "40m", "CW", "N0AAC", now.Add(-time.Minute))
+	recent.Record("K1ABC", "40m", "CW", "N0AAD", now.Add(-time.Minute))
+	recent.Record("K1ABD", "40m", "CW", "N0AAE", now.Add(-time.Minute))
+
+	settings := bayesGateSettings(recent)
 	result := spot.EvaluateResolverPrimaryGates(
 		"K1ABD",
 		"K1ABC",
@@ -2090,26 +2006,7 @@ func TestEvaluateResolverPrimaryGatesRejectsBayesReportBonusScoreBelowThreshold(
 	recent.Record("K1ABD", "40m", "CW", "N0AAD", now.Add(-time.Minute))
 	recent.Record("K1ABD", "40m", "CW", "N0AAE", now.Add(-time.Minute))
 
-	settings := spot.CorrectionSettings{
-		MinConsensusReports:               3,
-		MinAdvantage:                      1,
-		MinConfidencePercent:              45,
-		MaxEditDistance:                   3,
-		DistanceModelCW:                   "morse",
-		DistanceModelRTTY:                 "baudot",
-		RecentBandStore:                   recent,
-		RecentBandRecordMinUniqueSpotters: 2,
-		ResolverRecentPlus1Enabled:        false,
-		BayesBonusPolicy: spot.CorrectionBayesBonusPolicy{
-			Configured:                              true,
-			Enabled:                                 true,
-			WeightDistance1Milli:                    350,
-			WeightDistance2Milli:                    200,
-			AdvantageThresholdDistance1Milli:        450,
-			AdvantageMinWeightedDeltaDistance1Milli: 200,
-			AdvantageExtraConfidenceDistance1:       3,
-		},
-	}
+	settings := bayesGateSettings(recent)
 	result := spot.EvaluateResolverPrimaryGates(
 		"K1ABD",
 		"K1ABC",
@@ -2147,26 +2044,7 @@ func TestEvaluateResolverPrimaryGatesAppliesBayesAdvantageTieBreak(t *testing.T)
 	recent.Record("K1ABC", "40m", "CW", "N0AAD", now.Add(-time.Minute))
 	recent.Record("K1ABD", "40m", "CW", "N0AAE", now.Add(-time.Minute))
 
-	settings := spot.CorrectionSettings{
-		MinConsensusReports:               3,
-		MinAdvantage:                      1,
-		MinConfidencePercent:              45,
-		MaxEditDistance:                   3,
-		DistanceModelCW:                   "morse",
-		DistanceModelRTTY:                 "baudot",
-		RecentBandStore:                   recent,
-		RecentBandRecordMinUniqueSpotters: 2,
-		ResolverRecentPlus1Enabled:        false,
-		BayesBonusPolicy: spot.CorrectionBayesBonusPolicy{
-			Configured:                              true,
-			Enabled:                                 true,
-			WeightDistance1Milli:                    350,
-			WeightDistance2Milli:                    200,
-			AdvantageThresholdDistance1Milli:        450,
-			AdvantageMinWeightedDeltaDistance1Milli: 200,
-			AdvantageExtraConfidenceDistance1:       3,
-		},
-	}
+	settings := bayesGateSettings(recent)
 	result := spot.EvaluateResolverPrimaryGates(
 		"K1ABD",
 		"K1ABC",
@@ -2227,61 +2105,70 @@ func TestResolverBayesDecisionReasonAdvantageReject(t *testing.T) {
 	}
 }
 
+func applyRecentPlusOne(t *testing.T, extraSubject ...string) (*spot.Spot, *stats.Tracker) {
+	t.Helper()
+	key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
+	now := time.Now().UTC()
+	events := []spot.ResolverEvidence{
+		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+		{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
+	}
+	resolver := publishCorrectionVotes(t, 3, events)
+	requireCorrectionVotes(t, resolver, key, events, "K1ABC", 2, "K1ABD", 1)
+
+	recent := newRecentBandStoreForStabilizerAdmissionTests()
+	recent.Record("K1ABC", "40m", "CW", "N1AAA", now.Add(-time.Minute))
+	recent.Record("K1ABC", "40m", "CW", "N1AAB", now.Add(-time.Minute))
+	recent.Record("K1ABC", "40m", "CW", "N1AAC", now.Add(-time.Minute))
+	recent.Record("K1ABD", "40m", "CW", "N1AAD", now.Add(-time.Minute))
+	for _, reporter := range extraSubject {
+		recent.Record("K1ABD", "40m", "CW", reporter, now.Add(-time.Minute))
+	}
+
+	tracker := stats.NewTracker()
+	s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
+	s.EnsureNormalized()
+	suppress := maybeApplyResolverCorrection(
+		s,
+		resolver,
+		spot.ResolverEvidence{Key: key},
+		true,
+		config.CallCorrectionConfig{
+			Enabled:                                 true,
+			MaxEditDistance:                         3,
+			MinConsensusReports:                     3,
+			MinAdvantage:                            1,
+			MinConfidencePercent:                    45,
+			DistanceModelCW:                         "morse",
+			DistanceModelRTTY:                       "baudot",
+			InvalidAction:                           "broadcast",
+			ResolverRecentPlus1Enabled:              true,
+			ResolverRecentPlus1MinUniqueWinner:      3,
+			ResolverRecentPlus1RequireSubjectWeaker: true,
+			ResolverRecentPlus1MaxDistance:          1,
+			ResolverRecentPlus1AllowTruncation:      true,
+		},
+		nil,
+		nil,
+		tracker,
+		nil,
+		recent,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+	)
+	if suppress {
+		t.Fatalf("did not expect suppress")
+	}
+	return s, tracker
+}
+
 func TestMaybeApplyResolverCorrectionUsesRecentPlus1AppliedReason(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-		now := time.Now().UTC()
-		events := []spot.ResolverEvidence{
-			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		}
-		resolver := publishCorrectionVotes(t, 3, events)
-		requireCorrectionVotes(t, resolver, key, events, "K1ABC", 2, "K1ABD", 1)
-
-		recent := newRecentBandStoreForStabilizerAdmissionTests()
-		recent.Record("K1ABC", "40m", "CW", "N1AAA", now.Add(-time.Minute))
-		recent.Record("K1ABC", "40m", "CW", "N1AAB", now.Add(-time.Minute))
-		recent.Record("K1ABC", "40m", "CW", "N1AAC", now.Add(-time.Minute))
-		recent.Record("K1ABD", "40m", "CW", "N1AAD", now.Add(-time.Minute))
-
-		tracker := stats.NewTracker()
-		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-		s.EnsureNormalized()
-		suppress := maybeApplyResolverCorrection(
-			s,
-			resolver,
-			spot.ResolverEvidence{Key: key},
-			true,
-			config.CallCorrectionConfig{
-				Enabled:                                 true,
-				MaxEditDistance:                         3,
-				MinConsensusReports:                     3,
-				MinAdvantage:                            1,
-				MinConfidencePercent:                    45,
-				DistanceModelCW:                         "morse",
-				DistanceModelRTTY:                       "baudot",
-				InvalidAction:                           "broadcast",
-				ResolverRecentPlus1Enabled:              true,
-				ResolverRecentPlus1MinUniqueWinner:      3,
-				ResolverRecentPlus1RequireSubjectWeaker: true,
-				ResolverRecentPlus1MaxDistance:          1,
-				ResolverRecentPlus1AllowTruncation:      true,
-			},
-			nil,
-			nil,
-			tracker,
-			nil,
-			recent,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-		)
-		if suppress {
-			t.Fatalf("did not expect suppress")
-		}
+		s, tracker := applyRecentPlusOne(t)
 		if got := s.DXCallNorm; got != "K1ABC" {
 			t.Fatalf("expected recent plus1 correction to K1ABC, got %q", got)
 		}
@@ -2293,61 +2180,7 @@ func TestMaybeApplyResolverCorrectionUsesRecentPlus1AppliedReason(t *testing.T) 
 
 func TestMaybeApplyResolverCorrectionRejectsRecentPlus1WhenSubjectNotWeaker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		key := spot.NewResolverSignalKey(7010.0, "40m", "CW", 500)
-		now := time.Now().UTC()
-		events := []spot.ResolverEvidence{
-			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAA", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-			{ObservedAt: now, Key: key, DXCall: "K1ABC", Spotter: "N0AAB", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-			{ObservedAt: now, Key: key, DXCall: "K1ABD", Spotter: "N0AAC", FrequencyKHz: 7010.0, RecencyWindow: 30 * time.Second},
-		}
-		resolver := publishCorrectionVotes(t, 3, events)
-		requireCorrectionVotes(t, resolver, key, events, "K1ABC", 2, "K1ABD", 1)
-
-		recent := newRecentBandStoreForStabilizerAdmissionTests()
-		recent.Record("K1ABC", "40m", "CW", "N1AAA", now.Add(-time.Minute))
-		recent.Record("K1ABC", "40m", "CW", "N1AAB", now.Add(-time.Minute))
-		recent.Record("K1ABC", "40m", "CW", "N1AAC", now.Add(-time.Minute))
-		recent.Record("K1ABD", "40m", "CW", "N1AAD", now.Add(-time.Minute))
-		recent.Record("K1ABD", "40m", "CW", "N1AAE", now.Add(-time.Minute))
-		recent.Record("K1ABD", "40m", "CW", "N1AAF", now.Add(-time.Minute))
-
-		tracker := stats.NewTracker()
-		s := spot.NewSpot("K1ABD", "W1XYZ", 7010.0, "CW")
-		s.EnsureNormalized()
-		suppress := maybeApplyResolverCorrection(
-			s,
-			resolver,
-			spot.ResolverEvidence{Key: key},
-			true,
-			config.CallCorrectionConfig{
-				Enabled:                                 true,
-				MaxEditDistance:                         3,
-				MinConsensusReports:                     3,
-				MinAdvantage:                            1,
-				MinConfidencePercent:                    45,
-				DistanceModelCW:                         "morse",
-				DistanceModelRTTY:                       "baudot",
-				InvalidAction:                           "broadcast",
-				ResolverRecentPlus1Enabled:              true,
-				ResolverRecentPlus1MinUniqueWinner:      3,
-				ResolverRecentPlus1RequireSubjectWeaker: true,
-				ResolverRecentPlus1MaxDistance:          1,
-				ResolverRecentPlus1AllowTruncation:      true,
-			},
-			nil,
-			nil,
-			tracker,
-			nil,
-			recent,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-		)
-		if suppress {
-			t.Fatalf("did not expect suppress")
-		}
+		s, tracker := applyRecentPlusOne(t, "N1AAE", "N1AAF")
 		if got := s.DXCallNorm; got != "K1ABD" {
 			t.Fatalf("expected plus1 rejection to keep K1ABD, got %q", got)
 		}
@@ -2365,25 +2198,6 @@ func newRecentBandStoreForStabilizerAdmissionTests() *spot.RecentBandStore {
 		CleanupInterval:    time.Hour,
 		MaxSpottersPerCall: 8,
 	})
-}
-
-func recentBandSupportCountForSpot(store *spot.RecentBandStore, s *spot.Spot, now time.Time) int {
-	if store == nil || s == nil {
-		return 0
-	}
-	call := s.DXCallNorm
-	if call == "" {
-		call = s.DXCall
-	}
-	mode := s.ModeNorm
-	if mode == "" {
-		mode = s.Mode
-	}
-	band := s.BandNorm
-	if band == "" || band == "???" {
-		band = spot.FreqToBand(s.Frequency)
-	}
-	return store.RecentSupportCount(call, band, mode, now)
 }
 
 func TestBuildOverviewLinesIncludesRecentSupportByBand(t *testing.T) {

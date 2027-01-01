@@ -55,15 +55,20 @@ remains outside ordinary CI.
   manager per group. Each case logs in on a fresh socket, acknowledges registration,
   verifies exclusive ownership and waits for session and context retirement.
   The five groups added in [Phase 2](../troubleshooting/TSR-0135-ci-fixture-inputs-and-synchronization.md#phase-2-command-collection-and-delivery-fixtures)
-  and the SNR and historical-floor delivery groups stop after a failed child
-  completes cleanup. A zero session count before the prompt cannot exclude a
+  and subsequent SNR, historical-floor, CW, decision, accepted-learning and
+  support-basis groups stop after a failed child completes cleanup. A zero session count before the prompt cannot exclude a
   pending login. The parent stops the manager and joins its remaining owners.
   Resolvers, pipelines, clients, archives and license fixtures remain case-local.
   Cases that need simultaneous sessions retain separate managers.
 - Selected ordinary peer session tests give the startup gate a previous-second
   first reading. Subsequent reads use real time. The gate itself has explicit
   advance, cancellation and stalled-clock checks. Qualification builds always
-  use the original peer clock.
+  use the original peer clock. The DXSpider login cases still exercise the
+  real handshake, PC22 deadline and negative wire checks.
+- Four serial flood configuration groups restore the original YAML and
+  verify all file names and bytes before reuse. Every child still calls Load.
+  The Telnet boundary tests clone the common country bank before searching
+  for each configuration's frame limit.
 
 Use the [timing inventory](test-timing-inventory.md) to trace waits through
 shared helpers. Separate admission, greeting and command acknowledgements.
@@ -106,8 +111,8 @@ After the Go tool exits, the monitor allows five seconds for both streams
 to close and the job to empty. The progress and total deadlines still apply.
 It rejects an event line over 1 MiB, more than 1,000,000 records,
 more than 65,536 distinct cases or a name longer than 4,096 characters.
-It bounds decoded event text at 128 × 1,048,576 characters and buffered
-test output at 32 × 1,048,576 characters. Inspect the first failed check,
+It bounds decoded event text at 128 Ã— 1,048,576 characters and buffered
+test output at 32 Ã— 1,048,576 characters. Inspect the first failed check,
 last pass, active count and elapsed time if a guard expires. The
 [runner recovery procedure](../../scripts/README.md#recover-an-interrupted-windows-cluster-run)
 applies if job retirement is uncertain. See
@@ -185,6 +190,12 @@ Use PyYAML 6.0.3 in the pinned environment, without optimized Python:
 & .tmp/telnet-test-venv/Scripts/python.exe -m unittest discover -s scripts -p 'test*_test.py'
 & .tmp/telnet-test-venv/Scripts/python.exe scripts/test-command-fixes.py
 ```
+
+Finish edits before starting the driver. Keep HEAD, source, scripts,
+configuration and all other manifest inputs fixed until it exits. A change
+during a profile can invalidate the whole run. Save logs under `.tmp/`.
+See [TSR-0179](../troubleshooting/TSR-0179-command-revision-check.md) for
+the schema 7 response and retry controls.
 
 The driver builds current source and runs native/ziutek command, reputation and
 dedupe profiles. In one checkout, run offline fixtures, the driver and the

@@ -4,9 +4,11 @@ function Invoke-ClusterProgressFixtures([string]$Root) {
     $saved = @{}
     $priorPath = $env:PATH
     try {
-        foreach ($key in 'GOFLAGS', 'CCV2_PACED_QUAL', 'GOCLUSTER_CUSTOMSCP_FIXTURE', 'GOCLUSTER_FCC_RUNTIME_PROFILE',
-            'GOCLUSTER_PATH_SHARDING_CAMPAIGN', 'GOCLUSTER_PATH_SHARDING_PROFILE', 'GOCLUSTER_PATH_SHARDING_SOAK',
-            'GOCLUSTER_PC92_Q4_PROFILE', 'GOCLUSTER_PC92_RUNTIME_PROFILE', 'GOCLUSTER_PSKR_ZERO_EXPORT') {
+        # Match the opt-in runner's campaign exclusions even when the
+        # current shell is prepared for another qualification run.
+        $keys = @([Environment]::GetEnvironmentVariables().Keys) + 'GOFLAGS' + 'GOCLUSTER_FCC_RUNTIME_PROFILE'
+        foreach ($key in ($keys | Sort-Object -Unique)) {
+            if ($key -notmatch '^(GOFLAGS$|GOCLUSTER_|CCV2_|DXSPIDER_|DXC_|PHASE1_SOLAR_ARCHIVE_PATH$)') { continue }
             $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
             [Environment]::SetEnvironmentVariable($key, [NullString]::Value, 'Process')
         }
@@ -158,6 +160,15 @@ func TestFault(t *testing.T) {
     mode := string(input)
     switch mode {
     case "success":
+    case "overlap", "background", "foreground":
+        signal(mode+".ready", "ready")
+        until := time.Now().Add(time.Minute)
+        for {
+            if _, err := os.Stat(mode+".release"); err == nil { break }
+            if time.Now().After(until) { t.Fatal("no foreground release") }
+            time.Sleep(10*time.Millisecond)
+        }
+        if mode == "background" { t.Fatal("cluster sentinel") }
     case "failure":
         t.Fatal("real progress fixture test failed")
     case "skip":
@@ -222,6 +233,50 @@ func TestFault(t *testing.T) {
     Invoke-ProgressSelection 'early' @{} '20m0s' 'Incomplete cluster test run'
     Invoke-ProgressSelection 'failure' @{} '20m0s' 'Cluster tool exited with status'
     Invoke-ProgressSelection 'success' @{ RequireCases="${package}::TestFault" } '20m0s' ''
+
+    # Mutual handoff cannot pass with serialized tests. The failed foreground
+    # leaves the cluster waiting so only real cancellation can retire it.
+    Set-Content -LiteralPath (Join-Path $Root 'foreground_test.go') -Value @'
+package main
+import ("os"; "testing"; "time")
+func TestForeground(t *testing.T) {
+    path := "internal/cluster/"
+    mode, err := os.ReadFile(path+"mode")
+    if err != nil { t.Fatal(err) }
+    path += string(mode)
+    until := time.Now().Add(time.Minute)
+    for {
+        if _, err := os.Stat(path+".ready"); err == nil { break }
+        if time.Now().After(until) { t.Fatal("no cluster start") }
+        time.Sleep(10*time.Millisecond)
+    }
+    if string(mode) == "foreground" { t.Fatal("foreground sentinel") }
+    if err := os.WriteFile(path+".release", nil, 0600); err != nil { t.Fatal(err) }
+}
+'@
+    foreach ($mode in 'overlap','background','foreground') {
+        [IO.File]::WriteAllText($modePath, $mode)
+        $transcript = [Text.StringBuilder]::new()
+        $failure = $null
+        try { & $runner -OverlapCluster 6>&1 | ForEach-Object { $null = $transcript.AppendLine($_.ToString()) } }
+        catch { $failure = $_.Exception.Message }
+        $seen = $transcript.ToString()
+        Assert ((Get-Item -LiteralPath $lockPath).Length -eq 0) "Unretired overlap $mode"
+        if ($mode -eq 'overlap') {
+            Assert (-not $failure -and $seen.Contains('executed=2; build-only=0; passed-cases=3; skipped-cases=0; 2 packages') -and
+                $seen.Contains('--- PASS: TestForeground') -and $seen.Contains('--- PASS: TestFault')) "Missing overlap evidence: $failure $seen"
+        } else {
+            $expected = if ($mode -eq 'background') { 'cluster sentinel' } else { 'foreground sentinel' }
+            Assert ($failure -and $seen.Contains($expected) -and !$seen.Contains('Windows tests complete')) "Wrong $mode result: $failure $seen"
+            if ($mode -eq 'foreground') {
+                Assert ($failure -like '*Tests failed: dxcluster*Foreground stopped*') "Lost cancellation or primary error: $failure"
+            }
+        }
+    }
+    $failure = $null
+    try { & $runner -OverlapCluster -Run '^TestReady$' } catch { $failure = $_.Exception.Message }
+    Assert ($failure -like '*OverlapCluster requires a full root run*') "Filtered overlap accepted: $failure"
+    Write-Host 'PASS: concurrent package handoff, failure propagation, cancellation and selector refusal.'
 
     # Use the same prepared image and converter. The first completed case
     # starts a fresh idle interval. Startup failure or a different cancellation
@@ -324,6 +379,10 @@ static void RealRetire(IntPtr job, IntPtr process) {
         foreach ($member in $members) {
             Assert ($member.WaitForExit(10000)) "Owner death left process $($member.Id) running."
         }
+        $failure = $null
+        try { & $runner -OverlapCluster }
+        catch { $failure = $_.Exception.Message }
+        Assert ($failure -like '*Unconfirmed Windows test retirement*') "Dirty lease allowed overlap: $failure"
         foreach ($options in @(@{}, @{ PrepareOnly=$true }, @{ Run='^TestReady$' }, @{ Timeout='0' })) {
             $failure = $null
             try { & $runner -Packages ./internal/cluster @options }

@@ -38,6 +38,7 @@ namespace GoCluster.WindowsTests
         public string Output { get { return output.ToString(); } }
         public string[] Passed { get { return passed.ToArray(); } }
         public int Skipped { get; private set; }
+        internal bool Failed => failed;
 
         private string Progress()
         {

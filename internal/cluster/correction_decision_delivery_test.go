@@ -15,6 +15,7 @@ import (
 )
 
 func TestB32DecisionDeliveredWeightedOutcomes(t *testing.T) {
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, tc := range []struct {
 		name, input, call, glyph, event string
 		percent                         int
@@ -28,7 +29,7 @@ func TestB32DecisionDeliveredWeightedOutcomes(t *testing.T) {
 		{"healthy_unchanged_silent", "K1ABC", "K1ABC", "V", "", 64, true, false, 0},
 	} {
 		for _, destination := range []string{"ui", "log_fallback"} {
-			t.Run(tc.name+"/"+destination, func(t *testing.T) {
+			if !t.Run(tc.name+"/"+destination, func(t *testing.T) {
 				temporalDeliveryDirectory(t)
 				at := time.Now().UTC().Truncate(time.Second)
 				weights := spot.SpotterReliability{"N0AAA": .900, "N0BBB": .950, "N0DDD": 1.000}
@@ -45,7 +46,7 @@ func TestB32DecisionDeliveredWeightedOutcomes(t *testing.T) {
 					name: tc.name, original: original, winner: "K1ABC", winnerWeight: 1850, totalWeight: totalWeight,
 					missingOriginal: tc.input == "K1ABE", wantPercent: tc.percent,
 				})
-				f := correctionLossFixture(t, r, correctionLossConfig())
+				f := correctionLossFixtureWithPeer(t, r, correctionLossConfig(), peerFixture.connect)
 				if tc.reject {
 					b32RejectCTY(t, f.pipeline)
 				}
@@ -57,15 +58,18 @@ func TestB32DecisionDeliveredWeightedOutcomes(t *testing.T) {
 					t.Errorf("evaluation diagnostics changed accepted-only accounting: corrections=%d commits=%d switches=%d",
 						f.pipeline.tracker.CallCorrections(), f.pipeline.tracker.TemporalCommitted(), f.pipeline.tracker.TemporalPathSwitches())
 				}
-			})
+			}) {
+				return
+			}
 		}
 	}
 }
 
 func TestB32DecisionDeliveredLossRecognitionSeparate(t *testing.T) {
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, recognition := range []string{"none", "static_only", "history_only"} {
 		for _, destination := range []string{"ui", "log_fallback"} {
-			t.Run(recognition+"/"+destination, func(t *testing.T) {
+			if !t.Run(recognition+"/"+destination, func(t *testing.T) {
 				temporalDeliveryDirectory(t)
 				at := time.Now().UTC().Truncate(time.Second)
 				observed := at.Add(-3 * time.Second)
@@ -90,7 +94,7 @@ func TestB32DecisionDeliveredLossRecognitionSeparate(t *testing.T) {
 					}
 					glyph = "S"
 				}
-				f := correctionLossFixture(t, r, cfg)
+				f := correctionLossFixtureWithPeer(t, r, cfg, peerFixture.connect)
 				if store != nil {
 					f.pipeline.recentBandStore, f.pipeline.customSCPStore = store, store
 				}
@@ -101,14 +105,17 @@ func TestB32DecisionDeliveredLossRecognitionSeparate(t *testing.T) {
 				if f.pipeline.tracker.CallCorrections() != 0 || f.pipeline.tracker.CorrectionDecisionReasons()["resolver_evidence_loss"] != 1 {
 					t.Errorf("loss evaluation must retain identity once: reasons=%v corrections=%d", f.pipeline.tracker.CorrectionDecisionReasons(), f.pipeline.tracker.CallCorrections())
 				}
-			})
+			}) {
+				return
+			}
 		}
 	}
 }
 
 func TestB32DecisionSuppressionIsNotDelivery(t *testing.T) {
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, destination := range []string{"ui", "log_fallback"} {
-		t.Run(destination, func(t *testing.T) {
+		if !t.Run(destination, func(t *testing.T) {
 			temporalDeliveryDirectory(t)
 			at := time.Now().UTC().Truncate(time.Second)
 			r, _, key := confidenceAttributionPopulation(t, at.Add(-3*time.Second), "K1ABC",
@@ -118,7 +125,7 @@ func TestB32DecisionSuppressionIsNotDelivery(t *testing.T) {
 			})
 			cfg := correctionLossConfig()
 			cfg.InvalidAction = "suppress"
-			f := correctionLossFixture(t, r, cfg)
+			f := correctionLossFixtureWithPeer(t, r, cfg, peerFixture.connect)
 			b32RejectCTY(t, f.pipeline)
 			events := b32CaptureDecisions(t, f.pipeline, destination)
 			f.pipeline.processSpot(b32OriginalSpot("K1ABD", at), nil)
@@ -129,7 +136,9 @@ func TestB32DecisionSuppressionIsNotDelivery(t *testing.T) {
 			if f.pipeline.tracker.CallCorrections() != 0 || f.pipeline.tracker.CorrectionDecisionReasons()["resolver_cty_miss"] != 1 || f.pipeline.tracker.TemporalCommitted() != 0 {
 				t.Error("suppression event must not become an accepted correction")
 			}
-		})
+		}) {
+			return
+		}
 	}
 }
 

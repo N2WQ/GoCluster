@@ -351,6 +351,17 @@ func newAmbiguityDeliveryFixture(t *testing.T, resolver *spot.SignalResolver, cf
 	return newAmbiguityDeliveryFixtureWithPeer(t, resolver, cfg, correctionEvidencePeer)
 }
 
+// serialAmbiguityDelivery shares only manager startup. Each caller must
+// return on the first failed subtest, including a failed login.
+func serialAmbiguityDelivery(t *testing.T) func(*testing.T, *spot.SignalResolver, config.CallCorrectionConfig) ambiguityDeliveryFixture {
+	t.Helper()
+	peerFixture := startCorrectionEvidencePeer(t)
+	return func(t *testing.T, resolver *spot.SignalResolver, cfg config.CallCorrectionConfig) ambiguityDeliveryFixture {
+		t.Helper()
+		return newAmbiguityDeliveryFixtureWithPeer(t, resolver, cfg, peerFixture.connect)
+	}
+}
+
 func newAmbiguityDeliveryFixtureWithPeer(t *testing.T, resolver *spot.SignalResolver, cfg config.CallCorrectionConfig, connect func(*testing.T) (*peer.Manager, *peerAdmissionSocket)) ambiguityDeliveryFixture {
 	t.Helper()
 	f := ambiguityDeliveryFixture{ring: buffer.NewRingBuffer(4), archiveCfg: config.ArchiveConfig{

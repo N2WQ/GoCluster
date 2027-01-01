@@ -204,7 +204,7 @@ func commandResourceFrame(t *testing.T, cfg filter.V7Configuration, refs filter.
 	return m
 }
 
-func commandResourceFrames(t *testing.T, input []byte) (map[string][]byte, map[string]commandResourceMeasure) {
+func commandResourceFrames(t *testing.T, input []byte, cc filter.CCConfiguration) (map[string][]byte, map[string]commandResourceMeasure) {
 	t.Helper()
 	record, err := filter.DecodeV7UserRecord(input)
 	if err != nil {
@@ -215,7 +215,6 @@ func commandResourceFrames(t *testing.T, input []byte) (map[string][]byte, map[s
 	// A small bank plus one expanding setting reaches the independent 64-KiB
 	// metadata preflight before the native 256-KiB frame cap. Fill the CC bank
 	// with admitted country operands first, keeping those two limits distinct.
-	cc, _ := v7NearestCCCapacity(t)
 	count := 0
 	for _, entry := range cc.Geography {
 		count += len(entry.Global.Countries)
@@ -389,13 +388,15 @@ func TestCommandResourceFrameBoundaryOracles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Each frame search clones this bank in v7CCCapacityCandidate.
+	cc, _ := v7NearestCCCapacity(t)
 	for name, configuration := range map[string]filter.V7Configuration{"literal": cfg, "operator-defaults": defaults} {
 		t.Run(name, func(t *testing.T) {
 			input, err := filter.EncodeV7UserRecord(&filter.V7UserRecord{Configuration: configuration})
 			if err != nil {
 				t.Fatal(err)
 			}
-			artifacts, measurements := commandResourceFrames(t, input)
+			artifacts, measurements := commandResourceFrames(t, input, cc)
 			fit, over := measurements["fit.yaml"], measurements["over.yaml"]
 			if fit.Error != "" || fit.Admission || fit.FrameBytes > 262_144 || !over.Admission || over.Error != errReadbackTooLarge.Error() || over.FrameBytes != 0 || over.ReferenceBytes <= 262_144 {
 				t.Fatalf("frame owner boundary was not separated: fit=%+v over=%+v", fit, over)
@@ -471,7 +472,8 @@ func TestCheckoutCommandResourceFixture(t *testing.T) {
 			receipt.Measurements[name] = m
 		}
 	case "config_frames":
-		artifacts, receipt.Measurements = commandResourceFrames(t, input)
+		cc, _ := v7NearestCCCapacity(t)
+		artifacts, receipt.Measurements = commandResourceFrames(t, input, cc)
 	case "dedupe_frames":
 		if len(input) != 0 || spec.TargetBytes != 0 {
 			t.Fatal("dedupe frames accept only their fixed owner vectors")

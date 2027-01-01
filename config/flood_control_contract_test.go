@@ -84,15 +84,52 @@ func loadedFloodMaps(cfg *Config) []map[string]int {
 	}
 }
 
+// The serial cases edit just one file. Restore its original bytes and
+// reject drift in the other inputs before starting another full Load.
+func floodConfigCases(t *testing.T) func(*testing.T) string {
+	t.Helper()
+	dir := testConfigDir(t)
+	snapshot := func(t *testing.T) map[string]string {
+		t.Helper()
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := make(map[string]string, len(entries))
+		for _, entry := range entries {
+			data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[entry.Name()] = string(data)
+		}
+		return files
+	}
+	original := snapshot(t)
+	return func(t *testing.T) string {
+		t.Helper()
+		t.Cleanup(func() {
+			if err := os.WriteFile(filepath.Join(dir, "floodcontrol.yaml"), []byte(original["floodcontrol.yaml"]), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(original, snapshot(t)) {
+				t.Fatal("shared flood fixture inputs changed")
+			}
+		})
+		return dir
+	}
+}
+
 func TestLoadFloodCanonicalSourceKeys(t *testing.T) {
+	fresh := floodConfigCases(t)
 	baseline, err := Load(testConfigDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for index, path := range floodThresholdPaths {
 		for _, spelling := range []string{"peer", "PeEr", " PEER "} {
-			t.Run(strings.Join(path[2:], "/")+"/"+spelling, func(t *testing.T) {
-				dir := testConfigDir(t)
+			if !t.Run(strings.Join(path[2:], "/")+"/"+spelling, func(t *testing.T) {
+				dir := fresh(t)
 				editFloodConfig(t, dir, func(root *yaml.Node) {
 					node := floodConfigNode(t, root, path)
 					for i := 0; i < len(node.Content); i += 2 {
@@ -116,16 +153,19 @@ func TestLoadFloodCanonicalSourceKeys(t *testing.T) {
 				if err != nil || string(before) != string(after) {
 					t.Fatalf("Load rewrote configuration: %v", err)
 				}
-			})
+			}) {
+				return
+			}
 		}
 	}
 }
 
 func TestLoadFloodRejectsSourceKeys(t *testing.T) {
+	fresh := floodConfigCases(t)
 	for _, path := range floodThresholdPaths {
 		for _, variant := range []string{"missing", "unknown", "blank", "collision"} {
-			t.Run(strings.Join(path[2:], "/")+"/"+variant, func(t *testing.T) {
-				dir := testConfigDir(t)
+			if !t.Run(strings.Join(path[2:], "/")+"/"+variant, func(t *testing.T) {
+				dir := fresh(t)
 				editFloodConfig(t, dir, func(root *yaml.Node) {
 					node := floodConfigNode(t, root, path)
 					for i := 0; i < len(node.Content); i += 2 {
@@ -158,7 +198,9 @@ func TestLoadFloodRejectsSourceKeys(t *testing.T) {
 					}
 					previous = err.Error()
 				}
-			})
+			}) {
+				return
+			}
 		}
 	}
 }
@@ -177,22 +219,26 @@ func floodIntegerPaths() [][]string {
 }
 
 func TestLoadFloodRejectsInvalidIntegers(t *testing.T) {
+	fresh := floodConfigCases(t)
 	for _, path := range floodIntegerPaths() {
 		for _, scalar := range []string{"null", "1.5", "1.0", `"1"`, "true", "-1", "18446744073709551616"} {
-			t.Run(strings.Join(path[1:], "/")+"="+scalar, func(t *testing.T) {
-				dir := testConfigDir(t)
+			if !t.Run(strings.Join(path[1:], "/")+"="+scalar, func(t *testing.T) {
+				dir := fresh(t)
 				editFloodConfig(t, dir, func(root *yaml.Node) {
 					setFloodScalar(t, root, path, scalar)
 				})
 				if cfg, err := Load(dir); cfg != nil || err == nil || !strings.Contains(err.Error(), strings.Join(path, ".")) {
 					t.Fatalf("invalid integer %s=%s: cfg=%v err=%v", strings.Join(path, "."), scalar, cfg != nil, err)
 				}
-			})
+			}) {
+				return
+			}
 		}
 	}
 }
 
 func TestLoadFloodIntegerBoundaries(t *testing.T) {
+	fresh := floodConfigCases(t)
 	seconds := min(int64(math.MaxInt), int64(math.MaxInt64)/int64(time.Second))
 	for _, path := range floodIntegerPaths() {
 		key := path[len(path)-1]
@@ -209,8 +255,8 @@ func TestLoadFloodIntegerBoundaries(t *testing.T) {
 			values = append(values, limit+2)
 		}
 		for _, n := range values {
-			t.Run(fmt.Sprintf("%s=%d", strings.Join(path[1:], "/"), n), func(t *testing.T) {
-				dir := testConfigDir(t)
+			if !t.Run(fmt.Sprintf("%s=%d", strings.Join(path[1:], "/"), n), func(t *testing.T) {
+				dir := fresh(t)
 				editFloodConfig(t, dir, func(root *yaml.Node) {
 					setFloodScalar(t, root, path, fmt.Sprint(n))
 				})
@@ -222,7 +268,9 @@ func TestLoadFloodIntegerBoundaries(t *testing.T) {
 				if !valid && (err == nil || cfg != nil || !strings.Contains(err.Error(), strings.Join(path, "."))) {
 					t.Fatalf("invalid boundary accepted or wrong error: %v", err)
 				}
-			})
+			}) {
+				return
+			}
 		}
 	}
 }

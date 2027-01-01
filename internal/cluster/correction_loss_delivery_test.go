@@ -29,7 +29,12 @@ func correctionLossEvictions(t *testing.T, r *spot.SignalResolver, candidates, r
 
 func correctionLossFixture(t *testing.T, r *spot.SignalResolver, cfg config.CallCorrectionConfig) ambiguityDeliveryFixture {
 	t.Helper()
-	f := newAmbiguityDeliveryFixture(t, r, cfg)
+	return correctionLossFixtureWithPeer(t, r, cfg, correctionEvidencePeer)
+}
+
+func correctionLossFixtureWithPeer(t *testing.T, r *spot.SignalResolver, cfg config.CallCorrectionConfig, connect deliveryPeerConnector) ambiguityDeliveryFixture {
+	t.Helper()
+	f := newAmbiguityDeliveryFixtureWithPeer(t, r, cfg, connect)
 	// The shared delivery fixture installs a history store. Remove it so no
 	// independent S floor or bonus can conceal unavailable current consensus.
 	f.pipeline.recentBandStore, f.pipeline.customSCPStore = nil, nil

@@ -25,9 +25,9 @@ type supportBasisRuntimeFixture struct {
 	events   func() []string
 }
 
-func newSupportBasisRuntimeFixture(t *testing.T, source string, custom bool, path string) supportBasisRuntimeFixture {
+func newSupportBasisRuntimeFixture(t *testing.T, source string, custom bool, path string, connect deliveryPeerConnector) supportBasisRuntimeFixture {
 	t.Helper()
-	f := supportBasisRuntimeFixture{familyDeliveryFixture: acceptedLearningPathsFixture(t, source, custom, 1, 8, true, false)}
+	f := supportBasisRuntimeFixture{familyDeliveryFixture: acceptedLearningPathsFixture(t, source, custom, 1, 8, true, false, connect)}
 	at := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Second)
 	if strings.HasPrefix(path, "retry_") {
 		accelerateManualReleases(t, f.pipeline)
@@ -218,14 +218,15 @@ func (f supportBasisRuntimeFixture) assertStored(t *testing.T, accepted []family
 
 func TestSupportBasisRuntimeZeroWeightedDelivery(t *testing.T) {
 	source := acceptedLearningPathsConfigSource(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, custom := range []bool{false, true} {
 		for _, path := range []string{"immediate", "retry_release", "retry_suppress", "temporal_apply", "temporal_abstain"} {
 			if !custom && (path == "retry_suppress" || path == "temporal_abstain") {
 				continue // Both history owners are exercised on every admitting path.
 			}
-			t.Run(fmt.Sprintf("custom_%t/%s", custom, path), func(t *testing.T) {
+			if !t.Run(fmt.Sprintf("custom_%t/%s", custom, path), func(t *testing.T) {
 				temporalDeliveryDirectory(t)
-				f := newSupportBasisRuntimeFixture(t, source, custom, path)
+				f := newSupportBasisRuntimeFixture(t, source, custom, path, peerFixture.connect)
 				f.pipeline.processSpot(f.incoming.spot(), nil)
 				suppressed := path == "retry_suppress"
 				switch path {
@@ -276,7 +277,9 @@ func TestSupportBasisRuntimeZeroWeightedDelivery(t *testing.T) {
 					f.assertZeroReceipts(t)
 				}
 				f.assertStored(t, accepted)
-			})
+			}) {
+				return
+			}
 		}
 	}
 }

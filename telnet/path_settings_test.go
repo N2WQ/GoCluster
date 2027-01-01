@@ -328,7 +328,7 @@ func TestPathPredictionAppliesNoiseToVOACAPFallback(t *testing.T) {
 	}
 }
 
-func TestPathPredictionUsesVOACAPAlignedFallbackForSparseP50Match(t *testing.T) {
+func sparseP50Forecast(snr int) (*Server, *Client, *spot.Spot, pathreliability.Config) {
 	cfg := pathreliability.DefaultConfig()
 	cfg.MinEffectiveWeight = 0.1
 	cfg.MinObservationCount = 2
@@ -346,7 +346,7 @@ func TestPathPredictionUsesVOACAPAlignedFallbackForSparseP50Match(t *testing.T) 
 		nowFn:         func() time.Time { return now },
 		pathClosedFallback: fakePathClosedFallback{
 			forecast: pathreliability.VOACAPCachedForecast{
-				Record: pathreliability.VOACAPHourlyForecast{FT8SNRDB: -15, HourUTC: 20, FrequencyMHz: 14.1},
+				Record: pathreliability.VOACAPHourlyForecast{FT8SNRDB: snr, HourUTC: 20, FrequencyMHz: 14.1},
 				SSN:    112,
 			},
 			ok: true,
@@ -360,6 +360,11 @@ func TestPathPredictionUsesVOACAPAlignedFallbackForSparseP50Match(t *testing.T) 
 	sp.BandNorm = "20m"
 	sp.DXCellID = uint16(dxCell)
 	sp.DXMetadata.Grid = "FN32"
+	return server, client, sp, cfg
+}
+
+func TestPathPredictionUsesVOACAPAlignedFallbackForSparseP50Match(t *testing.T) {
+	server, client, sp, cfg := sparseP50Forecast(-15)
 
 	if got := server.pathGlyphsForClient(client, sp); got != cfg.GlyphSymbols.Medium {
 		t.Fatalf("expected VOACAP-aligned sparse p50 glyph %q, got %q", cfg.GlyphSymbols.Medium, got)
@@ -375,37 +380,7 @@ func TestPathPredictionUsesVOACAPAlignedFallbackForSparseP50Match(t *testing.T) 
 }
 
 func TestPathPredictionKeepsInsufficientWhenVOACAPSparseP50Mismatch(t *testing.T) {
-	cfg := pathreliability.DefaultConfig()
-	cfg.MinEffectiveWeight = 0.1
-	cfg.MinObservationCount = 2
-	cfg.GlyphSymbols.Closed = "!"
-	predictor := pathreliability.NewPredictor(cfg, []string{"20m"})
-	now := time.Date(2026, time.June, 8, 20, 0, 0, 0, time.UTC)
-	userCell := pathreliability.CellID(1)
-	dxCell := pathreliability.CellID(2)
-	predictor.Update(pathreliability.BucketCombined, userCell, dxCell, pathreliability.InvalidCell, pathreliability.InvalidCell, "20m", -15, 1, pathreliability.ObservationTimes{ObservedAt: now, ArrivedAt: now}, false)
-
-	server := &Server{
-		pathPredictor: predictor,
-		pathDisplay:   true,
-		noiseModel:    cfg.NoiseModel(),
-		nowFn:         func() time.Time { return now },
-		pathClosedFallback: fakePathClosedFallback{
-			forecast: pathreliability.VOACAPCachedForecast{
-				Record: pathreliability.VOACAPHourlyForecast{FT8SNRDB: -19, HourUTC: 20, FrequencyMHz: 14.1},
-				SSN:    112,
-			},
-			ok: true,
-		},
-	}
-	client := &Client{sessionProfile: &sessionProfile{grid: "FN31",
-		gridCell:   userCell,
-		noiseClass: "QUIET",
-	}}
-	sp := spot.NewSpot("DX1AA", "DE1AA", 14074, "FT8")
-	sp.BandNorm = "20m"
-	sp.DXCellID = uint16(dxCell)
-	sp.DXMetadata.Grid = "FN32"
+	server, client, sp, cfg := sparseP50Forecast(-19)
 
 	if got := server.pathGlyphsForClient(client, sp); got != cfg.GlyphSymbols.Insufficient {
 		t.Fatalf("expected sparse p50 mismatch to stay insufficient, got %q", got)

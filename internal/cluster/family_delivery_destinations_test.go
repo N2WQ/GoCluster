@@ -264,10 +264,10 @@ func familyDeliveryLoadedConfig(t *testing.T, source string, custom bool, delay,
 
 func newFamilyDeliveryFixture(t *testing.T, source string, custom, self bool, delay, capacity int, timeout string, withTelnet bool) familyDeliveryFixture {
 	t.Helper()
-	return newFamilyDeliveryFixtureWithResolver(t, source, custom, self, delay, capacity, timeout, withTelnet, nil)
+	return newFamilyDeliveryFixtureWithResolver(t, source, custom, self, delay, capacity, timeout, withTelnet, nil, correctionEvidencePeer)
 }
 
-func newFamilyDeliveryFixtureWithResolver(t *testing.T, source string, custom, self bool, delay, capacity int, timeout string, withTelnet bool, resolver *spot.SignalResolver) familyDeliveryFixture {
+func newFamilyDeliveryFixtureWithResolver(t *testing.T, source string, custom, self bool, delay, capacity int, timeout string, withTelnet bool, resolver *spot.SignalResolver, connect deliveryPeerConnector) familyDeliveryFixture {
 	t.Helper()
 	cfg := familyDeliveryLoadedConfig(t, source, custom, delay, capacity, timeout)
 	if resolver != nil {
@@ -305,7 +305,7 @@ func newFamilyDeliveryFixtureWithResolver(t *testing.T, source string, custom, s
 	if withTelnet {
 		srv = f.startTelnet(t, self)
 	}
-	manager, recipient := correctionEvidencePeer(t)
+	manager, recipient := connect(t)
 	f.peer = recipient
 	f.deduplicator = dedup.NewDeduplicator(0, false, 8)
 	f.pipeline = newOutputPipeline(f.deduplicator, nil, nil, nil, nil, nil,

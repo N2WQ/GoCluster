@@ -22,6 +22,9 @@
   Other packages and selections retain the 10m default.
 .PARAMETER Race
   Compile with the Go race detector; requires its native Windows prerequisites.
+.PARAMETER OverlapCluster
+  For a full root run only, supervise cluster alongside one other package at
+  a time. The normal serial runner is unchanged when this switch is absent.
 .PARAMETER PrepareOnly
   Build and print executable paths without running tests, for firewall setup.
 .NOTES
@@ -42,7 +45,8 @@ param(
     [ValidatePattern('^(0|([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$')]
     [string]$Timeout = '10m',
     [switch]$Race,
-    [switch]$PrepareOnly
+    [switch]$PrepareOnly,
+    [switch]$OverlapCluster
 )
 
 $ErrorActionPreference = 'Stop'
@@ -136,6 +140,8 @@ function Invoke-MainTestBuild([string]$GoExecutable, [string]$Directory, [string
 }
 
 $lock = $null
+$worker = $null
+$foregroundFailure = $null
 $originalPath = $env:PATH
 $powerShellIdentity = 'GOCLUSTER_TEST_POWERSHELL'
 $originalPowerShell = [Environment]::GetEnvironmentVariable($powerShellIdentity, 'Process')
@@ -189,6 +195,18 @@ try {
         'GOCLUSTER_PC92_Q4_PROFILE', 'GOCLUSTER_PC92_RUNTIME_PROFILE', 'GOCLUSTER_PSKR_ZERO_EXPORT') {
         if ([Environment]::GetEnvironmentVariable($gate)) { $useProgress = $false }
     }
+    if ($OverlapCluster) {
+        # A narrower selection, special workload or alternate build can change
+        # isolation assumptions. Never silently omit it to qualify for overlap.
+        $extra = $PSBoundParameters.Keys | Where-Object { $_ -in 'Packages','Run','RequireCases','Timeout','ModuleRoot','Tags','PrepareOnly' }
+        $campaign = [Environment]::GetEnvironmentVariables().Keys | Where-Object {
+            $_ -match '^(GOCLUSTER_|CCV2_|DXSPIDER_|DXC_|PHASE1_SOLAR_ARCHIVE_PATH$)' -and
+                $_ -notin 'GOCLUSTER_TEST_POWERSHELL','GOCLUSTER_OBSIDIAN_VAULT_DIR' -and [Environment]::GetEnvironmentVariable($_)
+        }
+        if ($extra -or $campaign -or -not $useProgress -or $goEnvironment.GOFLAGS -notin '', '-buildvcs=false') {
+            throw 'OverlapCluster requires a full root run without selectors, custom flags or opt-in campaigns.'
+        }
+    }
     $listArguments = @('list', '-f', '{{.ImportPath}}|{{.Dir}}|{{if or .TestGoFiles .XTestGoFiles}}tests{{end}}|{{if .Module}}{{.Module.Dir}}{{end}}')
     if ($Tags) { $listArguments += @('-tags', $Tags) }
     $rows = @(& go @listArguments @Packages)
@@ -241,7 +259,15 @@ try {
         Assert-PlainOutputPath $mainImage
         [Environment]::SetEnvironmentVariable($mainIdentity, $mainImage, 'Process')
     }
+    if ($OverlapCluster) {
+        $cluster = @($selected | Where-Object ImportPath -CEQ 'dxcluster/internal/cluster')
+        if ($cluster.Count -ne 1 -or -not $cluster[0].HasTests -or $selected.Count -lt 2) {
+            throw 'OverlapCluster requires the cluster test package and a foreground package.'
+        }
+        $selected = $cluster + @($selected | Where-Object ImportPath -CNE 'dxcluster/internal/cluster')
+    }
     foreach ($package in $selected) {
+        if ($worker -and $worker.Failed) { break }
         $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($package.Binary))
         $buildArguments = @('test', '-c', '-o', $package.Binary)
         if ($Race) { $buildArguments += '-race' }
@@ -260,6 +286,7 @@ try {
         }
 
         if ($PrepareOnly) { continue }
+        if ($worker -and $worker.Failed) { break }
 
         # test2json executes this saved binary itself. The converter enforces
         # marker mode after the first marked line. Trust checkout init and
@@ -268,7 +295,7 @@ try {
         $packageTimeout = if ($monitor) { '20m' } else { $Timeout }
         $testArguments = @('-test.v=test2json', '-test.count=1', '-test.paniconexit0', "-test.timeout=$packageTimeout")
         if ($Run) { $testArguments += "-test.run=$Run" }
-        Write-Host "RUN $($package.ImportPath)"
+        if (-not ($monitor -and $OverlapCluster)) { Write-Host "RUN $($package.ImportPath)" }
         Push-Location -LiteralPath $package.Directory
         try {
             if ($monitor) {
@@ -281,6 +308,12 @@ try {
                 Write-Host 'Cluster progress guard active (10m idle, 20m absolute). Output follows retirement.'
                 $events = [GoCluster.WindowsTests.ClusterEvents]::new(600000, 1200000)
                 $arguments = @('tool', 'test2json', '-t', '-p', $package.ImportPath, $package.Binary) + $testArguments
+                if ($OverlapCluster) {
+                    Write-Host 'Starting supervised cluster package in parallel. RUN and output follow retirement.'
+                    $worker = [GoCluster.WindowsTests.ClusterJob+Overlap]::new()
+                    $worker.Start((Join-Path $goEnvironment.GOROOT 'bin/go.exe'), $arguments, $package.Directory, $events, $lock)
+                    continue
+                }
                 try {
                     [GoCluster.WindowsTests.ClusterJob]::Run((Join-Path $goEnvironment.GOROOT 'bin/go.exe'), $arguments, $package.Directory, $events, $lock)
                 } finally {
@@ -327,16 +360,46 @@ try {
         } finally { Pop-Location }
 
     }
+    if ($worker) {
+        try { $worker.Join($false) }
+        finally {
+            $worker = $null
+            Write-Host 'RUN dxcluster/internal/cluster'
+            Write-Host $events.Output -NoNewline
+        }
+        $executed++
+        $passedCases += $events.Passed.Length
+        $skippedCases += $events.Skipped
+        if ($executed + $buildOnly -ne $selected.Count) { throw 'Incomplete overlapping package run.' }
+    }
     if (-not $PrepareOnly) {
         if ($Run -and $passedCases -eq 0) { throw 'Filtered execution passed no cases across selected packages.' }
         foreach ($identity in $requirements.Keys) { if (-not $requirements[$identity]) { throw "Required case did not RUN then PASS: $identity" } }
     }
     Write-Host "Windows tests complete: executed=$executed; build-only=$buildOnly; passed-cases=$passedCases; skipped-cases=$skippedCases; $($selected.Count) packages; prepare-only=$($PrepareOnly.IsPresent); race=$($Race.IsPresent)."
+} catch {
+    $foregroundFailure = $_.Exception
+    throw
 } finally {
-    # PowerShell binds $null as an empty string; NullString removes an absent key.
-    [Environment]::SetEnvironmentVariable($powerShellIdentity, $(if ($hadPowerShell) { $originalPowerShell } else { [NullString]::Value }), 'Process')
-    [Environment]::SetEnvironmentVariable($mainIdentity, $(if ($hadMain) { $originalMain } else { [NullString]::Value }), 'Process')
-    $env:PATH = $originalPath
-    if ($null -ne $lock) { $lock.Dispose() }
-    Pop-Location
+    # An interrupted foreground must join the job before releasing the
+    # runner lock, including when the foreground build or test failed.
+    try {
+        if ($worker) {
+            try { $worker.Join($true) }
+            catch {
+                if ($foregroundFailure) { throw [AggregateException]::new($foregroundFailure, $_.Exception) }
+                throw
+            } finally {
+                Write-Host 'RUN dxcluster/internal/cluster'
+                Write-Host $events.Output -NoNewline
+            }
+        }
+    } finally {
+        # PowerShell binds $null as an empty string; NullString removes an absent key.
+        [Environment]::SetEnvironmentVariable($powerShellIdentity, $(if ($hadPowerShell) { $originalPowerShell } else { [NullString]::Value }), 'Process')
+        [Environment]::SetEnvironmentVariable($mainIdentity, $(if ($hadMain) { $originalMain } else { [NullString]::Value }), 'Process')
+        $env:PATH = $originalPath
+        if ($null -ne $lock) { $lock.Dispose() }
+        Pop-Location
+    }
 }

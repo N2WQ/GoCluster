@@ -8,7 +8,9 @@
 separately compiled real-main child.
 [ADR-0421](ADR-0421-windows-cluster-test-progress.md) supersedes the ten-minute
 total only for the default unfiltered, untagged Windows cluster package
-outside opt-in campaigns. Remaining decisions below are preserved.
+outside opt-in campaigns.
+[ADR-0471](ADR-0471-windows-cluster-overlap.md) permits explicit overlap
+for full root runs. Remaining decisions below are preserved.
 
 ## Context
 

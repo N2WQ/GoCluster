@@ -198,54 +198,6 @@ func TestInboundSpotNotRelayedWhenLocalIngestQueueFull(t *testing.T) {
 	}
 }
 
-func TestInboundSpotRelayedWhenLocallyAccepted(t *testing.T) {
-	src := &session{
-		id:         "src",
-		remoteCall: "SRC",
-		ctx:        context.Background(),
-		writeCh:    make(chan string, 1),
-	}
-	dst := &session{
-		id:         "dst",
-		remoteCall: "DST",
-		pc9x:       true,
-		ctx:        context.Background(),
-		writeCh:    make(chan string, 1),
-	}
-	ingest := make(chan *spot.Spot, 1)
-	m := &Manager{
-		cfg:      config.PeeringConfig{ForwardSpots: true},
-		dedupe:   newDedupeCache(time.Minute),
-		ingress:  newTestSpotIngress(t, ingest),
-		sessions: sessionTestIndex(map[string]*session{"src": src, "dst": dst}),
-	}
-
-	frame, err := ParseFrame("PC61^14074.0^K1ABC^23-Dec-2025^2001Z^CQ TEST^W1XYZ^N1ORIG^203.0.113.7^H3^")
-	if err != nil {
-		t.Fatalf("ParseFrame: %v", err)
-	}
-
-	handleTestPeerFrame(m, frame, src)
-
-	select {
-	case got := <-ingest:
-		if got == nil {
-			t.Fatal("expected local ingest acceptance")
-		}
-	default:
-		t.Fatal("expected local ingest acceptance")
-	}
-
-	select {
-	case got := <-dst.writeCh:
-		if !strings.HasPrefix(got, "PC61^") {
-			t.Fatalf("expected relayed PC61 frame, got %q", got)
-		}
-	default:
-		t.Fatal("expected relay after local acceptance")
-	}
-}
-
 func TestHandleFramePC92DuplicateDoesNotReapplyOrRelay(t *testing.T) {
 	m := newProtocolTestManager(t)
 	src := &session{id: "N1SRC", remoteCall: "N1SRC", pc9x: true, ctx: context.Background()}

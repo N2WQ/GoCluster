@@ -44,6 +44,7 @@ func ownSupportReceiver(prefix string, i int) string {
 // re-evaluates it, and an abstention lets the rename through.
 func TestCWOwnSupportRetentionDelivery(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	newFixture := serialAmbiguityDelivery(t)
 	for _, tc := range []struct {
 		name         string
 		enabled      bool
@@ -68,7 +69,7 @@ func TestCWOwnSupportRetentionDelivery(t *testing.T) {
 		// rule is what keeps the call, under its own reason.
 		{name: "neighbor_loss_abstains", enabled: true, original: 9, originalKHz: 14020, neighborLoss: true, release: "stabilizer", want: "K1ABC", otherReason: "resolver_evidence_loss"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		if !t.Run(tc.name, func(t *testing.T) {
 			cfg := selectiveLiveConfig()
 			cfg.SelectiveRescueEnabled = false
 			cfg.CWFrequencySeparationEnabled = tc.separation
@@ -98,7 +99,7 @@ func TestCWOwnSupportRetentionDelivery(t *testing.T) {
 						sources[2].Snapshot.EvidenceLoss, sources[3].Present, sources[3].Snapshot.EvidenceLoss)
 				}
 			}
-			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			f := newFixture(t, r, cfg)
 			if tc.family {
 				seedCWRetentionFamilyOffer(t, f, key, 14020)
 			}
@@ -142,7 +143,9 @@ func TestCWOwnSupportRetentionDelivery(t *testing.T) {
 			if tc.family {
 				assertCWRetentionTCP(t, f, tc.want, true)
 			}
-		})
+		}) {
+			return
+		}
 	}
 }
 

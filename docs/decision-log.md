@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0471 | Optional overlap for full Windows tests | Accepted | 2027-01-01 | Windows package tests | ADR-0265 opt-in scheduling only | none | [ADR-0471](decisions/ADR-0471-windows-cluster-overlap.md) |
 | ADR-0470 | Propagation clock on the spot card | Accepted | 2026-12-31 | telnet, JSON, web console | ADR-0427 strip on clock-capable nodes | none | [ADR-0470](decisions/ADR-0470-propagation-clock.md) |
 | ADR-0469 | Check release coverage before updating main | Accepted | 2026-12-31 | Release coverage and Git hooks | extends ADR-0433 and ADR-0467 | none | [ADR-0469](decisions/ADR-0469-main-release-coverage.md) |
 | ADR-0468 | PSKReporter client identity | Accepted | 2026-12-31 | PSKReporter MQTT identity | extends ADR-0364 | none | [ADR-0468](decisions/ADR-0468-pskreporter-identity.md) |
@@ -226,7 +227,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 | ADR-0268 | Exact-Byte User Record Preparation | Accepted | 2026-10-09 | filter, persistence, configuration, ownership, exact bytes | Refines ADR-0244 | - | `docs/decisions/ADR-0268-exact-byte-user-record-preparation.md` |
 | ADR-0267 | Compatible Stored YAML Decoding | Accepted | 2026-10-09 | filter, YAML, persistence, compatibility, work accounting | - | ADR-0317 replaces old-version acceptance for MVP | `docs/decisions/ADR-0267-compatible-stored-yaml-decoding.md` |
 | ADR-0266 | Bounded Human Line Rejection | Accepted | 2026-10-09 | telnet, input, protocol, deadlines, lifecycle | Refines human-line recovery; preserves ADR-0245 machine framing | - | `docs/decisions/ADR-0266-bounded-human-line-rejection.md` |
-| ADR-0265 | Stable Windows Test Executables | Accepted | 2026-10-09 | development, Windows, tests, firewall | - | ADR-0421 cluster default timeout only | `docs/decisions/ADR-0265-stable-windows-test-executables.md` |
+| ADR-0265 | Stable Windows Test Executables | Accepted | 2026-10-09 | development, Windows, tests, firewall | - | ADR-0421 cluster default timeout only, ADR-0471 opt-in scheduling only | `docs/decisions/ADR-0265-stable-windows-test-executables.md` |
 | ADR-0264 | Task-Oriented Compiled HELP | Superseded | 2026-10-08 | commands, HELP, dialects, operator documentation | Preserves ADR-0012/0089 command contracts | ADR-0337 presentation only | `docs/decisions/ADR-0264-task-oriented-compiled-help.md` |
 | ADR-0263 | Commas And Keyword Aliases In History Lists | Accepted | 2026-10-08 | commands, telnet, history parser, compatibility | ADR-0262 delimiter and keyword-boundary clauses only | - | `docs/decisions/ADR-0263-history-list-comma-boundaries.md` |
 | ADR-0262 | BAND And MODE Archive History Selections | Accepted | 2026-10-08 | commands, telnet, history, parser, retained state | Refines ADR-0251/0261 with query lists | ADR-0263 (delimiter and keyword-boundary clauses only) | `docs/decisions/ADR-0262-history-band-mode-selections.md` |

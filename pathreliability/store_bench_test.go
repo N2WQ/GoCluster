@@ -119,39 +119,16 @@ func BenchmarkPredictFreshnessGate(b *testing.B) {
 }
 
 func BenchmarkPredictReceiverCapShadow(b *testing.B) {
-	cfg := DefaultConfig()
-	cfg.ReceiverContributionMode = ReceiverContributionShadow
-	cfg.MinEffectiveWeight = 0.1
-	cfg.MinObservationCount = 1
-	predictor := NewPredictor(cfg, []string{"20m"})
-	userCell := CellID(1)
-	dxCell := CellID(2)
-	userCoarse := CellID(3)
-	dxCoarse := CellID(4)
-	now := time.Now().UTC()
-	receivers := []uint64{
-		ReceiverIdentityHash("N2WQ"),
-		ReceiverIdentityHash("K1ABC"),
-		ReceiverIdentityHash("W1AW"),
-		ReceiverIdentityHash("VE3XYZ"),
-	}
-
-	for i := 0; i < 24; i++ {
-		receiver := receivers[i%len(receivers)]
-		predictor.UpdateWithReceiverHash(BucketCombined, userCell, dxCell, userCoarse, dxCoarse, "20m", -5, 1, ObservationTimes{ObservedAt: now, ArrivedAt: now}, false, receiver)
-		predictor.UpdateWithReceiverHash(BucketCombined, dxCell, userCell, dxCoarse, userCoarse, "20m", -7, 1, ObservationTimes{ObservedAt: now, ArrivedAt: now}, false, receiver)
-	}
-
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_ = predictor.Predict(userCell, dxCell, userCoarse, dxCoarse, "20m", "FT8", 0, now)
-	}
+	benchmarkPredictReceiverCap(b, ReceiverContributionShadow)
 }
 
 func BenchmarkPredictReceiverCapEnforce(b *testing.B) {
+	benchmarkPredictReceiverCap(b, ReceiverContributionEnforce)
+}
+
+func benchmarkPredictReceiverCap(b *testing.B, mode string) {
 	cfg := DefaultConfig()
-	cfg.ReceiverContributionMode = ReceiverContributionEnforce
+	cfg.ReceiverContributionMode = mode
 	cfg.MinEffectiveWeight = 0.1
 	cfg.MinObservationCount = 1
 	predictor := NewPredictor(cfg, []string{"20m"})

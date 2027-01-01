@@ -779,7 +779,8 @@ func TestFormatDXClusterNonASCIIConfidenceReplaced(t *testing.T) {
 	}
 }
 
-func TestFormatDXClusterTruncatesCommentAndKeepsTailFixed(t *testing.T) {
+func checkFixedComment(t *testing.T, comment string) {
+	t.Helper()
 	s := &Spot{
 		DXCall:     "R4WD",
 		DECall:     "N0YY",
@@ -789,7 +790,7 @@ func TestFormatDXClusterTruncatesCommentAndKeepsTailFixed(t *testing.T) {
 		HasReport:  false,
 		Time:       time.Date(2025, time.November, 22, 3, 4, 0, 0, time.UTC),
 		Confidence: "S",
-		Comment:    "ARRL 10 Meter Contest IO67 some extra text that should be truncated before the tail",
+		Comment:    comment,
 		DXMetadata: CallMetadata{
 			Grid: "EM96",
 		},
@@ -808,6 +809,9 @@ func TestFormatDXClusterTruncatesCommentAndKeepsTailFixed(t *testing.T) {
 
 	if strings.Contains(got, " dB") {
 		t.Fatalf("did not expect a report to render when HasReport=false, got %q", got)
+	}
+	if strings.ContainsAny(got, "\t\r\n") {
+		t.Fatalf("control characters survived in formatted comment: %q", got)
 	}
 	if !strings.Contains(got, "ARRL 10 Meter") {
 		t.Fatalf("expected comment to appear in output, got %q", got)
@@ -829,82 +833,16 @@ func TestFormatDXClusterTruncatesCommentAndKeepsTailFixed(t *testing.T) {
 	}
 }
 
+func TestFormatDXClusterTruncatesCommentAndKeepsTailFixed(t *testing.T) {
+	checkFixedComment(t, "ARRL 10 Meter Contest IO67 some extra text that should be truncated before the tail")
+}
+
 func TestFormatDXClusterSanitizesTabsInComment(t *testing.T) {
-	s := &Spot{
-		DXCall:     "R4WD",
-		DECall:     "N0YY",
-		Frequency:  28014.2,
-		Mode:       "CW",
-		Report:     0,
-		HasReport:  false,
-		Time:       time.Date(2025, time.November, 22, 3, 4, 0, 0, time.UTC),
-		Confidence: "S",
-		Comment:    "ARRL\t10 Meter\tContest IO67\ttext",
-		DXMetadata: CallMetadata{
-			Grid: "EM96",
-		},
-	}
-
-	got := s.FormatDXCluster()
-	layout := CurrentDXClusterLayout()
-	if len(got) != layout.LineLength {
-		t.Fatalf("expected FormatDXCluster to return %d chars (CRLF added by telnet), got %d: %q", layout.LineLength, len(got), got)
-	}
-	if strings.Contains(got, "\t") {
-		t.Fatalf("expected tab characters to be sanitized from output, got %q", got)
-	}
-
-	gridIdx := strings.LastIndex(got, "EM96")
-	if gridIdx != layout.GridColumn-1 {
-		t.Fatalf("expected grid to start at 0-based index %d (1-based column %d), got %d in %q", layout.GridColumn-1, layout.GridColumn, gridIdx, got)
-	}
-	confIdx := strings.LastIndex(got, "S")
-	if confIdx != layout.ConfidenceColumn-1 {
-		t.Fatalf("expected confidence to start at 0-based index %d (1-based column %d), got %d in %q", layout.ConfidenceColumn-1, layout.ConfidenceColumn, confIdx, got)
-	}
-	timeIdx := strings.LastIndex(got, "0304Z")
-	if timeIdx != layout.TimeColumn-1 {
-		t.Fatalf("expected time to start at 0-based index %d (1-based column %d), got %d in %q", layout.TimeColumn-1, layout.TimeColumn, timeIdx, got)
-	}
+	checkFixedComment(t, "ARRL\t10 Meter\tContest IO67\ttext")
 }
 
 func TestFormatDXClusterSanitizesNewlinesInComment(t *testing.T) {
-	s := &Spot{
-		DXCall:     "R4WD",
-		DECall:     "N0YY",
-		Frequency:  28014.2,
-		Mode:       "CW",
-		Report:     0,
-		HasReport:  false,
-		Time:       time.Date(2025, time.November, 22, 3, 4, 0, 0, time.UTC),
-		Confidence: "S",
-		Comment:    "ARRL 10 Meter\nContest\rIO67",
-		DXMetadata: CallMetadata{
-			Grid: "EM96",
-		},
-	}
-
-	got := s.FormatDXCluster()
-	layout := CurrentDXClusterLayout()
-	if len(got) != layout.LineLength {
-		t.Fatalf("expected FormatDXCluster to return %d chars (CRLF added by telnet), got %d: %q", layout.LineLength, len(got), got)
-	}
-	if strings.ContainsAny(got, "\r\n") {
-		t.Fatalf("expected newline characters to be sanitized from output, got %q", got)
-	}
-
-	gridIdx := strings.LastIndex(got, "EM96")
-	if gridIdx != layout.GridColumn-1 {
-		t.Fatalf("expected grid to start at 0-based index %d (1-based column %d), got %d in %q", layout.GridColumn-1, layout.GridColumn, gridIdx, got)
-	}
-	confIdx := strings.LastIndex(got, "S")
-	if confIdx != layout.ConfidenceColumn-1 {
-		t.Fatalf("expected confidence to start at 0-based index %d (1-based column %d), got %d in %q", layout.ConfidenceColumn-1, layout.ConfidenceColumn, confIdx, got)
-	}
-	timeIdx := strings.LastIndex(got, "0304Z")
-	if timeIdx != layout.TimeColumn-1 {
-		t.Fatalf("expected time to start at 0-based index %d (1-based column %d), got %d in %q", layout.TimeColumn-1, layout.TimeColumn, timeIdx, got)
-	}
+	checkFixedComment(t, "ARRL 10 Meter\nContest\rIO67")
 }
 
 func TestFormatDXClusterLeavesSpaceBeforeGrid(t *testing.T) {

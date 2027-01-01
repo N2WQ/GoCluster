@@ -252,7 +252,11 @@ func (f correctionEvidencePeerFixture) login(t *testing.T) *peerAdmissionSocket 
 	return recipient
 }
 
+type deliveryPeerConnector func(*testing.T) (*peer.Manager, *peerAdmissionSocket)
+
 // connect gives one serial subtest its own session on the parent's manager.
+// Callers must stop the loop on failed t.Run. An early login failure can
+// precede registration, when retirement counters alone cannot prove isolation.
 func (f correctionEvidencePeerFixture) connect(t *testing.T) (*peer.Manager, *peerAdmissionSocket) {
 	t.Helper()
 	// Login registers socket close after this cleanup, so it runs first even

@@ -22,6 +22,7 @@ const (
 // The same two nonfocal receivers hear the original and winner 300 Hz apart.
 func TestCWFrequencyRetentionDelivery(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	newFixture := serialAmbiguityDelivery(t)
 	for _, tc := range []struct {
 		name    string
 		enabled bool
@@ -37,7 +38,7 @@ func TestCWFrequencyRetentionDelivery(t *testing.T) {
 		{"stabilizer_rehold", true, false, "rehold", true, "K1ABC"},
 		{"both_enabled", true, true, "", false, "K1ABC"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		if !t.Run(tc.name, func(t *testing.T) {
 			cfg := selectiveLiveConfig()
 			cfg.CWFrequencySeparationEnabled = tc.enabled
 			cfg.CWBurstWPMEnabled = tc.burst
@@ -61,7 +62,7 @@ func TestCWFrequencyRetentionDelivery(t *testing.T) {
 			}
 			driver.Drain()
 			driver.Sweep(at.Add(time.Millisecond))
-			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			f := newFixture(t, r, cfg)
 			if tc.family {
 				seedCWRetentionFamilyOffer(t, f, key, 14020.3)
 			}
@@ -102,12 +103,15 @@ func TestCWFrequencyRetentionDelivery(t *testing.T) {
 				wireCall = cwRetentionTCPBarrier
 			}
 			assertCWRetentionTCP(t, f, wireCall, tc.family)
-		})
+		}) {
+			return
+		}
 	}
 }
 
 func TestCWBurstWPMRetentionDelivery(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	newFixture := serialAmbiguityDelivery(t)
 	for _, tc := range []struct {
 		name, incoming, want string
 		frequency, burst     bool
@@ -123,7 +127,7 @@ func TestCWBurstWPMRetentionDelivery(t *testing.T) {
 		{"method_c_disables_burst", "26 WPM", "K1ABD", false, true, true, false, 0},
 		{"decay_confirms_rename", "26 WPM", "K1ABD", false, true, false, true, 0},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		if !t.Run(tc.name, func(t *testing.T) {
 			cfg := selectiveLiveConfig()
 			cfg.CWFrequencySeparationEnabled = tc.frequency
 			cfg.CWBurstWPMEnabled, cfg.SelectiveRescueEnabled = tc.burst, tc.rescue
@@ -197,7 +201,7 @@ func TestCWBurstWPMRetentionDelivery(t *testing.T) {
 					t.Fatalf("expected decayed majority for replacement: %+v", decayed)
 				}
 			}
-			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			f := newFixture(t, r, cfg)
 			f.pipeline.cwBursts = history
 			withRival := tc.name == "burst_only"
 			if withRival {
@@ -217,7 +221,9 @@ func TestCWBurstWPMRetentionDelivery(t *testing.T) {
 				t.Fatalf("unexpected retention reasons: %v", reasons)
 			}
 			assertCWRetentionTCP(t, f, tc.want, withRival)
-		})
+		}) {
+			return
+		}
 	}
 }
 

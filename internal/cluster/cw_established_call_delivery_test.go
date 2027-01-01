@@ -69,6 +69,7 @@ func establishedLiveSpot(at time.Time) *spot.Spot {
 // pipeline that does not pass its history store fails the kept cases.
 func TestCWEstablishedCallDelivery(t *testing.T) {
 	temporalDeliveryDirectory(t)
+	newFixture := serialAmbiguityDelivery(t)
 	for _, tc := range []struct {
 		name      string
 		off       bool
@@ -90,7 +91,7 @@ func TestCWEstablishedCallDelivery(t *testing.T) {
 		{name: "switch_off", off: true, receivers: 3, want: "K1ABD", counts: stats.CWDecisionCounts{Decisions: 1}},
 		{name: "no_custom_scp", noStore: true, want: "K1ABD", counts: stats.CWDecisionCounts{Decisions: 1}},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		if !t.Run(tc.name, func(t *testing.T) {
 			at := time.Now().UTC().Add(-3 * time.Second)
 			cfg := establishedLiveConfig()
 			cfg.CWEstablishedCallEnabled = !tc.off
@@ -99,7 +100,7 @@ func TestCWEstablishedCallDelivery(t *testing.T) {
 				cfg.TemporalDecoder.MaxPending, cfg.TemporalDecoder.OverflowAction = 1, "fallback_resolver"
 			}
 			r, key := establishedLiveFixture(t, cfg, at)
-			f := newAmbiguityDeliveryFixture(t, r, cfg)
+			f := newFixture(t, r, cfg)
 			if !tc.noStore {
 				store := establishedLiveStore(t, tc.receivers, at.Add(-time.Hour))
 				f.pipeline.customSCPStore, f.pipeline.recentBandStore = store, store
@@ -130,7 +131,9 @@ func TestCWEstablishedCallDelivery(t *testing.T) {
 			if (tracker.CorrectionDecisionReasons()[establishedReason] == 1) != kept || (tracker.CallCorrections() == 0) != kept {
 				t.Fatalf("reasons=%v corrections=%d", tracker.CorrectionDecisionReasons(), tracker.CallCorrections())
 			}
-		})
+		}) {
+			return
+		}
 	}
 }
 

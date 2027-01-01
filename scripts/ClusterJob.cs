@@ -10,6 +10,7 @@ namespace GoCluster.WindowsTests
     using System.Runtime.InteropServices;
     using System.Text;
     using System.Threading;
+    using System.Threading.Tasks;
 
     public static class ClusterJob {
         const uint Suspended = 4, ExtendedStartup = 0x80000, NoWindow = 0x08000000;
@@ -166,7 +167,7 @@ namespace GoCluster.WindowsTests
         }
 
         static void Monitor(IntPtr job, IntPtr process, IntPtr stdout, IntPtr stderr,
-                            ClusterEvents events, Stopwatch timer) {
+                            ClusterEvents events, Stopwatch timer, Overlap worker) {
             var utf8 = new UTF8Encoding(false, true);
             var block = new byte[16384];
             var line = new byte[1024 * 1024];
@@ -175,6 +176,7 @@ namespace GoCluster.WindowsTests
             long exitedAt = -1;
             while (true) {
                 events.Check(timer.ElapsedMilliseconds);
+                if (worker != null && worker.stop) throw new OperationCanceledException("Foreground stopped");
                 int errors = Read(stderr, block, ref errorEnded);
                 // The converter's stdout is the sole event stream. Tool stderr
                 // is never progress or a second source of package success.
@@ -192,6 +194,7 @@ namespace GoCluster.WindowsTests
                     long observed = timer.ElapsedMilliseconds;
                     events.Check(observed);
                     events.Line(json, observed);
+                    if (worker != null && events.Failed) worker.failed = true;
                     used = 0;
                 }
                 if (outputEnded && used != 0) throw new InvalidDataException("Partial cluster event at EOF");
@@ -238,7 +241,34 @@ namespace GoCluster.WindowsTests
             }
         }
 
+        // One optional worker shares the supervisor's lease. The foreground
+        // may launch tools only after Launch has closed its inheritable handles.
+        // Observe early launch failure too, and join before inspecting output.
+        public sealed class Overlap {
+            readonly TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
+            Task run;
+            internal volatile bool stop;
+            internal volatile bool failed;
+            public bool Failed => failed || run.IsFaulted || run.IsCanceled;
+
+            public void Start(string image, string[] args, string directory, ClusterEvents events, FileStream lease) {
+                run = Task.Run(() => RunCore(image, args, directory, events, lease, this));
+                Task.WaitAny(ready.Task, run);
+            }
+
+            public void Join(bool cancel) {
+                stop = cancel;
+                if (run != null) run.GetAwaiter().GetResult();
+            }
+
+            internal void Started() { ready.SetResult(true); }
+        }
+
         public static void Run(string image, string[] args, string directory, ClusterEvents events, FileStream lease) {
+            RunCore(image, args, directory, events, lease, null);
+        }
+
+        static void RunCore(string image, string[] args, string directory, ClusterEvents events, FileStream lease, Overlap worker) {
             if (!Path.IsPathFullyQualified(image) || !Path.IsPathFullyQualified(directory) || directory.IndexOf('\0') >= 0)
                 throw new ArgumentException("Cluster tool and working directory must use absolute paths");
             if (lease.Length != 0) throw new InvalidOperationException("Cluster runner lock contains an unresolved launch");
@@ -280,8 +310,10 @@ namespace GoCluster.WindowsTests
                 if (!member || Exited(child.Process)) throw new InvalidOperationException("Missing live cluster job member");
                 events.Check(timer.ElapsedMilliseconds);
                 if (ResumeThread(child.Thread) != 1) throw Native("Resume cluster tool");
-                Monitor(job, child.Process, stdout, stderr, events, timer);
+                worker?.Started();
+                Monitor(job, child.Process, stdout, stderr, events, timer, worker);
             } catch (Exception error) {
+                if (worker != null) worker.failed = true;
                 failure = error;
             } finally {
                 if (marked) {

@@ -26,11 +26,11 @@ func acceptedLearningPathsConfigSource(t *testing.T) string {
 	return source
 }
 
-func acceptedLearningPathsFixture(t *testing.T, source string, custom bool, delay, capacity int, withTelnet, supportFloor bool) familyDeliveryFixture {
+func acceptedLearningPathsFixture(t *testing.T, source string, custom bool, delay, capacity int, withTelnet, supportFloor bool, connect deliveryPeerConnector) familyDeliveryFixture {
 	t.Helper()
 	// Reuse private loaded storage/configuration without starting a telnet
 	// owner. The actual constructor below receives the explicit fixture gates.
-	f := newFamilyDeliveryFixture(t, source, custom, false, delay, capacity, stabilizerTimeoutRelease, false)
+	f := newFamilyDeliveryFixtureWithResolver(t, source, custom, false, delay, capacity, stabilizerTimeoutRelease, false, nil, connect)
 	base := f.pipeline
 	cfg := base.correctionCfg
 	if supportFloor {
@@ -207,16 +207,17 @@ func acceptedLearningPathsAssertCustomDisk(t *testing.T, f familyDeliveryFixture
 
 func TestAcceptedLearningPathsIndependentOfOutputLanes(t *testing.T) {
 	source := acceptedLearningPathsConfigSource(t)
+	peerFixture := startCorrectionEvidencePeer(t)
 	for _, custom := range []bool{false, true} {
 		for _, path := range []string{"immediate", "nonstabilized", "overflow", "delayed"} {
 			for _, oneLane := range []bool{false, true} {
-				t.Run(fmt.Sprintf("custom_%t/%s/one_lane_%t", custom, path, oneLane), func(t *testing.T) {
+				if !t.Run(fmt.Sprintf("custom_%t/%s/one_lane_%t", custom, path, oneLane), func(t *testing.T) {
 					temporalDeliveryDirectory(t)
 					delay, capacity := 1, 8
 					if path == "overflow" {
 						delay, capacity = 3600, 1
 					}
-					f := acceptedLearningPathsFixture(t, source, custom, delay, capacity, path != "nonstabilized", false)
+					f := acceptedLearningPathsFixture(t, source, custom, delay, capacity, path != "nonstabilized", false, peerFixture.connect)
 					if path == "delayed" {
 						accelerateManualReleases(t, f.pipeline)
 					}
@@ -287,7 +288,9 @@ func TestAcceptedLearningPathsIndependentOfOutputLanes(t *testing.T) {
 						f.assertPeerReceipts(t, []familyDeliveryInput{barrier}, barrier.call)
 					}
 					acceptedLearningPathsAssertCustomDisk(t, f, []familyDeliveryInput{control, incoming, barrier})
-				})
+				}) {
+					return
+				}
 			}
 		}
 	}
@@ -298,7 +301,7 @@ func TestAcceptedLearningPathsDeniedEvidencePromotesLaterS(t *testing.T) {
 	for _, custom := range []bool{false, true} {
 		t.Run(fmt.Sprintf("custom_%t", custom), func(t *testing.T) {
 			temporalDeliveryDirectory(t)
-			f := acceptedLearningPathsFixture(t, source, custom, 1, 8, false, true)
+			f := acceptedLearningPathsFixture(t, source, custom, 1, 8, false, true, correctionEvidencePeer)
 			at := time.Now().UTC().Truncate(time.Second).Add(-5 * time.Second)
 			acceptedLearningPathsControl(t, f, at)
 			input := familyDeliveryInput{"K1ACC", "N0AAA", "denied learning source", "?", at.Add(time.Second)}

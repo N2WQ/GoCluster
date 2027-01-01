@@ -25,7 +25,7 @@ func TestFamilyDeliveryRunningPipelineImmediateAndHeld(t *testing.T) {
 	})
 	resolver.Start()
 	t.Cleanup(resolver.Stop)
-	f := newFamilyDeliveryFixtureWithResolver(t, source, false, false, 2, 8, stabilizerTimeoutRelease, true, resolver)
+	f := newFamilyDeliveryFixtureWithResolver(t, source, false, false, 2, 8, stabilizerTimeoutRelease, true, resolver, correctionEvidencePeer)
 	// The seeded tie and reporter refresh deliberately keep the same probable
 	// 50% winner. This scheduling witness holds that tie, then requires the
 	// separately corroborated 3/4 result below. The default low-P threshold

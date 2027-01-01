@@ -288,14 +288,16 @@ class FrameFixtures(unittest.TestCase):
 
 
 class HumanEchoFixtures(unittest.TestCase):
+    client, schema, refusal = HARNESS.Session, 4, AssertionError
+
     def test_cleanup_pause_drains_queued_rows_before_strict_logout_and_closes_on_failure(self):
         for fault in (None, "pause", "log"):
             with self.subTest(fault=fault):
-                value = object.__new__(HARNESS.Session)
+                value = object.__new__(self.client)
                 value.call, value.closed = "FIXTURE", False
                 value.suite = SimpleNamespace(identifier=lambda: "Close-1", commands=0, log=io.BytesIO(),
                                               wire_failures=[], deadline=time.monotonic() + 10, args=SimpleNamespace(timeout=1))
-                body = "schema_version: 4\nrequest_id: Close-1\nresource: CAPABILITIES\nrevision: r\nconfiguration: {}\nstatus:\n  session:\n    pause_active: " + ("false" if fault == "pause" else "true") + "\n"
+                body = "schema_version: %d\nrequest_id: Close-1\nresource: CAPABILITIES\nrevision: r\nconfiguration: {}\nstatus:\n  session:\n    pause_active: " % self.schema + ("false" if fault == "pause" else "true") + "\n"
                 value.reader, value.sock = reader([b"DX de K1ABC: 14179.00 W6ABC CW|CMT\r\n" + frame(body), b"73!\r\n"])
                 if fault == "log":
                     def failed_receipt(raw):
@@ -307,15 +309,16 @@ class HumanEchoFixtures(unittest.TestCase):
                     self.assertEqual(len(value.sock.sent), 1, "failed pause must not start logout")
                 else:
                     value.close()
-                    self.assertEqual(value.sock.sent, [b"PAUSE 300\r\nGET YAML CAPABILITIES SCHEMA 4 ID Close-1\r\n", b"BYE\r\n"])
+                    self.assertEqual(value.sock.sent, [b"PAUSE 300\r\nGET YAML CAPABILITIES SCHEMA %d ID Close-1\r\n" % self.schema, b"BYE\r\n"])
                     self.assertEqual(value.sock.events, ["remote EOF", "local close"])
                     self.assertIn(b"CW|CMT\r\n", value.suite.log.getvalue())
                 self.assertTrue(value.closed)
                 self.assertEqual(value.sock.events[-1], "local close")
 
     def session(self, prefix, remote_echo=True):
-        value = object.__new__(HARNESS.Session)
-        value.suite = SimpleNamespace(identifier=lambda: "Echo-1", commands=0)
+        value = object.__new__(self.client)
+        value.call = "FIXTURE"
+        value.suite = SimpleNamespace(identifier=lambda: "Echo-1", commands=0, wire_failures=[], deadline=time.monotonic() + 10)
         value.reader = SimpleNamespace(remote_echo=remote_echo)
         value.send = lambda data: None
         value.frame = lambda *args: ({"configuration": {}, "status": {}, "revision": "fixed"}, prefix)
@@ -323,20 +326,21 @@ class HumanEchoFixtures(unittest.TestCase):
 
     def test_exact_response_equal_to_command_survives_single_echo_removal(self):
         command = "PASS DXSTATE ALL"
-        prefix = (command + "\r\n" + command + "\r\nGET YAML CONFIG SCHEMA 4 ID Echo-1\r\n").encode()
+        prefix = (command + "\r\n" + command + "\r\nGET YAML CONFIG SCHEMA %d ID Echo-1\r\n" % self.schema).encode()
         text, _ = self.session(prefix).human(command, command)
         self.assertEqual(text, command)
-        for field, bad in (("configuration", []), ("status", []), ("revision", True), ("revision", "")):
+        for field, bad in (("configuration", []), ("status", []), ("revision", True), ("revision", 1),
+                           ("revision", ["r"]), ("revision", {"r": 1}), ("revision", ""), ("revision", None)):
             value = self.session(prefix)
             document = {"configuration": {}, "status": {}, "revision": "fixed", field: bad}
             value.frame = lambda *args: (document, prefix)
-            with self.subTest(field=field, value=bad), self.assertRaises(AssertionError):
+            with self.subTest(field=field, value=bad), self.assertRaises(self.refusal):
                 value.human(command, command)
 
     def test_echo_only_never_satisfies_expected_response(self):
         command = "PASS DXSTATE ALL"
-        prefix = (command + "\r\nGET YAML CONFIG SCHEMA 4 ID Echo-1\r\n").encode()
-        with self.assertRaises(AssertionError):
+        prefix = (command + "\r\nGET YAML CONFIG SCHEMA %d ID Echo-1\r\n" % self.schema).encode()
+        with self.assertRaises(self.refusal):
             self.session(prefix).human(command, command)
 
     def test_no_echo_negotiation_preserves_response_equal_to_command(self):
@@ -350,10 +354,33 @@ class HumanEchoFixtures(unittest.TestCase):
                     b"Live spots paused for 30 seconds. Missed spots aren't replayed.\r\r\n"
                     b"Type RESUME to restart now, or SHOW HOLD to check the pause.\r\r\n")
         value = self.session(response, remote_echo=False)
-        value.call = "FIXTURE"
-        value.suite.wire_failures = []
         value.human(command, "PASS: ALL")
         self.assertTrue(value.suite.wire_failures)
+
+
+class V7HumanEchoFixtures(HumanEchoFixtures):
+    client, schema, refusal = HARNESS.V7Session, 7, ValueError
+
+    def test_busy_retries_only_the_read_and_checks_its_reply(self):
+        for revision in ("r2", True, 7, ["r"], {"r": 1}, "", None):
+            with self.subTest(revision=revision), patch.object(HARNESS.time, "sleep"):
+                value = self.session(b"")
+                value.suite.identifier = iter(("First", "Retry")).__next__
+                sent = []
+                value.send = sent.append
+                document = {"revision": revision, "configuration": {}, "status": {}}
+                replies = iter([({"error": {"code": "configuration_busy"}}, b"Done\r\n"),
+                                (document, b"bad prefix\n")])
+                value.frame = lambda *args: next(replies)
+                if revision == "r2":
+                    self.assertEqual(value.human("RESUME", "Done"), ("Done", document))
+                else:
+                    with self.assertRaisesRegex(ValueError, "invalid barrier revision"):
+                        value.human("RESUME", "Done")
+                self.assertEqual(sent, ["RESUME\r\nGET YAML CONFIG SCHEMA 7 ID First\r\n",
+                                        "GET YAML CONFIG SCHEMA 7 ID Retry\r\n"])
+                self.assertEqual(value.suite.busy_barriers, [{"call": "FIXTURE", "command": "RESUME", "request_id": "First"}])
+                self.assertEqual([row["command"] for row in value.suite.wire_failures], [sent[1].strip()])
 
 
 class QualificationAccountingFixtures(unittest.TestCase):
@@ -430,33 +457,19 @@ class QualificationAccountingFixtures(unittest.TestCase):
                 self.assertEqual(value.results[-1]["result"], "UNEXECUTED")
 
     def test_independent_inventory_matches_actual_family_leaf_selection(self):
-        value = object.__new__(HARNESS.Suite)
-        value.token, value.args, value.deadline = "ABCDEF01", SimpleNamespace(call="K1ABC", timeout=1), time.monotonic() + 10
-        selected = []
-        value.case = lambda name, operation: selected.append(name) is None
-        first = "DX de K1ABC: 21201 VA3UXA TABCDEF01-1"
-        older = "DX de K1ABC: 28201 VA3UXA TABCDEF01-0"
-        text = older + "\n" + first + "\nEnd of retained history search."
-        configuration = {"configuration": {"settings": {"dialect": "go"}}, "revision": "fixed"}
-        def human(command, expected=None):
-            if command.startswith("DIALECT "):
-                configuration["configuration"]["settings"]["dialect"] = command.split()[1].lower()
-            elif command == "SHOW DX 1":
-                return first + "\nType SHOW DX NEXT to search older spots.", configuration
-            elif command == "SHOW DX NEXT":
-                return "Older retained history page:\n" + older + "\nEnd of retained history search.", configuration
-            return text, configuration
-        session = SimpleNamespace(human=human, get=lambda: configuration)
-        inventory = HARNESS.required_live_cases(value.token, value.args.call)
-        for family, execute in (("human commands and filters", lambda: value.reads_and_filters(session)),
-                                ("pause and machine commands", lambda: value.pause_and_machine(session)),
-                                ("history and read commands", lambda: value.history(session)),
-                                ("terminal inputs", lambda: value.terminal_inputs("unused"))):
-            selected.clear()
-            with patch.object(value, "history_result", return_value=text), patch.object(value, "unchanged"):
-                execute()
-            self.assertEqual(set(selected), set(inventory[family]), family)
-            self.assertEqual(len(selected), len(inventory[family]), family)
+        # Collect dispatch without executing remote operations. Required names
+        # are independently declared, including optional operator shortcuts.
+        for modes in ((), ("CW", "FT8")):
+            with self.subTest(modes=modes):
+                value = object.__new__(HARNESS.V7Suite)
+                value.token, value.args = "ABCDEF01", SimpleNamespace(cc_shortcuts=modes)
+                selected = []
+                value.case = lambda name, operation: selected.append(name) is None
+                a = SimpleNamespace(human=lambda *args: None,
+                                    get=lambda: {"configuration": {"filters": {"go": {}, "cc": {}}}})
+                value.exercise(a, SimpleNamespace(closed=True))
+                self.assertCountEqual(selected, HARNESS.v7_required_cases(modes))
+                self.assertEqual(len(selected), len(set(selected)))
 
     def test_frame_failure_retains_bounded_raw_partial_receipt(self):
         for fault in ("eof", "deadline", "buffer"):
