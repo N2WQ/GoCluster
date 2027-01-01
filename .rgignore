@@ -1,0 +1,6 @@
+﻿# Exclude large raw data dumps and binaries from ripgrep / AI agent searches
+data/rbn/*.csv
+data/**/*.db
+data/**/*.plist
+data/**/*.zip
+third_party/
