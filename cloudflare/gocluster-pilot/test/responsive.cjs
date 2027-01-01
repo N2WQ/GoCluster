@@ -24,12 +24,12 @@ async function openPage(t, viewport, touch = true, origin) {
   page.setDefaultTimeout(5000);
   t.after(() => page.close());
   if (origin) {
-    // Serve the real assets at the requested origin, entirely offline.
-    await page.route("**/*", route => {
+    // Context routing also intercepts the first navigation in a new tab.
+    await page.context().route("**/*", route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
       if (url.pathname === "/") return route.fulfill({ path: path.join(site, "index.html") });
-      if (url.pathname.startsWith("/assets/")) return route.fulfill({ path: path.join(site, url.pathname) });
+      if (url.pathname === "/privacy.html" || url.pathname.startsWith("/assets/")) return route.fulfill({ path: path.join(site, url.pathname) });
       return route.abort();
     });
   }
@@ -155,6 +155,41 @@ async function controlledConnection(t, { origin = "https://ui.n2wq.com", form = 
   }
   return page;
 }
+
+test("Privacy Policy opens separately before login and preserves a live session", async t => {
+  const origin = "https://console.test";
+  for (const live of [false, true]) {
+    const page = live ? await controlledConnection(t, { origin }) : await openPage(t, { width: 320, height: 568 }, false, origin);
+    if (live) {
+      await page.evaluate(() => window.ready());
+      await page.clock.runFor(50);
+      await button(page, "Cluster login and connection").press("Enter");
+      await page.clock.runFor(50);
+    }
+    const dialog = page.getByRole("dialog", { name: "Connect to GoCluster" });
+    const input = dialog.getByLabel("Callsign with SSID");
+    await input.fill("W1AW-9");
+    const link = dialog.getByRole("link", { name: /Privacy Policy/ });
+    assert.ok(await link.evaluate(el => Array.from(el.getClientRects()).every(r => r.left >= 0 && r.right <= innerWidth)));
+    await link.focus();
+    await inViewport(link);
+    const [policy] = await Promise.all([page.context().waitForEvent("page", { timeout: 5000 }), link.press("Enter")]);
+    policy.setDefaultTimeout(5000);
+    await policy.waitForLoadState();
+    assert.equal(policy.url(), origin + "/privacy.html");
+    assert.deepEqual(await policy.evaluate(() => [window.opener === null, document.referrer, document.scripts.length]), [true, "", 0]);
+    assert.equal(await policy.locator("h1").innerText(), "Privacy Policy");
+    assert.equal(await policy.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await policy.close();
+    assert.ok(await dialog.isVisible());
+    assert.equal(await input.inputValue(), "W1AW-9");
+    if (live) {
+      assert.deepEqual(await page.evaluate(() => [cluster.phase, cluster.ws === sockets[0], sockets.length, cluster.loginCall]), ["live", true, 1, "K1ABC-7"]);
+    } else {
+      assert.equal(await page.evaluate(() => cluster.ws), null);
+    }
+  }
+});
 
 async function expectRetry(page, delay, count) {
   await page.clock.runFor(delay - 1);

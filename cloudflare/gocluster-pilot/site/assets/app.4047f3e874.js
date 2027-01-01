@@ -7247,6 +7247,7 @@ function ConnectPanel() {
           <div class="inline-form"><input id="cp-call" class="txt mono" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="N2WQ-9" value=${call} onInput=${e => { setCall(e.target.value.toUpperCase().replace(/\s/g, "")); setErr(""); setWarnSsid(false); }} />
             <button type="submit" class="btn primary" disabled=${!call || connecting}>${connecting ? "Connecting…" : (c.phase === "live" || c.error?.code === "evicted") && call === S.snap.loginCall ? "Reconnect" : "Connect"}</button></div>
           <p class="hint">One browser and one Telnet logger can share a callsign and SSID. Connecting here replaces any other browser using that login.</p>
+          <div class="btn-row"><a class="link" href="privacy.html" target="_blank" rel="noopener noreferrer" aria-label="Privacy Policy (opens in a new tab)">Privacy Policy</a></div>
         </form>
         ${warnSsid ? html`<div class="lint warn"><${Icon} name="warn" size=${15} /><span>${call} has no SSID. Connect with this exact login?</span><button type="button" class="link sm" onClick=${() => connect(true)}>Connect anyway</button></div>` : null}
         ${err ? html`<div class="field-err" role="alert">${err}</div>` : null}

@@ -6,9 +6,9 @@
     "startup_history": "5"
   },
   "files": {
-    "assets/app.21d24e6c40.js": {
-      "bytes": 456007,
-      "sha256": "21d24e6c40034a9ffdd595d5ddd28d39f1832d144d8378259927ef0ca826f687"
+    "assets/app.4047f3e874.js": {
+      "bytes": 456190,
+      "sha256": "4047f3e8743da6fd3583b4ff18ae389f631fa64cc51f3ddb47d2e8c9cf5e6638"
     },
     "assets/app.d9e72a586d.css": {
       "bytes": 123614,
@@ -74,6 +74,10 @@
       "bytes": 35484,
       "sha256": "3d59addfafec3452d44717aa0a18911d5c3812487ed06af47f2ef27192ea1eed"
     },
+    "assets/privacy.css": {
+      "bytes": 1408,
+      "sha256": "cc26769cbf989024ddb068d57514a62b9c2203c29463e47fab45581843b1bdc7"
+    },
     "assets/vendor/NOTICES.txt": {
       "bytes": 17056,
       "sha256": "fa575f785b3ac7fff32e4e75e338e52960e0f1b82c016fdc249252e839c7d9a5"
@@ -88,7 +92,11 @@
     },
     "index.html": {
       "bytes": 1073,
-      "sha256": "713fc57cbbbd2479b26558e676e0c32305f373e26e5802d338fca875c7327958"
+      "sha256": "6fc93e2c5ee433ddbaa68eb6be03589572ebb220ca29e951245d3815be0ad880"
+    },
+    "privacy.html": {
+      "bytes": 2537,
+      "sha256": "cde497313c60f34112fef9343b342dcf49ecf92023b5146a709ef8444617beff"
     },
     "replay/session.jsonl": {
       "bytes": 108486,

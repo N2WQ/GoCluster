@@ -1,0 +1,51 @@
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --fs-m: .875rem;
+  --fs-l: 1rem;
+  --fs-xl: 1.25rem;
+  --fs-xxl: 1.75rem;
+  --surface: #fff;
+  --ink: #142238;
+  --muted: #526278;
+  --line: #d6dfeb;
+  --accent: #0758a8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #101824;
+    --ink: #e6edf8;
+    --muted: #b3c0d6;
+    --line: #394960;
+    --accent: #7cc4ff;
+  }
+}
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--fs-l)/1.55 "Atkinson Hyperlegible Next", system-ui, sans-serif;
+}
+main { max-width: 42rem; margin: auto; padding: clamp(1.25rem, 5vw, 3rem); }
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+h1 { display: flex; align-items: center; gap: .65rem; font-size: var(--fs-xxl); margin: 0; }
+header p { color: var(--muted); font-size: var(--fs-m); margin: 0; }
+h2 { font-size: var(--fs-xl); line-height: 1.25; margin: 1.5rem 0 .5rem; }
+p { margin: 0 0 .75rem; }
+a { color: var(--accent); text-underline-offset: .15em; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

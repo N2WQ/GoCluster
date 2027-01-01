@@ -1,0 +1,6 @@
+id: console-privacy-policy
+title: Web console privacy policy
+audience: [console]
+summary: Open the privacy policy from the Connect dialog before or during a session.
+reason: Operators can see what the console saves and what the cluster shares with other nodes.
+operator_action: none

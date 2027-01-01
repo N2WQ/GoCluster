@@ -2,6 +2,8 @@
 
 Open the [production console](https://ui.n2wq.com/). Choose **Live** and enter your callsign and SSID. Use the same callsign and SSID as your logger to share its profile. **Replay** plays made-up spots without a cluster connection. Live is public and uses the same callsign login as Telnet.
 
+The [Privacy Policy](site/privacy.html) link below the callsign field opens in a new tab. You can read it before connecting or during Live or Replay.
+
 The dot on the turquoise GoCluster signal at the top left shows your cluster connection state: white means not connected (including Replay), yellow means connecting, and green means connected. Select the signal to open the login dialog. The console uses locally served Atkinson Hyperlegible Mono for radio data and Atkinson Hyperlegible Next for controls and descriptive text. The blue globe beside the server version marks a browser-only session. Blue arrows mean a browser and a Telnet logger are connected on the same callsign and SSID and share one profile.
 
 A second browser using the same callsign and SSID takes over the browser connection. The logger stays connected. The displaced browser offers **Reconnect** so you can take over manually. For an ordinary connection loss the browser tries to reconnect automatically, with up to eight attempts shared across short-lived reconnects. A connection that stays live for 60 seconds earns a fresh set of attempts.
