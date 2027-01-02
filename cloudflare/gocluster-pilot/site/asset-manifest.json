@@ -3,12 +3,12 @@
   "settings": {
     "socket_path": "/ws",
     "replay_url": "replay/session.jsonl",
-    "startup_history": "5"
+    "startup_history": "250"
   },
   "files": {
-    "assets/app.4047f3e874.js": {
-      "bytes": 456190,
-      "sha256": "4047f3e8743da6fd3583b4ff18ae389f631fa64cc51f3ddb47d2e8c9cf5e6638"
+    "assets/app.644989db56.js": {
+      "bytes": 462721,
+      "sha256": "644989db5617cf87997b415f2ab76a602607f9b48391ed1ddd03a04cbb7be8e3"
     },
     "assets/app.d9e72a586d.css": {
       "bytes": 123614,
@@ -91,8 +91,8 @@
       "sha256": "62c4ffea400078c0eda7f435b22726b4961ebdf74c8506f188e92bec41d8ac51"
     },
     "index.html": {
-      "bytes": 1073,
-      "sha256": "6fc93e2c5ee433ddbaa68eb6be03589572ebb220ca29e951245d3815be0ad880"
+      "bytes": 1075,
+      "sha256": "59824e6ff81792e3e3b734c66e7c704df66055d2a4aa764eb448b9a455adb676"
     },
     "privacy.html": {
       "bytes": 2537,

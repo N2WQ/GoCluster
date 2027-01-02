@@ -19,7 +19,7 @@ after(async () => { await browser?.close(); });
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
 const view = (page, name) => page.getByRole("link", { name, exact: true });
 
-async function openPage(t, viewport, touch = true, origin) {
+async function openPage(t, viewport, touch = true, origin, clockTime) {
   const page = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch });
   page.setDefaultTimeout(5000);
   t.after(() => page.close());
@@ -33,6 +33,7 @@ async function openPage(t, viewport, touch = true, origin) {
       return route.abort();
     });
   }
+  if (clockTime) await page.clock.install({ time: new Date(clockTime) });
   await page.goto(origin || index);
   await page.getByRole("dialog", { name: "Connect to GoCluster" }).waitFor();
   return page;
@@ -90,12 +91,14 @@ const legacyReplacement = "Another login with your call. This session is being c
 
 const protectedOrigin = "https://gocluster-pilot.n2wq-api.workers.dev";
 
-async function controlledConnection(t, { origin = "https://ui.n2wq.com", form = false, response = "hang" } = {}) {
-  const page = await openPage(t, { width: 1440, height: 900 }, false, origin);
+async function controlledConnection(t, { origin = "https://ui.n2wq.com", form = false, response = "hang", startup = false } = {}) {
+  // Install before navigation for startup tests so idle age ticks run
+  // under the same clock as the simulated socket.
   const time = Date.parse("2026-11-24T00:00:00Z");
-  await page.clock.install({ time: new Date(time) });
-  await page.clock.pauseAt(new Date(time + 1000));
-  await page.evaluate(({ schemas, form, response }) => {
+  const page = await openPage(t, { width: 1440, height: 900 }, false, origin, startup ? time : null);
+  if (!startup) await page.clock.install({ time: new Date(time) });
+  await page.clock.pauseAt(new Date(time + (startup ? 10000 : 1000)));
+  await page.evaluate(({ schemas, form, response, startup }) => {
     window.sockets = [];
     window.probes = [];
     window.fetch = async input => {
@@ -107,7 +110,8 @@ async function controlledConnection(t, { origin = "https://ui.n2wq.com", form = 
       return new Response(null, { status: response });
     };
     Math.random = () => 0.5;
-    cluster.deploy.startupHistory = 0;
+    if (!startup) cluster.deploy.startupHistory = 0;
+    window.searches = [];
     class ControlledSocket {
       constructor() { this.readyState = 0; window.sockets.push(this); }
       open() { this.readyState = 1; this.onopen(); }
@@ -119,12 +123,13 @@ async function controlledConnection(t, { origin = "https://ui.n2wq.com", form = 
         queueMicrotask(() => this.onclose({ code, reason }));
       }
       send(text) {
+        if (text.startsWith("SH DX")) searches.push(text);
         if (!text.startsWith("GET YAML CONFIG")) return;
-        this.reply = (revision, grid) => this.record(["yaml", JSON.stringify({
+        this.reply = (revision, grid, { self = "DEFAULT", rules = [], cc } = {}) => this.record(["yaml", JSON.stringify({
           schema_version: 7, request_id: text.split(" ").at(-1), revision,
-          configuration: { settings: { dialect: "go", grid }, filters: { go: {
+          configuration: { settings: { dialect: cc ? "cc" : "go", grid }, filters: { cc, go: {
             include_beacons: "DEFAULT", allow_wwv: "DEFAULT", allow_wcy: "DEFAULT", allow_announce: "DEFAULT",
-            allow_self: "DEFAULT", allow_toxic: "DEFAULT", rules: [],
+            allow_self: self, allow_toxic: "DEFAULT", rules,
           } } },
         })]);
         if (!this.holdProfile) queueMicrotask(() => this.reply("1", "FN31"));
@@ -148,13 +153,327 @@ async function controlledConnection(t, { origin = "https://ui.n2wq.com", form = 
       cluster.connectLive("K1ABC-7");
       set({ connectOpen: false });
     }
-  }, { schemas: capture.filter(row => row[0] === "schema"), form, response });
+  }, { schemas: capture.filter(row => row[0] === "schema"), form, response, startup });
   if (form) {
     await page.getByLabel("Callsign with SSID").fill("K1ABC-7");
     await button(page.getByRole("dialog"), "Connect").click({ force: true });
   }
   return page;
 }
+
+// Exercise the shipped startup setting and actual socket negotiation. The
+// simulatedNode helper starts *after* login and cannot test this request.
+async function startupPage(t) {
+  const page = await controlledConnection(t, { startup: true });
+  await page.evaluate(([history, live]) => {
+    window.report = (call, age, type = "h", freq = 14025, spotter = "K9XYZ") => {
+      const row = structuredClone(type === "h" ? history : live);
+      row[2] = String(BigInt(Date.now() - age) * 1000000n);
+      row[3] = freq;
+      row[18][0] = call;
+      row[19][0] = spotter;
+      return row;
+    };
+    window.sendRecord = row => sockets.at(-1).record(row);
+    window.archivePage = (rows, end = "exhausted", count = rows.length, older = false) => {
+      sendRecord(["hb", { count, older }]);
+      rows.forEach(sendRecord);
+      sendRecord(["he", end, end === "count" ? "TOKEN" : null, {}]);
+    };
+  }, ["h", "s"].map(type => capture.find(row => row[0] === type)));
+  return page;
+}
+const spotCalls = page => page.locator(".stream:not(.hist) .row").evaluateAll(rows => rows.map(r => r.dataset.call));
+
+test("startup fills all four views before live traffic, with original ages and a single all-band page", async t => {
+  const page = await startupPage(t);
+  await page.evaluate(() => {
+    sockets[0].holdProfile = true;
+    ready();
+    const rows = Array.from({ length: 245 }, (_, i) => report("W2X" + i, 900001));
+    archivePage([...rows, report("W2OLD", 900000), report("W2AAA", 360000), report("W2BBB", 180000),
+      report("W2CCC", 120000), report("W2FUT", -10000)], "count");
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual(await page.evaluate(() => searches), ["SH DX 250"]);
+  assert.deepEqual(await spotCalls(page), []);
+  await page.evaluate(() => sockets[0].reply("1", "FN31"));
+  await page.clock.runFor(500);
+  assert.deepEqual(await spotCalls(page), ["W2CCC", "W2BBB", "W2AAA"]);
+  assert.equal(await page.locator(".stream .row").getByRole("img", { name: "From history" }).count(), 3);
+  assert.deepEqual(await page.locator(".stream .row .c-time").allTextContents(), ["2m", "3m", "6m"]);
+  assert.equal(await page.locator(".bt.all .bc").textContent(), "3");
+  assert.equal(await page.locator(".bt-rate").textContent(), "0/m");
+  assert.deepEqual(await page.evaluate(() => [cluster.sample.length, recentSample().length, cluster.history.pages[0].rows.length]), [0, 0, 250]);
+  await page.evaluate(() => document.querySelector('[data-band="20m"]').click());
+  await page.clock.runFor(500);
+  assert.equal(await page.locator(".bm-active-btn").innerText(), "1 of 3 active");
+  assert.equal(await page.locator(".op-card").filter({ hasText: "North America" }).locator(".n").innerText(), "3");
+  for (const [call, state] of [["W2AAA", "age-old"], ["W2BBB", "age-mid"], ["W2CCC", "bm-active"]]) {
+    assert.equal(await page.locator('.bm-vspot.' + state + '[data-call="' + call + '"]').count(), 1);
+  }
+  await page.evaluate(() => document.querySelector(".bm-active").dispatchEvent(new MouseEvent("mouseenter")));
+  await page.clock.runFor(500);
+  assert.match(await page.locator(".bm-tooltip:visible").innerText(), /From history.*last spotted 2 min ago/);
+  await page.evaluate(() => document.querySelector('a[href="#openings"]').click());
+  await page.clock.runFor(500);
+  const cell = page.locator('.cell[aria-label^="20m to North America"]');
+  assert.equal(await cell.getAttribute("aria-label"), "20m to North America: 3 stations. 3 not rated");
+  await cell.evaluate(el => el.click());
+  await page.clock.runFor(500);
+  assert.deepEqual(await spotCalls(page), ["W2CCC", "W2BBB", "W2AAA"]);
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.clock.runFor(500);
+  assert.equal(await page.locator(".stream .row").first().getByRole("img", { name: "From history" }).isVisible(), true);
+  await page.getByRole("radio", { name: "Bandmap" }).evaluate(el => el.click());
+  await page.clock.runFor(500);
+  assert.equal(await page.locator(".bm-active-btn").isVisible(), true);
+  await page.clock.fastForward(60000);
+  await page.clock.runFor(500);
+  assert.equal(await page.locator(".bm-active-btn").innerText(), "0 of 3 active");
+  await page.clock.fastForward(720000);
+  await page.clock.runFor(1200);
+  assert.deepEqual(await spotCalls(page), []);
+  assert.equal(await page.locator(".bt.all .bc").textContent(), "0");
+  assert.deepEqual(await page.evaluate(() => searches), ["SH DX 250"]);
+});
+
+test("startup respects a smaller deployment setting, rejects unsolicited pages and resets for Replay", async t => {
+  const page = await startupPage(t);
+  await page.evaluate(() => {
+    cluster.deploy.startupHistory = 1;
+    ready();
+    archivePage([report("W2YES", 60000)], "budget");
+    archivePage([report("W2NO", 1000)]);
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual(await page.evaluate(() => searches), ["SH DX 1"]);
+  assert.deepEqual(await spotCalls(page), ["W2YES"]);
+  await page.evaluate(records => {
+    cluster.startReplay(records.map(r => JSON.stringify(r)).join("\n"), "test");
+  }, capture.filter(r => r[0] !== "s"));
+  await page.clock.runFor(5000);
+  assert.deepEqual(await spotCalls(page), []);
+  assert.deepEqual(await page.evaluate(() => [searches, cluster.startup.length, cluster.history.pages[0].rows.length]), [["SH DX 1"], 0, 2]);
+  await page.evaluate(() => {
+    cluster.deploy.startupHistory = 0;
+    cluster.connectLive("K1ABC-7");
+    ready();
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual(await page.evaluate(() => searches), ["SH DX 1"]);
+});
+
+test("startup reconciles each live overlap only once, preserves distinct reports and live groups", async t => {
+  const page = await startupPage(t);
+  await page.evaluate(() => {
+    ready();
+    const a = report("W3A", 10000), b = report("W3B", 20000);
+    sendRecord(["hb", { count: 5, older: false }]);
+    sendRecord(report("W3A", 10000, "s"));
+    cluster.flushSpots();
+    [b, report("W3B", 20000, "h", 14025, "K8DE"), a, a, report("W3C", 5000)].forEach(sendRecord);
+    sendRecord(["he", "exhausted", null, {}]);
+    sendRecord(report("W3B", 20000, "s"));
+    sendRecord(report("W3C", 5000, "s", 14035));
+    sendRecord(report("W3A", 100, "s"));
+  });
+  await page.clock.runFor(800);
+  assert.deepEqual(await spotCalls(page), ["W3A", "W3C", "W3B", "W3C", "W3A", "W3B"]);
+  assert.equal(await page.locator(".repeat-summary").count(), 1);
+  assert.equal(await page.locator(".bt.all .bc").textContent(), "7");
+  assert.deepEqual(await page.evaluate(() => [cluster.sample.length, cluster.startup.map(s => s.deCall)]), [4, ["K8DE", "K9XYZ", "K9XYZ"]]);
+  await page.evaluate(() => document.querySelector('[data-band="20m"]').click());
+  await page.clock.runFor(500);
+  assert.equal(await page.locator(".bm-vspot").count(), 3);
+  await page.locator('.bm-vspot[data-call="W3C"]').evaluate(el => el.click());
+  await page.clock.runFor(500);
+  assert.deepEqual(await page.evaluate(() => [S.selSpot.kind, S.selSpot.freq]), ["live", 14035]);
+});
+
+test("startup only matches blank live beacon comments to the archive's default labels", async t => {
+  const page = await startupPage(t);
+  await page.evaluate(() => {
+    ready();
+    const beacon = (type, text) => {
+      const row = report("W3BCN", 5000, type);
+      row[9] = text;
+      row[15] = true;
+      return row;
+    };
+    archivePage(["QSY 14.025", "BEACON", "NCDXF BEACON"].map(text => beacon("h", text)));
+    sendRecord(beacon("s", ""));
+    sendRecord(beacon("s", ""));
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual(await page.evaluate(() => cluster.startup.map(s => s.comment)), ["QSY 14.025"]);
+  assert.equal(await page.locator(".bt.all .bc").textContent(), "3");
+});
+
+test("startup is per login, retries stay bounded and History searches cannot replace it", async t => {
+  const page = await startupPage(t);
+  await page.evaluate(() => {
+    ready();
+    archivePage([], "busy");
+    archivePage([report("W4STRAY", 1000)]);
+  });
+  await page.clock.runFor(999);
+  assert.deepEqual(await spotCalls(page), []);
+  assert.deepEqual(await page.evaluate(() => searches), ["SH DX 250"]);
+  await page.clock.runFor(1);
+  await page.evaluate(() => {
+    archivePage([], "restart");
+    archivePage([report("W4A", 2000)], "count");
+    cluster.historyOlder();
+    archivePage([], "restart", 0, true);
+    archivePage([report("W4B", 2000)]);
+    cluster.historySearch({ count: 250 });
+    archivePage([report("W4C", 2000)]);
+    sendRecord(["notice", "json-off", "JSON off"]);
+    finishJSONLogin();
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual(await page.evaluate(() => searches), ["SH DX 250", "SH DX 250", "SH DX 250", "SH DX NEXT TOKEN", "SH DX 250", "SH DX 250"]);
+  assert.deepEqual(await spotCalls(page), ["W4A"]);
+  assert.equal(await page.evaluate(() => cluster.history.pages[0].rows[0].dxCall), "W4C");
+  await page.evaluate(() => sockets[0].drop());
+  await page.clock.runFor(1000);
+  await page.evaluate(() => {
+    sockets[1].holdProfile = true;
+    ready();
+    archivePage([report("W4D", 5000)]);
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual(await spotCalls(page), []);
+  await page.evaluate(() => sockets[1].reply("2", "FN32"));
+  await page.clock.runFor(500);
+  assert.deepEqual(await spotCalls(page), ["W4D"]);
+  assert.equal(await page.evaluate(() => searches.length), 7);
+});
+
+test("startup ignores interrupted, failed and invalid pages while live spots keep arriving", async t => {
+  const page = await startupPage(t);
+  await page.evaluate(() => {
+    ready();
+    sendRecord(["hb", { count: 1, older: false }]);
+    sendRecord(report("W4OLD", 1000));
+    sendRecord(report("W4LIVE", 0, "s"));
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual(await spotCalls(page), ["W4LIVE"]);
+  for (const fault of ["failed", "mismatch", "older", "time", "invalid", "busy"]) {
+    await page.evaluate(() => { sockets.at(-1).drop(); cluster.retryNow(); ready(); });
+    await page.evaluate(fault => {
+      sockets[0].record(["he", "exhausted", null, {}]);
+      const row = report("W4BAD", 1000);
+      if (fault === "time") row[2] = null;
+      const rows = fault === "invalid" ? [["h", null], row] : [row];
+      archivePage(rows, fault === "failed" || fault === "busy" ? fault : "count", fault === "mismatch" ? 2 : 1, fault === "older");
+    }, fault);
+    await page.clock.runFor(500);
+    assert.deepEqual(await spotCalls(page), ["W4LIVE"], fault);
+  }
+  for (const delay of [500, 2000, 4000]) {
+    await page.clock.runFor(delay);
+    await page.evaluate(() => archivePage([], "busy"));
+  }
+  await page.clock.runFor(5000);
+  assert.deepEqual(await page.evaluate(() => [searches.length, cluster.history.status]), [10, "failed"]);
+  assert.deepEqual(await spotCalls(page), ["W4LIVE"]);
+});
+
+test("startup honors the active SELF switch, CC count availability and unrated PATH rules", async t => {
+  const page = await startupPage(t);
+  for (const [profile, expected, count] of [
+    [{ self: false }, ["W5DX"], "1"],
+    [{ self: true, cc: { allow_self: false } }, ["W5DX"], ""],
+    [{ self: false, cc: { allow_self: true } }, ["W5DX", "K1ABC/P"], ""],
+    [{ self: true, rules: [{ slot: 0, action: "pass", expr: "PATH=HIGH" }] }, ["W5DX", "K1ABC/P"], "0"],
+  ]) {
+    await page.evaluate(profile => {
+      if (cluster.live) { sockets.at(-1).drop(); cluster.retryNow(); }
+      sockets.at(-1).holdProfile = true;
+      ready();
+      sockets.at(-1).reply("login-" + sockets.length, "FN31", profile);
+      archivePage([report("K1ABC/P", 3000), report("W5DX", 1000)]);
+    }, profile);
+    await page.clock.runFor(500);
+    assert.deepEqual(await spotCalls(page), expected);
+    assert.equal(await page.locator(".bt.all .bc").textContent(), count);
+    assert.equal(await page.evaluate(() => cluster.history.pages[0].rows.length), 2);
+    if (!profile.cc && !profile.self) {
+      await page.evaluate(() => {
+        set({ focusBand: "20m" });
+        editDraft(d => { d.switches.self = true; });
+      });
+      await page.clock.runFor(600);
+      assert.deepEqual(await spotCalls(page), [], "draft preview samples live reports only");
+      assert.equal(await page.locator(".bm-vspot").count(), 1);
+      assert.equal(await page.locator('.bm-vspot[data-call="K1ABC/P"]').count(), 0);
+      assert.equal(await page.locator(".bt.all .bc").textContent(), "1");
+      await page.evaluate(() => set({ draft: null, focusBand: "ALL" }));
+    } else if (profile.rules) {
+      await page.evaluate(() => set({ focusBand: "20m" }));
+      await page.clock.runFor(500);
+      assert.deepEqual(await page.locator(".bm-vspot").evaluateAll(rows => rows.map(r => r.dataset.call)), ["K1ABC/P"],
+        "portable own call bypasses GO with SELF on, ordinary unrated spots cannot pass PATH=HIGH locally");
+    }
+  }
+});
+
+test("startup keeps a paused archive tail across live arrivals and respects row limits", async t => {
+  const page = await startupPage(t);
+  await page.evaluate(() => {
+    ready();
+    const rows = Array.from({ length: 250 }, (_, i) => report("W6X" + i, 5000 - i));
+    sendRecord(report("W6LIVE", 50, "s"));
+    archivePage(rows);
+  });
+  await page.clock.runFor(700);
+  const before = await spotCalls(page);
+  assert.equal(before.length, 250);
+  assert.deepEqual([before[0], before.at(-1)], ["W6LIVE", "W6X1"]);
+  await page.evaluate(() => {
+    const el = document.querySelector(".spot-scroll");
+    el.scrollTop = 200;
+    el.dispatchEvent(new Event("scroll"));
+    sendRecord(report("W6NEW", 0, "s"));
+  });
+  await page.clock.runFor(700);
+  assert.deepEqual(await spotCalls(page), before);
+  assert.equal(await page.locator(".newer").innerText(), "1 newer spot");
+  await page.evaluate(() => {
+    const el = document.querySelector(".spot-scroll");
+    el.scrollTop = 0;
+    el.dispatchEvent(new Event("scroll"));
+  });
+  await page.clock.runFor(500);
+  assert.deepEqual((await spotCalls(page)).slice(0, 3), ["W6NEW", "W6LIVE", "W6X249"]);
+});
+
+test("startup capacity gives current live traffic priority even after a long outage", async t => {
+  const page = await startupPage(t);
+  for (const live of [0, 29999, 30000]) {
+    await page.evaluate(live => {
+      if (cluster.live) { sockets.at(-1).drop(); cluster.retryNow(); }
+      ready();
+      const recent = { t: Date.now(), band: "20m", dxCall: "W7A", timeNs: "1", kind: "live" };
+      cluster.sample = Array(30000).fill({ ...recent, t: Date.now() - 900000 }).fill(recent, 0, live);
+      if (live === 29999) cluster.sample[live] = { ...recent, t: Date.now() + 2000 };
+      archivePage([report("W7B", 60000), report("W7C", 1000)]);
+    }, live);
+    await page.clock.runFor(500);
+    assert.deepEqual(await spotCalls(page), live === 0 ? ["W7C", "W7B"] : live === 29999 ? ["W7C"] : []);
+    const band = page.locator('.bt[data-band="20m"]');
+    assert.match(await band.getAttribute("title"), live ? /^20m: 30000 spots / : /^20m: 2 spots /);
+    if (live === 29999) {
+      await page.clock.runFor(3000);
+      assert.match(await band.getAttribute("title"), /^20m: 30000 spots /);
+      assert.deepEqual(await spotCalls(page), []);
+    }
+    assert.equal(await page.evaluate(() => cluster.sample.length), 30000);
+  }
+});
 
 test("Privacy Policy opens separately before login and preserves a live session", async t => {
   const origin = "https://console.test";

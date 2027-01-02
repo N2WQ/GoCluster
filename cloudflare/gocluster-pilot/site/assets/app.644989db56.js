@@ -1744,7 +1744,7 @@ const GCP = (() => {
       if (value !== true && value !== false && value !== "DEFAULT") throw new Error("The node did not return a valid value for " + f + ".");
       switches[k] = value;
     }
-    const active = status.active_dialect || (status.effective && status.effective.dialect) || st.dialect || "";
+    const active = String(status.active_dialect || status.effective?.dialect || st.dialect || "").toLowerCase();
     const presets = status.presets || {};
     const goRef = presets.go || {};
     return {
@@ -1754,7 +1754,9 @@ const GCP = (() => {
         dialect: st.dialect || "", grid: st.grid || "", noise: st.noise_class || "", dedupe: st.dedupe_policy || "",
         pathSamples: Number(st.path_min_observation_count) || 0, solar: Number(st.solar_summary_minutes) || 0, cwSpeed: st.cw_speed === true,
       },
-      activeDialect: String(active).toLowerCase(),
+      activeDialect: active,
+      // The editor uses GO switches even in CC. Admission follows the active bank.
+      activeSelf: c.filters?.[active]?.allow_self,
       effective: status.effective || {}, session: status.session || {}, server: status.server || {},
       preset: { name: goRef.associated ? goRef.name || "" : "", modified: !!goRef.modified },
       ccPreserved: !!(c.filters && c.filters.cc),
@@ -1811,6 +1813,7 @@ const GCP = (() => {
       this.pendingYaml = new Map();
       this.pendingProp = new Map();
       this.pendingWho = new Map();
+      this.startupRequested = false;
       this.hist = { open: null, pending: null, token: null, lastCompleted: null };
       this.presetCollect = null;
       this.counters = { malformed: 0, unknownType: 0, droppedRows: 0, keepalive: 0, lastRecordAt: 0 };
@@ -1893,6 +1896,10 @@ const GCP = (() => {
       try { rec = JSON.parse(line); } catch (e) { this.counters.malformed++; this.emit("protocol-error", { reason: "not JSON", line: line.slice(0, 200) }); return; }
       if (!Array.isArray(rec) || typeof rec[0] !== "string") { this.counters.malformed++; this.emit("protocol-error", { reason: "not a typed array", line: line.slice(0, 200) }); return; }
       this.counters.lastRecordAt = this.o.now();
+      // A busy retry reserves the command slot, but no request is on
+      // the wire yet. Stray page records cannot consume that reservation.
+      if (this.hist.pending?.startupLimit && this.timers["history-retry"] != null &&
+          (rec[0] === "hb" || rec[0] === "h" || rec[0] === "he")) return;
       switch (rec[0]) {
         case "hello": return this.onHello(rec);
         case "schema": return this.onSchema(rec);
@@ -1969,10 +1976,10 @@ const GCP = (() => {
     // ------------------------------------------------------------ history pages
     // command: the full SH DX text; kind "fresh" | "next"; fresh: the command that
     // starts this search again after a restart.
-    requestHistory(command, kind = "fresh", fresh = command) {
+    requestHistory(command, kind = "fresh", fresh = command, startupLimit = 0) {
       if (this.state !== "live" || this.mode !== "json") throw new Error("Not live");
       if (this.hist.pending || this.hist.open) throw new Error("A history page is still loading.");
-      this.hist.pending = { command, kind, fresh, attempt: 0, restarts: 0 };
+      this.hist.pending = { command, kind, fresh, startupLimit, attempt: 0, restarts: 0 };
       this.send(command);
       this.emit("history-request", { ...this.hist.pending });
     }
@@ -1986,7 +1993,7 @@ const GCP = (() => {
       const info = rec[1] && typeof rec[1] === "object" ? rec[1] : {};
       if (this.hist.open) this.discardOpenPage("second hb before he");
       const request = this.hist.pending || { command: null, kind: "unrequested", fresh: null, attempt: 0, restarts: 0 };
-      this.hist.open = { count: num(info.count), older: info.older === true, rows: [], request, overflow: 0 };
+      this.hist.open = { count: num(info.count), older: info.older === true, rows: [], request, overflow: 0, validStartup: info.older === false };
       this.emit("history-begin", { count: this.hist.open.count, older: this.hist.open.older, request });
     }
     onHistoryRow(rec) {
@@ -1995,6 +2002,7 @@ const GCP = (() => {
       if (page.rows.length >= MAX_PAGE_ROWS) { page.overflow++; return; }
       const s = this.decode(rec);
       if (s) page.rows.push(s);
+      else page.validStartup = false;
     }
     onHistoryEnd(rec) {
       const page = this.hist.open;
@@ -2006,7 +2014,7 @@ const GCP = (() => {
         this.hist.token = token;
         this.hist.lastCompleted = { fresh: request.kind === "next" ? request.fresh : request.command || request.fresh, end, token };
         this.emit("history-page", {
-          rows: page.rows, end, token, older: page.older, count: page.count, request,
+          rows: page.rows, end, token, validStartup: page.validStartup, older: page.older, count: page.count, request,
           unreadable: meta.unreadable === true, hadMatches: meta.hadMatches === true,
           countMismatch: page.count != null && page.count !== page.rows.length, overflow: page.overflow,
         });
@@ -2028,7 +2036,7 @@ const GCP = (() => {
       if (end === "restart" && request.fresh && request.restarts < 1) {
         // The search was invalidated (for example by a settings change): start it again.
         this.hist.token = null;
-        const next = { command: request.fresh, kind: "fresh", fresh: request.fresh, attempt: 0, restarts: request.restarts + 1 };
+        const next = { ...request, command: request.fresh, kind: "fresh", attempt: 0, restarts: request.restarts + 1 };
         this.hist.pending = next;
         this.emit("history-restart", { request: next });
         this.send(next.command);
@@ -2266,7 +2274,7 @@ const CONN = (() => {
   const DEPLOY = {
     socketPath: meta("gocluster-socket-path") || "/ws",
     replayUrl: meta("gocluster-replay-url") || "replay/session.jsonl",
-    startupHistory: Math.max(0, Math.min(250, Number(meta("gocluster-startup-history") || 5) || 0)),
+    startupHistory: Math.max(0, Math.min(250, Number(meta("gocluster-startup-history") || 250) || 0)),
   };
   function socketUrl() {
     const p = DEPLOY.socketPath.startsWith("/") ? DEPLOY.socketPath : "/" + DEPLOY.socketPath;
@@ -2346,6 +2354,25 @@ const CONN = (() => {
   }
 
   // ================================================================ Cluster
+  // Match the node's own-call test (spot/callsign.go), including portable
+  // logins. SHOW DX can include these reports even when live SELF is off.
+  function ownCallKey(call) {
+    const normalize = c => c.trim().toUpperCase().replaceAll(".", "/").replace(/\/$/, "").replace(/\/(QRP|MM|AM|M|P)$/, "");
+    const key = normalize(call);
+    return /-\d+$/.test(key) ? normalize(key.replace(/-\d+$/, "")) : key;
+  }
+
+  // History has no live ID. Only compare the common report fields, ignoring
+  // node enrichment (path, confidence, rank and station metadata). A blank
+  // beacon comment may have been filled in by the archive.
+  function sameReport(a, b) {
+    return a.timeNs === b.timeNs && a.dxCall === b.dxCall && a.deCall === b.deCall &&
+      a.freq === b.freq && a.obsFreq === b.obsFreq && a.mode === b.mode && a.band === b.band &&
+      a.source === b.source && a.node === b.node && a.snr === b.snr && a.beacon === b.beacon &&
+      (a.comment.trim() === b.comment.trim() ||
+        (a.beacon && !b.comment.trim() && (a.comment === "BEACON" || a.comment === "NCDXF BEACON")));
+  }
+
   class Cluster {
     constructor() {
       this.handlers = {};
@@ -2360,6 +2387,7 @@ const CONN = (() => {
       this.cfg = null; this.cfgDoc = ""; this.cfgAt = 0; this.cfgError = "";
       this.presets = []; this.presetsLoaded = false;
       this.sample = []; this.evictedT = -Infinity;
+      this.startup = [];
       this.session = null; this.ws = null;
       this.connectionAttempt = 0; this.liveSince = null;
       this.retry = { attempt: 0, timer: null, at: 0 };
@@ -2553,6 +2581,7 @@ const CONN = (() => {
       this.emit("reset");
     }
     clearConnectionViews() {
+      this.startup = [];
       this.checkingBackup = false;
       clearTimeout(this.refreshTimer);
       this.refreshTimer = null; this.refreshPending = false; this.refreshRetries = 0; this.profileRead = null; this.profileHello = null;
@@ -2666,7 +2695,10 @@ const CONN = (() => {
       this.loadVisitorIP();
       this.send("LIST PRESET");
       this.whoStart();
-      if (this.deploy.startupHistory > 0 && !this.session.historyBusy) this.historySearch({ count: this.deploy.startupHistory }, true);
+      if (!this.session.startupRequested && this.deploy.startupHistory > 0 && !this.session.historyBusy) {
+        this.session.startupRequested = true;
+        this.historySearch({ count: this.deploy.startupHistory }, true);
+      }
     }
     send(text) { if (!this.session || this.session.closed) throw new Error("Not connected."); this.session.send(text); }
     async loadVisitorIP() {
@@ -2697,6 +2729,7 @@ const CONN = (() => {
       this.spotTimer = null;
       if (!this.spotBuf.length) return;
       const batch = this.spotBuf; this.spotBuf = [];
+      this.reconcileStartup(batch);
       this.sample.push(...batch);
       if (this.sample.length > MAX_SAMPLE) {
         // Every report newer than the latest evicted one is still retained. A
@@ -2704,8 +2737,55 @@ const CONN = (() => {
         const now = Date.now();
         for (const s of this.sample.splice(0, this.sample.length - MAX_SAMPLE)) this.evictedT = Math.max(this.evictedT, Math.min(s.t, now));
       }
+      if (this.startup.length) this.limitStartup();
       this.emit("sample", batch);
       this.emit("spots", batch);
+    }
+    // Consume one archive copy per live report, whether the live batch
+    // landed before or after the page. Never remove a live observation.
+    reconcileStartup(live) {
+      if (!this.startup.length || !live.length) return;
+      const times = new Set(this.startup.map(s => s.timeNs));
+      let remaining;
+      for (const spot of live) {
+        if (!times.has(spot.timeNs)) continue;
+        const i = (remaining || this.startup).findIndex(row => sameReport(row, spot));
+        if (i < 0) continue;
+        remaining ??= this.startup.slice();
+        remaining.splice(i, 1);
+        if (!remaining.length) break;
+      }
+      if (remaining) this.startup = remaining;
+    }
+    limitStartup(now = Date.now()) {
+      // Old arrivals can still fill the live buffer after a long outage.
+      // Only live reports inside the window compete for the 30,000 places.
+      if (!this.startup.length) return;
+      this.capacityCheckedAt = now;
+      this.nextLiveTime = Infinity;
+      if (this.startup.length + this.sample.length <= MAX_SAMPLE) return;
+      let room = MAX_SAMPLE;
+      for (const s of this.sample) {
+        if (s.t > now) this.nextLiveTime = Math.min(this.nextLiveTime, s.t);
+        else if (now - s.t < OPENINGS_WINDOW_MS) room--;
+      }
+      if (this.startup.length > room) this.startup = this.startup.slice(this.startup.length - room);
+    }
+    applyStartupProfile() {
+      if (!this.startup.length || !this.live || !this.profileHello || this.profileHello !== this.session.hello || this.cfgError) return;
+      const self = this.cfg.activeSelf, allowSelf = self === true || (self === "DEFAULT" && DATA.SWITCH_DEFAULTS.self);
+      // A draft must never bring a blocked self-spot into the live views.
+      if (!allowSelf) this.startup = this.startup.filter(s => !s.startupSelf);
+      this.limitStartup();
+    }
+    startupRows(now) {
+      if (!this.startup.length || !this.live || !this.profileHello || this.profileHello !== this.session.hello || this.cfgError) return null;
+      // A future live timestamp can enter the window on an idle tick.
+      if (now >= this.nextLiveTime || now < this.capacityCheckedAt) this.limitStartup(now);
+      // Preserve array identity between expirations for the Openings memo.
+      const current = s => s.t <= now && now - s.t < OPENINGS_WINDOW_MS;
+      if (!this.startup.every(current)) this.startup = this.startup.filter(current);
+      return this.startup;
     }
     // How far back the buffer is complete: Infinity until it evicts a report.
     coveredMs(now) { return now - this.evictedT; }
@@ -2845,6 +2925,7 @@ const CONN = (() => {
         const cfg = GCP.configFromDoc(doc);
         this.cfg = cfg; this.cfgDoc = text; this.cfgAt = Date.now(); this.cfgError = "";
         this.profileHello = hello;
+        this.applyStartupProfile();
         this.nearby = nearbyFor(cfg.settings.grid || (cfg.effective && cfg.effective.grid) || "");
         const propSettings = `${cfg.settings.grid || cfg.effective?.grid || ""}|${cfg.settings.noise || ""}`;
         if (propSettings !== this.propSettings) { this.propSettings = propSettings; this.invalidateOutlook(); }
@@ -3064,7 +3145,7 @@ const CONN = (() => {
       if (!this.live) throw new Error("Not connected.");
       if (this.session.historyBusy) throw new Error("A history page is still loading.");
       this.history.source = quiet ? "startup" : "user";
-      this.session.requestHistory(command, "fresh", command);
+      this.session.requestHistory(command, "fresh", command, quiet ? this.deploy.startupHistory : 0);
     }
     historyOlder() {
       if (!this.live) throw new Error("Not connected.");
@@ -3079,6 +3160,16 @@ const CONN = (() => {
       while (pages.length > 1 && total > MAX_HISTORY_ROWS) { total -= pages[0].rows.length; pages = pages.slice(1); }
       this.history = { status: "done", note: "", command, pages, token: p.token, source: this.history.source };
       const n = p.rows.length;
+      // Only the confirmed first page of this login can populate the views.
+      // A NEXT restart may repeat exactly the same command on the wire.
+      if (this.live && p.request.startupLimit && p.validStartup && !p.overflow && p.count === n &&
+          n <= p.request.startupLimit && p.rows.every(s => Number.isFinite(s.t))) {
+        const own = ownCallKey(this.session.hello.login || this.loginCall);
+        this.startup = p.rows.filter(s => s.t <= page.at && page.at - s.t < OPENINGS_WINDOW_MS)
+          .map(s => ({ ...s, startupSelf: ownCallKey(s.dxCall) === own }));
+        this.reconcileStartup(this.sample);
+        this.applyStartupProfile();
+      }
       this.line("sys", `History${command ? " (" + command + ")" : ""}: ${n} spot${n === 1 ? "" : "s"}${p.older ? ", older page" : ""}; ${END_WORDS[p.end] || p.end}.${p.unreadable ? " Some archived records could not be read." : ""}${p.countMismatch ? ` The node announced ${p.count}.` : ""}`);
       this.emit("history", this.history);
       this.changed();
@@ -4497,7 +4588,12 @@ function rowsForView(focusBand, preview, rail) {
       const d = decideWith(preview.set, preview.switches, s);
       return { s, pass: d.pass, by: d.by };
     });
-  } else base = S.spots.map(s => ({ s, pass: true, by: s.by }));
+  } else {
+    // Ordinary Spots trusts the node's search, including PATH rules whose
+    // ratings are absent from history. Draft previews stay live-only.
+    const startup = cluster.startupRows(Date.now());
+    base = (startup ? startup.concat(S.spots) : S.spots).map(s => ({ s, pass: true, by: s.by }));
+  }
   const q = S.search.trim().toUpperCase();
   return base.filter(({ s }) =>
     (focusBand === "ALL" || s.band === focusBand) &&
@@ -4656,7 +4752,7 @@ function rulePasses(set) {
     let bits = decisions.get(s);
     if (bits === undefined) {
       bits = (GC.decideRules(set, s, { pathClass: s.path, nearby, operating }).pass ? RULE_PASS : 0) |
-        (SIM.baseCallOf(s.dxCall) === baseCall ? SELF_CALL : 0);
+        ((s.startupSelf ?? (SIM.baseCallOf(s.dxCall) === baseCall)) ? SELF_CALL : 0);
       decisions.set(s, bits);
     }
     return bits;
@@ -4702,9 +4798,9 @@ function stripActivity(profile, bands, now) {
   const passes = rules.kind === "replay" ? null : rulePasses(rules.set);
   const matches = passes ? spot => passesWith(passes, rules.switches, spot, false) : () => true;
   let peak = 1, total = 0;
-  for (const spot of cluster.sample) {
+  function countReport(spot) {
     const stat = byBand.get(spot.band), age = now - spot.t;
-    if (!stat || !Number.isFinite(spot.t) || age < 0 || age >= span || !matches(spot)) continue;
+    if (!stat || !Number.isFinite(spot.t) || age < 0 || age >= span || !matches(spot)) return;
     const bin = bins - 1 - Math.floor(age / (span / bins));
     peak = Math.max(peak, ++stat.hist[bin]);
     stat.count++;
@@ -4719,6 +4815,9 @@ function stripActivity(profile, bands, now) {
       }
     }
   }
+  const startup = cluster.startupRows(now);
+  if (startup) for (const spot of startup) countReport(spot);
+  for (const spot of cluster.sample) countReport(spot);
   return { byBand, total, peak };
 }
 
@@ -5067,6 +5166,7 @@ const COLUMNS = {
     return html`<span class="c-time mono" title=${t != null ? new Date(t).toUTCString() : "No time"}>${x.age ? spotAge(t) : fmtTime(t)}</span>`;
   } },
   dx: { label: "DX", tpl: "minmax(104px,140px)", fixed: true, cell: (s, r, x) => html`<span class="c-dx">
+    ${x.age && s.kind === "history" ? html`<${Icon} name="history" size=${14} title="From history" />` : null}
     ${x.group ? html`<button type="button" class="repeat-dx mono" title=${"Spot details for " + s.dxCall} onClick=${x.openDetails}>${s.dxCall}</button>` : html`<b class="mono" title=${s.dxCall}>${s.dxCall}</b>`}${x.ear ? html`<${EarMark} heard=${x.ear} />` : null}
     ${x.group && !x.showSpotter ? repeatCount(s.dxCall, x) : null}${x.watch && !(x.member && !x.showSpotter) ? html`<span class="wtag" title="On your watch list">watch</span>` : null}${x.own && !(x.member && !x.showSpotter) ? html`<span class="wtag own">you</span>` : null}${!r.pass ? html`<span class="why" title=${reasonWords(r.by, workingCards())}><${Icon} name="eyeOff" size=${12} />${r.by && r.by.startsWith("REJECT") ? "Hide #" + r.by.slice(7) : r.by === "no PASS matched" ? "no Show" : r.by}</span>` : null}${x.member && !x.showSpotter ? html`<span class="repeat-member-call mono" title=${"Heard by " + s.deCall}>${s.deCall}</span>` : null}</span>` },
   clubRank: { label: "Club Log", headerIcon: "clublog", tpl: "46px", align: "c", title: "Club Log Most Wanted", cell: s =>
@@ -5127,7 +5227,7 @@ function SpotRow({ r, sel, cols, group, best, member, expanded, toggle, receipt,
   const solar = useMemo(() => spotSolarState(s, solarMin * 60000), [s.dxGrid, s.band, solarMin]);
   const split = useMemo(() => parseSplit(s.comment), [s.comment]);
   const x = {
-    own: SIM.baseCallOf(s.dxCall) === S.snap.baseCall, watch: watchHit(s.dxCall), ear: whoHeard(s),
+    own: s.startupSelf ?? (SIM.baseCallOf(s.dxCall) === S.snap.baseCall), watch: watchHit(s.dxCall), ear: whoHeard(s),
     cmt: (s.cwSpeeds && s.cwSpeeds.length ? fmtCw(s) + " " : "") + (member && s.human ? "" : s.comment || ""),
     group, best, member, expanded, toggle, openDetails, receipt, age, showSpotter: cols.includes("de"), geometry, derived, solar, split,
   };
@@ -5146,7 +5246,7 @@ function repeatSpan(mode) {
 }
 function canGroup(row) {
   const s = row.s;
-  return row.pass && (s.automated || s.human) && s.band && s.band !== "???" &&
+  return s.kind !== "history" && row.pass && (s.automated || s.human) && s.band && s.band !== "???" &&
     s.mode !== "UNKNOWN" && /^-?\d{1,25}$/.test(s.timeNs);
 }
 // One index per active Spots list. Keep only group identities and bounds for
@@ -5489,10 +5589,15 @@ function StreamView({ focusBand, preview, rail }) {
   // Opening cells already have one row per station. A changed filter defines
   // a different list, so its rejected or hidden reports cannot anchor a group.
   if (!grouped) repeatIndex.current = null;
-  const display = grouped ? repeatGroups(rows, cap, preview ? PREVIEW_LIMIT : STREAM_LIMIT, repeatIndex, [
+  // Startup rows sit below live arrivals and cannot advance or evict
+  // live groups. They have no arrival sequence or receipt clock.
+  let archived = 0;
+  if (grouped) while (rows[archived]?.s.kind === "history") archived++;
+  const display = grouped ? repeatGroups(archived ? rows.slice(archived) : rows, cap, preview ? PREVIEW_LIMIT : STREAM_LIMIT, repeatIndex, [
     S.spots, cap, focusBand, S.focusCont, S.search.trim().toUpperCase(),
     preview?.set, preview?.switches, preview && cluster.nearby, preview && cluster.operating,
   ]) : rows.slice(-cap).reverse().map(r => [r.s.id, [r]]);
+  for (let i = archived - 1; i >= 0 && display.length < cap; i--) display.push([rows[i].s.id, [rows[i]]]);
   const cols = fitColumns(w);
   const layout = columnLayout(cols, w);
   const glide = useSpotGlide(ref, display, !scrolled && !cell && !preview, grouped, [
@@ -5501,7 +5606,8 @@ function StreamView({ focusBand, preview, rail }) {
   ]);
   const updatePause = paused => {
     setScrolled(paused);
-    S.freezeId = paused && rows.length ? rows[rows.length - 1].s.id : 0;
+    // Archive and live records can interleave on the wire.
+    S.freezeId = paused ? rows.reduce((last, row) => Math.max(last, row.s.id), 0) : 0;
   };
   const onScroll = e => {
     glide.takeOver(e.currentTarget);
@@ -5638,18 +5744,21 @@ let openingsMatchMemo = null;
 // Rule, focus and search decisions are memoized; age is not, so callers apply
 // the window on every render with the same clock.
 function openingsMatches(focusCont = S.focusCont) {
-  const sample = cluster.sample;
+  const sample = cluster.sample, startup = cluster.startupRows(Date.now());
   const { built, sw } = settledFor("openings", { built: workingSet(), sw: switchValues(workingSwitches()) });
   // Batches replace the last report even when the retained sample is full.
-  const key = [sample, sample.at(-1), built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, focusCont, S.search];
+  const key = [sample, sample.at(-1), startup, built, sw.beacon, sw.self, sw.toxic, cluster.baseCall, cluster.nearby, cluster.operating, focusCont, S.search];
   const old = openingsMatchMemo;
   if (old && old.key.every((v, i) => v === key[i])) return old;
   let matches = [];
   if (!built.error) {
     // Rule decisions are cached per report; focus and search apply per pass.
     const passes = rulePasses(built.set), q = S.search.trim().toUpperCase();
-    matches = sample.filter(s => passesWith(passes, sw, s, true) && (!focusCont || s.dxCont === focusCont) &&
-      (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q)));
+    // Both station selectors replace on equal timestamps. Visit live last.
+    const match = s => passesWith(passes, sw, s, true) && (!focusCont || s.dxCont === focusCont) &&
+      (!q || s.dxCall.includes(q) || s.deCall.includes(q) || (s.dxEntity || "").toUpperCase().includes(q));
+    matches = sample.filter(match);
+    if (startup) matches.unshift(...startup.filter(match));
   }
   return openingsMatchMemo = { key, error: built.error, matches };
 }
@@ -5686,7 +5795,7 @@ function activeOpeningCell(focusBand) {
 function openingCellRows(cell, rail) {
   const stations = cell.rail ? rail.cells.get(cell.cont) :
     openingsCells(openingsMatches().matches, new Set([cell.band]), Date.now()).get(cell.band + "|" + cell.cont);
-  return stations ? [...stations.values()].sort((a, b) => a.id - b.id).map(s => ({ s, pass: true, by: s.by })) : [];
+  return stations ? [...stations.values()].sort((a, b) => (a.kind === "live") - (b.kind === "live") || a.id - b.id).map(s => ({ s, pass: true, by: s.by })) : [];
 }
 // The drill-down follows the grid's rules, which can differ from the status line.
 function openingCellFooter(cell, n, rail) {
@@ -6019,13 +6128,13 @@ function railContinent(s) {
   return OPENINGS_CONT_SET.has(s.dxCont) || s.dxCont === "AN" ? s.dxCont : "?";
 }
 
-// A plotted station is active for three minutes after its report arrived here,
-// and its row fades from then on (ADR-0455). Arrival, not s.t: RBN and human
-// reports carry no seconds, so their time can already be almost a minute old.
+// Live uses receipt time (ADR-0455). Fetching an archived report cannot
+// make it active again, so its entire display uses the original time.
 const BM_ACTIVE_MS = 3 * 60e3;
-const bandMapActive = (s, now) => now - s.receivedAt < BM_ACTIVE_MS;
+const bandMapAge = (s, now) => now - (s.kind === "history" ? s.t : s.receivedAt);
+const bandMapActive = (s, now) => bandMapAge(s, now) < BM_ACTIVE_MS;
 function bandMapSince(s, now) {
-  const sec = Math.max(0, Math.floor((now - s.receivedAt) / 1000));
+  const sec = Math.max(0, Math.floor(bandMapAge(s, now) / 1000));
   return Number.isNaN(sec) ? "" : "last spotted " + (sec < 60 ? sec + " s ago" : Math.floor(sec / 60) + " min ago");
 }
 
@@ -6228,6 +6337,7 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
     const parts = [`${fmtFreq(s.freq)} kHz`, `DE ${s.deCall}`, snr, az || "—"];
     if (split) parts.push(split.detail);
     if (solar) parts.push(solar.label);
+    if (s.kind === "history") parts.push("From history");
     if (since) parts.push(since);
     if (heard) parts.push(heard.text);
     return s.dxCall + " - " + parts.join(" · ");
@@ -6335,7 +6445,7 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
             const on = bandMapActive(s, now);
             const isWatch = watchHit(s.dxCall);
             const isSel = S.selSpot && S.selSpot.id === s.id;
-            const ageCls = on ? "" : now - s.receivedAt < 2 * BM_ACTIVE_MS ? "age-mid" : "age-old";
+            const ageCls = on ? "" : bandMapAge(s, now) < 2 * BM_ACTIVE_MS ? "age-mid" : "age-old";
             const solar = spotSolarState(s, now);
             const heard = whoHeard(s);
             // Keyed by call: a new report of the station keeps its row, focus and hover.
@@ -6345,6 +6455,7 @@ function VerticalBandMapRail({ band, rail, upper, setUpper, bmModes, setBmModes 
               onClick=${() => { setTip(null); set({ selSpot: s, drawer: "spot" }); }}>
               ${on ? html`<span class="sr">Active now </span>` : null}
               ${showClubOnBm ? html`<${ClubGlyph} rank=${s.clubRank} scope=${s.clubScope} style=${S.prefs.clubLogStyle} />` : null}
+              ${s.kind === "history" ? html`<${Icon} name="history" size=${13} title="From history" />` : null}
               <span class="bm-vcall">${s.dxCall}</span>${heard ? html`<${EarMark} size=${11} heard=${heard} />` : null}
               ${split ? html`<span class="bm-vsplit" title=${split.detail}>${split.tag}</span>` : null}
               <span class="bm-readings">

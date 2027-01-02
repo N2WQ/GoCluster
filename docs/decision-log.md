@@ -27,6 +27,7 @@ This index tracks all architecture and workflow decisions recorded as ADRs.
 
 | ADR | Title | Status | Date | Area | Supersedes | Superseded By | Links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| ADR-0472 | Recent spots at browser login | Accepted | 2027-01-02 | Browser console | extends ADR-0450 and ADR-0455 | none | [ADR-0472](decisions/ADR-0472-console-startup-history.md) |
 | ADR-0471 | Optional overlap for full Windows tests | Accepted | 2027-01-01 | Windows package tests | ADR-0265 opt-in scheduling only | none | [ADR-0471](decisions/ADR-0471-windows-cluster-overlap.md) |
 | ADR-0470 | Propagation clock on the spot card | Accepted | 2026-12-31 | telnet, JSON, web console | ADR-0427 strip on clock-capable nodes | none | [ADR-0470](decisions/ADR-0470-propagation-clock.md) |
 | ADR-0469 | Check release coverage before updating main | Accepted | 2026-12-31 | Release coverage and Git hooks | extends ADR-0433 and ADR-0467 | none | [ADR-0469](decisions/ADR-0469-main-release-coverage.md) |

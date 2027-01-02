@@ -12,6 +12,28 @@ If a connection fails to open, the console schedules the next attempt without ch
 
 For routine changes, releases, verification and rollback, follow the [production update runbook](PRODUCTION.md). The setup instructions below are for provisioning or restoring the cluster host.
 
+## Recent spots at login
+
+On each Live login or reconnect the console requests one page of up to 250
+matching reports across all bands (`SH DX 250`). Once the profile and page
+arrive, reports less than 15 minutes old can fill Spots, the band buttons,
+Openings and the vertical bandmap. Select a band to see its map. A busy
+band can account for most of the page. A quiet band can still be empty.
+If history is unavailable, live delivery continues.
+
+A history clock beside a call marks an archived report. These reports appear
+below the live rows, newest first, outside repeat groups. The live arrival
+rate, draft Spots preview and filter meter use live traffic alone. The band
+buttons and Openings still follow their own preview and filter rules.
+History has no path ratings, so a local rule requiring a high rating may
+exclude a report the node returned. Turning off SELF keeps your own archived
+spots out of the four views. You can still see them in History.
+
+The History tab keeps the original page. Searching or loading older pages
+there won't add reports to the other views. The deployment setting
+`gocluster-startup-history` defaults to 250. A smaller count limits the request
+and 0 disables it. See [ADR-0472](../../docs/decisions/ADR-0472-console-startup-history.md).
+
 ## Save filter edits
 
 Open **Filters** and review your unapplied changes before choosing **Apply**. If the profile changes while you are editing, choose **Keep my edits** to bring your draft up to date. For example, if you edited rule 1 and someone added rule 2, the review shows your edit to rule 1 and preserves rule 2. **Start over** discards the draft.
@@ -138,7 +160,7 @@ In **Spots**, select one band to see the vertical bandmap and Openings
 side by side on wider screens. On a phone (760 px wide or narrower) a
 **Spots · Bandmap · Openings** switch under the band buttons shows one of them
 at a time, and the browser remembers your choice. Both use the latest qualifying report per callsign from
-the last 15 minutes, within the newest 30,000 reports across all bands.
+the last 15 minutes, with room for 30,000 reports across all bands. Live reports have priority.
 Your rules, search, range and map mode buttons apply to both panels.
 CW and SSB start enabled. Unknown modes appear when any mode is on.
 The total includes stations outside the visible scroll area. Antarctica
@@ -146,9 +168,9 @@ and Unknown appear when needed so every station belongs to one badge.
 Click a badge to list its stations in Spots, subject to your row limit.
 Clear the continent filter with ×.
 
-A bold call at full strength marks a station that is active: its latest report
-reached your browser less than three minutes ago. After that the row fades, and
-it fades further after six minutes. A newer spot brings it back. The header
+A bold call marks a station active for three minutes. For live reports the
+clock starts on arrival in your browser. For archived reports it starts at
+the original report time. The row fades at three minutes and again at six. A newer spot brings it back. The header
 counts the active stations, for example **18 of 43 active**; select that button
 to see only those, and again to see all. Hover over a station to see when it was
 last spotted. This shows who is being spotted and does not prove who is calling:
