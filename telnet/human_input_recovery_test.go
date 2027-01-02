@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -363,34 +364,62 @@ func TestHumanRecoveryAcceptanceRetiresStartedLosingCallback(t *testing.T) {
 
 func TestHumanPartialTimeoutDisconnectsLoginAndCommandCallers(t *testing.T) {
 	for _, transport := range []string{"native", "ziutek"} {
-		for _, loggedIn := range []bool{false, true} {
-			s := newHandshakeTranscriptServerWithOptions(t, func(opts *ServerOptions) {
-				opts.Transport, opts.EchoMode = transport, "client"
-				opts.PreloginTimeout = 250 * time.Millisecond
-				opts.ReadIdleTimeout = 250 * time.Millisecond
-				opts.LoginGreeting = "ready\n"
+		for _, phase := range []string{"login", "command"} {
+			t.Run(transport+"/"+phase, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					checkHumanPartialTimeout(t, transport, phase == "command")
+				})
 			})
-			_, conn, done := startHandshakeTranscriptSession(t, s)
-			t.Cleanup(func() { closeHandshakeTranscriptSession(t, conn, done) })
-			if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
-				t.Fatal(err)
-			}
-			reader := bufio.NewReader(conn)
-			readMachineEchoCoverageLiteral(t, reader, "login: ")
-			if loggedIn {
-				if _, err := io.WriteString(conn, "W1ABC-1\n"); err != nil {
-					t.Fatal(err)
-				}
-				readMachineEchoCoverageLiteral(t, reader, "ready\r\n")
-			}
-			if _, err := io.WriteString(conn, "A\x15"); err != nil {
-				t.Fatal(err)
-			}
-			if b, err := reader.ReadByte(); !errors.Is(err, io.EOF) {
-				t.Fatalf("transport=%s loggedIn=%v incomplete erased line retried: byte=%q err=%v", transport, loggedIn, b, err)
-			}
-			awaitYAMLTestSignal(t, done, "terminal caller retirement")
 		}
+	}
+}
+
+func checkHumanPartialTimeout(t *testing.T, transport string, loggedIn bool) {
+	// Keep real profile I/O off the test clock. Only the login cases should
+	// reach the accept-to-registration deadline during the partial read.
+	const timeout = 250 * time.Millisecond
+	s := newHandshakeTranscriptServerWithOptions(t, func(opts *ServerOptions) {
+		opts.Transport, opts.EchoMode = transport, "client"
+		if !loggedIn {
+			opts.PreloginTimeout = timeout
+		}
+		opts.ReadIdleTimeout = timeout
+		opts.LoginGreeting = "ready\n"
+	})
+	start := time.Now()
+	_, conn, done := startHandshakeTranscriptSession(t, s)
+	t.Cleanup(func() { closeHandshakeTranscriptSession(t, conn, done) })
+	if err := conn.SetDeadline(start.Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	reader := bufio.NewReader(conn)
+	readMachineEchoCoverageLiteral(t, reader, "login: ")
+	if loggedIn {
+		// Registration and the first command read can start as soon as the
+		// callsign arrives. The writer may batch the greeting until later.
+		start = time.Now()
+		if _, err := io.WriteString(conn, "W1ABC-1\n"); err != nil {
+			t.Fatal(err)
+		}
+		readMachineEchoCoverageLiteral(t, reader, "ready\r\n")
+	}
+	if _, err := io.WriteString(conn, "A\x15"); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed >= timeout {
+		t.Fatalf("erased input arrived too late after %s", elapsed)
+	}
+	// Blocking on the peer lets virtual time advance to the next event.
+	// Observe closure itself before waiting for potentially slower cleanup.
+	if b, err := reader.ReadByte(); !errors.Is(err, io.EOF) {
+		t.Fatalf("incomplete erased line retried: byte=%q err=%v", b, err)
+	}
+	if elapsed := time.Since(start); elapsed != timeout {
+		t.Fatalf("peer closed after %s, want %s", elapsed, timeout)
+	}
+	awaitYAMLTestSignal(t, done, "terminal caller retirement")
+	if loggedIn && s.PreloginAdmissionMetricSnapshot().Timeouts != 0 {
+		t.Fatal("login expired during command test")
 	}
 }
 
