@@ -1,9 +1,9 @@
 {
-  "archive_sha256": "sha256:f3f2e675bb12d4f891214d9c504d079218d4c2bdffe951ba1075bb7e988cc590",
-  "base": "2114d9bf796035ddab3e60da0cdbe7b3558d7759",
-  "base_tag": "261231r7759",
-  "id": 506295767,
-  "published_at": "2027-01-01T09:02:49Z",
-  "sha": "60a7a51e601165a0bc2b8e5ab1c80b7dddba1507",
-  "tag": "270101r1507"
+  "archive_sha256": "sha256:1f1b05e47a38fb7ba5337c56dbd3d02bd434e95f05c7c5e98ac789aebe760a39",
+  "base": "60a7a51e601165a0bc2b8e5ab1c80b7dddba1507",
+  "base_tag": "270101r1507",
+  "id": 507424337,
+  "published_at": "2027-01-02T09:04:31Z",
+  "sha": "96916e15bfbca7345b3dafafa099ad9ef2612d9e",
+  "tag": "270102r2d9e"
 }
